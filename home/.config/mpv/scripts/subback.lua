@@ -5,8 +5,8 @@
 -- line just missed can be read, then hides them again. If you already watch
 -- with subtitles on, it is LEFT and never touches sub-visibility.
 --
--- The flash ends at a position, not after a time: the seek lands on a
--- keyframe, 5 s back in one file and 15 s in another.
+-- The flash ends at a position, not after a time, so it holds while paused,
+-- at any speed and through further presses of either key.
 --
 -- "sub-visibility is yes" alone cannot tell a flash from the user's own
 -- subtitles, since a flash in progress also reads as yes. flash_until does:
@@ -17,7 +17,7 @@
 --
 -- No keys here: input.conf binds both by name.
 
-local seek_amount = -5 -- seconds back, then on to the keyframe before that
+local seek_amount = -5 -- seconds back
 local margin = 1 -- seconds past the press position the subs stay up
 
 local flash_until = nil
@@ -49,10 +49,12 @@ mp.register_event("end-file", function()
   end
 end)
 
+-- exact: without it a relative seek lands on the keyframe before the target,
+-- up to a keyframe interval (10 s in some rips) further back than asked.
 -- osd-auto: a script's command draws no seek bar unless it asks, as a key
 -- bound in input.conf does.
 local function seek_back()
-  mp.commandv("osd-auto", "seek", seek_amount)
+  mp.commandv("osd-auto", "seek", seek_amount, "exact")
 end
 
 mp.add_key_binding(nil, "seek-back", seek_back, { repeatable = true })
