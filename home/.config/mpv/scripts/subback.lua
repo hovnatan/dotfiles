@@ -41,6 +41,15 @@ mp.observe_property("time-pos", "number", function(_, pos)
   end
 end)
 
+-- Pressing Shift+LEFT within `margin` of the end (or paused at EOF under
+-- keep-open=yes) sets flash_until past the file's duration, so time-pos never
+-- reaches it.
+mp.observe_property("eof-reached", "bool", function(_, eof)
+  if eof and flash_until then
+    end_flash()
+  end
+end)
+
 -- Switching files mid-flash should not leak the temporary sub-visibility=yes
 -- into the next playlist item.
 mp.register_event("end-file", function()
@@ -49,12 +58,13 @@ mp.register_event("end-file", function()
   end
 end)
 
--- exact: without it a relative seek lands on the keyframe before the target,
--- up to a keyframe interval (10 s in some rips) further back than asked.
+-- relative+exact: without exact a relative seek lands on the keyframe before
+-- the target, up to a keyframe interval (10 s in some rips) further back than
+-- asked.
 -- osd-auto: a script's command draws no seek bar unless it asks, as a key
 -- bound in input.conf does.
 local function seek_back()
-  mp.commandv("osd-auto", "seek", seek_amount, "exact")
+  mp.commandv("osd-auto", "seek", seek_amount, "relative+exact")
 end
 
 mp.add_key_binding(nil, "seek-back", seek_back, { repeatable = true })
