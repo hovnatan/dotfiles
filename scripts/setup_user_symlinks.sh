@@ -479,18 +479,23 @@ fi
 # different; Remote Control has no settings.json key, so --remote-control stays
 # in home/.config/fish/functions/agy.fish.
 agy_settings=~/.gemini/antigravity-cli/settings.json
+agy_title_cmd=$HOME/.dotfiles/scripts/agy_title.sh
 if ! command -v jq >/dev/null; then
   warn "jq is not installed; skipping $agy_settings defaults"
 elif [ ! -f "$agy_settings" ] \
-  || ! jq -e '.altScreenMode == "always" and .model == "Gemini 4 Neon (High)"' "$agy_settings" >/dev/null 2>&1; then
+  || ! jq -e --arg title_cmd "$agy_title_cmd" \
+    '.altScreenMode == "always" and .model == "Gemini 4 Neon (High)" and .title == {type: "command", command: $title_cmd, enabled: true}' \
+    "$agy_settings" >/dev/null 2>&1; then
   mkdir -p "$(dirname "$agy_settings")"
   agy_settings_in=/dev/null
   [ -f "$agy_settings" ] && agy_settings_in=$agy_settings
   if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
-    && jq -s '(.[0] // {}) + {altScreenMode: "always", model: "Gemini 4 Neon (High)"}' "$agy_settings_in" >"$agy_settings_new" \
+    && jq -s --arg title_cmd "$agy_title_cmd" \
+      '(.[0] // {}) + {altScreenMode: "always", model: "Gemini 4 Neon (High)", title: {type: "command", command: $title_cmd, enabled: true}}' \
+      "$agy_settings_in" >"$agy_settings_new" \
     && chmod 600 "$agy_settings_new" \
     && mv "$agy_settings_new" "$agy_settings"; then
-    echo "agy: updated $agy_settings (altScreenMode, model)"
+    echo "agy: updated $agy_settings (altScreenMode, model, title)"
   else
     rm -f "${agy_settings_new:-}"
     warn "could not update $agy_settings"
