@@ -22,7 +22,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "fable",
+  "model": "opus",
   "disableClaudeAiConnectors": true,
   "skillOverrides": {
     "anthropic-skills:chrome-browser": "user-invocable-only",
