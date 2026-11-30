@@ -27,17 +27,32 @@
 -- it lost the keyboard, so hiding the panel does not give it back, and the
 -- window picked came forward with no keys reaching it (tried 2026-10-20).
 --
--- The page is loaded once, at new(), and kept hidden between openings: a
--- webview's first load is about 100 ms (its WebKit process starting), an
--- update after that about 8 ms (2026-10-20). The price is that process,
--- about 30 MB, for as long as the picker is kept.
+-- The page is loaded once, on the first new(), and shared across every picker
+-- caller (only one modal panel can hold the keyboard at a time): a webview's
+-- first load is about 100 ms (its WebKit process starting), an update after
+-- that about 8 ms (2026-10-20). The price is that one process, about 30 MB,
+-- regardless of how many modules use a picker.
 --
 -- Shown transparent because a hidden page does not paint: render() changes its
 -- rows, but the window still holds the last opening's frame, and showing it
 -- flashed those rows, in their old order, in 3 of 5 openings (2026-11-06). Made
 -- opaque once the page has painted, 38 to 69 ms after showing, none of 5 did.
 local M = {}
-M.__index = M
+
+local Panel = {}
+Panel.__index = Panel
+
+local Handle = {}
+local shared = nil
+
+function Handle:__index(k)
+  if k == "open" then
+    return shared ~= nil and shared.open and shared.owner == self
+  elseif k == "ready" then
+    return shared ~= nil and shared.ready
+  end
+  return Handle[k]
+end
 
 local PAGE = hs.configdir .. "/picker.html"
 -- Pixels, for both the page's CSS (render() sets them) and the panel's
@@ -78,15 +93,14 @@ local function clamp(v, lo, hi)
   return math.max(lo, math.min(v, hi))
 end
 
-function M.new(opts)
-  local self = setmetatable({
-    onPick = assert(opts.onPick, "picker.new: onPick is required"),
-    onCancel = opts.onCancel or function() end,
+local function createSharedPanel()
+  local panel = setmetatable({
     ready = false,
     open = false,
+    owner = nil,
     -- Which opening this is, so a "painted" from an earlier one is told apart.
     opening = 0,
-  }, M)
+  }, Panel)
 
   local file = io.open(PAGE)
   if not file then
@@ -98,14 +112,14 @@ function M.new(opts)
   -- What the page sends (window.webkit.messageHandlers.picker).
   local content = hs.webview.usercontent.new("picker")
   content:setCallback(wrap(function(message)
-    self:received(message.body)
+    panel:received(message.body)
   end))
 
   -- Above other windows and on the Space in front, a full-screen app's
   -- included (as hs.chooser is); borderless, its corners and shadow drawn
   -- by the page on a transparent window.
   local behaviors = hs.drawing.windowBehaviors
-  self.view = hs.webview
+  panel.view = hs.webview
     .new({ x = 0, y = 0, w = 1, h = 1 }, {}, content)
     :windowStyle({ "borderless" })
     :allowTextEntry(true)
@@ -115,27 +129,53 @@ function M.new(opts)
     :behavior(behaviors.moveToActiveSpace + behaviors.fullScreenAuxiliary)
     :navigationCallback(wrap(function(action, _, _, err)
       if action == "didFinishNavigation" then
-        self.ready = true
+        panel.ready = true
         log("page loaded")
       elseif action == "didFailNavigation" or action == "didFailProvisionalNavigation" then
         fail(string.format("%s did not load: %s", PAGE, hs.inspect(err)))
       end
     end))
     :windowCallback(wrap(function(action, _, state)
-      if action == "focusChange" and not state and self.open then
-        self:close("lost the keyboard")
-        self.onCancel()
+      if action == "focusChange" and not state and panel.open then
+        local _, owner = panel:close("lost the keyboard", false)
+        if owner then
+          owner.onCancel()
+        end
       end
     end))
-  self.view:html(page)
-  return self
+  panel.view:html(page)
+
+  -- Delete the shared webview on reload/exit so it is not left to GC after
+  -- the new config has loaded.
+  local previousShutdown = hs.shutdownCallback
+  hs.shutdownCallback = function()
+    if shared == panel then
+      shared = nil
+      panel.view:delete()
+    end
+    if previousShutdown then
+      previousShutdown()
+    end
+  end
+
+  return panel
+end
+
+function M.new(opts)
+  if not shared then
+    shared = createSharedPanel()
+  end
+  return setmetatable({
+    onPick = assert(opts.onPick, "picker.new: onPick is required"),
+    onCancel = opts.onCancel or function() end,
+  }, Handle)
 end
 
 -- A message from the page: { action = "pick", id = "<id>" },
 -- { action = "cancel" } or { action = "painted", opening = 3 }. One after the
 -- panel closed (a click as it lost focus) is dropped: the close already
 -- answered.
-function M:received(body)
+function Panel:received(body)
   local known = type(body) == "table" and (body.action == "pick" or body.action == "cancel" or body.action == "painted")
   if not known then
     fail("the page sent a message this module does not know: " .. hs.inspect(body))
@@ -147,21 +187,23 @@ function M:received(body)
   if body.action == "painted" then
     self:reveal(body.opening)
   elseif body.action == "pick" then
-    local previous = self:close("picked " .. tostring(body.id), false)
+    local previous, owner = self:close("picked " .. tostring(body.id), false)
     -- A pick that failed brings nothing forward: the keyboard goes back.
-    if not guarded(self.onPick, body.id) and previous then
+    if owner and not guarded(owner.onPick, body.id) and previous then
       log("onPick failed: back to %s", tostring(previous:bundleID()))
       previous:activate()
     end
   else
-    self:close("cancelled", true)
-    self.onCancel()
+    local _, owner = self:close("cancelled", true)
+    if owner then
+      owner.onCancel()
+    end
   end
 end
 
 -- Makes the panel opaque, its page having painted `opening`'s rows. An earlier
 -- opening's word says nothing of the rows up now.
-function M:reveal(opening)
+function Panel:reveal(opening)
   if opening ~= self.opening then
     log("painted opening %s, up is %d: dropped", tostring(opening), self.opening)
     return
@@ -173,9 +215,11 @@ end
 
 -- Hides the panel; with `giveBack`, the app in front before it (show) is
 -- activated again, so its window has the keyboard: Esc leaves things as
--- they were. Returns that app, or nil.
-function M:close(why, giveBack)
+-- they were. Returns that app and the handle that owned the opening.
+function Panel:close(why, giveBack)
   self.open = false
+  local owner = self.owner
+  self.owner = nil
   if self.revealTimer then
     self.revealTimer:stop()
   end
@@ -186,7 +230,7 @@ function M:close(why, giveBack)
     previous:activate()
   end
   log("closed: %s%s", why, giveBack and previous and (", back to " .. tostring(previous:bundleID())) or "")
-  return previous
+  return previous, owner
 end
 
 -- Shows `rows` with row `opts.selected` (1-based) selected and under the
@@ -196,7 +240,7 @@ end
 -- cross the screen's edge (a click near an edge), which takes the row off
 -- the pointer by as much. Seen only once the page has painted the rows, so an
 -- opening never flashes the last one's (see the top of this file).
-function M:show(rows, opts)
+function Panel:show(handle, rows, opts)
   if not self.ready then
     fail("its page is still loading (Hammerspoon just reloaded?): try again in a moment")
   end
@@ -218,13 +262,34 @@ function M:show(rows, opts)
   local bounds = screen:frame()
   local w = math.floor(bounds.w * WIDTH_SHARE)
   local h = 2 * SIZES.pad + math.min(#rows, MAX_ROWS) * SIZES.row
-  local rowMiddle = SIZES.pad + (opts.selected - 0.5) * SIZES.row
-  local frame = {
-    x = clamp(opts.at.x - POINTER_INSET, bounds.x, bounds.x + bounds.w - w),
-    y = clamp(opts.at.y - rowMiddle, bounds.y, bounds.y + bounds.h - h),
-    w = w,
-    h = h,
-  }
+  local frame
+  if opts.centered then
+    frame = {
+      x = bounds.x + math.floor((bounds.w - w) / 2),
+      y = bounds.y + math.floor((bounds.h - h) / 2),
+      w = w,
+      h = h,
+    }
+  else
+    local rowMiddle = SIZES.pad + (opts.selected - 0.5) * SIZES.row
+    frame = {
+      x = clamp(opts.at.x - POINTER_INSET, bounds.x, bounds.x + bounds.w - w),
+      y = clamp(opts.at.y - rowMiddle, bounds.y, bounds.y + bounds.h - h),
+      w = w,
+      h = h,
+    }
+  end
+
+  if self.open and self.owner and self.owner ~= handle then
+    local replaced = self.owner
+    self.owner = nil
+    self.open = false
+    if self.revealTimer then
+      self.revealTimer:stop()
+    end
+    log("replaced open picker with another caller")
+    guarded(replaced.onCancel)
+  end
 
   -- JSON is a JavaScript literal: the rows reach the page as data, and it
   -- sets them as text only (picker.html).
@@ -252,6 +317,7 @@ function M:show(rows, opts)
       end
       self.opening = self.opening + 1
       local opening = self.opening
+      self.owner = handle
       self.view:frame(frame)
       self.view:alpha(0)
       hs.focus()
@@ -264,8 +330,10 @@ function M:show(rows, opts)
       self.revealTimer = hs.timer.doAfter(
         REVEAL_SECONDS,
         wrap(function()
-          self:close("never painted", true)
-          self.onCancel()
+          local _, owner = self:close("never painted", true)
+          if owner then
+            owner.onCancel()
+          end
           fail(string.format("the page did not paint within %d s: nothing to see, so closed", REVEAL_SECONDS))
         end)
       )
@@ -283,8 +351,17 @@ function M:show(rows, opts)
   )
 end
 
-function M:delete()
-  self.view:delete()
+function Handle:show(rows, opts)
+  if not shared then
+    fail("picker panel has been deleted")
+  end
+  shared:show(self, rows, opts)
+end
+
+function Handle:delete()
+  if shared and shared.open and shared.owner == self then
+    shared:close("deleted", false)
+  end
 end
 
 return M
