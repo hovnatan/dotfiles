@@ -23,6 +23,7 @@ require("zathura_windows")
 -- require("meeting_focus")
 require("eye_breaks")
 require("mpv_night_shift")
+require("mic_mute")
 
 -- hs CLI (`hs -c "..."`) for scripting and debugging from the shell.
 -- cliInstall puts the man page in <prefix>/share/man/man1 but does not create
