@@ -23,7 +23,7 @@
 --   or a glimpse of the badge), and each lock  |
 --   and unlock as it happens ------------------+
 --   hs.host.idleTime, lock watcher, -----------+--> core.tick --> events --> log, sound,
---                                              |                             phone (ntfy)
+--                                              |                             phone (Pushover)
 --   display_wake (is a video keeping the       |
 --   display awake? then idle is not away,      |
 --   and the badge stays down)                  |
@@ -52,7 +52,7 @@ local log = require("event_log").new("eye_breaks")
 local fail, guarded = require("failure").new("eye_breaks", log)
 local core = require("eye_breaks_core")
 local displayWake = require("display_wake")
-local ntfy = require("ntfy")
+local pushover = require("pushover")
 
 local M = {}
 
@@ -582,7 +582,7 @@ end
 -- has nobody at the screen to alert.
 local function tellPhone(long)
   local length = span(long and cfg.longBreakLength or cfg.breakLength)
-  ntfy.push("Eye break over", string.format("The %s break has ended.", length), function(sent, detail)
+  pushover.push("Eye break over", string.format("The %s break has ended.", length), function(sent, detail)
     log("phone: %s%s", sent and "" or "NOT told, ", detail)
   end)
 end

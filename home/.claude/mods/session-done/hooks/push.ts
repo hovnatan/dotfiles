@@ -1,6 +1,6 @@
-// The push to ntfy.sh for a session that is waiting for the person
+// The push to Pushover for a session that is waiting for the person
 // (register.ts decides when) and that nobody comes to look at within the
-// debounce (CLAUDE_NTFY_DEBOUNCE_SECONDS, default 10 minutes).
+// debounce (CLAUDE_PUSH_DEBOUNCE_SECONDS, default 10 minutes).
 //
 //   armPush (the session is waiting)
 //     |
@@ -28,12 +28,12 @@
 // pending push (whoever quit it was there), and so does a crash. Editing
 // this mod while a wait is pending drops it too: a reload stops the timer.
 //
-// The topic is the first line of ~/.config/claude-ntfy/topic, which stays
-// OUTSIDE this repo on purpose: an ntfy.sh topic is a capability -- anyone
-// who knows it can subscribe, and this repo is public. Each machine has its
-// own, kept in the private repo (scripts/setup_user_symlinks.sh links it).
-// No topic file, or a claude outside tmux: nothing is pushed, by design,
-// and the log says which. The topic is never logged.
+// Credentials are the first lines of ~/.config/pushover/user and
+// ~/.config/pushover/token, which stay OUTSIDE this repo on purpose
+// (~/.dotfiles-private/home/.config/pushover/, linked by
+// scripts/setup_user_symlinks.sh). No config dir, or a claude outside tmux:
+// nothing is pushed, by design, and the log says which. Neither key is ever
+// logged.
 import type { EngineInterface } from 'claude-code';
 import { fail, note, script, seconds, words } from './log';
 
@@ -45,7 +45,7 @@ const TMUX_MS = 3000;
 // Where this claude runs (its tmux pane; tmux_watched.sh finds the server by
 // $TMUX, which it inherits) and where its pushes go, read each time the
 // session is waiting.
-type Here = { pane: string; topic: string; debounce: number; url: string };
+type Here = { pane: string; user: string; token: string; debounce: number; url: string };
 
 // tmux_watched.sh's answer, by its exit status 0 to 3, and what it printed:
 //   pane           yes | no (said: the clients it saw) | gone | failed (said: why)
@@ -65,24 +65,37 @@ const end = (it: Wait): void => {
   if (wait === it) wait = null;
 };
 
-// An error from the fetch quotes its URL, and the URL ends in the topic.
-const redacted = (here: Here, err: unknown): string => String(err).replaceAll(here.topic, '<topic>');
+const redacted = (here: Here, err: unknown): string =>
+  String(err).replaceAll(here.token, '<token>').replaceAll(here.user, '<user>');
+
+async function readSecret($: EngineInterface, path: string): Promise<string | null> {
+  if (!(await $.fs.exists(path))) return null;
+  const value = ((await $.fs.read(path)).split('\n')[0] ?? '').trim();
+  if (value === '') throw new Error(`${path} is empty; put the key in it, or remove the pushover config directory`);
+
+  return value;
+}
 
 // where($) -> where from and to; or, where there is nowhere to push from or
-// to by design, the words for that: 'not in tmux', 'no topic file'. A setup
-// that is neither is thrown, in words for the log.
+// to by design, the words for that: 'not in tmux', 'no pushover config'. A
+// setup that is neither (e.g. one key without the other) is thrown, in words
+// for the log.
 async function where($: EngineInterface): Promise<Here | string> {
   const tmux = await $.env.get('TMUX');
   if (tmux === undefined || tmux === '') return 'not in tmux';
 
   const home = await $.env.get('HOME');
-  if (home === undefined) throw new Error('HOME is not set, so ~/.config/claude-ntfy/topic cannot be found');
-  // No file is a choice (a machine that pushes nowhere); a file that is
-  // there and cannot be read is a finding, and the read says so.
-  const file = `${home}/.config/claude-ntfy/topic`;
-  if (!(await $.fs.exists(file))) return 'no topic file';
-  const topic = ((await $.fs.read(file)).split('\n')[0] ?? '').trim();
-  if (topic === '') return 'no topic in the topic file';
+  if (home === undefined) throw new Error('HOME is not set, so ~/.config/pushover cannot be found');
+  // Neither file is a choice (a machine that pushes nowhere); a half-configured
+  // directory or an empty/unreadable file is a finding, and throws.
+  const dir = `${home}/.config/pushover`;
+  const userPath = `${dir}/user`;
+  const tokenPath = `${dir}/token`;
+  const user = await readSecret($, userPath);
+  const token = await readSecret($, tokenPath);
+  if (user === null && token === null) return 'no pushover config';
+  if (user === null) throw new Error(`${userPath} is missing (while ${tokenPath} exists)`);
+  if (token === null) throw new Error(`${tokenPath} is missing (while ${userPath} exists)`);
 
   // tmux sets $TMUX_PANE beside $TMUX in every pane; without it there is no
   // telling whether claude's window is the one in view, and a guess either
@@ -94,10 +107,10 @@ async function where($: EngineInterface): Promise<Here | string> {
     );
   }
 
-  const debounce = seconds('CLAUDE_NTFY_DEBOUNCE_SECONDS', await $.env.get('CLAUDE_NTFY_DEBOUNCE_SECONDS'), 600);
-  const url = (await $.env.get('CLAUDE_NTFY_URL')) ?? 'https://ntfy.sh';
+  const debounce = seconds('CLAUDE_PUSH_DEBOUNCE_SECONDS', await $.env.get('CLAUDE_PUSH_DEBOUNCE_SECONDS'), 600);
+  const url = (await $.env.get('CLAUDE_PUSHOVER_URL')) ?? 'https://api.pushover.net/1/messages.json';
 
-  return { pane, topic, debounce, url };
+  return { pane, user, token, debounce, url };
 }
 
 // ask($, here, 'pane') -> { is: 'no', said: 'pts/1 not focused, input 41s ago' }
@@ -136,12 +149,28 @@ async function push($: EngineInterface, it: Wait, waited: number, evidence: stri
 
   let failed = '';
   try {
-    const sent = await $.http.fetch(`${here.url}/${here.topic}`, {
+    const sent = await $.http.fetch(here.url, {
       method: 'POST',
-      headers: { Title: `CC: ${name}`, Tags: 'speech_balloon' },
-      body: `${it.how} ${here.debounce}s ago and is still unwatched`,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: here.token,
+        user: here.user,
+        title: `CC: ${name}`,
+        message: `${it.how} ${here.debounce}s ago and is still unwatched`,
+      }),
     });
-    if (!sent.ok) failed = `HTTP ${sent.status}`;
+    if (!sent.ok) {
+      failed = `HTTP ${sent.status}`;
+    } else {
+      let ok = false;
+      try {
+        const parsed = JSON.parse(sent.text) as { status?: unknown };
+        ok = parsed.status === 1;
+      } catch {
+        ok = false;
+      }
+      if (!ok) failed = `unexpected response: ${redacted(here, sent.text)}`;
+    }
   } catch (err) {
     failed = redacted(here, err);
   }

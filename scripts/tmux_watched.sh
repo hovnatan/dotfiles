@@ -4,7 +4,7 @@
 #
 #   tmux_watched.sh [-S <socket>] pane <pane id>
 #       is this pane on somebody's screen?   asked by the session-done mod,
-#       for its ntfy push (home/.claude/mods/session-done/hooks/push.ts)
+#       for its phone push (home/.claude/mods/session-done/hooks/push.ts)
 #   tmux_watched.sh [-S <socket>] session <session id>
 #       is anybody on this session, at any of its windows?   asked by
 #       home/.config/tmux/bell-elsewhere.sh, for the bell marker on the bars

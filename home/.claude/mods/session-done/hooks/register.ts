@@ -102,9 +102,9 @@
 //            background_tasks or session_crons, a reason not known here, a
 //            bad CLAUDE_SESSION_QUIET_SECONDS
 //   quiet    no turn for N s, taken for waiting | FAILED
-//   push     none (not in tmux | no topic file | watched now | session or
+//   push     none (not in tmux | no pushover config | watched now | session or
 //            pane gone) | unwatched, waiter armed | sent | FAILED (no
-//            $TMUX_PANE, tmux failing or hung, a bad debounce, ntfy refusing)
+//            $TMUX_PANE, tmux failing or hung, a bad debounce, Pushover refusing)
 //   wait     seen | session or claude's pane gone | FAILED
 //   prompt   user replied, pending push cancelled
 //   turn     started with no prompt | a task-notification started one |

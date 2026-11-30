@@ -13,7 +13,7 @@ environment every login shell reads, bash or zsh).
 `home/AGENTS_global_instructions.md` is the one canonical agent policy,
 installed under whatever name each tool reads; `scripts/setup_user_symlinks.sh`
 lists the links and why each name. Edit that file; every tool sees the change.
-Situational policy (remote runs, ntfy) lives in skills under
+Situational policy (remote runs, pushover) lives in skills under
 `home/.agents/skills/`, linked into Claude Code (`~/.claude/skills`), Codex
 (`~/.agents/skills`) and Antigravity (`~/.gemini/config/skills`).
 

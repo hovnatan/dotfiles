@@ -2,7 +2,7 @@
 // at each tick and at a turn's start, case by case (the diagrams at the top
 // of register.ts and push.ts). Nothing sits beneath the mod in a test:
 // engine() stands for the machine's environment, the clock, the event log,
-// tmux_watched.sh's answers and ntfy, and keeps what the mod asked of each. tmux_watched.sh itself is
+// tmux_watched.sh's answers and Pushover, and keeps what the mod asked of each. tmux_watched.sh itself is
 // scripts/tests/tmux_watched_test.sh's.
 
 import type { TestBody } from 'claude-code/testing';
@@ -32,10 +32,10 @@ type Engine = {
   // The answers of `pane`, in the order asked; the last one repeats.
   looks?: Look[];
   env?: Record<string, string>;
-  // false: no topic file.
-  topic?: false;
-  // The POST's answer: a status, or no answer at all (ntfy unreachable).
-  post?: 'unreachable' | number;
+  // false: no pushover config; 'no-user' / 'no-token': half-configured.
+  config?: false | 'no-user' | 'no-token';
+  // The POST's answer: a status, a raw 200 body, or no answer at all (Pushover unreachable).
+  post?: 'unreachable' | number | { status: number; text: string };
   sessionGone?: true;
 };
 
@@ -44,8 +44,8 @@ const BARE: Engine = { env: { TMUX: '' } };
 
 // engine(on, {...}) -> { log, toasts, posts, ran, clock }: the events handed
 // to the event log (less the log's name and "bench 4f1c9a2e", which every
-// line must carry), the toasts shown, the POSTs made ("<url> <title> | <tags>
-// | <body>"), every program run (by its last path part and arguments), and
+// line must carry), the toasts shown, the POSTs made ("<method> <url> <title> |
+// <message>"), every program run (by its last path part and arguments), and
 // the clock to move.
 const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const log: string[] = [];
@@ -59,14 +59,20 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
     HOME: '/home/u',
     TMUX: '/tmp/tmux-1/default,4242,3',
     TMUX_PANE: '%4',
-    CLAUDE_NTFY_URL: 'http://ntfy.test',
+    CLAUDE_PUSHOVER_URL: 'http://pushover.test/1/messages.json',
     ...how.env,
   });
-  on('fs.exists', () => ({ value: how.topic !== false }));
+  const hasUser = how.config !== false && how.config !== 'no-user';
+  const hasToken = how.config !== false && how.config !== 'no-token';
+  on('fs.exists', (_, e) => {
+    if (e.path === '/home/u/.config/pushover/user') return { value: hasUser };
+    if (e.path === '/home/u/.config/pushover/token') return { value: hasToken };
+    throw new Error(`a file the mod should not check: ${e.path}`);
+  });
   on('fs.read', (_, e) => {
-    if (e.path !== '/home/u/.config/claude-ntfy/topic') throw new Error(`a file the mod should not read: ${e.path}`);
-
-    return { value: 'testtopic\n' };
+    if (e.path === '/home/u/.config/pushover/user') return { value: 'testuser\n' };
+    if (e.path === '/home/u/.config/pushover/token') return { value: 'testtoken\n' };
+    throw new Error(`a file the mod should not read: ${e.path}`);
   });
   on('process.run', (_, e) => {
     const [program = '', ...args] = e.argv;
@@ -96,13 +102,26 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
     throw new Error(`a program the mod should not run: ${program}`);
   });
   on('http.fetch', (_, e) => {
-    posts.push(`${e.init?.method} ${e.url} ${e.init?.headers?.Title} | ${e.init?.headers?.Tags} | ${e.init?.body}`);
+    if (e.init?.headers?.['Content-Type'] !== 'application/json') {
+      throw new Error(`expected application/json Content-Type, got ${String(e.init?.headers?.['Content-Type'])}`);
+    }
+    const payload = JSON.parse(String(e.init?.body ?? '')) as {
+      token?: string;
+      user?: string;
+      title?: string;
+      message?: string;
+    };
+    if (payload.token !== 'testtoken' || payload.user !== 'testuser') {
+      throw new Error(`unexpected Pushover credentials in payload: ${JSON.stringify(payload)}`);
+    }
+    posts.push(`${e.init?.method} ${e.url} ${payload.title} | ${payload.message}`);
     // A hook of the test's that throws is skipped, and with nothing beneath
     // it the mod's call rejects: the one way a test makes a `$` call fail.
     if (how.post === 'unreachable') throw new Error('unreachable');
-    const status = how.post ?? 200;
+    const status = typeof how.post === 'object' ? how.post.status : (how.post ?? 200);
+    const text = typeof how.post === 'object' ? how.post.text : status < 300 ? '{"status":1}' : '';
 
-    return { value: { status, ok: status < 300, headers: {}, text: '' } };
+    return { value: { status, ok: status < 300, headers: {}, text } };
   });
   on('ui.toast', (_, e) => {
     toasts.push(e.text);
@@ -168,7 +187,7 @@ const QUIET = quiet();
 const WAKING = 'stop: not done, 1 wakeup(s) scheduled, no push';
 const SERVED = 'stop: done beside 1 shell(s) from before the last prompt';
 // pushed('done 600s ago ...'): the POST of a push with that body.
-const pushed = (body: string) => `POST http://ntfy.test/testtopic CC: mbp/backend | speech_balloon | ${body}`;
+const pushed = (body: string) => `POST http://pushover.test/1/messages.json CC: mbp/backend | ${body}`;
 // asked(ran): what the mod asked tmux_watched.sh, of all it ran.
 const asked = (ran: string[]) => ran.filter((r) => r.startsWith('tmux_watched.sh'));
 
@@ -197,7 +216,7 @@ test('a turn that ended with a monitor or a shell still running is not done', as
   await clock.advance(600_000);
 
   expect(log).toEqual([notDone('shell, monitor')]);
-  // Neither tmux nor ntfy is asked anything.
+  // Neither tmux nor Pushover is asked anything.
   expect(ran.length).toBe(1);
 });
 
@@ -502,7 +521,7 @@ test('a session that is done and nobody comes to look at is pushed once the debo
   expect(log).toEqual([
     DONE,
     ARMED,
-    'push: sent via http://ntfy.test as mbp/backend after 600s unwatched (pts/1 not focused, input 41s ago)',
+    'push: sent via http://pushover.test/1/messages.json as mbp/backend after 600s unwatched (pts/1 not focused, input 41s ago)',
   ]);
   expect(toasts).toEqual([]);
 
@@ -530,7 +549,7 @@ test('tmux is asked about the pane claude runs in, and is not told which server'
 // Such a turn has no Stop (seen live, 2026-11-20), so nothing says what is
 // left; whatever is, claude is stuck until the person looks.
 test('a turn an API error ended is waiting with no Stop before it, and is pushed as such', async ($, on) => {
-  const { log, posts, clock } = engine(on, { env: { CLAUDE_NTFY_DEBOUNCE_SECONDS: '10' } });
+  const { log, posts, clock } = engine(on, { env: { CLAUDE_PUSH_DEBOUNCE_SECONDS: '10' } });
 
   await over($, 'error');
   await clock.advance(10_000);
@@ -705,48 +724,70 @@ test('$TMUX with no $TMUX_PANE: the push fails loudly', async ($, on) => {
   expect(toasts.length).toBe(1);
 });
 
-test('with no topic file: the reason in the log, and tmux is asked nothing', async ($, on) => {
-  const { log, ran } = engine(on, { topic: false });
+test('with no pushover config: the reason in the log, and tmux is asked nothing', async ($, on) => {
+  const { log, ran } = engine(on, { config: false });
 
   await ends($);
 
-  expect(log).toEqual([DONE, 'push: none, no topic file']);
+  expect(log).toEqual([DONE, 'push: none, no pushover config']);
   expect(asked(ran)).toEqual([]);
 });
 
-// The real failure names the URL, topic and all, and the mod writes
-// "<topic>" for it. A stand-in cannot fail in the engine's words, so that
-// part was checked in a real session against a closed port (2026-11-20):
-//   push: FAILED, HooksError: session-done: $.http.fetch(http://127.0.0.1:9/<topic>)
-//   failed: ECONNREFUSED: ... (http://127.0.0.1:9; no client attached)
-test('a push that cannot be sent is logged, and the topic never is', async ($, on) => {
-  const { log, posts, clock } = engine(on, { post: 'unreachable', env: { CLAUDE_NTFY_DEBOUNCE_SECONDS: '10' } });
+test('with only one pushover key file: the push fails loudly', async ($, on) => {
+  const { log, toasts, ran } = engine(on, { config: 'no-user' });
+
+  await ends($);
+
+  const what = '/home/u/.config/pushover/user is missing (while /home/u/.config/pushover/token exists)';
+  expect(log).toEqual([DONE, `push: FAILED, ${what}`]);
+  expect(toasts).toEqual([`session-done: ${what}`]);
+  expect(asked(ran)).toEqual([]);
+});
+
+test('a push that cannot be sent is logged, and the credentials never are', async ($, on) => {
+  const { log, posts, clock } = engine(on, { post: 'unreachable', env: { CLAUDE_PUSH_DEBOUNCE_SECONDS: '10' } });
 
   await ends($);
   await clock.advance(10_000);
 
   expect(posts.length).toBe(1);
-  expect(log[2]).toMatch(/^push: FAILED, .+ \(http:\/\/ntfy\.test; no client attached\)$/);
-  expect(log.join('\n')).not.toContain('testtopic');
+  expect(log[2]).toMatch(/^push: FAILED, .+ \(http:\/\/pushover\.test\/1\/messages\.json; no client attached\)$/);
+  expect(log.join('\n')).not.toContain('testtoken');
+  expect(log.join('\n')).not.toContain('testuser');
 });
 
 test('a debounce that is not a number of seconds: the push fails loudly', async ($, on) => {
-  const { log, toasts, posts, clock } = engine(on, { env: { CLAUDE_NTFY_DEBOUNCE_SECONDS: '10m' } });
+  const { log, toasts, posts, clock } = engine(on, { env: { CLAUDE_PUSH_DEBOUNCE_SECONDS: '10m' } });
 
   await ends($);
   await clock.advance(600_000);
 
-  const what = 'CLAUDE_NTFY_DEBOUNCE_SECONDS is "10m", not a whole number of seconds above 0';
+  const what = 'CLAUDE_PUSH_DEBOUNCE_SECONDS is "10m", not a whole number of seconds above 0';
   expect(log).toEqual([DONE, `push: FAILED, ${what}`]);
   expect(toasts).toEqual([`session-done: ${what}`]);
   expect(posts).toEqual([]);
 });
 
-test('a push ntfy refuses is logged with its status', async ($, on) => {
-  const { log, clock } = engine(on, { post: 429, env: { CLAUDE_NTFY_DEBOUNCE_SECONDS: '10' } });
+test('a push Pushover refuses is logged with its status', async ($, on) => {
+  const { log, clock } = engine(on, { post: 429, env: { CLAUDE_PUSH_DEBOUNCE_SECONDS: '10' } });
 
   await ends($);
   await clock.advance(10_000);
 
-  expect(log[2]).toBe('push: FAILED, HTTP 429 (http://ntfy.test; no client attached)');
+  expect(log[2]).toBe('push: FAILED, HTTP 429 (http://pushover.test/1/messages.json; no client attached)');
+});
+
+test('a 200 response whose status is not 1 is logged as a failure', async ($, on) => {
+  const { log, clock } = engine(on, {
+    post: { status: 200, text: '{"status":0,"errors":["invalid token testtoken"]}' },
+    env: { CLAUDE_PUSH_DEBOUNCE_SECONDS: '10' },
+  });
+
+  await ends($);
+  await clock.advance(10_000);
+
+  expect(log[2]).toBe(
+    'push: FAILED, unexpected response: {"status":0,"errors":["invalid token <token>"]} (http://pushover.test/1/messages.json; no client attached)',
+  );
+  expect(log.join('\n')).not.toContain('testtoken');
 });

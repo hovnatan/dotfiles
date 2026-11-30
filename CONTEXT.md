@@ -58,8 +58,7 @@ by)
 A file for one machine only that is kept in the personal private repo, under
 `machines/<name>/home/`, and linked by the install to the same path under
 that machine's `$HOME`: `~/.ssh/local_config`,
-`~/.hammerspoon/local_hammerspoon.lua`, the ntfy topic in
-`~/.config/claude-ntfy/`, `~/.config/claude-tmux/remote-control-dir`,
+`~/.hammerspoon/local_hammerspoon.lua`, `~/.config/claude-tmux/remote-control-dir`,
 `~/.config/dotfiles/machine-name`.
 An update carries it, and a reinstall brings it back. On a machine with no
 directory under `machines/`, the same path written by hand is a
@@ -69,9 +68,9 @@ _Avoid_: Machine-local (that one is in no repo)
 **Private repo**:
 One of two optional companion clones for anything that should not be public,
 updated alongside this repo when present: `~/.dotfiles-private` (personal:
-the hunspell word list, the grammar-drill bank, each machine's own files
-such as its ntfy topic) and `~/.hov-dotfiles-private` (work: the work log
-config, internal documents, hosts).
+the hunspell word list, the grammar-drill bank, Pushover credentials in
+`~/.config/pushover/`, and each machine's own files) and `~/.hov-dotfiles-private`
+(work: the work log config, internal documents, hosts).
 
 **Plugin skill**:
 A skill that resolves from an enabled plugin by bare name and is never copied

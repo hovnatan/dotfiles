@@ -34,7 +34,7 @@ export async function note($: EngineInterface, event: string): Promise<void> {
 export const words = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 // The length of a wait, as the environment has it:
-//   seconds('CLAUDE_NTFY_DEBOUNCE_SECONDS', await $.env.get('CLAUDE_NTFY_DEBOUNCE_SECONDS'), 600)
+//   seconds('CLAUDE_PUSH_DEBOUNCE_SECONDS', await $.env.get('CLAUDE_PUSH_DEBOUNCE_SECONDS'), 600)
 //   unset -> 600   "45" -> 45   "10m" -> thrown, in words for the log
 // Thrown, because "10m" read as 10 would wait the wrong time without a word.
 export const seconds = (name: string, value: string | undefined, fallback: number): number => {

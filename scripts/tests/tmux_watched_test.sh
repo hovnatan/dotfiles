@@ -2,7 +2,7 @@
 #
 # tmux_watched_test.sh -- scripts/tmux_watched.sh against a real tmux: the
 # one rule for "somebody is looking", which the session-done mod asks about
-# claude's pane (for its ntfy push) and home/.config/tmux/bell-elsewhere.sh
+# claude's pane (for its phone push) and home/.config/tmux/bell-elsewhere.sh
 # about a session (for the bell marker). Runs it on a throwaway tmux server,
 # with real clients attached in ptys, and reads its exit status and what it
 # prints. What the callers do with the answers is theirs to test: the mod's
