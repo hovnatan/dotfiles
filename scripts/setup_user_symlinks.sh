@@ -479,29 +479,36 @@ fi
 # in home/.config/fish/functions/agy.fish.
 agy_settings=~/.gemini/antigravity-cli/settings.json
 agy_title_cmd=$HOME/.dotfiles/scripts/agy_title.sh
+agy_statusline_cmd=$HOME/.dotfiles/scripts/agy_statusline.sh
 agy_allow='["command(git push)","command(git add)","command(git commit)"]'
 if ! command -v jq >/dev/null; then
   warn "jq is not installed; skipping $agy_settings defaults"
 elif [ ! -f "$agy_settings" ] \
-  || ! jq -e --arg title_cmd "$agy_title_cmd" --argjson allow "$agy_allow" \
+  || ! jq -e --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
     '(.permissions.allow // []) as $cur
      | .altScreenMode == "always"
        and .model == "Gemini 4 Neon (High)"
        and .title == {type: "command", command: $title_cmd, enabled: true}
+       and .statusLine == {type: "command", command: $statusline_cmd, enabled: true}
        and (($allow - $cur) | length == 0)' \
     "$agy_settings" >/dev/null 2>&1; then
   mkdir -p "$(dirname "$agy_settings")"
   agy_settings_in=/dev/null
   [ -f "$agy_settings" ] && agy_settings_in=$agy_settings
   if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
-    && jq -s --arg title_cmd "$agy_title_cmd" --argjson allow "$agy_allow" \
+    && jq -s --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
       '(.[0] // {})
-       | . + {altScreenMode: "always", model: "Gemini 4 Neon (High)", title: {type: "command", command: $title_cmd, enabled: true}}
+       | . + {
+           altScreenMode: "always",
+           model: "Gemini 4 Neon (High)",
+           title: {type: "command", command: $title_cmd, enabled: true},
+           statusLine: {type: "command", command: $statusline_cmd, enabled: true}
+         }
        | .permissions = ((.permissions // {}) | .allow = ((.allow // []) + ($allow - (.allow // []))))' \
       "$agy_settings_in" >"$agy_settings_new" \
     && chmod 600 "$agy_settings_new" \
     && mv "$agy_settings_new" "$agy_settings"; then
-    echo "agy: updated $agy_settings (altScreenMode, model, title, permissions.allow)"
+    echo "agy: updated $agy_settings (altScreenMode, model, title, statusLine, permissions.allow)"
   else
     rm -f "${agy_settings_new:-}"
     warn "could not update $agy_settings"
