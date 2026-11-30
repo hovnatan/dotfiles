@@ -320,34 +320,21 @@ class ExtraktoPlugin:
                 meta[self.trigger_pane] = (row[0], row[1], row[2])
         # The trigger pane last.
         panes.append(self.trigger_pane)
-        procs = [
-            (
-                cmd,
-                subprocess.Popen(  # noqa: S603 - our own tmux capture-pane args
-                    cmd,
-                    stdout=subprocess.PIPE,
-                    universal_newlines=True,
-                    encoding="utf-8",
-                ),
-            )
-            for cmd in (
-                self.capture_pane_cmd(pane, capture_pane_start, meta.get(pane))
-                for pane in panes
-            )
-        ]
-        results = [(cmd, proc.communicate()[0], proc.returncode) for cmd, proc in procs]
-        for cmd, out, rc in results:
-            if rc != 0:
-                raise subprocess.CalledProcessError(rc, cmd, out)
-        return "\n".join(out for _, out, _ in results)
+        # One tmux process for all the captures, chained with ";".
+        args: list[str] = []
+        for pane in panes:
+            if args:
+                args.append(";")
+            args += self.capture_pane_args(pane, capture_pane_start, meta.get(pane))
+        return _tmux_out(*args)
 
-    def capture_pane_cmd(
+    def capture_pane_args(
         self,
         pane: str,
         capture_pane_start: str,
         pane_meta: tuple[str, str, str] | None = None,
     ) -> list[str]:
-        """Build the tmux capture-pane command for one pane."""
+        """Build the tmux capture-pane arguments for one pane."""
         if pane_meta is not None:
             in_mode, scroll_pos, height = pane_meta
             if in_mode == "1" and scroll_pos and height:
@@ -357,7 +344,6 @@ class ExtraktoPlugin:
                 start = int(capture_pane_start) - scroll_position
                 end = (pane_height - 1) - scroll_position
                 return [
-                    "tmux",
                     "capture-pane",
                     "-pJ",
                     "-S",
@@ -367,7 +353,7 @@ class ExtraktoPlugin:
                     "-t",
                     pane,
                 ]
-        return ["tmux", "capture-pane", "-pJ", "-S", capture_pane_start, "-t", pane]
+        return ["capture-pane", "-pJ", "-S", capture_pane_start, "-t", pane]
 
     def _build_header_template(self) -> str:
         bold = COLORS["BOLD"]
