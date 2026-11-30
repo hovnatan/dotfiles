@@ -1,4 +1,4 @@
-# rshot [host]: send the image on the Mac clipboard to a remote machine, so a
+# rshot <host>: send the image on the Mac clipboard to a remote machine, so a
 # Claude Code session running there (over ssh, in tmux) can read it. Claude's
 # Ctrl+V takes images from the clipboard of the machine it runs on, and a
 # headless box has none; a file path in the prompt works instead.
@@ -11,14 +11,13 @@
 #        v
 #   the remote path replaces the clipboard: cmd+v it into the remote prompt
 #
-# The default host is the universal variable RSHOT_HOST, set once per machine
-# (`set -U RSHOT_HOST <host>`). Universal variables live in fish_variables,
-# which is gitignored, so host names stay out of this public repo.
+# In Ghostty SSH sessions, Ctrl+V does this automatically via Hammerspoon
+# (home/.hammerspoon/ghostty_rshot.lua); this function stays as the explicit
+# CLI fallback for other terminals or double-hop hosts.
 function rshot --description 'Copy the clipboard image to a remote host; clipboard gets its path'
-    set -l host $RSHOT_HOST
-    set -q argv[1]; and set host $argv[1]
+    set -l host $argv[1]
     if test -z "$host"
-        echo "rshot: no host; pass one (rshot <host>) or set a default once: set -U RSHOT_HOST <host>" >&2
+        echo "usage: rshot <host>" >&2
         return 1
     end
     if test (uname) != Darwin
