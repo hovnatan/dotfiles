@@ -97,11 +97,18 @@ function M.watching()
   return M.first(M.parse(out))
 end
 
--- Asynchronous version for Hammerspoon timers: runs pmset directly via hs.task
+-- hs.task decodes stdout strictly as UTF-8 and hands Lua nil if any single
+-- byte is invalid; pmset can emit non-UTF-8 USB device names (e.g. MacRoman
+-- 0xa8 in a mouse product string, seen 2026-11-30). Drop invalid bytes with
+-- iconv while keeping pmset's exit status.
+local ASYNC_CMD = "out=$(/usr/bin/pmset -g assertions) || exit $?; "
+  .. 'printf "%s\\n" "$out" | /usr/bin/iconv -c -f UTF-8 -t UTF-8'
+
+-- Asynchronous version for Hammerspoon timers: runs pmset via hs.task
 -- without blocking the UI/eventtap thread, calling done(true, holder) or
 -- done(false, errMsg). Returns the started task so callers can retain it.
 function M.watchingAsync(done)
-  local task = hs.task.new("/usr/bin/pmset", function(code, out, err)
+  local task = hs.task.new("/bin/sh", function(code, out, err)
     if code ~= 0 then
       done(
         false,
@@ -114,6 +121,10 @@ function M.watchingAsync(done)
       )
       return
     end
+    if type(out) ~= "string" then
+      done(false, "display_wake: pmset -g assertions returned non-UTF-8 or nil output")
+      return
+    end
     local ok, result = pcall(function()
       return M.first(M.parse(out))
     end)
@@ -122,7 +133,7 @@ function M.watchingAsync(done)
       return
     end
     done(true, result)
-  end, { "-g", "assertions" })
+  end, { "-c", ASYNC_CMD })
   if not task or not task:start() then
     done(false, "display_wake: could not start /usr/bin/pmset -g assertions")
     return nil
