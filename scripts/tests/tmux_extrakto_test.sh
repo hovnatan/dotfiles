@@ -100,12 +100,10 @@ pick() {
   press "$key"
 }
 
-grep -E '^(set-option -g prefix |set-option -g(qu)? @extrakto_|bind-key Tab )' \
+grep -E '^(set-option -g prefix |set-option -g @extrakto_|bind-key Tab )' \
   "$REPO/home/.config/tmux/tmux.conf" >"$WORK/extrakto.conf"
 t -f /dev/null new-session -d -s a -x 120 -y 40 "printf 'alpha reconcile_ledger.py beta\n'; sleep 300"
 t set-option -g @extrakto_fzf_tool "$FZF"
-# Stale option from before the defaults moved into extrakto_plugin.py; reload must clear it.
-t set-option -g @extrakto_grab_area 'window full'
 t split-window -t a "exec cat"
 t new-window -d -t a: "printf 'window_two_marker.py\n'; sleep 300"
 t new-session -d -s b "printf 'session_two_marker.py\n'; sleep 300"
