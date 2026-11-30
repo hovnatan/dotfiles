@@ -188,5 +188,13 @@ test("a send that fails on a live port raises as itself, at every print", functi
   assert(#console == 4, "Console: " .. table.concat(console, " | "))
 end)
 
+test("missing hs.ipc internals fail loudly at load time", function()
+  console = {}
+  package.loaded["hs.ipc"] = {}
+  package.loaded["print_guard"] = nil
+  local ok, err = pcall(require, "print_guard")
+  assert(not ok and tostring(err):find("hs.ipc internals changed", 1, true), tostring(err))
+end)
+
 note("%d failed", failures)
 os.exit(failures == 0 and 0 or 1)

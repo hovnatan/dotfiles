@@ -19,6 +19,7 @@
 --     work_url_prefixes = { "https://github.com/someorg" },  -- optional
 --   }
 -- Without it, links open in Chrome with no profile forcing.
+local appWatcher = require("app_watcher")
 local chrome = require("chrome")
 local cfg = require("local_config")
 local M = {}
@@ -95,22 +96,32 @@ end
 
 rememberSource(hs.application.frontmostApplication())
 
-M.watcher = hs.application.watcher.new(function(_, event, app)
+M.watcher = appWatcher.on(function(_, event, app)
   if event == hs.application.watcher.activated then
     rememberSource(app)
   end
 end)
-M.watcher:start()
 
 local function isWorkSourceApp()
   return WORK_SOURCE_BUNDLES[sourceApp] ~= nil
 end
 
+local workPrefixes = {}
+for _, prefix in ipairs(cfg.work_url_prefixes or {}) do
+  table.insert(workPrefixes, prefix:lower())
+end
+
 local function isWorkURL(url)
   local lower = url:lower()
-  for _, prefix in ipairs(cfg.work_url_prefixes or {}) do
-    if lower:sub(1, #prefix) == prefix:lower() then
-      return true
+  for _, prefix in ipairs(workPrefixes) do
+    if lower:sub(1, #prefix) == prefix then
+      if prefix:sub(-1) == "/" then
+        return true
+      end
+      local nextCh = lower:sub(#prefix + 1, #prefix + 1)
+      if nextCh == "" or nextCh == "/" or nextCh == "?" or nextCh == "#" then
+        return true
+      end
     end
   end
   return false

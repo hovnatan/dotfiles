@@ -106,6 +106,7 @@ end
 local function loadDispatcher(cfg, frontmost)
   world = { alerts = {}, opened = {} }
   stubLog()
+  package.loaded.app_watcher = nil
   package.loaded.local_config = cfg
   package.loaded.chrome = {
     BUNDLE_ID = "com.google.Chrome",
@@ -192,7 +193,10 @@ local HOSTS = {
   { "https://accounts.google.com/o/oauth2/auth?scope=cloud-platform", WORK },
   { "https://github.com/someorg/repo", WORK },
   { "https://GitHub.com/SomeOrg/repo", WORK },
+  { "https://github.com/someorg", WORK },
+  { "https://github.com/someorg?tab=repositories", WORK },
   -- Lookalikes and everything else stay personal.
+  { "https://github.com/someorg-personal/repo", PERSONAL },
   { "https://www.amazon.com/dp/123", PERSONAL },
   { "https://amazon.com/", PERSONAL },
   { "https://notaws.amazon.com/", PERSONAL },

@@ -1,5 +1,6 @@
 -- Switch to the U.S. English keyboard whenever an app in FORCE_US_APPS
 -- becomes the active app.
+local appWatcher = require("app_watcher")
 local M = {}
 
 local US_SOURCE_ID = "com.apple.keylayout.US"
@@ -24,12 +25,11 @@ local function forceUSLayout(app)
 end
 
 -- Kept in the module table so the watcher is not garbage-collected.
-M.watcher = hs.application.watcher.new(function(_, eventType, app)
+M.watcher = appWatcher.on(function(_, eventType, app)
   if eventType == hs.application.watcher.activated then
     forceUSLayout(app)
   end
 end)
-M.watcher:start()
 
 -- Apply on load in case one of the apps is already frontmost.
 forceUSLayout(hs.application.frontmostApplication())

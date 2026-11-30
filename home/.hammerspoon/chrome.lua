@@ -29,6 +29,9 @@ end
 -- macOS then activates that instance rather than Chrome, so `raise`
 -- re-activates Chrome once the handoff is done (by then Chrome has already
 -- brought the right window to the front of its own window stack).
+-- Active open(1) tasks, kept rooted until they exit.
+local running = {}
+
 function M.open(opts)
   local args = { "-nb", M.BUNDLE_ID, "--args" }
   if opts.profile then
@@ -38,10 +41,16 @@ function M.open(opts)
     args[#args + 1] = opts.url
   end
 
-  local onDone
-  if opts.raise then
-    onDone = function()
-      hs.timer.doAfter(0.2, function()
+  local task
+  local function onDone(code, stdout, stderr)
+    running[task] = nil
+    if code ~= 0 then
+      local detail = ((stderr or "") .. (stdout or "")):match("^%s*(.-)%s*$")
+      hs.alert.show(string.format("chrome: open failed (exit %s): %s", tostring(code), detail), 4)
+      return
+    end
+    if opts.raise then
+      M.raiseTimer = hs.timer.doAfter(0.2, function()
         local app = M.get()
         if app then
           app:activate()
@@ -57,9 +66,13 @@ function M.open(opts)
   -- none passed, launchd fills in what a Dock launch gets. Done in place
   -- rather than through the script, which costs a bash start and a log
   -- directory on every clicked link.
-  local task = hs.task.new("/usr/bin/open", onDone, args)
+  task = assert(hs.task.new("/usr/bin/open", onDone, args), "chrome.open: could not create open task")
   assert(task:setEnvironment({}), "chrome.open: could not clear open's environment")
-  task:start()
+  running[task] = true
+  if not task:start() then
+    running[task] = nil
+    error("chrome.open: could not start /usr/bin/open")
+  end
 end
 
 return M

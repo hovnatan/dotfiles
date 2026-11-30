@@ -18,6 +18,7 @@
 -- also mute(), unmute(), status().
 local log = require("event_log").new("mic_mute")
 local fail, guarded = require("failure").new("mic_mute", log)
+local menubarPill = require("menubar_pill")
 
 local M = {}
 
@@ -26,7 +27,6 @@ local HOLD_DELAY = 0.25 -- seconds before a hold from muted becomes push-to-talk
 local MUTE_SOUND, LIVE_SOUND, SOUND_VOLUME = "Tink", "Pop", 0.25
 local TOAST_SECONDS = 0.8
 
-local PILL_H, PILL_PAD, PILL_RADIUS = 18, 6, 5
 local COLORS = {
   muted = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
   talking = { red = 0.16, green = 0.62, blue = 0.28, alpha = 0.9 },
@@ -144,28 +144,12 @@ end
 local menu = hs.menubar.new(true, "mic_mute") or fail("could not create the menu-bar item")
 M.menu = menu
 
--- Same pill geometry as eye_breaks.lua so the menu bar items match.
-local function pill(title, color)
-  local text = hs.styledtext.new(title, {
-    font = hs.styledtext.defaultFonts.menuBar,
-    color = { white = 1 },
-    paragraphStyle = { alignment = "center" },
-  })
-  local canvas = hs.canvas.new({ x = 0, y = 0, w = 1, h = PILL_H })
-  local size = canvas:minimumTextSize(text)
-  local w = math.ceil(size.w) + 2 * PILL_PAD
-  canvas:size({ w = w, h = PILL_H })
-  canvas[1] = {
-    type = "rectangle",
-    action = "fill",
-    fillColor = color,
-    roundedRectRadii = { xRadius = PILL_RADIUS, yRadius = PILL_RADIUS },
-  }
-  local y = (PILL_H - size.h) / 2 - 0.5
-  canvas[2] = { type = "text", text = text, frame = { x = 0, y = y, w = w, h = size.h } }
-  local image = canvas:imageFromCanvas()
-  canvas:delete()
-  return image
+local pills = {}
+local function pillFor(face, title)
+  if not pills[face] then
+    pills[face] = menubarPill.render(title, COLORS[face])
+  end
+  return pills[face]
 end
 
 local shownFace = nil
@@ -185,10 +169,10 @@ local function render()
   if face ~= shownFace then
     if face == "muted" then
       menu:setTitle("")
-      menu:setIcon(pill("MUTE", COLORS.muted), false)
+      menu:setIcon(pillFor("muted", "MUTE"), false)
     elseif face == "talking" then
       menu:setTitle("")
-      menu:setIcon(pill("TALK", COLORS.talking), false)
+      menu:setIcon(pillFor("talking", "TALK"), false)
     elseif face == "none" then
       menu:setIcon(nil)
       menu:setTitle("Mic: --")
@@ -284,11 +268,13 @@ end
 
 -- Option+M down: live -> mute at once; muted -> unmute at once and arm the
 -- hold timer so a quick release stays live while a hold re-mutes on release.
+-- If keyUp was missed during a PTT hold, the mic is live so press mutes it.
 local function onPress()
+  local wasTalking = press and press.startedMuted
   if press then
     cancelPress()
   end
-  if not muted then
+  if not muted or wasTalking then
     local ok, why = applyAll(true)
     if not ok then
       log("hotkey: %s", why)

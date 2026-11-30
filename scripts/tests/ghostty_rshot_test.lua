@@ -226,6 +226,9 @@ local function stubHs()
         function tap:stop()
           self.running = false
         end
+        function tap:isEnabled()
+          return self.running
+        end
         world.tap = tap
         return tap
       end,
@@ -260,6 +263,8 @@ local function stubHs()
       end,
       watcher = {
         activated = "activated",
+        deactivated = "deactivated",
+        terminated = "terminated",
         new = function(fn)
           world.onApp = fn
           return { start = function() end }
@@ -386,7 +391,7 @@ local function loadModule(opts)
     tasks = {},
     pickerShows = {},
   }
-  for _, name in ipairs({ "ghostty_rshot", "picker", "failure", "event_log" }) do
+  for _, name in ipairs({ "ghostty_rshot", "app_watcher", "picker", "failure", "event_log" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -403,6 +408,9 @@ local function loadModule(opts)
       new = function(pOpts)
         local p = { onPick = pOpts.onPick, onCancel = pOpts.onCancel }
         function p:show(rows, showOpts)
+          if world.pickerError then
+            error(world.pickerError)
+          end
           table.insert(world.pickerShows, { rows = rows, opts = showOpts })
         end
         function p:delete()
@@ -586,6 +594,32 @@ test("upload timeout terminates ssh, cleans temp file, and alerts loudly", funct
   eq(task.terminated, true, "ssh terminated")
   eq(fileExists(tmpPath), false, "temp PNG deleted on timeout")
   assert(world.alerts[#world.alerts].msg:find("timed out", 1, true), world.alerts[#world.alerts].msg)
+end)
+
+test("Ghostty AppleScript failure alerts loudly instead of silently dropping Ctrl+V", function()
+  loadModule()
+  world.focusError = "Ghostty got an error: Can't get focused terminal"
+  eq(pressCtrlV(), true, "swallowed")
+  flushDefer()
+  assert(#world.alerts == 1, "alerted " .. #world.alerts .. " times")
+  assert(world.alerts[1].msg:find("could not query focused Ghostty terminal", 1, true), world.alerts[1].msg)
+end)
+
+test("picker:show failure cleans up the temp PNG and terminating Ghostty stops the tap", function()
+  loadModule({
+    execReplies = {
+      ["-t 'ttys010'"] = { out = "200 100 S+ ssh devbox\n", rc = 0 },
+    },
+  })
+  world.pickerError = "page still loading"
+  pressCtrlV()
+  flushDefer()
+  local mod = package.loaded.ghostty_rshot
+  eq(mod.pending, nil, "pending cleared after picker:show raised")
+
+  world.front = nil
+  world.onApp("Ghostty", "terminated", makeApp(GHOSTTY))
+  eq(world.tap.running, false, "tap stopped when last Ghostty window terminated")
 end)
 
 scenario = "summary"

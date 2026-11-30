@@ -7,13 +7,19 @@
 local chrome = require("chrome")
 local cfg = require("local_config")
 
--- Chrome's Profiles menu decorates titles ("Hovnatan (a@b.io)" for a Local
--- State name of "a@b.io"), so the item has to be found by substring. The
--- walk is cached per profile: the no-callback form of getMenuItems() blocks
--- Hammerspoon while it serializes Chrome's entire menu bar (History,
--- Bookmarks, ...) over accessibility, while selectMenuItem with a table
--- path goes straight to the item.
+-- Chrome's Profiles menu decorates titles ("Person (a@b.io)" for a Local
+-- State name of "a@b.io", or "Name" directly). Walking only the Profiles
+-- AXMenuBarItem via hs.axuielement takes ~3 ms instead of app:getMenuItems(),
+-- which synchronously serializes Chrome's entire menu bar (History, Bookmarks).
 local menuTitles = {} -- profile directory -> decorated Profiles menu title
+
+local function profileMatchesTitle(title, name)
+  if title == name then
+    return true
+  end
+  local suffix = " (" .. name .. ")"
+  return #title > #suffix and title:sub(-#suffix) == suffix
+end
 
 -- Read per walk, i.e. only on a cache miss (it is one small JSON file), so
 -- a profile rename resolves without a config reload.
@@ -28,11 +34,14 @@ local function findMenuTitle(app, profileDir)
   if not name then
     return nil
   end
-  for _, menu in ipairs(app:getMenuItems() or {}) do
-    if menu.AXTitle == "Profiles" then
-      for _, item in ipairs(menu.AXChildren and menu.AXChildren[1] or {}) do
-        local title = item.AXTitle or ""
-        if title:find(name, 1, true) then
+  local axApp = hs.axuielement.applicationElement(app)
+  local menuBar = axApp and axApp:attributeValue("AXMenuBar")
+  for _, menu in ipairs(menuBar and menuBar:attributeValue("AXChildren") or {}) do
+    if menu:attributeValue("AXTitle") == "Profiles" then
+      local submenu = (menu:attributeValue("AXChildren") or {})[1]
+      for _, item in ipairs(submenu and submenu:attributeValue("AXChildren") or {}) do
+        local title = item:attributeValue("AXTitle") or ""
+        if profileMatchesTitle(title, name) then
           return title
         end
       end

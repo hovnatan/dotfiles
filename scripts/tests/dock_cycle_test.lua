@@ -69,6 +69,7 @@ local function stubHs()
       elseif key == "AXOrientation" then
         return world.orientation
       elseif key == "AXSelectedChildren" then
+        world.axSelectedReads = (world.axSelectedReads or 0) + 1
         return world.selected and { world.selected } or {}
       end
     end,
@@ -213,7 +214,7 @@ local function load(setup)
   for k, v in pairs(setup or {}) do
     world[k] = v
   end
-  for _, name in ipairs({ "dock_cycle", "alttab", "failure", "event_log" }) do
+  for _, name in ipairs({ "dock_cycle", "alttab", "app_watcher", "failure", "event_log" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -542,6 +543,25 @@ test("arming and clicks are logged", function()
   }) do
     assert(loggedLine(text), "not logged: " .. text)
   end
+end)
+
+test("missing AXURL or AXFrame on a Dock icon disarms cleanly without crashing", function()
+  load()
+  hover(icon(nil, 848, UP, "AXApplicationDockItem"), ON_CHROME)
+  assert(not world.tap.running, "armed without AXURL")
+  local noFrame = icon(CHROME_PATH, 848)
+  noFrame.AXFrame = nil
+  hover(noFrame, ON_CHROME)
+  assert(not world.tap.running, "armed without AXFrame")
+  assert(#world.alerts == 0, "unexpected alert: " .. tostring(world.alerts[1]))
+end)
+
+test("app switches away from the Dock skip Dock AXSelectedChildren IPC", function()
+  load()
+  world.axSelectedReads = 0
+  world.pointer = IN_WINDOW
+  world.onApp("Slack", "activated", app("com.tinyspeck.slackmacgap", "/Applications/Slack.app"))
+  assert(world.axSelectedReads == 0, "read AXSelectedChildren " .. world.axSelectedReads .. " time(s)")
 end)
 
 note("%d failed", failures)

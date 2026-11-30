@@ -52,6 +52,7 @@ local log = require("event_log").new("eye_breaks")
 local fail, guarded = require("failure").new("eye_breaks", log)
 local core = require("eye_breaks_core")
 local displayWake = require("display_wake")
+local menubarPill = require("menubar_pill")
 local pushover = require("pushover")
 
 local M = {}
@@ -274,6 +275,7 @@ local function closeBadge()
     return
   end
   M.badge = nil
+  swallowUp = false
   rightTap:stop()
   canvas:delete()
 end
@@ -432,38 +434,6 @@ end
 local menu = hs.menubar.new(true, "eye_breaks") or fail("could not create the menu-bar item")
 M.menu = menu
 
--- The menu-bar clock while a break is due: its text in white on a pill of
--- the due break's colour, as on the badge. A menu-bar title has no
--- background of its own to colour (styled text can only tint the box of
--- its glyphs, square and unpadded), so the pill is drawn as an image, in
--- the menu bar's own font, and shown as the item's icon in place of a title.
---
---    plain:  3m        due:  ( +29m )   <- PILL_H tall, PILL_PAD each side
-local PILL_H, PILL_PAD, PILL_RADIUS = 18, 6, 5
-local function pill(title, color)
-  local text = hs.styledtext.new(title, {
-    font = hs.styledtext.defaultFonts.menuBar,
-    color = { white = 1 },
-    paragraphStyle = { alignment = "center" },
-  })
-  local canvas = hs.canvas.new({ x = 0, y = 0, w = 1, h = PILL_H })
-  local size = canvas:minimumTextSize(text)
-  local w = math.ceil(size.w) + 2 * PILL_PAD
-  canvas:size({ w = w, h = PILL_H })
-  canvas[1] = fill(color, PILL_RADIUS)
-  -- Half a point above the middle. The digits are 19 px tall in the 36 px
-  -- of a 2x screen, which leaves 17: no exact middle, and the odd pixel
-  -- goes below (8 px of red above, 9 below), where the short "m" does not
-  -- add to it. Centred, it went above (seen in a screenshot of 2026-11-17).
-  -- This is for the 13 pt menu-bar font in an 18 pt pill; another size of
-  -- either wants another look.
-  local y = (PILL_H - size.h) / 2 - 0.5
-  canvas[2] = { type = "text", text = text, frame = { x = 0, y = y, w = w, h = size.h } }
-  local image = canvas:imageFromCanvas()
-  canvas:delete()
-  return image
-end
-
 -- The menu-bar item's face: `title` plain, or on the pill of `due`'s colour.
 -- Nothing is redrawn while both stay as they are: the title changes once a
 -- minute, and a pill is an image to build.
@@ -475,7 +445,7 @@ local function showTitle(title, due)
   if due then
     menu:setTitle("")
     -- false: not a template image, which the menu bar would draw in one colour.
-    menu:setIcon(pill(title, dueColor(due)), false)
+    menu:setIcon(menubarPill.render(title, dueColor(due)), false)
   else
     menu:setIcon(nil)
     menu:setTitle(title)
@@ -486,6 +456,17 @@ end
 local stopped = false -- the timer gave up after an error; only a reload restarts it
 local step -- below; the timer and render() name each other
 
+local function haltAfterError()
+  if M.timer then
+    M.timer:stop()
+  end
+  stopped = true
+  closeOverlay()
+  closeBadge()
+  showTitle("breaks: error", nil)
+  log("timer stopped after the error above; reload Hammerspoon once it is fixed")
+end
+
 -- One step, from the timer or the lock watcher. A step that raises would
 -- raise again at every tick: stop, take down a break screen nothing would
 -- now end, and say so in the menu bar, where the frozen clock would
@@ -495,11 +476,7 @@ local function tick()
     return
   end
   if not guarded(step) then
-    M.timer:stop()
-    stopped = true
-    closeOverlay()
-    showTitle("breaks: error", nil)
-    log("timer stopped after the error above; reload Hammerspoon once it is fixed")
+    haltAfterError()
   end
 end
 
@@ -589,16 +566,37 @@ end
 
 -- The app keeping the display awake, for the core, which asks at every
 -- tick of an idle stretch, and at every tick with the badge wanted: pmset
--- is run at most once in TICK seconds.
--- Regular ticks are that far apart anyway; this is for the 1 s ticks of a
--- break, and the extra ones of a lock. An answer that old is fine either
--- way round: a video cannot start without input, and one that just ended
--- only delays "away" by that much.
-local watch = { at = nil, holder = nil }
+-- runs asynchronously at most once in TICK seconds so it never blocks
+-- Hammerspoon's UI/eventtap thread. When the holder changes, tick() runs
+-- immediately so the badge updates within ~10 ms instead of waiting a tick.
+local watch = { at = nil, holder = nil, task = nil }
+local function refreshWatching()
+  if watch.task then
+    return
+  end
+  watch.task = displayWake.watchingAsync(function(ok, result)
+    watch.task = nil
+    if stopped then
+      return
+    end
+    if not ok then
+      guarded(fail, result)
+      haltAfterError()
+      return
+    end
+    local prevApp = watch.holder and watch.holder.app
+    watch.at, watch.holder = clock(), result
+    local nextApp = result and result.app
+    if nextApp ~= prevApp then
+      tick()
+    end
+  end)
+end
+
 local function watching()
   local now = clock()
   if not watch.at or now - watch.at >= TICK then
-    watch.at, watch.holder = now, displayWake.watching()
+    refreshWatching()
   end
   return watch.holder and watch.holder.app
 end

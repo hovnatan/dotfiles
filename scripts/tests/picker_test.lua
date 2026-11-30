@@ -70,7 +70,13 @@ local function viewDouble()
     table.insert(world.calls, code:match("^%w+"))
     table.insert(world.scripts, code)
     if callback then
-      callback(world.rendered or 1, nil)
+      if world.deferEval then
+        table.insert(world.pendingEvals, function()
+          callback(world.rendered or 1, nil)
+        end)
+      else
+        callback(world.rendered or 1, nil)
+      end
     end
   end
   return view
@@ -90,6 +96,7 @@ end
 local function stubHs()
   return {
     configdir = repo .. "/home/.hammerspoon",
+    processInfo = { bundleID = "org.hammerspoon.Hammerspoon" },
     inspect = tostring,
     alert = {
       show = function(msg)
@@ -165,6 +172,7 @@ local function stubHs()
           self.running = false
         end
         world.timer = timer
+        table.insert(world.timers, timer)
         return timer
       end,
     },
@@ -172,7 +180,16 @@ local function stubHs()
 end
 
 local function load()
-  world = { alerts = {}, calls = {}, scripts = {}, activated = {}, cancelled = 0, picked = {} }
+  world = {
+    alerts = {},
+    calls = {},
+    scripts = {},
+    activated = {},
+    cancelled = 0,
+    picked = {},
+    timers = {},
+    pendingEvals = {},
+  }
   for _, name in ipairs({ "picker", "failure", "event_log" }) do
     package.loaded[name] = nil
   end
@@ -361,6 +378,30 @@ test("multiple callers share one webview and opening a second cancels the first"
 
   hs.shutdownCallback()
   assert(world.deleted == 1, "shutdown deletes the shared webview once")
+end)
+
+test("overlapping show() calls drop stale render callbacks and stop earlier reveal timers", function()
+  local p = load()
+  open(p)
+  local firstTimer = world.timers[1]
+  assert(firstTimer.running, "first reveal timer running")
+  -- Same caller re-opens before painted: first reveal timer must stop.
+  open(p)
+  assert(not firstTimer.running, "first reveal timer leaked on re-open")
+  assert(world.timers[2].running, "second reveal timer running")
+  say({ action = "painted", opening = 2 })
+  assert(not world.timers[2].running, "second reveal timer stopped on paint")
+
+  -- Two show() calls while evaluateJavaScript is still in flight: stale first callback ignored.
+  world.deferEval = true
+  open(p)
+  open(p)
+  assert(#world.pendingEvals == 2, "expected two deferred render callbacks")
+  world.pendingEvals[1]() -- stale
+  assert(#world.timers == 2, "stale render callback should not show or arm a reveal timer")
+  world.pendingEvals[2]() -- current
+  assert(#world.timers == 3 and world.timers[3].running, "current render callback armed reveal timer")
+  assert(#world.alerts == 0, "unexpected alert: " .. tostring(world.alerts[1]))
 end)
 
 note("%d failed", failures)

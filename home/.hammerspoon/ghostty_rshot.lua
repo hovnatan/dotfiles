@@ -12,6 +12,7 @@
 --                               prune >7d old PNGs, paste remote path
 --         Send Ctrl+V       --> pass Ctrl+V through without uploading
 --         Esc / focus lost  --> cancel, return focus to Ghostty
+local appWatcher = require("app_watcher")
 local core = require("ghostty_rshot_core")
 local picker = require("picker")
 
@@ -62,8 +63,7 @@ tell application "Ghostty"
 end tell
 ]])
   if not res then
-    log("could not query focused Ghostty terminal: %s", tostring(err))
-    return nil
+    fail("could not query focused Ghostty terminal: " .. tostring(err))
   end
   local id, tty = tostring(res):match("^([^\r\n]+)\r?\n([^\r\n]+)$")
   if not id or not tty then
@@ -390,7 +390,11 @@ local function handleCtrlV()
     },
   }
   log("asking before uploading %s (%s) to %s", dims, core.formatBytes(png.size), target.displayHost)
-  M.picker:show(rows, { at = at, selected = 1, centered = true })
+  local ok, err = pcall(M.picker.show, M.picker, rows, { at = at, selected = 1, centered = true })
+  if not ok then
+    clearPending()
+    error(err, 0)
+  end
 end
 
 local function onKeyDown(event)
@@ -437,12 +441,17 @@ hs.shutdownCallback = function()
   end
 end
 
-M.watcher = hs.application.watcher.new(function(_, eventType, app)
+local LEAVING = {
+  [hs.application.watcher.deactivated] = true,
+  [hs.application.watcher.terminated] = true,
+}
+M.watcher = appWatcher.on(function(_, eventType, app)
   if eventType == hs.application.watcher.activated then
     update(app)
+  elseif LEAVING[eventType] and M.tap:isEnabled() then
+    update(hs.application.frontmostApplication())
   end
 end)
-M.watcher:start()
 update(hs.application.frontmostApplication())
 
 return M

@@ -108,6 +108,7 @@ local function stubHs()
     },
     canvas = {
       new = function()
+        world.canvases = (world.canvases or 0) + 1
         local c = {}
         function c:minimumTextSize(st)
           return { w = #st.text * 8, h = 14 }
@@ -218,7 +219,7 @@ local function load(devices, defaultIndex)
     sounds = {},
     logged = {},
   }
-  for _, name in ipairs({ "mic_mute", "event_log", "failure" }) do
+  for _, name in ipairs({ "mic_mute", "menubar_pill", "event_log", "failure" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -458,6 +459,38 @@ test("screen lock during PTT hold re-mutes so mic cannot stay stuck live", funct
   eq(mod.status().talking, false, "talking cleared")
   assert(pttAlert.closed, "PTT toast closed")
   eq(world.menu.icon.pillText, "MUTE", "MUTE pill shown")
+end)
+
+test("missed keyUp during PTT makes the next Option+M press mute instead of staying live", function()
+  local d1 = makeDevice({ name = "MacBook Mic", muted = true })
+  load({ d1 })
+
+  world.hotkey.press()
+  world.now = world.now + 0.3
+  world.lastTimer.fire()
+  eq(d1:inputMuted(), false, "live during PTT")
+  eq(mod.status().talking, true, "stuck in PTT when keyUp is missed")
+
+  -- No release arrives; user presses Option+M again to mute.
+  world.hotkey.press()
+  eq(d1:inputMuted(), true, "re-muted on next press")
+  eq(mod.status().muted, true, "status muted")
+  eq(mod.status().talking, false, "talking cleared")
+  eq(world.menu.icon.pillText, "MUTE", "MUTE pill shown")
+end)
+
+test("MUTE and TALK pill images are cached across repeated toggles", function()
+  local d1 = makeDevice({ name = "MacBook Mic", muted = false })
+  load({ d1 })
+  eq(world.canvases or 0, 0, "no canvas created while live")
+
+  for _ = 1, 3 do
+    world.hotkey.press() -- live -> muted (renders MUTE once)
+    world.hotkey.release()
+    world.hotkey.press() -- muted -> talking (renders TALK once)
+    world.hotkey.release() -- talking -> live
+  end
+  eq(world.canvases, 2, "only one canvas per static pill face")
 end)
 
 scenario = "summary"

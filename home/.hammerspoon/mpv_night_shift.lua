@@ -22,6 +22,7 @@
 --
 -- `off` is asked once for a run of open mpvs: the schedule starting while
 -- mpv is open (a film running through sunset) turns it on as usual.
+local appWatcher = require("app_watcher")
 local M = {}
 
 local MPV = "io.mpv"
@@ -65,11 +66,16 @@ local function run()
   task = hs.task.new(SCRIPT, function(...)
     guarded(done, ...)
   end, { verb })
+  if not task then
+    fail("could not create task for " .. SCRIPT .. " " .. verb)
+  end
   timer = hs.timer.doAfter(TIMEOUT, function()
     guarded(function()
       if M.task == task then
         M.task = nil
         task:terminate()
+        -- Drain any newer verb queued while this one was hung before raising.
+        run()
         fail("night_shift.swift " .. verb .. " took over " .. TIMEOUT .. "s")
       end
     end)
@@ -119,7 +125,7 @@ check = function()
 end
 
 -- Kept in M so it is not garbage-collected.
-M.watcher = hs.application.watcher.new(function(_, event, app)
+M.watcher = appWatcher.on(function(_, event, app)
   guarded(function()
     if not app or app:bundleID() ~= MPV then
       return
@@ -131,7 +137,6 @@ M.watcher = hs.application.watcher.new(function(_, event, app)
     end
   end)
 end)
-M.watcher:start()
 
 -- A reload mid-film: no launch is coming to start the checks.
 if mpvOpen() then

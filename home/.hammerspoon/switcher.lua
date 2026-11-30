@@ -44,6 +44,7 @@ local TYPES = hs.eventtap.event.types
 local BUTTON = hs.eventtap.event.properties.mouseEventButtonNumber
 local MIDDLE = 2
 
+local appWatcher = require("app_watcher")
 local picker = require("picker")
 
 -- A hung app answers no accessibility call, and the default wait is seconds
@@ -134,23 +135,33 @@ function M.new(opts)
     if event:getProperty(BUTTON) ~= MIDDLE then
       return false
     end
-    local kind = event:getType()
-    if kind == TYPES.otherMouseDown then
-      swallowed = next(event:getFlags()) == nil and overApp(event)
-      return swallowed
-    end
-    if kind == TYPES.otherMouseDragged or not swallowed then
-      return swallowed
-    end
-    swallowed = false
+    local swallow = false
+    local ok = guarded(function()
+      local kind = event:getType()
+      if kind == TYPES.otherMouseDown then
+        swallowed = next(event:getFlags()) == nil and overApp(event)
+        swallow = swallowed
+        return
+      end
+      if kind == TYPES.otherMouseDragged or not swallowed then
+        swallow = swallowed
+        return
+      end
+      swallowed = false
 
-    -- Asked after the tap returns, and kept in S so the timer is not
-    -- garbage-collected first: the click is already swallowed.
-    local point = event:location()
-    S.listTimer = hs.timer.doAfter(0, function()
-      guarded(listAndShow, point)
+      -- Asked after the tap returns, and kept in S so the timer is not
+      -- garbage-collected first: the click is already swallowed.
+      local point = event:location()
+      S.listTimer = hs.timer.doAfter(0, function()
+        guarded(listAndShow, point)
+      end)
+      swallow = true
     end)
-    return true
+    if not ok then
+      swallowed = false
+      return false
+    end
+    return swallow
   end
 
   S.tap = hs.eventtap.new({ TYPES.otherMouseDown, TYPES.otherMouseDragged, TYPES.otherMouseUp }, onOtherMouse)
@@ -177,12 +188,11 @@ function M.new(opts)
     end
   end
 
-  S.watcher = hs.application.watcher.new(function(_, eventType, app)
+  S.watcher = appWatcher.on(function(_, eventType, app)
     if eventType == hs.application.watcher.activated then
       update(app)
     end
   end)
-  S.watcher:start()
 
   -- Apply on load in case the app is already frontmost.
   update(hs.application.frontmostApplication())

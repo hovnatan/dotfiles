@@ -36,14 +36,18 @@ local function prune(repo)
   if M.pruneTask then
     return
   end
-  M.pruneTask = hs.task.new(repo .. "/scripts/prune_logs.sh", function(code, out, err)
-    if code ~= 0 then
-      local msg = string.format("prune_logs.sh failed (exit %d): %s%s", code, out, err)
-      hs.alert.show("event_log: " .. msg, 4)
-      error("event_log: " .. msg)
-    end
-  end)
-  M.pruneTask:start()
+  local task = assert(
+    hs.task.new(repo .. "/scripts/prune_logs.sh", function(code, out, err)
+      if code ~= 0 then
+        local msg = string.format("prune_logs.sh failed (exit %d): %s%s", code, out, err)
+        hs.alert.show("event_log: " .. msg, 4)
+        error("event_log: " .. msg)
+      end
+    end),
+    "event_log: could not create prune_logs.sh task"
+  )
+  M.pruneTask = task
+  assert(task:start(), "event_log: could not start prune_logs.sh")
 end
 
 -- A log function for `name`, plus the directory it writes to.

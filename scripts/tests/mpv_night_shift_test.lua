@@ -99,7 +99,7 @@ end
 
 local function load(mpvOpen)
   world = { tasks = {}, alerts = {}, logged = {}, open = mpvOpen and { 1 } or {} }
-  for _, name in ipairs({ "mpv_night_shift", "event_log", "failure" }) do
+  for _, name in ipairs({ "mpv_night_shift", "app_watcher", "event_log", "failure" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -362,6 +362,19 @@ test("a script that cannot start alerts, and the checks go on", function()
   gone()
   tick()
   eq(verbs(), "resume", "tasks")
+end)
+
+test("a resume queued while off hangs runs when off times out", function()
+  load(false)
+  event("launched", MPV)
+  tick()
+  gone()
+  tick()
+  eq(verbs(), "off", "resume queued behind hung off")
+  world.tasks[1].timer.fire()
+  assert(world.tasks[1].terminated, "hung off terminated")
+  eq(verbs(), "off resume", "queued resume started after off timed out")
+  eq(#world.alerts, 1, "timeout still alerted")
 end)
 
 scenario = "summary"

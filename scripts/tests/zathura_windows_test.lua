@@ -33,11 +33,16 @@ end
 
 local function stubHs()
   return {
+    alert = {
+      show = function(msg)
+        table.insert(world.alerts, msg)
+      end,
+    },
     keycodes = { map = { ["`"] = 50 } },
     eventtap = {
       event = { types = { keyDown = 10 }, properties = { keyboardEventAutorepeat = "autorepeat" } },
-      new = function()
-        local tap = { running = false }
+      new = function(_, fn)
+        local tap = { fn = fn, running = false }
         function tap.start(self)
           self.running = true
         end
@@ -51,6 +56,17 @@ local function stubHs()
         return tap
       end,
     },
+    timer = {
+      doAfter = function(seconds, fn)
+        local t = { seconds = seconds, fn = fn }
+        table.insert(world.timers, t)
+        return t
+      end,
+    },
+    execute = function(cmd)
+      table.insert(world.execs, cmd)
+      return world.pgrepOut or "", true, "exit", world.pgrepRc or 1
+    end,
     application = {
       frontmostApplication = function()
         world.asked = world.asked + 1
@@ -72,8 +88,8 @@ end
 
 -- Load the module with `front` frontmost; the asks at load are not counted.
 local function load(front)
-  world = { front = front, asked = 0 }
-  for _, name in ipairs({ "zathura_windows", "event_log" }) do
+  world = { front = front, asked = 0, alerts = {}, timers = {}, execs = {} }
+  for _, name in ipairs({ "zathura_windows", "app_watcher", "failure", "event_log" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -171,6 +187,31 @@ test("an app that only launches or ends elsewhere changes nothing", function()
   event("launched", VIEWER, CHROME)
   assert(not world.tap.running, "started by a viewer that has not come to the front")
   assert(world.asked == 0, "asked for the frontmost app")
+end)
+
+test("Cmd-` defers cycle() off the keyDown tap and alerts on failure", function()
+  load(VIEWER)
+  local swallowed = world.tap.fn({
+    getKeyCode = function()
+      return 50
+    end,
+    getFlags = function()
+      return {
+        containExactly = function(_, want)
+          return #want == 1 and want[1] == "cmd"
+        end,
+      }
+    end,
+    getProperty = function()
+      return 0
+    end,
+  })
+  assert(swallowed == true, "Cmd-` not swallowed")
+  assert(#world.execs == 0, "pgrep ran synchronously inside keyDown tap")
+  assert(#world.timers == 1 and world.timers[1].seconds == 0, "cycle not deferred via doAfter(0)")
+  world.timers[1].fn()
+  assert(#world.execs == 1, "pgrep did not run when deferred timer fired")
+  assert(#world.alerts == 1 and world.alerts[1]:find("finds no process", 1, true), tostring(world.alerts[1]))
 end)
 
 note("%d failed", failures)

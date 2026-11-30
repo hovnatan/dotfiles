@@ -29,12 +29,7 @@ local TIMEOUT = 30 -- seconds; the script takes about 0.1, 0.5 with zathura open
 --   2026-09-30T00:41:02.251Z appearance.sh light: done
 local log
 log, M.logDir = require("event_log").new("appearance")
-
-local function fail(msg)
-  log("ERROR %s", msg)
-  hs.alert.show("appearance: " .. msg, 4)
-  error("appearance: " .. msg)
-end
+local fail, guarded = require("failure").new("appearance", log)
 
 M.applied = nil -- "light" | "dark": what the script last set; nil until it has
 M.why = nil -- what asked for the pass under way, for the log
@@ -72,19 +67,32 @@ local function apply()
     M.applied = wanted
     log("appearance.sh %s: done", wanted)
   end
-  task = hs.task.new(SCRIPT, done, { wanted })
+  task = hs.task.new(SCRIPT, function(...)
+    guarded(done, ...)
+  end, { wanted })
+  if not task then
+    fail("could not create task for " .. SCRIPT .. " " .. wanted)
+  end
   timer = hs.timer.doAfter(TIMEOUT, function()
-    if M.task == task then
-      M.task = nil
-      task:terminate()
-      fail("appearance.sh " .. wanted .. " took over " .. TIMEOUT .. "s")
-    end
+    guarded(function()
+      if M.task == task then
+        M.task = nil
+        task:terminate()
+        fail("appearance.sh " .. wanted .. " took over " .. TIMEOUT .. "s")
+      end
+    end)
   end)
   M.task, M.taskTimer = task, timer
-  task:start()
+  if not task:start() then
+    M.task = nil
+    timer:stop()
+    fail("could not start " .. SCRIPT .. " " .. wanted)
+  end
 end
 
-M.timer = hs.timer.delayed.new(SETTLE, apply)
+M.timer = hs.timer.delayed.new(SETTLE, function()
+  guarded(apply)
+end)
 
 local function ask(why)
   M.why = why

@@ -29,12 +29,17 @@
 local ipc = require("hs.ipc")
 local hooked = print
 
+assert(
+  type(ipc.__registeredCLIInstances) == "table" and type(ipc.insidePrintInstances) == "table",
+  "print_guard: hs.ipc internals changed (__registeredCLIInstances / insidePrintInstances missing)"
+)
+
 -- What hs.ipc's sweep does, at every print instead of once a minute, and
 -- the mark with it. Clients are registered only while an `hs` runs, so the
 -- table walked here is empty nearly always.
 local function dropDeadClients()
   for id, client in pairs(ipc.__registeredCLIInstances) do
-    local remote = client._cli.remote
+    local remote = client._cli and client._cli.remote
     if not remote or not remote:isValid() then
       if remote then
         remote:delete()

@@ -40,6 +40,9 @@
 local DOCK = "com.apple.dock"
 local HOVER = "AXSelectedChildrenChanged"
 local TYPES = hs.eventtap.event.types
+local DOCK_ZONE = 160 -- points from bottom edge; outside this, skip Dock AX on app switches
+
+local appWatcher = require("app_watcher")
 
 -- A walk left alone this long is over: the pointer parked on the icon while
 -- the keyboard was used, or left it with the Dock hidden, which the Dock
@@ -90,8 +93,21 @@ end
 
 -- Whether the Dock is up: the icon wholly on the screen the pointer is on.
 local function dockUp(frame)
-  local screen = hs.mouse.getCurrentScreen():fullFrame()
-  return frame.y + frame.h <= screen.y + screen.h
+  local screen = frame and hs.mouse.getCurrentScreen()
+  if not screen then
+    return false
+  end
+  local bounds = screen:fullFrame()
+  return frame.y + frame.h <= bounds.y + bounds.h
+end
+
+local function pointerNearBottom()
+  local screen = hs.mouse.getCurrentScreen()
+  if not screen then
+    return false
+  end
+  local bounds = screen:fullFrame()
+  return hs.mouse.absolutePosition().y >= bounds.y + bounds.h - DOCK_ZONE
 end
 
 local function endWalk(why)
@@ -131,10 +147,11 @@ local function selectedIcon()
 end
 
 -- Start the tap if the pointer is on the front app's icon, else stop it.
-local function update()
+local function update(frontApp)
   local icon = selectedIcon()
-  local front = hs.application.frontmostApplication()
-  if not (icon and front and icon.AXURL.filePath == front:path()) then
+  local front = frontApp or hs.application.frontmostApplication()
+  local iconPath = icon and icon.AXURL and icon.AXURL.filePath
+  if not (iconPath and front and iconPath == front:path()) then
     disarm("no icon of the front app under the pointer")
     return
   end
@@ -150,7 +167,7 @@ local function update()
   -- notification comes as the pointer crosses its side, and the pointer read
   -- here can be a point short of it.
   local frame = icon.AXFrame
-  if dockUp(frame) and hs.mouse.absolutePosition().y < frame.y then
+  if not frame or (dockUp(frame) and hs.mouse.absolutePosition().y < frame.y) then
     disarm("pointer off the icon")
     return
   end
@@ -201,7 +218,11 @@ local function onDown(event)
     return false
   end
 
-  local bundle = hs.application.frontmostApplication():bundleID()
+  local front = hs.application.frontmostApplication()
+  local bundle = front and front:bundleID()
+  if not bundle then
+    return false
+  end
   local now = hs.timer.secondsSinceEpoch()
   if walk and walk.bundle ~= bundle then
     endWalk("another app in front")
@@ -302,15 +323,16 @@ if not dock then
 end
 attach(dock)
 
-S.watcher = hs.application.watcher.new(function(_, eventType)
+S.watcher = appWatcher.on(function(_, eventType, app)
   if eventType == hs.application.watcher.activated then
     guarded(function()
       followDock()
-      update()
+      if armedIcon or pointerNearBottom() then
+        update(app)
+      end
     end)
   end
 end)
-S.watcher:start()
 
 -- Apply on load in case the pointer is already on the icon.
 update()

@@ -45,6 +45,9 @@ local function stubHs()
   local system = {}
   function system.setTimeout() end
   function system.elementAtPosition()
+    if world.noElement then
+      return nil, "timed out"
+    end
     return element
   end
   return {
@@ -135,7 +138,7 @@ local function load(module, setup)
   for k, v in pairs(setup or {}) do
     world[k] = v
   end
-  for _, name in ipairs({ module, "switcher", "alttab", "failure", "picker", "event_log" }) do
+  for _, name in ipairs({ module, "switcher", "alttab", "app_watcher", "failure", "picker", "event_log" }) do
     package.loaded[name] = nil
   end
   package.preload.picker = function()
@@ -331,6 +334,14 @@ test("the rows are Ghostty's alone, the most recently focused first", function()
   assert(idsShown() == "103 101 102", idsShown())
   local rows = world.shown[#world.shown].rows
   assert(rows[1].detail == "current" and rows[2].detail == "", "the window in front is not the one marked")
+end)
+
+test("accessibility failure inside onOtherMouse alerts and passes the click through", function()
+  load("ghostty_switcher", { noElement = true })
+  local down, up = click()
+  assert(down == false and up == false, "failed overApp swallowed the click")
+  assert(#world.alerts == 1, "alerted " .. #world.alerts .. " times")
+  assert(world.alerts[1]:find("no accessibility element", 1, true), world.alerts[1])
 end)
 
 note("%d failed", failures)

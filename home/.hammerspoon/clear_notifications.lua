@@ -18,11 +18,11 @@ local ACTION = {
 }
 local MAX_PASSES = 3
 local PASS_DELAY = 0.4 -- seconds for the closed banners to leave the tree
+local AX_TIMEOUT = 1.0 -- seconds; cap AX wait if NotificationCenter stalls
 
-local function fail(msg)
-  hs.alert.show("clear_notifications: " .. msg, 4)
-  error("clear_notifications: " .. msg)
-end
+local log
+log, M.logDir = require("event_log").new("clear_notifications", { console = false })
+local fail, guarded = require("failure").new("clear_notifications", log)
 
 -- The pid of the Notification Center process that draws the banners, or
 -- nil while none runs (launchd starts it again on demand after it quits).
@@ -36,24 +36,39 @@ end
 local NC_TITLE = "Notification Center"
 local cachedPid
 
-function M.pid()
+local function resolve()
   local el = cachedPid and hs.axuielement.applicationElementForPID(cachedPid)
-  if el and el:attributeValue("AXTitle") == NC_TITLE then
-    return cachedPid
+  if el then
+    el:setTimeout(AX_TIMEOUT)
+    if el:attributeValue("AXTitle") == NC_TITLE then
+      return cachedPid, el
+    end
   end
   local app = hs.application.applicationsForBundleID(NC_BUNDLE_ID)[1]
   cachedPid = app and app:pid()
-  return cachedPid
+  if not cachedPid then
+    return nil, nil
+  end
+  el = hs.axuielement.applicationElementForPID(cachedPid)
+  if el then
+    el:setTimeout(AX_TIMEOUT)
+  end
+  return cachedPid, el
+end
+
+function M.pid()
+  local pid = resolve()
+  return pid
 end
 
 -- Its accessibility element, where banners are about to be read and a
 -- missing process is a broken setup.
 function M.element()
-  local pid = M.pid()
-  if not pid then
+  local pid, el = resolve()
+  if not pid or not el then
     fail("NotificationCenter process not found")
   end
-  return hs.axuielement.applicationElementForPID(pid)
+  return el
 end
 
 -- A window's or element's list attribute, raised when the read fails.
@@ -145,7 +160,7 @@ local function pass(n)
     M.press(banner)
   end
   M.timer = hs.timer.doAfter(PASS_DELAY, function()
-    pass(n + 1)
+    guarded(pass, n + 1)
   end)
 end
 
@@ -158,6 +173,8 @@ function M.clearAll()
   pass(1)
 end
 
-hs.hotkey.bind({ "alt" }, "0", M.clearAll)
+hs.hotkey.bind({ "alt" }, "0", function()
+  guarded(M.clearAll)
+end)
 
 return M

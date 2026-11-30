@@ -55,16 +55,14 @@ local AX_TIMEOUT = 0.2 -- seconds
 local BACKTICK = hs.keycodes.map["`"]
 local AUTOREPEAT = hs.eventtap.event.properties.keyboardEventAutorepeat
 
+local appWatcher = require("app_watcher")
+
 -- Every press is logged (event_log.lua), to the file only: a line per
 -- keypress would crowd the Console. E.g.
 --   2026-10-01T09:58:12.431Z Cmd-`: 971 -> 67291 (2 viewers)
 local log
 log, M.logDir = require("event_log").new("zathura_windows", { console = false })
-
-local function fail(msg)
-  log("ERROR %s", msg)
-  error("zathura_windows: " .. msg)
-end
+local fail, guarded = require("failure").new("zathura_windows", log)
 
 -- Pids of the running viewers, ascending. A zathura started from a terminal
 -- has no bundle and is left out: it is not part of the app.
@@ -191,7 +189,10 @@ local function onKeyDown(event)
     return false
   end
   if event:getProperty(AUTOREPEAT) == 0 then
-    cycle(key, step)
+    -- Run after the tap returns: pgrep and AX IPC must not stall the tap.
+    M.cycleTimer = hs.timer.doAfter(0, function()
+      guarded(cycle, key, step)
+    end)
   end
   return true
 end
@@ -213,7 +214,7 @@ local LEAVING = {
   [hs.application.watcher.deactivated] = true,
   [hs.application.watcher.terminated] = true,
 }
-M.watcher = hs.application.watcher.new(function(_, eventType, app)
+M.watcher = appWatcher.on(function(_, eventType, app)
   if eventType == hs.application.watcher.activated then
     if app and app:bundleID() == VIEWER then
       M.tap:start()
@@ -224,7 +225,6 @@ M.watcher = hs.application.watcher.new(function(_, eventType, app)
     update()
   end
 end)
-M.watcher:start()
 
 -- Apply on load in case a viewer is already frontmost.
 update()

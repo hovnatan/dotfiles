@@ -97,4 +97,37 @@ function M.watching()
   return M.first(M.parse(out))
 end
 
+-- Asynchronous version for Hammerspoon timers: runs pmset directly via hs.task
+-- without blocking the UI/eventtap thread, calling done(true, holder) or
+-- done(false, errMsg). Returns the started task so callers can retain it.
+function M.watchingAsync(done)
+  local task = hs.task.new("/usr/bin/pmset", function(code, out, err)
+    if code ~= 0 then
+      done(
+        false,
+        string.format(
+          "display_wake: pmset -g assertions failed (exit %s): %s%s",
+          tostring(code),
+          tostring(out),
+          tostring(err)
+        )
+      )
+      return
+    end
+    local ok, result = pcall(function()
+      return M.first(M.parse(out))
+    end)
+    if not ok then
+      done(false, tostring(result))
+      return
+    end
+    done(true, result)
+  end, { "-g", "assertions" })
+  if not task or not task:start() then
+    done(false, "display_wake: could not start /usr/bin/pmset -g assertions")
+    return nil
+  end
+  return task
+end
+
 return M

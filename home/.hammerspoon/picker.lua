@@ -100,6 +100,8 @@ local function createSharedPanel()
     owner = nil,
     -- Which opening this is, so a "painted" from an earlier one is told apart.
     opening = 0,
+    -- Which show() call is current, so an overlapping render() callback is dropped.
+    renderSeq = 0,
   }, Panel)
 
   local file = io.open(PAGE)
@@ -208,7 +210,10 @@ function Panel:reveal(opening)
     log("painted opening %s, up is %d: dropped", tostring(opening), self.opening)
     return
   end
-  self.revealTimer:stop()
+  if self.revealTimer then
+    self.revealTimer:stop()
+    self.revealTimer = nil
+  end
   self.view:alpha(1)
   log("painted: opening %d revealed", opening)
 end
@@ -218,10 +223,12 @@ end
 -- they were. Returns that app and the handle that owned the opening.
 function Panel:close(why, giveBack)
   self.open = false
+  self.renderSeq = self.renderSeq + 1
   local owner = self.owner
   self.owner = nil
   if self.revealTimer then
     self.revealTimer:stop()
+    self.revealTimer = nil
   end
   self.view:hide()
   local previous = self.previous
@@ -280,16 +287,20 @@ function Panel:show(handle, rows, opts)
     }
   end
 
+  if self.revealTimer then
+    self.revealTimer:stop()
+    self.revealTimer = nil
+  end
   if self.open and self.owner and self.owner ~= handle then
     local replaced = self.owner
     self.owner = nil
     self.open = false
-    if self.revealTimer then
-      self.revealTimer:stop()
-    end
     log("replaced open picker with another caller")
     guarded(replaced.onCancel)
   end
+
+  self.renderSeq = self.renderSeq + 1
+  local seq = self.renderSeq
 
   -- JSON is a JavaScript literal: the rows reach the page as data, and it
   -- sets them as text only (picker.html).
@@ -302,6 +313,9 @@ function Panel:show(handle, rows, opts)
   self.view:evaluateJavaScript(
     "render(" .. hs.json.encode(data) .. ")",
     wrap(function(result, err)
+      if seq ~= self.renderSeq then
+        return
+      end
       -- An error table comes either way; code 0 is none (checked 2026-10-20).
       if err and err.code ~= 0 then
         fail("the page failed to render the rows: " .. hs.inspect(err))
@@ -312,8 +326,12 @@ function Panel:show(handle, rows, opts)
       -- The app to give the keyboard back to; not Hammerspoon itself, when
       -- the picker is shown again while up.
       local front = hs.application.frontmostApplication()
-      if front and front:bundleID() ~= "org.hammerspoon.Hammerspoon" then
+      if front and front:bundleID() ~= hs.processInfo.bundleID then
         self.previous = front
+      end
+      if self.revealTimer then
+        self.revealTimer:stop()
+        self.revealTimer = nil
       end
       self.opening = self.opening + 1
       local opening = self.opening
