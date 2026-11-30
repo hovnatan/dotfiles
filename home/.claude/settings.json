@@ -69,11 +69,6 @@
             "type": "command",
             "command": "~/.dotfiles/home/.claude/mods/session-done/loaded-check.sh",
             "timeout": 5
-          },
-          {
-            "type": "command",
-            "command": "~/.dotfiles/home/.config/tmux/claude-transcript.sh note",
-            "timeout": 5
           }
         ]
       }

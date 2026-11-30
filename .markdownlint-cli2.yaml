@@ -5,11 +5,6 @@ globs:
 # Skip what git ignores (.venv/, .logs/, ...), so a local run lints the same
 # set as CI's clean checkout.
 gitignore: true
-# Vendored code (a .upstream file at its root): byte-for-byte copies of a
-# reviewed upstream commit. Restyling one here would show as drift from
-# upstream.
-ignores:
-  - "home/.config/tmux/vendor/**"
 config:
   # The rules live in one place, shared with every project that has no config.
   extends: home/.config/markdownlint/.markdownlint.yaml

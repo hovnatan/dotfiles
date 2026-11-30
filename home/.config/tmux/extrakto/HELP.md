@@ -1,7 +1,5 @@
 # extrakto help
 
-You can give feedback or star extrakto at https://github.com/laktak/extrakto
-
 Extrakto uses fzf. You only need to type a few keys to find your selection with a fuzzy match.
 
 - Press *ctrl-f* to change to the next filter mode (*filter_key*)
@@ -39,4 +37,6 @@ Actions that use the current selection:
   This only makes sense if you select a path and if you are currently in a shell. \
   extrakto will send the command to launch the editor to your active pane.
 
-You can change most keys, define your own filters and change other configuration options. Please see the GitHub readme for instructions.
+The keys and other options are `DEFAULT_OPTIONS` in `extrakto_plugin.py`, each set
+with `set-option -g` in tmux.conf. The filters are in `extrakto.conf`; add your own
+in `~/.config/extrakto/extrakto.conf`.

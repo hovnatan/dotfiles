@@ -66,11 +66,9 @@ need() {
 # --- the checks ---------------------------------------------------------------
 
 # shell_files: every tracked shell script, NUL-separated. The git hooks
-# have no .sh, as git runs them by their bare names. Vendored code
-# (home/.config/tmux/vendor/, each pinned by its .upstream) is left out: it
-# stays upstream's but for a local.patch beside it, in upstream's style.
+# have no .sh, as git runs them by their bare names.
 shell_files() {
-  git ls-files -z '*.sh' 'scripts/git-hooks/*' ':(exclude)home/.config/tmux/vendor/**'
+  git ls-files -z '*.sh' 'scripts/git-hooks/*'
 }
 
 # Fix a shfmt failure with:  scripts/check.sh's shell_files | xargs -0 shfmt -w
@@ -101,10 +99,9 @@ check_lua() {
   git ls-files -z '*.lua' | xargs -0 stylua --check
 }
 
-# python_files: every tracked .py, NUL-separated, but vendored code (as in
-# shell_files).
+# python_files: every tracked .py, NUL-separated.
 python_files() {
-  git ls-files -z '*.py' ':(exclude)home/.config/tmux/vendor/**'
+  git ls-files -z '*.py'
 }
 
 # The config is named, not found: ruff would otherwise read ~/.config/ruff,

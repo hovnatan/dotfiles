@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# tmux_extrakto_test.sh -- end-to-end check of prefix Tab, the vendored
-# extrakto: its lines of home/.config/tmux/tmux.conf in a throwaway tmux server and
-# HOME, pressed by a client in a pty as a terminal sends the keys, with
-# extrakto's fzf running in the popup. Needs tmux, fzf and python3; ~10 s.
+# tmux_extrakto_test.sh -- end-to-end check of prefix Tab, extrakto
+# (home/.config/tmux/extrakto/): its lines of home/.config/tmux/tmux.conf in
+# a throwaway tmux server and HOME, pressed by a client in a pty as a
+# terminal sends the keys, with extrakto's fzf running in the popup. Needs
+# tmux, fzf and python3; ~10 s.
 #
 #   session a, window 0   pane %0: prints "alpha reconcile_ledger.py beta"
 #                         pane %1: a `cat`, so what lands in it shows on
@@ -18,28 +19,15 @@
 #   C-a Tab, "alpha", Tab    -> tmux's buffer holds "alpha" (the copy, by
 #                               tmux_osc52), %1 untouched
 #
-# and of the local changes to it (its .upstream). @extrakto_extra_command is
-# a command run for each pane taken, whose output is offered with the panes'
-# text. tmux.conf's own is claude-transcript.sh, which says nothing for these
-# panes, no claude in them; a stand-in set in its place prints words no pane
-# holds, one of them naming the pane it was run for. Ctrl-g widens the area
-# taken from the window's panes to the session's, then the server's, and back
-# (@extrakto_grab_area_order).
+# Ctrl-g widens the area taken from the window's panes to the session's, then
+# the server's, and back (@extrakto_grab_area_order).
 #
-#   C-a Tab, "ledger_arch", Enter          -> %1 reads "ledger_archive.py"
-#                                             right after what it held; the
-#                                             stand-in was run for %0 %1, with
-#                                             2000, the lines taken of a pane
-#   C-a Tab, C-g, "window_two", Enter      -> session full: a word of %2,
+#   C-a Tab, C-g, "window_two", Enter      -> session recent: a word of %2,
 #                                             another window's
-#   C-a Tab, C-g C-g, "session_two", Enter -> server full: a word of %3, and
-#                                             the stand-in was run for %3 too
-#   C-a Tab, C-g C-g C-g, "pane0_n", Enter -> the window again: the stand-in's
-#                                             word for %0, and it was run once
-#                                             a pane, not at each area
-#
-# and that local.patch beside the vendored copy is those changes as they are
-# in the tree.
+#   C-a Tab, C-g C-g, "session_two", Enter -> server recent: a word of %3
+#   C-a Tab, C-g C-g C-g, "alpha", Enter   -> the window again: a word of %0
+#                                             (not "beta": words under 5
+#                                             characters are not offered)
 #
 # Exit 0 = all passed; on failure the work dir is kept and printed.
 
@@ -72,7 +60,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The throwaway HOME holds the repo at ~/.dotfiles, where the run-shell line
+# The throwaway HOME holds the repo at ~/.dotfiles, where the bind-key line
 # expects extrakto.
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/home" "$H/.dotfiles/home"
@@ -102,7 +90,7 @@ pick() {
   shift 2
   until_ok 5 fzf_gone || return 1
   press '\001\t'
-  until_ok 5 area_up 'window full' || return 1
+  until_ok 5 area_up 'window recent' || return 1
   for area in "$@"; do
     press '\007'
     until_ok 5 area_up "$area" || return 1
@@ -112,17 +100,16 @@ pick() {
   press "$key"
 }
 
-grep -E '^(set-option -g prefix |set-option -g @extrakto_|run-shell .*/extrakto\.tmux)' \
+grep -E '^(set-option -g prefix |set-option -g @extrakto_|bind-key Tab )' \
   "$REPO/home/.config/tmux/tmux.conf" >"$WORK/extrakto.conf"
 t -f /dev/null new-session -d -s a -x 120 -y 40 "printf 'alpha reconcile_ledger.py beta\n'; sleep 300"
 t set-option -g @extrakto_fzf_tool "$FZF"
 t split-window -t a "exec cat"
 t new-window -d -t a: "printf 'window_two_marker.py\n'; sleep 300"
 t new-session -d -s b "printf 'session_two_marker.py\n'; sleep 300"
-# tab_bound: extrakto.tmux's bind-key has run (run-shell may finish after
-# source-file returns; `list-keys -T prefix Tab` prints nothing on 3.7c)
-tab_bound() { t list-keys -T prefix | grep -qE '^bind-key +-T prefix Tab .*extrakto/scripts/open\.sh'; }
-if t source-file "$WORK/extrakto.conf" 2>"$WORK/out" && until_ok 5 tab_bound; then
+# tab_bound: `list-keys -T prefix Tab` prints nothing on 3.7c, hence the grep
+tab_bound() { t list-keys -T prefix | grep -qE '^bind-key +-T prefix Tab .*extrakto_plugin\.py'; }
+if t source-file "$WORK/extrakto.conf" 2>"$WORK/out" && tab_bound; then
   pass "$("$TMUX_BIN" -V) loads extrakto from home/.config/tmux/tmux.conf: prefix Tab is bound"
 else
   fail "extrakto not loaded: $(cat "$WORK/extrakto.conf" "$WORK/out")"
@@ -158,52 +145,28 @@ else
   fail "no extrakto fzf for the copy"
 fi
 
-# --- text from outside the panes --------------------------------------------------
-
-cat >"$WORK/extra.sh" <<EOF
-#!/bin/sh
-echo "\$*" >>"$WORK/extra.args"
-echo "delta ledger_archive.py pane\${1#%}_notes.md"
-EOF
-chmod +x "$WORK/extra.sh"
-t set-option -g @extrakto_extra_command "$WORK/extra.sh"
-# ran_for: the panes the stand-in was run for since the file was emptied,
-# one entry a run
-ran_for() { sort "$WORK/extra.args" | paste -sd, -; }
-held=reconcile_ledger.py
-# offered <what> <query> <word> <runs> [area...]: the word is inserted, and
-# the stand-in was run for just those panes
-offered() {
-  local what=$1 query=$2 word=$3 runs=$4
-  shift 4
-  : >"$WORK/extra.args"
-  if pick "$query" '\r' "$@"; then
-    held=$held$word
-    until_ok 5 line_is "$held" && [ "$(ran_for)" = "$runs" ] && pass "$what" \
-      || fail "$what: %1 reads '$(cursor_line)', wanted '$held'; the command was run for '$(ran_for)', wanted '$runs'"
-  else
-    fail "$what: no extrakto fzf showing ${*:-window full}"
-  fi
-}
-offered "a word of @extrakto_extra_command's output is offered and inserted; the command is run for each pane of the window, with the lines taken of one" \
-  ledger_arch ledger_archive.py '%0 2000,%1 2000'
-
 # --- the areas ----------------------------------------------------------------------
 
-offered "Ctrl-g, session full: a word of another window's pane, and the command is run for it too" \
-  window_two window_two_marker.py '%0 2000,%1 2000,%2 2000' 'session full'
-offered "Ctrl-g twice, server full: a word of another session's pane, and the command is run for it too" \
-  session_two session_two_marker.py '%0 2000,%1 2000,%2 2000,%3 2000' 'session full' 'server full'
-offered "Ctrl-g thrice, the window again: the command's word for another pane; it is run once a pane, not again at each area" \
-  pane0_n pane0_notes.md '%0 2000,%1 2000,%2 2000,%3 2000' 'session full' 'server full' 'window full'
+held=reconcile_ledger.py
+# offered <what> <query> <word> [area...]: the word is inserted after cycling
+# through the named areas with Ctrl-g
+offered() {
+  local what=$1 query=$2 word=$3
+  shift 3
+  if pick "$query" '\r' "$@"; then
+    held=$held$word
+    until_ok 5 line_is "$held" && pass "$what" \
+      || fail "$what: %1 reads '$(cursor_line)', wanted '$held'"
+  else
+    fail "$what: no extrakto fzf showing ${*:-window recent}"
+  fi
+}
 
-# A bump re-copies upstream's files and applies the patch, so the patch has
-# to be the change that is in the tree.
-vendor=home/.config/tmux/vendor/extrakto
-if out=$(git -C "$REPO" apply --check -R "$vendor/local.patch" 2>&1); then
-  pass "local.patch comes off the vendored extrakto cleanly"
-else
-  fail "local.patch is not the vendored extrakto's local change: $out"
-fi
+offered "Ctrl-g, session recent: a word of another window's pane" \
+  window_two window_two_marker.py 'session recent'
+offered "Ctrl-g twice, server recent: a word of another session's pane" \
+  session_two session_two_marker.py 'session recent' 'server recent'
+offered "Ctrl-g thrice, the window again: a word of another pane in this window" \
+  alpha alpha 'session recent' 'server recent' 'window recent'
 
 finish
