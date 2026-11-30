@@ -11,7 +11,7 @@
 #              window 1   pane %2: prints "window_two_marker.py"
 #   session b             pane %3: prints "session_two_marker.py"
 #
-# The picker opens on the session's panes (@extrakto_grab_area).
+# The picker opens on the current window's panes (@extrakto_grab_area).
 #
 #   C-a Tab, "reconc", Enter -> %1 reads "reconcile_ledger.py": a word from
 #                               the other pane, inserted at the cursor
@@ -22,20 +22,21 @@
 # a command run for each pane taken, whose output is offered with the panes'
 # text. tmux.conf's own is claude-transcript.sh, which says nothing for these
 # panes, no claude in them; a stand-in set in its place prints words no pane
-# holds, one of them naming the pane it was run for. Ctrl-g switches the
-# area taken between the server's panes and the session's
+# holds, one of them naming the pane it was run for. Ctrl-g widens the area
+# taken from the window's panes to the session's, then the server's, and back
 # (@extrakto_grab_area_order).
 #
-#   C-a Tab, "ledger_arch", Enter      -> %1 reads "ledger_archive.py" right
-#                                         after what it held; the stand-in
-#                                         was run for %0 %1 %2, with 2000,
-#                                         the lines taken of a pane
-#   C-a Tab, "window_two", Enter       -> a word of %2, another window's
-#   C-a Tab, C-g, "session_two", Enter -> server full: a word of %3, and the
-#                                         stand-in was run for %3 too
-#   C-a Tab, C-g C-g, "pane0_n", Enter -> the session again: the stand-in's
-#                                         word for %0, and it was run once a
-#                                         pane, not at each area
+#   C-a Tab, "ledger_arch", Enter          -> %1 reads "ledger_archive.py"
+#                                             right after what it held; the
+#                                             stand-in was run for %0 %1, with
+#                                             2000, the lines taken of a pane
+#   C-a Tab, C-g, "window_two", Enter      -> session full: a word of %2,
+#                                             another window's
+#   C-a Tab, C-g C-g, "session_two", Enter -> server full: a word of %3, and
+#                                             the stand-in was run for %3 too
+#   C-a Tab, C-g C-g C-g, "pane0_n", Enter -> the window again: the stand-in's
+#                                             word for %0, and it was run once
+#                                             a pane, not at each area
 #
 # and that local.patch beside the vendored copy is those changes as they are
 # in the tree.
@@ -101,7 +102,7 @@ pick() {
   shift 2
   until_ok 5 fzf_gone || return 1
   press '\001\t'
-  until_ok 5 area_up 'session full' || return 1
+  until_ok 5 area_up 'window full' || return 1
   for area in "$@"; do
     press '\007'
     until_ok 5 area_up "$area" || return 1
@@ -181,20 +182,20 @@ offered() {
     until_ok 5 line_is "$held" && [ "$(ran_for)" = "$runs" ] && pass "$what" \
       || fail "$what: %1 reads '$(cursor_line)', wanted '$held'; the command was run for '$(ran_for)', wanted '$runs'"
   else
-    fail "$what: no extrakto fzf showing ${*:-session full}"
+    fail "$what: no extrakto fzf showing ${*:-window full}"
   fi
 }
-offered "a word of @extrakto_extra_command's output is offered and inserted; the command is run for each pane of the session, with the lines taken of one" \
-  ledger_arch ledger_archive.py '%0 2000,%1 2000,%2 2000'
+offered "a word of @extrakto_extra_command's output is offered and inserted; the command is run for each pane of the window, with the lines taken of one" \
+  ledger_arch ledger_archive.py '%0 2000,%1 2000'
 
 # --- the areas ----------------------------------------------------------------------
 
-offered "the picker opens on the session: a word of another window's pane" \
-  window_two window_two_marker.py '%0 2000,%1 2000,%2 2000'
-offered "Ctrl-g, server full: a word of another session's pane, and the command is run for it too" \
-  session_two session_two_marker.py '%0 2000,%1 2000,%2 2000,%3 2000' 'server full'
-offered "Ctrl-g twice, the session again: the command's word for another pane; it is run once a pane, not again at each area" \
-  pane0_n pane0_notes.md '%0 2000,%1 2000,%2 2000,%3 2000' 'server full' 'session full'
+offered "Ctrl-g, session full: a word of another window's pane, and the command is run for it too" \
+  window_two window_two_marker.py '%0 2000,%1 2000,%2 2000' 'session full'
+offered "Ctrl-g twice, server full: a word of another session's pane, and the command is run for it too" \
+  session_two session_two_marker.py '%0 2000,%1 2000,%2 2000,%3 2000' 'session full' 'server full'
+offered "Ctrl-g thrice, the window again: the command's word for another pane; it is run once a pane, not again at each area" \
+  pane0_n pane0_notes.md '%0 2000,%1 2000,%2 2000,%3 2000' 'session full' 'server full' 'window full'
 
 # A bump re-copies upstream's files and applies the patch, so the patch has
 # to be the change that is in the tree.
