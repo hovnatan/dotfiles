@@ -82,6 +82,8 @@ keybind = ctrl+super+k=next_tab
 # tmux this changes nothing, since tmux already decodes it to ^M.
 keybind = ctrl+m=text:\r
 
+keybind = super+shift+c=copy_url_to_clipboard
+
 # Always ask before closing a surface. Ghostty has no quit-only setting: this
 # one option is also what makes cmd+q ask, so a stray cmd+q (next to cmd+w)
 # cannot take every window with it. The price is the same dialog on closing a
