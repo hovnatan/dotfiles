@@ -17,7 +17,7 @@ It is kept short on purpose - every line here is paid on every session.
   is the authoritative install map - add a line to the part for its topic when adding
   a file under `home/`.
   It is safe to re-run; `scripts/update.sh` (alias `dotup`) pulls and re-runs it
-  to update a machine. `CONTEXT.md` holds the vocabulary (install, update, ...).
+  to update a machine. `GLOSSARY.md` holds the vocabulary (install, update, HUD, ...).
 - Shell scripts must run on both macOS and Linux: macOS has BSD userland, so
   avoid GNU-only flags and commands (`sed -i` without a suffix arg, `readlink -f`,
   `date -d`, `stat -c`, `grep -P`, `timeout`) or branch on `uname`. Target bash 5 (Nix
@@ -38,7 +38,7 @@ It is kept short on purpose - every line here is paid on every session.
 - This repo is public, commit messages included. Host names, IPs, tailnet
   names and internal documents go in the private repos (`~/.dotfiles-private`
   personal, with each machine's own files such as `~/.ssh/local_config`;
-  `~/.hov-dotfiles-private` work; see CONTEXT.md) or in machine-local state
+  `~/.hov-dotfiles-private` work; see GLOSSARY.md) or in machine-local state
   (fish universal variables);
   tracked files and commits use placeholders (`<host>`, `vm`). Removing one
   after a push means rewriting history and force-pushing.

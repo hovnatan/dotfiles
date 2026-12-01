@@ -12,7 +12,7 @@
 #   absent  -> the host name up to its first dot   "vm.internal" -> "vm"
 #
 # The file is for a machine whose host name says nothing (a Mac's own is
-# "Mac") or is long. It is a per-machine file (CONTEXT.md): kept in the
+# "Mac") or is long. It is a per-machine file (GLOSSARY.md): kept in the
 # private repo, under machines/<name>/home/.config/dotfiles/, since this repo
 # is public and names no machine.
 #

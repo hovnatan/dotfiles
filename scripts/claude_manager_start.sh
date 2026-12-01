@@ -16,7 +16,7 @@ set -euo pipefail
 
 session=manager
 dir="$HOME/.dotfiles/claude_tmux_session"
-# A per-machine file (CONTEXT.md), one line, an absolute path: the folder this
+# A per-machine file (GLOSSARY.md), one line, an absolute path: the folder this
 # machine's Remote Control server runs from. No file, no window; a file naming
 # no folder stops the start below, before anything opens, so fixing it and
 # starting again works.
