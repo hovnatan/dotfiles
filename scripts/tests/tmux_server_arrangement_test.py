@@ -54,6 +54,8 @@ assert spec
 assert spec.loader
 ta = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ta)
+# What the script stands on, from the folder its run put on sys.path.
+tma = importlib.import_module("tmux_arrangement")
 log = ta.EventLog(LOG.open("a", buffering=1, encoding="utf-8"), sys.stdout).note
 
 
@@ -61,7 +63,7 @@ def raised(fn: Callable[[], object]) -> str:
     """Return the ArrangementError `fn` raised; fail if none."""
     try:
         fn()
-    except ta.ArrangementError as e:
+    except tma.ArrangementError as e:
         return str(e)
     msg = "no ArrangementError"
     raise AssertionError(msg)
@@ -72,9 +74,9 @@ def raised(fn: Callable[[], object]) -> str:
 
 def test_render_and_parse_round_trip_keeping_a_directorys_spaces() -> None:
     arr = {"api work": ["/x/a", "/x/b  c "], "solo": ["/y"]}
-    text = ta.render(arr, "a header")
+    text = tma.render(arr, "a header")
     assert text.splitlines()[:3] == ["# a header", "session api work", "  window /x/a"]
-    assert ta.parse(text, "f") == arr
+    assert tma.parse(text, "f") == arr
 
 
 def test_parse_refuses_each_malformed_line_naming_it() -> None:
@@ -86,7 +88,7 @@ def test_parse_refuses_each_malformed_line_naming_it() -> None:
         "session a\nsession b\n  window /x\n": "f: session(s) with no window: a",
     }
     for text, want in cases.items():
-        msg = raised(lambda text=text: ta.parse(text, "f"))
+        msg = raised(lambda text=text: tma.parse(text, "f"))
         assert msg.startswith(want), (text, msg)
 
 
@@ -98,24 +100,26 @@ def test_default_restore_takes_the_newest_snapshot_before_the_server_started() -
         "auto-20261110_101500",
     ]
     started = datetime(2026, 11, 10, 10, 5, tzinfo=UTC)
-    assert ta.default_restore(saved, started) == "auto-20261110_100000"
-    assert ta.default_restore(saved, None) == "auto-20261110_101500"
+    assert tma.default_restore(saved, started) == "auto-20261110_100000"
+    assert tma.default_restore(saved, None) == "auto-20261110_101500"
     early = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
     assert "no snapshot before this server started" in raised(
-        lambda: ta.default_restore(saved, early),
+        lambda: tma.default_restore(saved, early),
     )
-    assert "no YYYYMMDD_HHMMSS" in raised(lambda: ta.default_restore(["auto-x"], None))
+    assert "no YYYYMMDD_HHMMSS" in raised(lambda: tma.default_restore(["auto-x"], None))
 
 
 def test_snapshots_past_the_newest_kept_are_stale_oldest_last() -> None:
     start = datetime(2026, 11, 1, tzinfo=UTC)
     names = [
-        ta.snapshot_name(start + timedelta(minutes=i))
-        for i in range(ta.SNAPSHOT_KEEP + 2)
+        tma.snapshot_name(start + timedelta(minutes=i))
+        for i in range(tma.SNAPSHOT_KEEP + 2)
     ]
     # Two more than are kept: the two oldest go, and a saved name is no snapshot.
-    assert ta.stale_snapshots([*names, "all"], Path("/x")) == names[1::-1]
-    assert "/x/auto-x.txt" in raised(lambda: ta.stale_snapshots(["auto-x"], Path("/x")))
+    assert tma.stale_snapshots([*names, "all"], Path("/x")) == names[1::-1]
+    assert "/x/auto-x.txt" in raised(
+        lambda: tma.stale_snapshots(["auto-x"], Path("/x")),
+    )
 
 
 def test_idle_is_a_bare_shell_or_nothing() -> None:
@@ -278,7 +282,7 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
     t("new-session", "-d", "-s", "solo", "-c", e)
     until("a snapshot", lambda: bool(snapshots()))
     first = snapshots()[0]
-    got = ta.parse((STATE / f"{first}.txt").read_text(), first)
+    got = tma.parse((STATE / f"{first}.txt").read_text(), first)
     assert got == {"api": [a, f, bc], "solo": [e]}, got
     passed("the run snapshots each session's windows and directories")
     time.sleep(2.5)
@@ -296,7 +300,7 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
 
     r = cli("save", "keep")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert ta.parse((STATE / "keep.txt").read_text(), "keep") == got
+    assert tma.parse((STATE / "keep.txt").read_text(), "keep") == got
     r = cli("list")
     assert re.search(rf"^{first}  2 sessions, 4 windows$", r.stdout, re.MULTILINE), (
         r.stdout
