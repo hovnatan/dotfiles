@@ -507,11 +507,11 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
   eq(world.lastPayload.panes.app_windows.selected, 1, "2nd window pre-selected (0-based)")
   eq(#world.lastPayload.panes.app_windows.rows, 2, "only Ghostty windows")
   -- Pointer lands 40 px inside the right pane (2 + 216 + 14 + 40 = 272) and
-  -- vertically centered on row 2 (2 + 1 + 36 + 6 + 1.5*44 = 111), with the
-  -- left rail staggered down so its top tile (Mic) sits level with row 2.
+  -- vertically centered on row 2 (2 + 1 + 36 + 6 + 1.5*44 = 111), with both
+  -- columns top-aligned.
   eq(world.frame.x, 804 - 272, "anchored 40px inside right pane")
   eq(world.frame.y, 402 - 111, "anchored vertically on row 2 middle")
-  eq(world.lastPayload.sizes["rail-top"], 84, "left rail staggered down to align Mic tile with row 2")
+  eq(world.frame.h, 404, "top-aligned panel height")
 
   say({ action = "painted", opening = 1 })
   eq(world.alpha, 1, "revealed on painted")

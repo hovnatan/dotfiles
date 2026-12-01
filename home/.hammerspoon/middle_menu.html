@@ -77,8 +77,7 @@
       }
       #rail {
         flex: 0 0 var(--rail-w);
-        margin-top: var(--rail-top);
-        max-height: calc(100% - var(--rail-top));
+        max-height: 100%;
         display: flex;
         flex-direction: column;
         gap: 6px;
@@ -198,6 +197,9 @@
         background: var(--bg);
         color: var(--fg);
         overflow: hidden;
+      }
+      #pane.hidden {
+        visibility: hidden;
       }
       .pane-header {
         display: flex;
@@ -337,6 +339,7 @@
     <script>
       const shell = document.getElementById("shell");
       const railEl = document.getElementById("rail");
+      const paneEl = document.getElementById("pane");
       const paneTitleEl = document.getElementById("pane-title");
       const paneHintEl = document.getElementById("pane-hint");
       const paneBodyEl = document.getElementById("pane-body");
@@ -420,10 +423,20 @@
         return wrap;
       }
 
+      function clearPane() {
+        state.activePane = null;
+        state.selected = -1;
+        paneEl.classList.add("hidden");
+        railEl.querySelectorAll(".tile").forEach((el) => {
+          el.classList.remove("active");
+        });
+      }
+
       function renderPane(paneId) {
         const pane = state.panes[paneId];
         if (!pane) return;
         state.activePane = paneId;
+        paneEl.classList.remove("hidden");
         paneTitleEl.textContent = pane.title || "";
         paneHintEl.textContent = pane.hint || "";
 
@@ -540,13 +553,15 @@
             el.append(badge);
           }
 
-          if (tile.pane) {
-            el.addEventListener("mouseenter", () => {
+          el.addEventListener("mouseenter", () => {
+            if (tile.pane) {
               if (state.activePane !== tile.pane) {
                 renderPane(tile.pane);
               }
-            });
-          }
+            } else if (state.activePane !== null) {
+              clearPane();
+            }
+          });
           el.addEventListener("click", () => {
             if (tile.actionId) {
               send({ action: "run", id: tile.actionId });
@@ -581,8 +596,8 @@
         const paneIds = state.rail.filter((t) => t.pane).map((t) => t.pane);
         if (paneIds.length === 0) return;
         const cur = paneIds.indexOf(state.activePane);
-        const next = paneIds[(cur + delta + paneIds.length) % paneIds.length];
-        renderPane(next);
+        const idx = cur === -1 ? (delta > 0 ? 0 : paneIds.length - 1) : (cur + delta + paneIds.length) % paneIds.length;
+        renderPane(paneIds[idx]);
       }
 
       const moves = {

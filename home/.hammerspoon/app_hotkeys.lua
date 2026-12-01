@@ -1,4 +1,4 @@
--- Global app-switching hotkeys (alt+1..5). The Chrome ones focus a specific
+-- Global app-switching hotkeys (alt+1..4). The Chrome ones focus a specific
 -- profile via Chrome's "Profiles" menu, which raises that profile's last
 -- window (or opens one only if none exists) -- a --profile-directory
 -- relaunch would spawn a new window on every press instead. Menu selection
@@ -80,12 +80,7 @@ local M = {}
 local MOD = { "alt" }
 -- An app is focused by its bundle id, or Chrome by a profile directory.
 local APPS = {
-  {
-    id = "chrome_personal",
-    key = "1",
-    title = cfg.default_chrome_profile and "Chrome (personal)" or "Chrome",
-    chromeProfile = cfg.default_chrome_profile,
-  },
+  { id = "ghostty", key = "1", title = "Ghostty", bundle = "com.mitchellh.ghostty" },
   {
     id = "chrome_work",
     key = "2",
@@ -93,8 +88,12 @@ local APPS = {
     chromeProfile = cfg.work_chrome_profile,
   },
   { id = "slack", key = "3", title = "Slack", bundle = "com.tinyspeck.slackmacgap" },
-  { id = "vscode", key = "4", title = "VS Code", bundle = "com.microsoft.VSCode" },
-  { id = "ghostty", key = "5", title = "Ghostty", bundle = "com.mitchellh.ghostty" },
+  {
+    id = "chrome_personal",
+    key = "4",
+    title = cfg.default_chrome_profile and "Chrome (personal)" or "Chrome",
+    chromeProfile = cfg.default_chrome_profile,
+  },
 }
 
 local function focus(app)

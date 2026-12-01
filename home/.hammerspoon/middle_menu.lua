@@ -1,16 +1,14 @@
--- Middle-click two-pane HUD anchored with the pre-selected row directly under
--- the click point (so middle-click + left-click with no movement flips windows,
--- while a short move left hits the Eye breaks tile):
+-- Middle-click two-pane HUD: top-aligned left rail and right pane, anchored
+-- with the pre-selected row directly under the click point (so middle-click +
+-- left-click with no movement flips windows without warping the cursor):
 --
---                          [ Ghostty Windows        3 windows ]
---                          [   current window                 ]
---   [ Break in 12m     ]   [ > * previous window (click here) ]
---   [ Mic: Live        ]   [   older window                   ]
---   [ App windows    3 ]   [                                  ]
---   [ All windows   14 ]   [                                  ]
+--   [ Break in 12m     ]   [ Ghostty Windows        3 windows ]
+--   [ Mic: Live        ]   [   current window                 ]
+--   [ App windows    3 ]   [ > * previous window (click here) ]
+--   [ All windows   14 ]   [   older window                   ]
 --   [ Apps        ⌥1-5 ]   [                                  ]
---   [ Clear notif    2 ]
---   [ Shortcuts     ⌥/ ]
+--   [ Clear notif    2 ]   [                                  ]
+--   [ Shortcuts     ⌥/ ]   [                                  ]
 --
 -- Trigger rules (every app, browsers included):
 --   Plain middle-click: opens the HUD on mouse-up (or dismisses it if open).
@@ -44,16 +42,14 @@ local SIZES = {
   header = 36,
   ["body-pad"] = 6,
   row = 44,
-  ["pane-h"] = 420,
+  ["pane-h"] = 400,
 }
 local PANE_W = 420
--- Pixels from the pane's left edge to the pointer: inside the pre-selected row on
--- the right pane so middle-click + left-click (no mouse movement) flips windows,
--- while shifting the left rail down so its top tile sits level with it.
+-- Pixels from the pane's left edge to the pointer: inside the pre-selected row
+-- so middle-click + left-click (no mouse movement) flips windows.
 local POINTER_INSET = 40
-local FIRST_TILE_MID = 25
-local RAIL_H = 392
 local PANEL_W = 2 * SIZES["shell-pad"] + SIZES["rail-w"] + SIZES.gap + PANE_W
+local PANEL_H = SIZES["pane-h"] + 2 * SIZES["shell-pad"]
 local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
 
@@ -307,16 +303,12 @@ local function openAt(point, targetApp)
   local bounds = (panel.screenAt(point) or hs.screen.primaryScreen()):frame()
   local sel = payload.panes[payload.activePane].selected or 0
   local rowMidInPane = SIZES["pane-border"] + SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
-  local railTop = math.max(0, math.floor(rowMidInPane - FIRST_TILE_MID))
   local anchorX = SIZES["shell-pad"] + SIZES["rail-w"] + SIZES.gap + POINTER_INSET
   local anchorY = SIZES["shell-pad"] + rowMidInPane
-  payload.sizes = { ["rail-top"] = railTop }
-  for name, px in pairs(SIZES) do
-    payload.sizes[name] = px
-  end
+  payload.sizes = SIZES
 
   local w = math.min(PANEL_W, bounds.w - 2 * SCREEN_MARGIN)
-  local h = math.min(math.max(SIZES["pane-h"], railTop + RAIL_H) + 2 * SIZES["shell-pad"], bounds.h - 2 * SCREEN_MARGIN)
+  local h = math.min(PANEL_H, bounds.h - 2 * SCREEN_MARGIN)
   local frame = {
     x = clamp(math.floor(point.x - anchorX), bounds.x + SCREEN_MARGIN, bounds.x + bounds.w - w - SCREEN_MARGIN),
     y = clamp(math.floor(point.y - anchorY), bounds.y + SCREEN_MARGIN, bounds.y + bounds.h - h - SCREEN_MARGIN),
