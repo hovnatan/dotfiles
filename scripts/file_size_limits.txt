@@ -15,7 +15,6 @@ exempt home/.config/mpv/shaders/FSRCNNX_x2_8-0-4-1.glsl
 29785 home/.claude/mods/session-done/hooks/register.test.ts
 26977 home/.hammerspoon/hud.html
 20694 scripts/tests/claude_tmux_test.sh
-20806 scripts/tests/ghostty_rshot_test.lua
 50800 scripts/tests/hud_test.lua
 57820 scripts/tests/tmux_hooks_test.sh
 28506 scripts/tmux_server_arrangement.py
