@@ -1,5 +1,5 @@
 -- A panel of our own page that holds the keyboard while up: the webview
--- lifecycle under picker.lua, middle_menu.lua and shortcuts.lua. The caller
+-- lifecycle under picker.lua and middle_menu.lua. The caller
 -- brings the page (<name>.html), what its messages mean, and where the panel
 -- goes; this module does the rest:
 --
@@ -16,6 +16,8 @@
 --        click as it lost focus) is dropped: the close already answered
 --   panel loses the keyboard (a click elsewhere, Cmd-Tab) --> closed,
 --        onDismiss(); nothing reactivated, the user went somewhere
+--   Hammerspoon reloads or quits with it up --> closed, the keyboard given
+--        back: a reload would leave Hammerspoon in front with no window
 --   closed, by any of these or by the caller --> onClose()
 --
 -- Hammerspoon is the active app while a panel is up, as hs.chooser does. A
@@ -43,6 +45,27 @@ Panel.__index = Panel
 -- A transparent panel holds the keyboard unseen, so a page that never says it
 -- painted must not leave it there. Over ten times the slowest measured.
 local REVEAL_SECONDS = 1
+
+-- Hides the panel; with `giveBack`, the app in front before it (show) is
+-- activated again, so its window has the keyboard. Without it something else
+-- has to take the keyboard (a window picked, the app clicked on): the panel
+-- hidden leaves Hammerspoon in front with no window. Returns that app.
+local function hide(self, why, giveBack)
+  self.open = false
+  self.renderSeq = self.renderSeq + 1
+  self:stopReveal()
+  if self.view then
+    self.view:hide()
+  end
+  local previous = self.previous
+  self.previous = nil
+  if giveBack and previous then
+    previous:activate()
+  end
+  self.log("closed: %s%s", why, giveBack and previous and (", back to " .. tostring(previous:bundleID())) or "")
+  self.onClose()
+  return previous
+end
 
 -- The screen `point` is on, or nil. Not hs.screen.find(point): a point there
 -- is a place in the screens' arrangement ({0, 0} the primary), not a
@@ -135,7 +158,7 @@ function M.new(opts)
     end))
     :windowCallback(wrap(function(action, _, focused)
       if action == "focusChange" and not focused and self.open then
-        self:close("lost the keyboard", false)
+        hide(self, "lost the keyboard", false)
         self.onDismiss()
       end
     end))
@@ -148,6 +171,9 @@ function M.new(opts)
   hs.shutdownCallback = function()
     if opts.onShutdown then
       opts.onShutdown()
+    end
+    if self.open then
+      self:close("shutdown")
     end
     self:stopReveal()
     if self.view == view then
@@ -199,24 +225,10 @@ function Panel:reveal(opening)
   self.log("painted: opening %d revealed", opening)
 end
 
--- Hides the panel; with `giveBack`, the app in front before it (show) is
--- activated again, so its window has the keyboard: Esc leaves things as
--- they were. Returns that app.
-function Panel:close(why, giveBack)
-  self.open = false
-  self.renderSeq = self.renderSeq + 1
-  self:stopReveal()
-  if self.view then
-    self.view:hide()
-  end
-  local previous = self.previous
-  self.previous = nil
-  if giveBack and previous then
-    previous:activate()
-  end
-  self.log("closed: %s%s", why, giveBack and previous and (", back to " .. tostring(previous:bundleID())) or "")
-  self.onClose()
-  return previous
+-- Hides the panel and gives the keyboard back to the app in front before it
+-- (show): Esc leaves things as they were.
+function Panel:close(why)
+  hide(self, why, true)
 end
 
 -- The app the user has in front: while the panel is up that is Hammerspoon
@@ -227,13 +239,15 @@ end
 
 -- Closes for a pick and runs `fn(...)`, which brings forward what was
 -- picked; if it raises, nothing came forward, so the keyboard goes back to
--- the app in front before.
+-- the app in front before. Returns whether it came forward.
 function Panel:pick(why, fn, ...)
-  local previous = self:close(why, false)
-  if not self.guarded(fn, ...) and previous then
+  local previous = hide(self, why, false)
+  local ok = self.guarded(fn, ...)
+  if not ok and previous then
     self.log("pick failed: back to %s", tostring(previous:bundleID()))
     previous:activate()
   end
+  return ok
 end
 
 -- Calls the page's function `fn` with `...`, which reach it as data (JSON),
@@ -256,11 +270,10 @@ end
 
 -- Renders `data` (JSON is a JavaScript literal: it reaches the page as data),
 -- then shows the panel at `place(result)`, the frame for what render()
--- returned, and a detail for the log line. `layout`, when given, is the frame
--- set before render() for a page that measures its content at that width.
--- Seen only once the page has painted, so an opening never flashes the last
--- one's (see the top of this file).
-function Panel:show(data, place, layout)
+-- returned, and a detail for the log line. Seen only once the page has
+-- painted, so an opening never flashes the last one's (see the top of this
+-- file).
+function Panel:show(data, place)
   local fail = self.fail
   if not self.view then
     fail(self.name .. " panel has been deleted")
@@ -271,9 +284,6 @@ function Panel:show(data, place, layout)
   self:stopReveal()
   self.renderSeq = self.renderSeq + 1
   local seq = self.renderSeq
-  if layout then
-    self.view:frame(layout)
-  end
 
   self.view:evaluateJavaScript(
     "render(" .. hs.json.encode(data) .. ")",
@@ -307,7 +317,7 @@ function Panel:show(data, place, layout)
       self.revealTimer = hs.timer.doAfter(
         REVEAL_SECONDS,
         self.wrap(function()
-          self:close("never painted", true)
+          self:close("never painted")
           self.onDismiss()
           fail(string.format("the page did not paint within %d s: nothing to see, so closed", REVEAL_SECONDS))
         end)

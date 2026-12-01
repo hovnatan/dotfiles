@@ -10,7 +10,7 @@
 --   [ All windows   14 ]   [   older window                   ]
 --   [ Apps        ⌥1-4 ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
---   [ Shortcuts     ⌥/ ]   [                                  ]
+--   [ Shortcuts        ]   [                                  ]
 --
 -- Trigger rules (every app, browsers included):
 --   Plain middle-click: opens the HUD on mouse-up (or dismisses it if open).
@@ -73,10 +73,6 @@ local CHROME_ROLES = {
   { dir = localCfg.work_chrome_profile, label = "Work", tone = "amber" },
   { dir = localCfg.default_chrome_profile, label = "Personal", tone = "green" },
 }
-
--- Eye-break choices after which the app in front gets the keyboard back; the
--- others bring up the break screen.
-local EYE_GIVE_BACK = { snooze = true, long_snooze = true, cancel = true }
 
 local log
 log, M.logDir = require("event_log").new("middle_menu", { console = false })
@@ -227,7 +223,6 @@ local function buildPayload(targetApp, allWindows)
     table.insert(pinnedApps, { id = a.id, title = a.title, badge = a.shortcut })
   end
   local appKeys = apps[1].shortcut .. "–" .. apps[#apps].shortcut
-  local shortcutKeys = shortcuts.keysFor("shortcuts")
 
   local shortcutGroups = shortcuts.list()
   local shortcutTotal = 0
@@ -288,7 +283,6 @@ local function buildPayload(targetApp, allWindows)
       key = "/",
       label = "Shortcuts",
       sub = tostring(shortcutTotal) .. " active",
-      badge = shortcutKeys,
     },
   }
 
@@ -320,7 +314,7 @@ local function buildPayload(targetApp, allWindows)
     shortcuts = {
       kind = "shortcuts",
       title = "Hammerspoon Shortcuts",
-      hint = shortcutKeys,
+      hint = tostring(shortcutTotal) .. " active",
       groups = shortcutGroups,
     },
   }
@@ -378,12 +372,12 @@ local function openAt(point, targetApp)
   showPayload(buildPayload(app, altTab.allWindows()), app, point)
 end
 
--- Rail tiles that run something: { fn, giveBack }.
+-- Rail tiles that run something. Not picks, a break included: its screen
+-- takes no keyboard.
 local RAIL_ACTIONS = {
-  mic_mute = { micMute.toggle, true },
-  clear_notifications = { clearNotif.clearAll, true },
-  -- Not given back: the break screen comes up over it.
-  eye_break_due = { eyeBreaks.dueBreakNow, false },
+  mic_mute = micMute.toggle,
+  clear_notifications = clearNotif.clearAll,
+  eye_break_due = eyeBreaks.dueBreakNow,
 }
 
 -- Panes whose rows bring something forward, by the row's id.
@@ -398,8 +392,8 @@ local function runAction(id)
   if not action then
     fail("unknown rail action: " .. tostring(id))
   end
-  view:close("action " .. id, action[2])
-  guarded(action[1])
+  view:close("action " .. id)
+  guarded(action)
 end
 
 local function pickRow(pane, id)
@@ -419,7 +413,7 @@ local function pickRow(pane, id)
   if not fn then
     fail("unknown eye_breaks choice: " .. tostring(id))
   end
-  view:close("picked eye_breaks:" .. id, EYE_GIVE_BACK[id] == true)
+  view:close("picked eye_breaks:" .. id)
   guarded(fn)
 end
 
@@ -472,7 +466,7 @@ local function onUp(event)
     return false
   end
   if mode == "close_on_up" then
-    view:close("middle-click toggle", true)
+    view:close("middle-click toggle")
   elseif mode == "open_on_up" then
     local target = state.targetApp
     state.targetApp = nil
@@ -516,7 +510,7 @@ view = panel.new({
   guarded = guarded,
   handlers = {
     cancel = function()
-      view:close("cancelled", true)
+      view:close("cancelled")
     end,
     run = function(body)
       runAction(body.id)
@@ -532,7 +526,7 @@ view = panel.new({
       if focus and body.id then
         view:pick("cmd-switch " .. tostring(body.id), focus, body.id)
       else
-        view:close("cmd-switch empty", true)
+        view:close("cmd-switch empty")
       end
     end,
   },
@@ -563,14 +557,20 @@ end
 -- Opens centered, or closes when open.
 function M.toggle(why)
   if view.open then
-    view:close(why, true)
+    view:close(why)
   else
     openAt(nil)
   end
 end
 
-function M.close(why, giveBack)
-  view:close(why, giveBack ~= false)
+function M.close(why)
+  view:close(why)
+end
+
+-- Closes for the window `id`, which comes forward: a switch let go of before
+-- the page had it. Returns whether it came forward.
+function M.pickWindow(id)
+  return view:pick("cmd-switch " .. tostring(id), altTab.focus, id)
 end
 
 -- The app a switch starts from: the one the HUD is up over, when it is up.

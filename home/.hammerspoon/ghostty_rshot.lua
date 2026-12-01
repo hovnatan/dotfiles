@@ -437,7 +437,6 @@ hs.shutdownCallback = function()
   if M.uploadTask then
     M.uploadTask:terminate()
   end
-  M.picker:delete()
   if previousShutdown then
     previousShutdown()
   end

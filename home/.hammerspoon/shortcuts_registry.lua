@@ -194,9 +194,4 @@ function M.list(liveHotkeys)
   return result
 end
 
-function M.reset()
-  entries = {}
-  byId = {}
-end
-
 return M

@@ -590,10 +590,9 @@ local function loadMod(opts)
   if opts.prevShutdown then
     _G.hs.shutdownCallback = opts.prevShutdown
   end
-  -- The badges the HUD looks up, registered by eye_breaks.lua and shortcuts.lua.
+  -- The badge the HUD looks up, registered by eye_breaks.lua.
   local registry = require("shortcuts_registry")
   registry.register({ id = "eye_break_due", group = "Global", keys = "⌥9", desc = "Start due eye break" })
-  registry.register({ id = "shortcuts", group = "Global", keys = "⌥/", desc = "Show shortcuts" })
   local mod = require("middle_menu")
   require("cmd_switcher")
   world.navigate("didFinishNavigation")
@@ -814,7 +813,7 @@ test("rail actions close immediately, restore focus, and run target module", fun
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   say({ action = "run", id = "eye_break_due" })
   assert(not mod.isOpen(), "closed after eye_break_due")
-  eq(#world.activated, 0, "does not reactivate previous app over break overlay")
+  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored under the break screen")
   eq(world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
 end)
 
@@ -989,6 +988,20 @@ test("Cmd+` with the HUD up is over the windows of the app it is up over, not Ha
   eq(world.lastPayload.panes.app_windows.selected, 1, "on the one before")
   releaseOn("app_windows", "501")
   assert(world.execs[#world.execs]:find("--focus=501", 1, true), "and brings that one forward")
+end)
+
+test("Cmd+` after a break started from the HUD is over the app the HUD was up over, not Hammerspoon", function()
+  for _, start in ipairs({
+    { action = "run", id = "eye_break_due" },
+    { action = "pick", pane = "eye_breaks", id = "short" },
+  }) do
+    local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+    mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+    say(start)
+    holdSwitch("`")
+    eq(world.lastPayload.rail[3].label, "Ghostty", "over the app the HUD was up over")
+    eq(#world.lastPayload.panes.app_windows.rows, 2, "its windows")
+  end
 end)
 
 test("a Cmd+Tab flick focuses directly, with no HUD", function()
@@ -1170,6 +1183,28 @@ test("flicking Cmd+` on a 0-window app while HUD is open closes the HUD", functi
   world.listTimer.fire()
   assert(not mod.isOpen(), "HUD closed after 0-window flick")
   eq(world.activated[1], "com.tinyspeck.slackmacgap", "previous app restored")
+end)
+
+test("a flick with the HUD open whose window does not come forward gives the keyboard back", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, focusFail = true })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+
+  cmdDown()
+  eq(press("tab"), true, "Cmd+Tab swallowed")
+  cmdUp()
+  world.listTimer.fire()
+  assert(not mod.isOpen(), "HUD closed")
+  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(#world.alerts, 1, "failure alerted")
+end)
+
+test("a reload with the HUD up gives the keyboard back", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  _G.hs.shutdownCallback()
+  assert(not mod.isOpen(), "closed")
+  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(world.deleted, 1, "webview deleted")
 end)
 
 test("AX lookup error passes middle-click through safely and shutdown cleans up", function()

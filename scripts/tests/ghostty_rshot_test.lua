@@ -413,9 +413,6 @@ local function loadModule(opts)
           end
           table.insert(world.pickerShows, { rows = rows, opts = showOpts })
         end
-        function p:delete()
-          world.pickerDeleted = true
-        end
         world.picker = p
         return p
       end,

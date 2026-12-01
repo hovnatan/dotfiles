@@ -110,15 +110,23 @@ local function commit(sw)
     return
   end
   local target = sw.list[sw.index]
-  if sw.shown or hud.isOpen() then
-    -- Either render() is still in flight (cancel it so it never flashes) or the
-    -- HUD was already open before a flick.
-    hud.close("cmd-switch", target == nil)
+  -- Either render() is still in flight (closing cancels it, so it never
+  -- flashes) or the HUD was already open before a flick.
+  local hudUp = sw.shown or hud.isOpen()
+  if not target then
+    if hudUp then
+      hud.close("cmd-switch")
+    end
+    return
   end
-  if target then
+  if hudUp then
+    if not hud.pickWindow(target.id) then
+      return
+    end
+  else
     altTab.focus(target.id)
-    log("%s: window %d forward, no HUD", sw.key.label, target.id)
   end
+  log("%s: window %d forward, no HUD", sw.key.label, target.id)
 end
 
 local function showHud(sw, front, allWindows)

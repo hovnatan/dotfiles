@@ -67,7 +67,7 @@ function M.new(opts)
         self.panel:pick("picked " .. tostring(body.id), self.onPick, body.id)
       end,
       cancel = function()
-        self.panel:close("cancelled", true)
+        self.panel:close("cancelled")
         self.onCancel()
       end,
     },
@@ -105,12 +105,6 @@ function Picker:show(rows, opts)
     end
     return frame, string.format("%d rows, row %d selected", #rows, opts.selected)
   end)
-end
-
-function Picker:delete()
-  if self.panel.open then
-    self.panel:close("deleted", false)
-  end
 end
 
 return M

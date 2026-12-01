@@ -38,7 +38,7 @@ system actions.
 - **Appearance**: gruvbox dark/light over Ghostty; neutral macOS light/dark over
   all other apps.
 
-**Shortcuts overlay** (`home/.hammerspoon/shortcuts.lua`, `shortcuts.html`):
-The `Option+/` read-only overlay listing every active Hammerspoon keyboard
-shortcut and trigger registered in `shortcuts_registry.lua`, plus any live
-`hs.hotkey` bound outside it.
+**Shortcuts pane** (the HUD's, from `home/.hammerspoon/shortcuts_registry.lua`):
+The read-only list of every active Hammerspoon keyboard shortcut and trigger
+registered in `shortcuts_registry.lua`, plus any live `hs.hotkey` bound outside
+it. Reached from the HUD only.

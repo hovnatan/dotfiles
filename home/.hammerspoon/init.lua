@@ -24,7 +24,6 @@ require("mpv_night_shift")
 require("mic_mute")
 require("middle_menu")
 require("cmd_switcher")
-require("shortcuts")
 
 -- hs CLI (`hs -c "..."`) for scripting and debugging from the shell.
 -- cliInstall puts the man page in <prefix>/share/man/man1 but does not create
