@@ -115,7 +115,6 @@ local function stubHs()
         end,
       },
       new = function()
-        world.webviews = (world.webviews or 0) + 1
         return viewDouble()
       end,
     },
@@ -190,7 +189,7 @@ local function load()
     timers = {},
     pendingEvals = {},
   }
-  for _, name in ipairs({ "picker", "failure", "event_log" }) do
+  for _, name in ipairs({ "picker", "panel", "failure", "event_log" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -316,7 +315,7 @@ test("a page that never paints gives the keyboard back, and says so", function()
   assert(world.cancelled == 1, "onCancel not told")
   assert(#world.alerts == 1, "alerted " .. #world.alerts .. " times")
   assert(world.alerts[1]:find("did not paint", 1, true), world.alerts[1])
-  assert(p.open == false, "still open")
+  assert(p.panel.open == false, "still open")
 end)
 
 test("a message the module does not know is alerted", function()
@@ -337,47 +336,17 @@ test("the page's header comment ends once, at its end", function()
   assert(ends == 1, "the comment is closed " .. ends .. " times")
 end)
 
-test("centered places the panel in the middle of the screen", function()
+test("the panel is centered on the screen the point is on", function()
   local p = load()
   world.rendered = 2
   p:show(
     { { id = "1", title = "a", detail = "" }, { id = "2", title = "b", detail = "" } },
-    { at = { x = 100, y = 100 }, selected = 1, centered = true }
+    { at = { x = 100, y = 100 }, selected = 1 }
   )
   local expectedW = math.floor(1920 * 0.32)
   local expectedH = 2 * 6 + 2 * 44
   assert(world.frame.x == math.floor((1920 - expectedW) / 2), "x: " .. tostring(world.frame.x))
   assert(world.frame.y == math.floor((1080 - expectedH) / 2), "y: " .. tostring(world.frame.y))
-end)
-
-test("multiple callers share one webview and opening a second cancels the first", function()
-  local p1 = load()
-  local p2Picked, p2Cancelled = {}, 0
-  local p2 = require("picker").new({
-    onPick = function(id)
-      table.insert(p2Picked, id)
-    end,
-    onCancel = function()
-      p2Cancelled = p2Cancelled + 1
-    end,
-  })
-  assert(world.webviews == 1, "created " .. tostring(world.webviews) .. " webviews, expected 1")
-  assert(p2.ready == true, "second handle shares ready state")
-
-  open(p1)
-  assert(p1.open == true and p2.open == false, "p1 owns the panel")
-
-  open(p2)
-  assert(world.cancelled == 1, "p1 cancelled when p2 took over")
-  assert(p1.open == false and p2.open == true, "p2 now owns the panel")
-
-  say({ action = "pick", id = "1" })
-  assert(#world.picked == 0, "p1 should not receive p2's pick")
-  assert(p2Picked[1] == "1", "p2 received the pick")
-  assert(p2Cancelled == 0, "p2 was picked, not cancelled")
-
-  hs.shutdownCallback()
-  assert(world.deleted == 1, "shutdown deletes the shared webview once")
 end)
 
 test("overlapping show() calls drop stale render callbacks and stop earlier reveal timers", function()

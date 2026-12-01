@@ -28,8 +28,9 @@ audit, module-by-module migration map, and open API checks for when work resumes
 - **UI overhaul (`hs.ui`):** `hs.webview`, `hs.drawing`, `hs.alert`, `hs.dialog`, and
   `hs.styledtext` are deprecated in favor of a SwiftUI-backed `hs.ui` module;
   `hs.canvas` remains as the imperative drawing surface.
-  - Biggest win: `picker.lua` + `picker.html` (and its ~30 MB WebKit process plus the
-    transparent two-rAF reveal workaround) can become a native SwiftUI panel.
+  - Biggest win: `panel.lua`, under `picker`, `middle_menu` and `shortcuts` (WebKit, ~30 MB
+    per process, plus the transparent two-rAF reveal workaround), can
+    become a native SwiftUI panel.
 - **Accessibility (`hs.ax`):** `hs.axuielement` and `hs.axuielement.observer` are
   unified under `hs.ax`. Watchers attach to arbitrary elements via
   `hs.ax.on(element, notification, listener)` (with `.off()` / `.once()` and automatic
@@ -55,11 +56,11 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `url_dispatcher.lua` | Port + verify | Verify `hs.urlevent` default HTTP handler and set `Hammerspoon 2.app` as default browser when cutting over |
 | `mic_mute.lua` | Port + verify | Verify `hs.audiodevice` per-device mute/volume watchers and hotplug callbacks; port pill to `hs.ui` or `hs.canvas` |
 | `ghostty_rshot.lua` | Port + verify | Verify `hs.eventtap`, `hs.osascript`, and `hs.pasteboard` UTI filtering; reuses new `picker` |
-| `picker.lua` + `picker.html` | Redesign on `hs.ui` | Replace WKWebView panel with SwiftUI panel; verify fullscreen Space overlay without Space switching |
+| `panel.lua`, `picker`, `shortcuts` (+ `.html`) | Redesign on `hs.ui` | Replace the WKWebView panel with a SwiftUI one; verify fullscreen Space overlay without Space switching |
 | `eye_breaks.lua`, `menubar_pill.lua` | Redesign UI | Keep `eye_breaks_core`; port badge, break overlay, and menu-bar pills to `hs.ui` / `hs.canvas`; verify `hs.caffeinate.sessionProperties` |
 | `dock_cycle.lua` | Verify `hs.ax` first | Depends on `hs.ax.on(dockList, selectedChildrenChanged, ...)` and `hs.eventtap` on left click |
 | `clear_notifications.lua` | Verify `hs.ax` first | Depends on `element.actionNames()`, `element.performAction()`, and AX timeout |
-| `switcher.lua` (`ghostty_switcher.lua`) | Verify `hs.ax` first | Depends on `hs.ax.elementAtPosition()` with bounded timeout inside middle-click tap |
+| `middle_menu.lua` + `.html` | Verify `hs.ax` first | `hs.ax.elementAtPosition()` with bounded timeout inside middle-click tap; panel as `panel.lua` |
 | `zathura_windows.lua` | Verify `hs.ax` first | Depends on `AXFrontmost` by PID with bounded timeout and `keyDown` tap |
 | `app_hotkeys.lua` | Verify `hs.ax` first | Depends on walking Chrome's `"Profiles"` `AXMenuBarItem` via `hs.ax` |
 
@@ -70,7 +71,7 @@ Before migrating the harder modules, enable `hs.ipc.start()` in
 verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 
 1. **`hs.ax` timeouts & Dock observer:** does `hs.ax` expose per-element messaging
-   timeouts (`AXUIElementSetMessagingTimeout`, needed by `switcher`, `zathura_windows`,
+   timeouts (`AXUIElementSetMessagingTimeout`, needed by `middle_menu`, `zathura_windows`,
    and `clear_notifications`), and does `hs.ax.on` fire `selectedChildrenChanged` on
    the Dock's `AXList` element?
 2. **`hs.ui` over fullscreen Spaces:** can an `hs.ui` floating panel appear over a
@@ -92,10 +93,11 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 1. **Wave 1 (foundation + low-risk):** `event_log`, `failure`, `local_config`,
    `app_watcher`, `chrome`, `pushover`, `force_us_layout`, `appearance`,
    `mpv_night_shift`. Comment each out in `home/.hammerspoon/init.lua` as it moves.
-2. **Wave 2 (`hs.ui` modules):** `picker` (SwiftUI), `menubar_pill`, `eye_breaks` +
-   `eye_breaks_core` + `display_wake`, `mic_mute`, `ghostty_rshot`.
+2. **Wave 2 (`hs.ui` modules):** `panel` + `picker` + `shortcuts` (SwiftUI),
+   `menubar_pill`, `eye_breaks` + `eye_breaks_core` + `display_wake`, `mic_mute`,
+   `ghostty_rshot`.
 3. **Wave 3 (`hs.ax` + default browser):** `app_hotkeys`, `clear_notifications`,
-   `zathura_windows`, `switcher` + `ghostty_switcher`, `dock_cycle`, `url_dispatcher`.
+   `zathura_windows`, `middle_menu`, `dock_cycle`, `url_dispatcher`.
 4. **Wave 4 (cutover):** retire `home/.hammerspoon/`, switch `Brewfile` from
    `hammerspoon` to `hammerspoon2`, wire `~/.config/Hammerspoon2` in
    `scripts/setup_user_symlinks.sh`, and update `scripts/update.sh` (`hs2`).

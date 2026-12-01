@@ -12,13 +12,15 @@
 -- never comes up live; an external mute change on the default mic syncs the
 -- menu bar so it never lies.
 --
--- Menu bar: plain "Mic" while live, red pill "MUTE" while muted, green pill
--- "TALK" while holding Option+M from muted. Click toggles. From a shell:
+-- Menu bar: plain "Mic" while live, neutral gray pill "MUTE" while muted, red
+-- pill "TALK" while holding Option+M from muted (red = mic hot/recording).
+-- Click toggles. From a shell:
 --   hs -q -c 'require("mic_mute").toggle()'
 -- also mute(), unmute(), status().
 local log = require("event_log").new("mic_mute")
 local fail, guarded = require("failure").new("mic_mute", log)
 local menubarPill = require("menubar_pill")
+local shortcuts = require("shortcuts_registry")
 
 local M = {}
 
@@ -28,9 +30,9 @@ local MUTE_SOUND, LIVE_SOUND, SOUND_VOLUME = "Tink", "Pop", 0.25
 local TOAST_SECONDS = 0.8
 
 local COLORS = {
-  muted = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
-  talking = { red = 0.16, green = 0.62, blue = 0.28, alpha = 0.9 },
-  live = { red = 0.16, green = 0.62, blue = 0.28, alpha = 0.9 },
+  muted = { red = 0.45, green = 0.45, blue = 0.48, alpha = 0.9 },
+  talking = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
+  live = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
 }
 
 local muted = false
@@ -439,11 +441,17 @@ menu:setClickCallback(function()
   guarded(M.toggle)
 end)
 
-M.hotkey = hs.hotkey.bind(MOD, KEY, function()
-  guarded(onPress)
-end, function()
-  guarded(onRelease)
-end)
+M.hotkey = shortcuts.bind(
+  MOD,
+  KEY,
+  { group = "Global", desc = "Mic mute (tap: unmute, hold: push-to-talk)" },
+  function()
+    guarded(onPress)
+  end,
+  function()
+    guarded(onRelease)
+  end
+)
 
 local initialDev = hs.audiodevice.defaultInputDevice()
 muted = initialDev ~= nil and deviceMuted(initialDev) == true

@@ -8,7 +8,7 @@
 --   fail("no screen at (700, 500)")
 --     -> log "ERROR no screen at (700, 500)", alert "picker: no screen ...",
 --        raise "picker: no screen ..." (level 0: no position)
---   guarded(fn, ...)           runs fn(...), returns whether it ran clean
+--   guarded(fn, ...)           runs fn(...); returns true and its result, or false
 --     fn raised via any module's fail()  -> nothing more (alerted)
 --     fn raised anything else            -> alerted as
 --                                           "picker: unexpected error: ..."
@@ -37,11 +37,14 @@ function M.new(name, log)
   end
 
   local function guarded(fn, ...)
-    local ok, err = pcall(fn, ...)
-    if not ok and not M.alerted(err) then
-      pcall(fail, "unexpected error: " .. tostring(err))
+    local ok, result = pcall(fn, ...)
+    if ok then
+      return true, result
     end
-    return ok
+    if not M.alerted(result) then
+      pcall(fail, "unexpected error: " .. tostring(result))
+    end
+    return false
   end
 
   return fail, guarded

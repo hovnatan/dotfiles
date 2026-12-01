@@ -56,6 +56,7 @@ local BACKTICK = hs.keycodes.map["`"]
 local AUTOREPEAT = hs.eventtap.event.properties.keyboardEventAutorepeat
 
 local appWatcher = require("app_watcher")
+local shortcuts = require("shortcuts_registry")
 
 -- Every press is logged (event_log.lua), to the file only: a line per
 -- keypress would crowd the Console. E.g.
@@ -198,6 +199,7 @@ local function onKeyDown(event)
 end
 
 M.tap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, onKeyDown)
+shortcuts.register({ group = "Zathura", keys = "⌘` / ⇧⌘`", desc = "Cycle Zathura windows" })
 
 -- An app coming to the front says by itself whether the tap runs. One
 -- leaving does not: when the last viewer closes, what matters is whatever is

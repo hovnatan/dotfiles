@@ -316,7 +316,7 @@ test("Option+M quick tap from muted unmutes and stays live", function()
   world.hotkey.press()
   eq(d1:inputMuted(), false, "unmuted immediately on press")
   eq(mod.status().talking, true, "talking while key held")
-  eq(world.menu.icon.pillText, "TALK", "green TALK pill on press")
+  eq(world.menu.icon.pillText, "TALK", "red TALK pill on press")
   eq(lastSound().name, "Pop", "unmute sound")
   eq(world.lastTimer.seconds, 0.25, "hold timer delay")
 

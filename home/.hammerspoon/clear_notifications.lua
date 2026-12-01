@@ -23,6 +23,7 @@ local AX_TIMEOUT = 1.0 -- seconds; cap AX wait if NotificationCenter stalls
 local log
 log, M.logDir = require("event_log").new("clear_notifications", { console = false })
 local fail, guarded = require("failure").new("clear_notifications", log)
+local shortcuts = require("shortcuts_registry")
 
 -- The pid of the Notification Center process that draws the banners, or
 -- nil while none runs (launchd starts it again on demand after it quits).
@@ -54,11 +55,6 @@ local function resolve()
     el:setTimeout(AX_TIMEOUT)
   end
   return cachedPid, el
-end
-
-function M.pid()
-  local pid = resolve()
-  return pid
 end
 
 -- Its accessibility element, where banners are about to be read and a
@@ -102,7 +98,7 @@ end
 -- in ", stacked"), and its older ones only appear, as single banners, once
 -- it is expanded. Returns the screen, or raises: never an empty list for a
 -- read that failed.
-function M.banners()
+local function bannersOf(app)
   local found = {}
   local function walk(el)
     local subrole = el:attributeValue("AXSubrole")
@@ -119,10 +115,27 @@ function M.banners()
       walk(child)
     end
   end
-  for _, window in ipairs(list(M.element(), "AXWindows", "window list")) do
+  for _, window in ipairs(list(app, "AXWindows", "window list")) do
     walk(window)
   end
   return found
+end
+
+function M.banners()
+  return bannersOf(M.element())
+end
+
+-- The banners, as banners() gives them, or nil while no Notification Center
+-- process runs (launchd starts one on demand), for a count on screen.
+function M.bannersIfRunning()
+  local pid, el = resolve()
+  if not pid then
+    return nil
+  end
+  if not el then
+    fail("NotificationCenter process " .. pid .. " has no accessibility element")
+  end
+  return bannersOf(el)
 end
 
 -- Close one banner, or clear a whole stack.
@@ -173,7 +186,7 @@ function M.clearAll()
   pass(1)
 end
 
-hs.hotkey.bind({ "alt" }, "0", function()
+shortcuts.bind({ "alt" }, "0", { group = "Global", desc = "Clear all notifications" }, function()
   guarded(M.clearAll)
 end)
 

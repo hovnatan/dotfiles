@@ -1,0 +1,625 @@
+<!doctype html>
+<!--
+  The two-pane middle-click HUD of middle_menu.lua:
+  left rail of live status/action tiles and pane switchers, right pane showing
+  the active app's default view (or whichever rail pane is hovered).
+
+    middle_menu.lua -- render({rail, panes, activePane, light}) -> this page
+    middle_menu.lua -- whenPainted(opening) -> this page, panel up, transparent
+    this page       -- postMessage({action: "painted", opening}
+                     | {action: "pick", pane, id}
+                     | {action: "run", id}
+                     | {action: "cancel"}) -> middle_menu.lua
+
+  Every label comes from window titles or system state and is set via
+  textContent, never parsed as HTML.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --bg: #282828;
+        --surface: #3c3836;
+        --selected: #504945;
+        --border: #504945;
+        --mark: #d79921;
+        --fg: #ebdbb2;
+        --sub: #a89984;
+        --green: #98971a;
+        --green-bg: rgba(152, 151, 26, 0.22);
+        --red: #cc241d;
+        --red-bg: rgba(204, 36, 29, 0.26);
+        --purple: #b16286;
+        --purple-bg: rgba(177, 98, 134, 0.26);
+        --amber-bg: rgba(215, 153, 33, 0.22);
+        /* Sizes (--row, --rail-w, ...): set by render() from middle_menu.lua,
+           which places the panel by them. */
+      }
+      :root.light {
+        --bg: #fbf1c7;
+        --surface: #ebdbb2;
+        --selected: #d5c4a1;
+        --border: #d5c4a1;
+        --mark: #b57614;
+        --fg: #3c3836;
+        --sub: #7c6f64;
+        --green: #79740e;
+        --green-bg: rgba(121, 116, 14, 0.16);
+        --red: #9d0006;
+        --red-bg: rgba(157, 0, 6, 0.16);
+        --purple: #8f3f71;
+        --purple-bg: rgba(143, 63, 113, 0.16);
+        --amber-bg: rgba(181, 118, 20, 0.16);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        cursor: default;
+        user-select: none;
+        -webkit-user-select: none;
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      #shell {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--gap);
+        height: 100%;
+        padding: var(--shell-pad);
+        background: transparent;
+      }
+      #rail {
+        flex: 0 0 var(--rail-w);
+        margin-top: var(--rail-top);
+        max-height: calc(100% - var(--rail-top));
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+      }
+      .tile {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        cursor: pointer;
+        transition: background 80ms ease, border-color 80ms ease;
+      }
+      .tile:hover {
+        background: var(--surface);
+      }
+      .tile.active {
+        background: var(--selected);
+        border-color: var(--mark);
+      }
+      .tile.tone-red {
+        border-color: var(--red);
+        background: var(--bg);
+      }
+      .tile.tone-red:hover,
+      .tile.tone-red.active {
+        background: var(--surface);
+      }
+      .tile.tone-purple {
+        border-color: var(--purple);
+      }
+      .tile-left {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .dot {
+        flex: 0 0 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--sub);
+      }
+      .dot.green {
+        background: var(--green);
+      }
+      .dot.red {
+        background: var(--red);
+      }
+      .dot.purple {
+        background: var(--purple);
+      }
+      .dot.amber {
+        background: var(--mark);
+      }
+      .tile-text {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .tile-label {
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tile-sub {
+        font-size: 11px;
+        color: var(--sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 1px;
+      }
+      .badge {
+        flex: 0 0 auto;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 5px;
+        background: var(--surface);
+        color: var(--sub);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .badge.red {
+        background: var(--red-bg);
+        color: var(--red);
+      }
+      .badge.green {
+        background: var(--green-bg);
+        color: var(--green);
+      }
+      .badge.purple {
+        background: var(--purple-bg);
+        color: var(--purple);
+      }
+      .badge.amber {
+        background: var(--amber-bg);
+        color: var(--mark);
+      }
+      #pane {
+        flex: 1 1 auto;
+        min-width: 0;
+        height: var(--pane-h);
+        max-height: 100%;
+        display: flex;
+        flex-direction: column;
+        border-radius: 10px;
+        border: var(--pane-border) solid var(--border);
+        background: var(--bg);
+        color: var(--fg);
+        overflow: hidden;
+      }
+      .pane-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        height: var(--header);
+        padding: 0 14px;
+        border-bottom: 1px solid var(--border);
+        flex: 0 0 auto;
+      }
+      .pane-title {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--mark);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pane-hint {
+        font-size: 11.5px;
+        color: var(--sub);
+        white-space: nowrap;
+      }
+      #pane-body {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        padding: var(--body-pad);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        height: var(--row);
+        padding: 0 10px;
+        border-left: 3px solid transparent;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .row.selected {
+        background: var(--selected);
+        border-left-color: var(--mark);
+      }
+      .row.disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .row-main {
+        min-width: 0;
+        flex: 1 1 auto;
+      }
+      .row-title {
+        font-size: 14px;
+        color: var(--fg);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .row-detail {
+        font-size: 12px;
+        color: var(--sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 1px;
+      }
+      .empty {
+        padding: 24px 12px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .sc-group {
+        padding: 4px 8px 6px;
+      }
+      .sc-group + .sc-group {
+        margin-top: 6px;
+      }
+      .sc-group-name {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--sub);
+        margin-bottom: 4px;
+      }
+      .sc-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 3px 0;
+      }
+      .sc-keys {
+        flex: 0 0 118px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      kbd {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+      .sc-sep {
+        color: var(--sub);
+        font-size: 11px;
+      }
+      .sc-desc {
+        flex: 1 1 auto;
+        font-size: 12.5px;
+        color: var(--fg);
+        line-height: 1.3;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="shell">
+      <div id="rail"></div>
+      <div id="pane">
+        <div class="pane-header">
+          <div class="pane-title" id="pane-title"></div>
+          <div class="pane-hint" id="pane-hint"></div>
+        </div>
+        <div id="pane-body"></div>
+      </div>
+    </div>
+    <script>
+      const shell = document.getElementById("shell");
+      const railEl = document.getElementById("rail");
+      const paneTitleEl = document.getElementById("pane-title");
+      const paneHintEl = document.getElementById("pane-hint");
+      const paneBodyEl = document.getElementById("pane-body");
+
+      let state = {
+        rail: [],
+        panes: {},
+        activePane: null,
+        selected: -1,
+      };
+
+      function send(message) {
+        window.webkit.messageHandlers.middle_menu.postMessage(message);
+      }
+
+      // Clicking the transparent area around the floating cards dismisses the HUD.
+      shell.addEventListener("click", (e) => {
+        if (e.target === shell || e.target === railEl) {
+          send({ action: "cancel" });
+        }
+      });
+
+      function paneRows() {
+        const pane = state.panes[state.activePane];
+        if (!pane || pane.kind !== "list") return [];
+        return pane.rows || [];
+      }
+
+      function firstEnabled(rows, preferred) {
+        if (rows.length === 0) return -1;
+        if (preferred >= 0 && preferred < rows.length && !rows[preferred].disabled) {
+          return preferred;
+        }
+        return rows.findIndex((r) => !r.disabled);
+      }
+
+      function selectRow(idx) {
+        const rows = paneRows();
+        if (rows.length === 0 || idx < 0 || idx >= rows.length || rows[idx].disabled) {
+          state.selected = -1;
+          return;
+        }
+        state.selected = idx;
+        const els = paneBodyEl.querySelectorAll(".row");
+        els.forEach((el, j) => {
+          el.classList.toggle("selected", j === state.selected);
+        });
+        if (els[state.selected]) {
+          els[state.selected].scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      function moveSelection(delta) {
+        const rows = paneRows();
+        const enabledCount = rows.filter((r) => !r.disabled).length;
+        if (enabledCount === 0) return;
+        let idx = state.selected;
+        for (let step = 0; step < rows.length; step++) {
+          idx = (idx + delta + rows.length) % rows.length;
+          if (!rows[idx].disabled) {
+            selectRow(idx);
+            return;
+          }
+        }
+      }
+
+      function buildKeys(text) {
+        const wrap = document.createElement("div");
+        wrap.className = "sc-keys";
+        text.split(" / ").forEach((part, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement("span");
+            sep.className = "sc-sep";
+            sep.textContent = "/";
+            wrap.append(sep);
+          }
+          const kbd = document.createElement("kbd");
+          kbd.textContent = part;
+          wrap.append(kbd);
+        });
+        return wrap;
+      }
+
+      function renderPane(paneId) {
+        const pane = state.panes[paneId];
+        if (!pane) return;
+        state.activePane = paneId;
+        paneTitleEl.textContent = pane.title || "";
+        paneHintEl.textContent = pane.hint || "";
+
+        railEl.querySelectorAll(".tile").forEach((el) => {
+          el.classList.toggle("active", el.dataset.pane === paneId);
+        });
+
+        if (pane.kind === "shortcuts") {
+          state.selected = -1;
+          const nodes = (pane.groups || []).map((group) => {
+            const section = document.createElement("div");
+            section.className = "sc-group";
+            const name = document.createElement("div");
+            name.className = "sc-group-name";
+            name.textContent = group.name;
+            section.append(name);
+            group.items.forEach((item) => {
+              const row = document.createElement("div");
+              row.className = "sc-row";
+              const desc = document.createElement("div");
+              desc.className = "sc-desc";
+              desc.textContent = item.desc;
+              row.append(buildKeys(item.keys), desc);
+              section.append(row);
+            });
+            return section;
+          });
+          paneBodyEl.replaceChildren(...nodes);
+          paneBodyEl.scrollTop = 0;
+          return;
+        }
+
+        const rows = pane.rows || [];
+        if (rows.length === 0) {
+          state.selected = -1;
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = pane.empty || "Nothing here";
+          paneBodyEl.replaceChildren(empty);
+          return;
+        }
+
+        const nodes = rows.map((row, i) => {
+          const el = document.createElement("div");
+          el.className = "row" + (row.disabled ? " disabled" : "");
+          const main = document.createElement("div");
+          main.className = "row-main";
+          const title = document.createElement("div");
+          title.className = "row-title";
+          title.textContent = row.title;
+          main.append(title);
+          if (row.detail) {
+            const detail = document.createElement("div");
+            detail.className = "row-detail";
+            detail.textContent = row.detail;
+            main.append(detail);
+          }
+          el.append(main);
+          if (row.badge) {
+            const kbd = document.createElement("kbd");
+            kbd.textContent = row.badge;
+            el.append(kbd);
+          }
+          if (!row.disabled) {
+            el.addEventListener("mousemove", () => {
+              if (i !== state.selected) selectRow(i);
+            });
+            el.addEventListener("click", () => {
+              send({ action: "pick", pane: paneId, id: row.id });
+            });
+          }
+          return el;
+        });
+        paneBodyEl.replaceChildren(...nodes);
+        paneBodyEl.scrollTop = 0;
+        const preferred = typeof pane.selected === "number" ? pane.selected : 0;
+        selectRow(firstEnabled(rows, preferred));
+      }
+
+      function renderRail() {
+        const nodes = state.rail.map((tile) => {
+          const el = document.createElement("div");
+          el.className = "tile" + (tile.tone ? " tone-" + tile.tone : "");
+          if (tile.pane) {
+            el.dataset.pane = tile.pane;
+          }
+
+          const left = document.createElement("div");
+          left.className = "tile-left";
+          if (tile.dot) {
+            const dot = document.createElement("span");
+            dot.className = "dot " + tile.dot;
+            left.append(dot);
+          }
+          const text = document.createElement("div");
+          text.className = "tile-text";
+          const label = document.createElement("div");
+          label.className = "tile-label";
+          label.textContent = tile.label;
+          text.append(label);
+          if (tile.sub) {
+            const sub = document.createElement("div");
+            sub.className = "tile-sub";
+            sub.textContent = tile.sub;
+            text.append(sub);
+          }
+          left.append(text);
+          el.append(left);
+
+          if (tile.badge !== undefined && tile.badge !== "") {
+            const badge = document.createElement("span");
+            badge.className = "badge" + (tile.badgeTone ? " " + tile.badgeTone : "");
+            badge.textContent = String(tile.badge);
+            el.append(badge);
+          }
+
+          if (tile.pane) {
+            el.addEventListener("mouseenter", () => {
+              if (state.activePane !== tile.pane) {
+                renderPane(tile.pane);
+              }
+            });
+          }
+          el.addEventListener("click", () => {
+            if (tile.actionId) {
+              send({ action: "run", id: tile.actionId });
+            } else if (tile.pane && state.activePane !== tile.pane) {
+              renderPane(tile.pane);
+            }
+          });
+          return el;
+        });
+        railEl.replaceChildren(...nodes);
+      }
+
+      function render(data) {
+        document.documentElement.classList.toggle("light", Boolean(data.light));
+        for (const [name, px] of Object.entries(data.sizes)) {
+          document.documentElement.style.setProperty("--" + name, px + "px");
+        }
+        state.rail = data.rail || [];
+        state.panes = data.panes || {};
+        renderRail();
+        renderPane(data.activePane);
+        return { rail: state.rail.length, pane: state.activePane };
+      }
+
+      function whenPainted(opening) {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => send({ action: "painted", opening })),
+        );
+      }
+
+      function cyclePane(delta) {
+        const paneIds = state.rail.filter((t) => t.pane).map((t) => t.pane);
+        if (paneIds.length === 0) return;
+        const cur = paneIds.indexOf(state.activePane);
+        const next = paneIds[(cur + delta + paneIds.length) % paneIds.length];
+        renderPane(next);
+      }
+
+      const moves = {
+        ArrowUp: -1,
+        ArrowDown: 1,
+        "ctrl+p": -1,
+        "ctrl+n": 1,
+        Tab: 1,
+        "shift+Tab": -1,
+      };
+
+      document.addEventListener("keydown", (e) => {
+        const key = (e.ctrlKey ? "ctrl+" : "") + (e.shiftKey ? "shift+" : "") + e.key;
+        const move = moves[key] ?? moves[e.key];
+        if (move !== undefined) {
+          const pane = state.panes[state.activePane];
+          if (pane && pane.kind === "shortcuts") {
+            paneBodyEl.scrollBy({ top: move * 40 });
+          } else {
+            moveSelection(move);
+          }
+        } else if (e.key === "ArrowLeft") {
+          cyclePane(-1);
+        } else if (e.key === "ArrowRight") {
+          cyclePane(1);
+        } else if (e.key === "Enter") {
+          const rows = paneRows();
+          if (state.selected >= 0 && rows[state.selected] && !rows[state.selected].disabled) {
+            send({ action: "pick", pane: state.activePane, id: rows[state.selected].id });
+          }
+        } else if (e.key === "Escape") {
+          send({ action: "cancel" });
+        } else {
+          return;
+        }
+        e.preventDefault();
+      });
+    </script>
+  </body>
+</html>

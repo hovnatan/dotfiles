@@ -43,6 +43,7 @@ local TYPES = hs.eventtap.event.types
 local DOCK_ZONE = 160 -- points from bottom edge; outside this, skip Dock AX on app switches
 
 local appWatcher = require("app_watcher")
+local shortcuts = require("shortcuts_registry")
 
 -- A walk left alone this long is over: the pointer parked on the icon while
 -- the keyboard was used, or left it with the Dock hidden, which the Dock
@@ -316,6 +317,7 @@ local function followDock()
 end
 
 S.tap = hs.eventtap.new({ TYPES.leftMouseDown, TYPES.leftMouseUp }, onLeftMouse)
+shortcuts.register({ group = "Dock", keys = "Click active icon", desc = "Cycle app windows (MRU)" })
 
 local dock = hs.application.applicationsForBundleID(DOCK)[1]
 if not dock then

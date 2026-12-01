@@ -487,7 +487,6 @@ test("direct SSH session asks first, uploads on confirm, and pastes remote path"
   flushDefer()
   eq(#world.pickerShows, 1, "confirmation picker shown")
   local shown = world.pickerShows[1]
-  eq(shown.opts.centered, true, "centered on Ghostty screen")
   eq(shown.rows[1].id, "upload", "row 1 is upload")
   eq(shown.rows[1].title, "Upload image to devbox", "row 1 names host")
   assert(shown.rows[1].detail:find("1280x720 PNG", 1, true), shown.rows[1].detail)

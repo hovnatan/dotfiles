@@ -16,7 +16,6 @@ require("force_us_layout")
 require("url_dispatcher")
 require("app_hotkeys")
 require("clear_notifications")
-require("ghostty_switcher")
 require("ghostty_rshot")
 require("dock_cycle")
 require("appearance")
@@ -24,6 +23,8 @@ require("zathura_windows")
 require("eye_breaks")
 require("mpv_night_shift")
 require("mic_mute")
+require("middle_menu")
+require("shortcuts")
 
 -- hs CLI (`hs -c "..."`) for scripting and debugging from the shell.
 -- cliInstall puts the man page in <prefix>/share/man/man1 but does not create

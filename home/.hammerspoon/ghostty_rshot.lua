@@ -15,6 +15,7 @@
 local appWatcher = require("app_watcher")
 local core = require("ghostty_rshot_core")
 local picker = require("picker")
+local shortcuts = require("shortcuts_registry")
 
 local M = {}
 
@@ -390,7 +391,7 @@ local function handleCtrlV()
     },
   }
   log("asking before uploading %s (%s) to %s", dims, core.formatBytes(png.size), target.displayHost)
-  local ok, err = pcall(M.picker.show, M.picker, rows, { at = at, selected = 1, centered = true })
+  local ok, err = pcall(M.picker.show, M.picker, rows, { at = at, selected = 1 })
   if not ok then
     clearPending()
     error(err, 0)
@@ -417,6 +418,7 @@ local function onKeyDown(event)
 end
 
 M.tap = hs.eventtap.new({ TYPES.keyDown }, onKeyDown)
+shortcuts.register({ group = "Ghostty", keys = "⌃V", desc = "Upload clipboard image (over SSH)" })
 
 local function update(app)
   if app and app:bundleID() == GHOSTTY then

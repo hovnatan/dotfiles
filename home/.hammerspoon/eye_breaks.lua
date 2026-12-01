@@ -54,6 +54,7 @@ local core = require("eye_breaks_core")
 local displayWake = require("display_wake")
 local menubarPill = require("menubar_pill")
 local pushover = require("pushover")
+local shortcuts = require("shortcuts_registry")
 
 local M = {}
 
@@ -674,11 +675,16 @@ M.dueBreakNow = action("break asked for", function(now)
   return core.dueBreakNow(state, now) and ": the long one, which was due"
 end)
 -- Not under a break screen: there the press would start its countdown again.
-M.hotkey = hs.hotkey.bind({ "alt" }, "9", function()
-  if not overlays then
-    M.dueBreakNow()
+M.hotkey = shortcuts.bind(
+  { "alt" },
+  "9",
+  { id = "eye_break_due", group = "Global", desc = "Start due eye break" },
+  function()
+    if not overlays then
+      M.dueBreakNow()
+    end
   end
-end) or fail("could not bind Option-9 for the due break: something else holds that shortcut")
+) or fail("could not bind Option-9 for the due break: something else holds that shortcut")
 
 -- A long break up for a short one's length is a short rest, the core says.
 M.skip = action("break skipped", function(now)
@@ -713,6 +719,32 @@ local function setBadge(on)
   return action(on and "badge on" or "badge off", function()
     core.setBadge(state, on)
   end)
+end
+
+-- The break choices, in the menu below and middle_menu.lua's pane (by id).
+local function breakActions(v)
+  return {
+    { id = "short", title = "Take a " .. span(cfg.breakLength) .. " break now", fn = M.breakNow },
+    { id = "long", title = "Take a " .. span(cfg.longBreakLength) .. " break now", fn = M.longBreakNow },
+    -- Always there, so the menu keeps its shape, and greyed out while no
+    -- break is due (by request): "Snooze this break for 10m" and "... for
+    -- 30m". With a snooze running the first says why the badge is down,
+    -- whichever of the two it was: "Break snoozed, 9m left".
+    {
+      id = "snooze",
+      title = v.snoozed and string.format("Break snoozed, %s left", v.snoozed)
+        or "Snooze this break for " .. span(cfg.snoozeFor),
+      fn = M.snooze,
+      disabled = not v.due,
+    },
+    {
+      id = "long_snooze",
+      title = "Snooze this break for " .. span(cfg.longSnoozeFor),
+      fn = M.longSnooze,
+      disabled = not v.due,
+    },
+    { id = "cancel", title = "Cancel this break", fn = M.cancel, disabled = not v.due },
+  }
 end
 
 -- Built at each click, so the lines and checkmarks are the state's of then;
@@ -779,35 +811,25 @@ local function menuItems()
       disabled = true,
     })
   end
-  for _, item in ipairs({
-    { title = "-" },
-    { title = "Take a " .. span(cfg.breakLength) .. " break now", fn = M.breakNow },
-    { title = "Take a " .. span(cfg.longBreakLength) .. " break now", fn = M.longBreakNow },
-    -- Always there, so the menu keeps its shape, and greyed out while no
-    -- break is due (by request): "Snooze this break for 10m" and "... for
-    -- 30m". With a snooze running the first says why the badge is down,
-    -- whichever of the two it was: "Break snoozed, 9m left".
-    {
-      title = v.snoozed and string.format("Break snoozed, %s left", v.snoozed)
-        or "Snooze this break for " .. span(cfg.snoozeFor),
-      fn = M.snooze,
-      disabled = not v.due,
-    },
-    {
-      title = "Snooze this break for " .. span(cfg.longSnoozeFor),
-      fn = M.longSnooze,
-      disabled = not v.due,
-    },
-    { title = "Cancel this break", fn = M.cancel, disabled = not v.due },
-    { title = "-" },
-    { title = "Show badge", checked = v.badgeOn, fn = setBadge(not v.badgeOn) },
-  }) do
+  table.insert(items, { title = "-" })
+  for _, item in ipairs(breakActions(v)) do
     table.insert(items, item)
   end
+  table.insert(items, { title = "-" })
+  table.insert(items, { title = "Show badge", checked = v.badgeOn, fn = setBadge(not v.badgeOn) })
   return items
 end
 menu:setMenu(menuItems)
 M.menuItems = menuItems
+
+-- core.view's fields, whether the module stopped, and the break actions
+-- (middle_menu.lua's eye-break pane).
+function M.status()
+  local v = core.view(state, clock())
+  v.stopped = stopped
+  v.actions = breakActions(v)
+  return v
+end
 
 -- The timer first, which a step that raises stops (tick, above). Then the
 -- first step, which draws: a step and not only a draw, so that a badge a

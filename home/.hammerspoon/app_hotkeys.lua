@@ -6,6 +6,7 @@
 -- hotkey still focuses Chrome, just not a specific profile.
 local chrome = require("chrome")
 local cfg = require("local_config")
+local shortcuts = require("shortcuts_registry")
 
 -- Chrome's Profiles menu decorates titles ("Person (a@b.io)" for a Local
 -- State name of "a@b.io", or "Name" directly). Walking only the Profiles
@@ -74,19 +75,62 @@ local function focusChromeProfile(profileDir)
   end
 end
 
+local M = {}
+
 local MOD = { "alt" }
-hs.hotkey.bind(MOD, "1", function()
-  focusChromeProfile(cfg.default_chrome_profile)
-end)
-hs.hotkey.bind(MOD, "2", function()
-  focusChromeProfile(cfg.work_chrome_profile)
-end)
-hs.hotkey.bind(MOD, "3", function()
-  hs.application.launchOrFocusByBundleID("com.tinyspeck.slackmacgap")
-end)
-hs.hotkey.bind(MOD, "4", function()
-  hs.application.launchOrFocusByBundleID("com.microsoft.VSCode")
-end)
-hs.hotkey.bind(MOD, "5", function()
-  hs.application.launchOrFocusByBundleID("com.mitchellh.ghostty")
-end)
+-- An app is focused by its bundle id, or Chrome by a profile directory.
+local APPS = {
+  {
+    id = "chrome_personal",
+    key = "1",
+    title = cfg.default_chrome_profile and "Chrome (personal)" or "Chrome",
+    chromeProfile = cfg.default_chrome_profile,
+  },
+  {
+    id = "chrome_work",
+    key = "2",
+    title = cfg.work_chrome_profile and "Chrome (work)" or "Chrome",
+    chromeProfile = cfg.work_chrome_profile,
+  },
+  { id = "slack", key = "3", title = "Slack", bundle = "com.tinyspeck.slackmacgap" },
+  { id = "vscode", key = "4", title = "VS Code", bundle = "com.microsoft.VSCode" },
+  { id = "ghostty", key = "5", title = "Ghostty", bundle = "com.mitchellh.ghostty" },
+}
+
+local function focus(app)
+  if app.bundle then
+    hs.application.launchOrFocusByBundleID(app.bundle)
+  else
+    focusChromeProfile(app.chromeProfile)
+  end
+end
+
+local byId = {}
+for _, app in ipairs(APPS) do
+  byId[app.id] = app
+  shortcuts.bind(MOD, app.key, { group = "Apps", desc = app.title }, function()
+    focus(app)
+  end)
+end
+
+function M.list()
+  local out = {}
+  for _, app in ipairs(APPS) do
+    table.insert(out, {
+      id = app.id,
+      title = app.title,
+      shortcut = shortcuts.formatCombo(MOD, app.key),
+    })
+  end
+  return out
+end
+
+function M.focus(id)
+  local app = byId[id]
+  if not app then
+    error("app_hotkeys.focus: unknown app id " .. tostring(id))
+  end
+  focus(app)
+end
+
+return M

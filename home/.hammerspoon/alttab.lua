@@ -1,6 +1,5 @@
--- AltTab's command line, for the modules that list an app's windows and bring
--- one forward (ghostty_switcher.lua, dock_cycle.lua). It asks the AltTab
--- running:
+-- AltTab's command line, for the modules that list windows and bring one
+-- forward (middle_menu.lua, dock_cycle.lua). It asks the AltTab running:
 --
 --   AltTab --detailed-list --> every app's windows, as JSON
 --   AltTab --focus=<id>    --> that window to front, switching to its Space
@@ -21,6 +20,17 @@ local ALTTAB = "/Applications/AltTab.app/Contents/MacOS/AltTab"
 
 -- fail: the calling module's own (failure.lua), so what goes wrong here is
 -- alerted and raised under that module's name.
+-- Those of `windows` (allWindows') that belong to the app `bundle`.
+function M.ofApp(windows, bundle)
+  local out = {}
+  for _, window in ipairs(windows) do
+    if window.appBundleId == bundle then
+      table.insert(out, window)
+    end
+  end
+  return out
+end
+
 function M.new(fail)
   local A = {}
 
@@ -35,28 +45,25 @@ function M.new(fail)
     return out
   end
 
-  -- The windows of the app `bundle` as AltTab has them, the most recently
-  -- focused first, e.g. { { id = 19321, title = "[vm/api]", lastFocusOrder =
-  -- 0, isMinimized = false, ... }, ... }; none if AltTab lists none of that
-  -- app. The list is every app's, in no such order: lastFocusOrder 0 is the
-  -- window in front of all, and one app's numbers have gaps for the others'.
-  function A.windows(bundle)
+  -- Every window AltTab knows about, the most recently focused first, e.g.
+  -- { { id = 19321, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty",
+  -- appName = "Ghostty", lastFocusOrder = 0, isMinimized = false, ... }, ... }.
+  function A.allWindows()
     local out = run("--detailed-list", "listing windows")
     local ok, reply = pcall(hs.json.decode, out)
     if not ok or type(reply) ~= "table" or type(reply.windows) ~= "table" then
       fail(string.format("AltTab's window list is not as expected: %q", out:match("^(.-)%s*$"):sub(1, 80)))
     end
 
-    local windows = {}
-    for _, window in ipairs(reply.windows) do
-      if window.appBundleId == bundle then
-        table.insert(windows, window)
-      end
-    end
-    table.sort(windows, function(a, b)
+    table.sort(reply.windows, function(a, b)
       return a.lastFocusOrder < b.lastFocusOrder
     end)
-    return windows
+    return reply.windows
+  end
+
+  -- The windows of the app `bundle`, the most recently focused first.
+  function A.windows(bundle)
+    return M.ofApp(A.allWindows(), bundle)
   end
 
   -- Bring the window `id` (a number, or a string of one: 19321 or "19321")
