@@ -37,8 +37,10 @@ export TMUX_TMPDIR
 unset TMUX TMUX_PANE
 H="$WORK/home"
 LOGIN_SHELL=$(getent passwd "$(id -un)" | cut -d: -f7)
+# shellcheck disable=SC2034 # read by the tests that source this file
 SOCKPATH="$TMUX_TMPDIR/tmux-$(id -u)/default"
 MANAGER_DIR="$H/.dotfiles/claude_tmux_session"
+# shellcheck disable=SC2034 # read by the tests that source this file
 TRANSCRIPTS="$H/.claude/projects/${MANAGER_DIR//[^a-zA-Z0-9]/-}"
 
 # The test's servers read the real config, with ~ the throwaway HOME: the
