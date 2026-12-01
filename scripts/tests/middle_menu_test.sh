@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# middle_menu.lua (through real alttab.lua and shortcuts_registry.lua) against
-# Hammerspoon doubles, so no macOS UI or Hammerspoon is needed and it runs in
-# CI on Linux and macOS.
+# middle_menu.lua and cmd_switcher.lua (through real panel.lua, alttab.lua and
+# shortcuts_registry.lua) against Hammerspoon doubles, so no macOS UI or
+# Hammerspoon is needed and it runs in CI on Linux and macOS.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 . "$REPO/scripts/lib/event_log.sh"

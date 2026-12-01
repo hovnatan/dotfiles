@@ -75,4 +75,63 @@ function M.open(opts)
   end
 end
 
+-- Chrome's Profiles menu and window titles decorate profile names as either
+-- "Name" directly or "Person (name)" (when multiple profiles share a display
+-- name).
+function M.profileMatchesTitle(title, name)
+  if title == name then
+    return true
+  end
+  local suffix = " (" .. name .. ")"
+  return #title > #suffix and title:sub(-#suffix) == suffix
+end
+
+-- The name inside a decorated title ("Person (name)" -> "name"), else the
+-- title itself.
+function M.profileShortName(title)
+  return title:match("^.- %((.+)%)$") or title
+end
+
+local LOCAL_STATE = os.getenv("HOME") .. "/Library/Application Support/Google/Chrome/Local State"
+local profiles = { stamp = nil, names = {} }
+
+-- The name Chrome shows for the profile directory `profileDir` ("Profile 1"
+-- -> "Work"), nil when it has none. Local State is decoded again only once
+-- Chrome has rewritten it (it replaces the file, as a profile rename does):
+-- the decode takes 10 to 20 ms (2026-12-01), which every HUD opening would
+-- otherwise pay. No file (Chrome never run here), no names.
+function M.profileName(profileDir)
+  local file = hs.fs.attributes(LOCAL_STATE)
+  local stamp = file and string.format("%s:%s:%s", file.ino, file.modification, file.size)
+  if stamp ~= profiles.stamp then
+    local state = file and hs.json.read(LOCAL_STATE)
+    local names = {}
+    for dir, info in pairs(state and state.profile and state.profile.info_cache or {}) do
+      names[dir] = info.name
+    end
+    profiles = { stamp = stamp, names = names }
+  end
+  return profiles.names[profileDir]
+end
+
+-- Split a Chrome window title into its tab title and raw profile suffix:
+--   "Docs - Google Chrome - Alice (a@work.io)" -> "Docs", "Alice (a@work.io)"
+--   "New Tab - Google Chrome (Incognito)"      -> "New Tab", "Incognito"
+--   "New Tab - Google Chrome"                  -> "New Tab", nil
+function M.parseWindowTitle(title)
+  local tab, profile = title:match("^(.*) %- Google Chrome %- (.-)$")
+  if tab then
+    return tab, profile ~= "" and profile or nil
+  end
+  local incog = title:match("^(.*) %- Google Chrome %(Incognito%)$")
+  if incog then
+    return incog, "Incognito"
+  end
+  local plain = title:match("^(.*) %- Google Chrome$")
+  if plain then
+    return plain, nil
+  end
+  return title, nil
+end
+
 return M

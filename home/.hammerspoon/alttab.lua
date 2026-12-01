@@ -1,5 +1,6 @@
 -- AltTab's command line, for the modules that list windows and bring one
--- forward (middle_menu.lua, dock_cycle.lua). It asks the AltTab running:
+-- forward (middle_menu.lua, cmd_switcher.lua, dock_cycle.lua). It asks the
+-- AltTab running:
 --
 --   AltTab --detailed-list --> every app's windows, as JSON
 --   AltTab --focus=<id>    --> that window to front, switching to its Space
@@ -9,8 +10,9 @@
 -- instance of an app. hs.window sees only the current Space's windows, and a
 -- history kept here lasts only as long as Hammerspoon does.
 --
--- Both calls run in Hammerspoon's process and hold its one thread, 11 ms and
--- 12 ms (2026-11-06), the CLI's own 2 s each way bounding a hung AltTab.
+-- Both calls run in Hammerspoon's process and hold its one thread: the list
+-- 14 to 33 ms over five runs (2026-12-01), the focus 12 ms (2026-11-06), the
+-- CLI's own 2 s each way bounding a hung AltTab.
 -- In-process, a failure raises where the caller can still act on it (the
 -- picker gives the keyboard back, a click is handed to the Dock); an
 -- hs.task's would come too late.

@@ -1,0 +1,300 @@
+-- The HUD (middle_menu.lua) by keyboard:
+--
+--   Left ⌘ tapped alone   opens it centered, or closes it. Not in a chord,
+--                         not held past CMD_MAX_HOLD, and not Right ⌘, which
+--                         is Superwhisper's
+--   ⌘⇥ / ⇧⌘⇥              hold-to-switch over every window
+--   ⌘` / ⇧⌘`              the same over the windows of the app in front.
+--                         Zathura's viewers, each a process of its own, are
+--                         one app here: AltTab lists them by bundle id
+--
+-- A switch runs from the first ⌘⇥ to ⌘ coming up:
+--
+--   ⌘⇥ --> AltTab's list is asked for, off the tap; the 2nd row is stepped to
+--     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
+--     else, or at once if the HUD is up already --> the HUD, on that row. Its
+--              page owns the selection from here: ⇥ ` ↑ ↓ step it and ⌘ up
+--              commits it, both passed on to it
+--   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
+--
+-- The keys are swallowed in a tap, so AltTab's own panel stays closed while
+-- AltTab keeps running for the window order and the focus (alttab.lua).
+-- Not an hs.hotkey: one on ⌘` won over AltTab's Carbon hotkey too, but an
+-- AltTab started while it was registered had no working ⌘` in any app until
+-- it was restarted (tested 2026-10-01).
+local alttabMod = require("alttab")
+local hud = require("middle_menu")
+local shortcuts = require("shortcuts_registry")
+
+local M = {}
+
+local log
+log, M.logDir = require("event_log").new("cmd_switcher", { console = false })
+local fail, guarded = require("failure").new("cmd_switcher", log)
+local altTab = alttabMod.new(fail)
+
+local TYPES = hs.eventtap.event.types
+local function keycode(name)
+  return assert(hs.keycodes.map[name], "cmd_switcher: hs.keycodes.map has no " .. name)
+end
+local LEFT_CMD = keycode("cmd")
+local ESC_KEY = keycode("escape")
+-- The pane each switch key opens on, and what the HUD shows as held.
+local SWITCH_KEYS = {
+  [keycode("tab")] = { pane = "all_windows", label = "⌘⇥" },
+  [keycode("`")] = { pane = "app_windows", label = "⌘`" },
+}
+local STEP_KEYS = { [keycode("down")] = 1, [keycode("up")] = -1 }
+local CMD_MAX_HOLD = 0.30 -- seconds; longer holds do not count as a tap
+
+-- How long ⌘ stays down, once the list has come, before the HUD shows. Most
+-- switches are let go of sooner and need none: of 106 on 2026-12-01, with no
+-- delay, 33 ended before the HUD had rendered and 40 within 100 ms of it
+-- showing, 38 of those before it had painted.
+local SHOW_DELAY = 0.1 -- seconds
+
+-- When Left ⌘ went down with nothing else held; nil once a key, a click or
+-- another modifier has made it a chord.
+local cmdDownAt = nil
+
+-- The switch under way, else nil:
+--   key          SWITCH_KEYS' entry for the key that began it
+--   steps        rows to step from the window in front, until the list comes
+--   released     ⌘ came up before the list did
+--   list, index  the pane's windows and the one stepped to, once listed
+--   showTimer    shows the HUD after SHOW_DELAY
+--   shown        the HUD has it, and its page the selection
+local switch = nil
+
+-- A timer that is collected never fires, so each is held until it has.
+local deferred = {}
+
+-- Runs fn(...) guarded once the tap's callback has returned, so that what it
+-- does (AltTab's CLI, the panel) does not hold the event up.
+local function defer(fn, ...)
+  local args = table.pack(...)
+  local timer
+  timer = hs.timer.doAfter(0, function()
+    deferred[timer] = nil
+    guarded(fn, table.unpack(args, 1, args.n))
+  end)
+  deferred[timer] = true
+end
+
+local function wrapIndex(index, delta, count)
+  if count == 0 then
+    return 0
+  end
+  return (index - 1 + delta) % count + 1
+end
+
+local function endSwitch()
+  if switch and switch.showTimer then
+    switch.showTimer:stop()
+  end
+  switch = nil
+end
+
+-- Runs a step of the switch, which a failure ends: left standing, it would go
+-- on swallowing keys with nothing to show for them.
+local function switchStep(fn, ...)
+  if not guarded(fn, ...) then
+    endSwitch()
+  end
+end
+
+-- ⌘ is up: what the switch `sw` came to goes forward.
+local function commit(sw)
+  if sw.shown and hud.isOpen() then
+    hud.commitSwitch()
+    return
+  end
+  local target = sw.list[sw.index]
+  if sw.shown or hud.isOpen() then
+    -- Either render() is still in flight (cancel it so it never flashes) or the
+    -- HUD was already open before a flick.
+    hud.close("cmd-switch", target == nil)
+  end
+  if target then
+    altTab.focus(target.id)
+    log("%s: window %d forward, no HUD", sw.key.label, target.id)
+  end
+end
+
+local function showHud(sw, front, allWindows)
+  sw.showTimer = nil
+  sw.shown = true
+  hud.openSwitch(front, allWindows, sw.key.pane, sw.index, sw.key.label)
+end
+
+local function list()
+  local sw = switch
+  if not sw then
+    return
+  end
+  local front = hud.appInFront()
+  local allWindows = altTab.allWindows()
+  sw.list = allWindows
+  if sw.key.pane == "app_windows" then
+    sw.list = front and alttabMod.ofApp(allWindows, front:bundleID()) or {}
+  end
+  sw.index = wrapIndex(1, sw.steps, #sw.list)
+  log("%s: over %s, %d windows", sw.key.label, front and tostring(front:bundleID()) or "no app", #sw.list)
+  if sw.released then
+    switch = nil
+    commit(sw)
+    return
+  end
+  if hud.isOpen() then
+    showHud(sw, front, allWindows)
+    return
+  end
+  sw.showTimer = hs.timer.doAfter(SHOW_DELAY, function()
+    switchStep(showHud, sw, front, allWindows)
+  end)
+end
+
+local function step(delta)
+  local sw = switch
+  if sw.list then
+    sw.index = wrapIndex(sw.index, delta, #sw.list)
+  else
+    sw.steps = sw.steps + delta
+  end
+  if sw.shown then
+    hud.stepSwitch(delta)
+  end
+end
+
+local function cancel()
+  local sw = switch
+  endSwitch()
+  log("%s: cancelled", sw.key.label)
+  if sw.shown then
+    hud.close("cmd-switch cancelled")
+  end
+end
+
+local function onKeyDown(event)
+  cmdDownAt = nil
+  local keyCode = event:getKeyCode()
+  local switchKey = SWITCH_KEYS[keyCode]
+  if switch then
+    if keyCode == ESC_KEY then
+      switchStep(cancel)
+      return true
+    end
+    local delta = STEP_KEYS[keyCode]
+    if switchKey then
+      local flags = event:getFlags()
+      if flags.cmd and not flags.ctrl and not flags.alt then
+        delta = flags.shift and -1 or 1
+      end
+    end
+    if delta then
+      switchStep(step, delta)
+    end
+    return delta ~= nil
+  end
+
+  if not switchKey then
+    return false
+  end
+  local flags = event:getFlags()
+  if not (flags:containExactly({ "cmd" }) or flags:containExactly({ "cmd", "shift" })) then
+    return false
+  end
+  switch = { key = switchKey, steps = flags.shift and -1 or 1 }
+  defer(switchStep, list)
+  return true
+end
+
+local function leftCmd(flags)
+  if flags.cmd then
+    cmdDownAt = flags:containExactly({ "cmd" }) and hs.timer.secondsSinceEpoch() or nil
+    return
+  end
+  if not cmdDownAt then
+    return
+  end
+  local held = hs.timer.secondsSinceEpoch() - cmdDownAt
+  cmdDownAt = nil
+  if held <= CMD_MAX_HOLD then
+    log("left ⌘ tapped (%.0f ms): HUD toggled", held * 1000)
+    defer(hud.toggle, "left-cmd toggle")
+  end
+end
+
+local function onFlagsChanged(event)
+  local flags = event:getFlags()
+  if switch and not flags.cmd then
+    cmdDownAt = nil
+    local sw = switch
+    if sw.list then
+      endSwitch()
+      defer(commit, sw)
+    else
+      sw.released = true
+    end
+    return false
+  end
+
+  if event:getKeyCode() ~= LEFT_CMD then
+    cmdDownAt = nil
+    return false
+  end
+  guarded(leftCmd, flags)
+  return false
+end
+
+local function onEvent(event)
+  local kind = event:getType()
+  if kind == TYPES.keyDown then
+    return onKeyDown(event)
+  end
+  if kind == TYPES.flagsChanged then
+    return onFlagsChanged(event)
+  end
+  -- A click with ⌘ held makes it a chord, not a tap.
+  cmdDownAt = nil
+  return false
+end
+
+hud.onClose(function()
+  if switch and switch.shown then
+    endSwitch()
+  end
+end)
+
+M.tap = hs.eventtap.new(
+  { TYPES.flagsChanged, TYPES.keyDown, TYPES.leftMouseDown, TYPES.rightMouseDown, TYPES.otherMouseDown },
+  onEvent
+)
+M.tap:start()
+
+local previousShutdown = hs.shutdownCallback
+hs.shutdownCallback = function()
+  endSwitch()
+  M.tap:stop()
+  if previousShutdown then
+    previousShutdown()
+  end
+end
+
+shortcuts.register({
+  group = "Global",
+  keys = "Left ⌘",
+  desc = "Quick HUD, centered (tap)",
+})
+shortcuts.register({
+  group = "Global",
+  keys = "⌘⇥ / ⇧⌘⇥",
+  desc = "Switch windows (HUD)",
+})
+shortcuts.register({
+  group = "Global",
+  keys = "⌘` / ⇧⌘`",
+  desc = "Switch app windows (HUD)",
+})
+
+return M

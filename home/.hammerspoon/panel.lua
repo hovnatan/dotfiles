@@ -16,6 +16,7 @@
 --        click as it lost focus) is dropped: the close already answered
 --   panel loses the keyboard (a click elsewhere, Cmd-Tab) --> closed,
 --        onDismiss(); nothing reactivated, the user went somewhere
+--   closed, by any of these or by the caller --> onClose()
 --
 -- Hammerspoon is the active app while a panel is up, as hs.chooser does. A
 -- pick does not reactivate the app before (pick(), below): what was picked
@@ -56,6 +57,13 @@ function M.screenAt(point)
   return nil
 end
 
+-- The screen a panel opened by key goes on: the focused window's, else the
+-- pointer's.
+function M.focusedScreen()
+  local win = hs.window.focusedWindow()
+  return win and win:screen() or M.screenAt(hs.mouse.absolutePosition()) or hs.screen.primaryScreen()
+end
+
 function M.centered(bounds, w, h)
   return {
     x = bounds.x + math.floor((bounds.w - w) / 2),
@@ -73,6 +81,7 @@ function M.new(opts)
     guarded = assert(opts.guarded, "panel.new: guarded is required"),
     handlers = assert(opts.handlers, "panel.new: handlers is required"),
     onDismiss = opts.onDismiss or function() end,
+    onClose = opts.onClose or function() end,
     ready = false,
     open = false,
     -- Which opening this is, so a "painted" from an earlier one is told apart.
@@ -206,7 +215,14 @@ function Panel:close(why, giveBack)
     previous:activate()
   end
   self.log("closed: %s%s", why, giveBack and previous and (", back to " .. tostring(previous:bundleID())) or "")
+  self.onClose()
   return previous
+end
+
+-- The app the user has in front: while the panel is up that is Hammerspoon
+-- to macOS, and the app the panel is up over to the user.
+function Panel:appInFront()
+  return self.open and self.previous or hs.application.frontmostApplication()
 end
 
 -- Closes for a pick and runs `fn(...)`, which brings forward what was
@@ -218,6 +234,24 @@ function Panel:pick(why, fn, ...)
     self.log("pick failed: back to %s", tostring(previous:bundleID()))
     previous:activate()
   end
+end
+
+-- Calls the page's function `fn` with `...`, which reach it as data (JSON),
+-- as render()'s does.
+function Panel:call(fn, ...)
+  local fail = self.fail
+  if not self.view then
+    fail(self.name .. " panel has been deleted")
+  end
+  local call = select("#", ...) == 0 and (fn .. "()") or string.format("%s(...%s)", fn, hs.json.encode({ ... }))
+  self.view:evaluateJavaScript(
+    call,
+    self.wrap(function(_, err)
+      if err and err.code ~= 0 then
+        fail(string.format("the page failed to run %s: %s", fn, hs.inspect(err)))
+      end
+    end)
+  )
 end
 
 -- Renders `data` (JSON is a JavaScript literal: it reaches the page as data),

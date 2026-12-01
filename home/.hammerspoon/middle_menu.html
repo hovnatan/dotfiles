@@ -4,11 +4,15 @@
   left rail of live status/action tiles and pane switchers, right pane showing
   the active app's default view (or whichever rail pane is hovered).
 
-    middle_menu.lua -- render({rail, panes, activePane, light}) -> this page
+    middle_menu.lua -- render({rail, panes, activePane, theme, light, sizes,
+                               switchMode}) -> this page
     middle_menu.lua -- whenPainted(opening) -> this page, panel up, transparent
+    middle_menu.lua -- moveSelection(delta) | commit() -> this page, the steps
+                       and the end of a hold-to-switch (cmd_switcher.lua)
     this page       -- postMessage({action: "painted", opening}
                      | {action: "pick", pane, id}
                      | {action: "run", id}
+                     | {action: "commit", pane, id}  commit()'s answer
                      | {action: "cancel"}) -> middle_menu.lua
 
   Every label comes from window titles or system state and is set via
@@ -19,11 +23,14 @@
     <meta charset="utf-8" />
     <style>
       :root {
+        --shell-bg: rgba(29, 32, 33, 0.94);
+        --shell-edge: #665c54;
         --bg: #282828;
         --surface: #3c3836;
         --selected: #504945;
         --border: #504945;
         --mark: #d79921;
+        --amber: #d79921;
         --fg: #ebdbb2;
         --sub: #a89984;
         --green: #98971a;
@@ -37,11 +44,14 @@
            which places the panel by them. */
       }
       :root.light {
+        --shell-bg: rgba(235, 219, 178, 0.95);
+        --shell-edge: #bdae93;
         --bg: #fbf1c7;
         --surface: #ebdbb2;
         --selected: #d5c4a1;
         --border: #d5c4a1;
         --mark: #b57614;
+        --amber: #b57614;
         --fg: #3c3836;
         --sub: #7c6f64;
         --green: #79740e;
@@ -51,6 +61,44 @@
         --purple: #8f3f71;
         --purple-bg: rgba(143, 63, 113, 0.16);
         --amber-bg: rgba(181, 118, 20, 0.16);
+      }
+      :root.neutral {
+        --shell-bg: rgba(20, 20, 22, 0.92);
+        --shell-edge: #525257;
+        --bg: #1e1e1f;
+        --surface: #2c2c2e;
+        --selected: #3a3a3c;
+        --border: #3d3d40;
+        --mark: #0a84ff;
+        --amber: #ff9f0a;
+        --fg: #f5f5f7;
+        --sub: #98989d;
+        --green: #30d158;
+        --green-bg: rgba(48, 209, 88, 0.18);
+        --red: #ff453a;
+        --red-bg: rgba(255, 69, 58, 0.2);
+        --purple: #bf5af2;
+        --purple-bg: rgba(191, 90, 242, 0.2);
+        --amber-bg: rgba(255, 159, 10, 0.2);
+      }
+      :root.neutral.light {
+        --shell-bg: rgba(232, 232, 237, 0.94);
+        --shell-edge: #b8b8c2;
+        --bg: #f7f7f8;
+        --surface: #ececef;
+        --selected: #e1e1e6;
+        --border: #d6d6dc;
+        --mark: #0066cc;
+        --amber: #b06000;
+        --fg: #1d1d1f;
+        --sub: #6e6e73;
+        --green: #1e8e3e;
+        --green-bg: rgba(30, 142, 62, 0.14);
+        --red: #d93025;
+        --red-bg: rgba(217, 48, 37, 0.14);
+        --purple: #8430ce;
+        --purple-bg: rgba(132, 48, 206, 0.14);
+        --amber-bg: rgba(176, 96, 0, 0.14);
       }
       * {
         box-sizing: border-box;
@@ -73,7 +121,13 @@
         gap: var(--gap);
         height: 100%;
         padding: var(--shell-pad);
-        background: transparent;
+        border-radius: 16px;
+        border: var(--shell-border) solid var(--shell-edge);
+        background: var(--shell-bg);
+        transition: border-color 80ms ease;
+      }
+      #shell.switching {
+        border-color: var(--mark);
       }
       #rail {
         flex: 0 0 var(--rail-w);
@@ -138,7 +192,7 @@
         background: var(--purple);
       }
       .dot.amber {
-        background: var(--mark);
+        background: var(--amber);
       }
       .tile-text {
         min-width: 0;
@@ -152,12 +206,26 @@
         text-overflow: ellipsis;
       }
       .tile-sub {
+        display: flex;
+        align-items: center;
+        gap: 5px;
         font-size: 11px;
         color: var(--sub);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        margin-top: 1px;
+        margin-top: 2px;
+      }
+      .tile-sub-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .key-hint.inline-key {
+        min-width: 15px;
+        padding: 0 3px;
+        font-size: 9.5px;
+        line-height: 1.35;
       }
       .badge {
         flex: 0 0 auto;
@@ -173,17 +241,44 @@
         background: var(--red-bg);
         color: var(--red);
       }
-      .badge.green {
+      .badge.green,
+      .row-tag.green {
         background: var(--green-bg);
         color: var(--green);
       }
-      .badge.purple {
+      .badge.purple,
+      .row-tag.purple {
         background: var(--purple-bg);
         color: var(--purple);
       }
-      .badge.amber {
+      .badge.amber,
+      .row-tag.amber {
         background: var(--amber-bg);
-        color: var(--mark);
+        color: var(--amber);
+      }
+      .tile-right {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      /* On a kbd, whose rule (below) gives the rest. */
+      .key-hint {
+        min-width: 18px;
+        text-align: center;
+        padding: 1px 4px;
+        border-radius: 4px;
+        color: var(--sub);
+        font-size: 10.5px;
+        opacity: 0.78;
+      }
+      .row-num {
+        flex: 0 0 auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--sub);
+        opacity: 0.65;
+        padding: 0 3px;
       }
       #pane {
         flex: 1 1 auto;
@@ -224,6 +319,14 @@
         color: var(--sub);
         white-space: nowrap;
       }
+      #shell.switching .pane-hint {
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: var(--selected);
+        color: var(--mark);
+        font-size: 11px;
+        font-weight: 600;
+      }
       #pane-body {
         flex: 1 1 auto;
         overflow-y: auto;
@@ -251,6 +354,18 @@
       .row-main {
         min-width: 0;
         flex: 1 1 auto;
+      }
+      .row-tag {
+        flex: 0 0 auto;
+        min-width: 72px;
+        text-align: center;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--sub);
+        white-space: nowrap;
       }
       .row-title {
         font-size: 14px;
@@ -347,6 +462,7 @@
       let state = {
         rail: [],
         panes: {},
+        switchMode: null,
         activePane: null,
         selected: -1,
       };
@@ -354,13 +470,6 @@
       function send(message) {
         window.webkit.messageHandlers.middle_menu.postMessage(message);
       }
-
-      // Clicking the transparent area around the floating cards dismisses the HUD.
-      shell.addEventListener("click", (e) => {
-        if (e.target === shell || e.target === railEl) {
-          send({ action: "cancel" });
-        }
-      });
 
       function paneRows() {
         const pane = state.panes[state.activePane];
@@ -390,6 +499,20 @@
         if (els[state.selected]) {
           els[state.selected].scrollIntoView({ block: "nearest" });
         }
+      }
+
+      function pickRow(idx) {
+        const row = paneRows()[idx];
+        if (row && !row.disabled) {
+          send({ action: "pick", pane: state.activePane, id: row.id });
+        }
+      }
+
+      // ⌘ came up in a hold-to-switch: Lua is told what is selected, if
+      // anything, and decides what that brings forward.
+      function commit() {
+        const row = paneRows()[state.selected];
+        send({ action: "commit", pane: state.activePane, id: row && !row.disabled ? row.id : null });
       }
 
       function moveSelection(delta) {
@@ -438,7 +561,7 @@
         state.activePane = paneId;
         paneEl.classList.remove("hidden");
         paneTitleEl.textContent = pane.title || "";
-        paneHintEl.textContent = pane.hint || "";
+        paneHintEl.textContent = state.switchMode ? state.switchMode + " · release ⌘" : pane.hint || "";
 
         railEl.querySelectorAll(".tile").forEach((el) => {
           el.classList.toggle("active", el.dataset.pane === paneId);
@@ -482,6 +605,12 @@
         const nodes = rows.map((row, i) => {
           const el = document.createElement("div");
           el.className = "row" + (row.disabled ? " disabled" : "");
+          if (row.tag) {
+            const tag = document.createElement("span");
+            tag.className = "row-tag" + (row.tag.tone ? " " + row.tag.tone : "");
+            tag.textContent = row.tag.text;
+            el.append(tag);
+          }
           const main = document.createElement("div");
           main.className = "row-main";
           const title = document.createElement("div");
@@ -499,6 +628,11 @@
             const kbd = document.createElement("kbd");
             kbd.textContent = row.badge;
             el.append(kbd);
+          } else if (i < 9 && !row.disabled) {
+            const num = document.createElement("span");
+            num.className = "row-num";
+            num.textContent = String(i + 1);
+            el.append(num);
           }
           if (!row.disabled) {
             el.addEventListener("mousemove", () => {
@@ -514,6 +648,10 @@
         paneBodyEl.scrollTop = 0;
         const preferred = typeof pane.selected === "number" ? pane.selected : 0;
         selectRow(firstEnabled(rows, preferred));
+      }
+
+      function showPane(paneId) {
+        if (state.activePane !== paneId) renderPane(paneId);
       }
 
       function renderRail() {
@@ -537,27 +675,47 @@
           label.className = "tile-label";
           label.textContent = tile.label;
           text.append(label);
-          if (tile.sub) {
+          if (tile.sub || tile.quick) {
             const sub = document.createElement("div");
             sub.className = "tile-sub";
-            sub.textContent = tile.sub;
+            if (tile.quick) {
+              const kbd = document.createElement("kbd");
+              kbd.className = "key-hint inline-key";
+              kbd.textContent = tile.quick.key;
+              sub.append(kbd);
+            }
+            if (tile.sub) {
+              const span = document.createElement("span");
+              span.className = "tile-sub-text";
+              span.textContent = tile.sub;
+              sub.append(span);
+            }
             text.append(sub);
           }
           left.append(text);
           el.append(left);
 
-          if (tile.badge !== undefined && tile.badge !== "") {
-            const badge = document.createElement("span");
-            badge.className = "badge" + (tile.badgeTone ? " " + tile.badgeTone : "");
-            badge.textContent = String(tile.badge);
-            el.append(badge);
+          if ((tile.badge !== undefined && tile.badge !== "") || tile.key) {
+            const right = document.createElement("div");
+            right.className = "tile-right";
+            if (tile.badge !== undefined && tile.badge !== "") {
+              const badge = document.createElement("span");
+              badge.className = "badge" + (tile.badgeTone ? " " + tile.badgeTone : "");
+              badge.textContent = String(tile.badge);
+              right.append(badge);
+            }
+            if (tile.key) {
+              const hint = document.createElement("kbd");
+              hint.className = "key-hint";
+              hint.textContent = tile.key;
+              right.append(hint);
+            }
+            el.append(right);
           }
 
           el.addEventListener("mouseenter", () => {
             if (tile.pane) {
-              if (state.activePane !== tile.pane) {
-                renderPane(tile.pane);
-              }
+              showPane(tile.pane);
             } else if (state.activePane !== null) {
               clearPane();
             }
@@ -565,8 +723,8 @@
           el.addEventListener("click", () => {
             if (tile.actionId) {
               send({ action: "run", id: tile.actionId });
-            } else if (tile.pane && state.activePane !== tile.pane) {
-              renderPane(tile.pane);
+            } else if (tile.pane) {
+              showPane(tile.pane);
             }
           });
           return el;
@@ -576,11 +734,14 @@
 
       function render(data) {
         document.documentElement.classList.toggle("light", Boolean(data.light));
+        document.documentElement.classList.toggle("neutral", data.theme === "neutral");
         for (const [name, px] of Object.entries(data.sizes)) {
           document.documentElement.style.setProperty("--" + name, px + "px");
         }
         state.rail = data.rail || [];
         state.panes = data.panes || {};
+        state.switchMode = data.switchMode || null;
+        shell.classList.toggle("switching", Boolean(state.switchMode));
         renderRail();
         renderPane(data.activePane);
         return { rail: state.rail.length, pane: state.activePane };
@@ -597,7 +758,7 @@
         if (paneIds.length === 0) return;
         const cur = paneIds.indexOf(state.activePane);
         const idx = cur === -1 ? (delta > 0 ? 0 : paneIds.length - 1) : (cur + delta + paneIds.length) % paneIds.length;
-        renderPane(paneIds[idx]);
+        showPane(paneIds[idx]);
       }
 
       const moves = {
@@ -612,24 +773,39 @@
       document.addEventListener("keydown", (e) => {
         const key = (e.ctrlKey ? "ctrl+" : "") + (e.shiftKey ? "shift+" : "") + e.key;
         const move = moves[key] ?? moves[e.key];
-        if (move !== undefined) {
+        const bare = !e.ctrlKey && !e.metaKey && !e.altKey;
+        const lower = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        if (move !== undefined || (bare && (lower === "j" || lower === "k"))) {
+          const delta = move !== undefined ? move : lower === "j" ? 1 : -1;
           const pane = state.panes[state.activePane];
           if (pane && pane.kind === "shortcuts") {
-            paneBodyEl.scrollBy({ top: move * 40 });
+            paneBodyEl.scrollBy({ top: delta * 40 });
           } else {
-            moveSelection(move);
+            moveSelection(delta);
           }
-        } else if (e.key === "ArrowLeft") {
+        } else if (e.key === "ArrowLeft" || (bare && lower === "h")) {
           cyclePane(-1);
-        } else if (e.key === "ArrowRight") {
+        } else if (e.key === "ArrowRight" || (bare && lower === "l")) {
           cyclePane(1);
-        } else if (e.key === "Enter") {
-          const rows = paneRows();
-          if (state.selected >= 0 && rows[state.selected] && !rows[state.selected].disabled) {
-            send({ action: "pick", pane: state.activePane, id: rows[state.selected].id });
-          }
-        } else if (e.key === "Escape") {
+        } else if (e.key === "Enter" || (bare && e.key === " ")) {
+          pickRow(state.selected);
+        } else if (e.key === "Escape" || (bare && lower === "q")) {
           send({ action: "cancel" });
+        } else if (bare && lower >= "1" && lower <= "9") {
+          pickRow(Number(lower) - 1);
+        } else if (bare) {
+          const lookup = lower === "?" ? "/" : lower;
+          const quick = state.rail.find((t) => t.quick && t.quick.key === lookup);
+          const tile = state.rail.find((t) => t.key === lookup);
+          if (quick) {
+            send({ action: "run", id: quick.quick.action });
+          } else if (!tile) {
+            return;
+          } else if (tile.pane) {
+            showPane(tile.pane);
+          } else if (tile.actionId) {
+            send({ action: "run", id: tile.actionId });
+          }
         } else {
           return;
         }

@@ -61,7 +61,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `dock_cycle.lua` | Verify `hs.ax` first | Depends on `hs.ax.on(dockList, selectedChildrenChanged, ...)` and `hs.eventtap` on left click |
 | `clear_notifications.lua` | Verify `hs.ax` first | Depends on `element.actionNames()`, `element.performAction()`, and AX timeout |
 | `middle_menu.lua` + `.html` | Verify `hs.ax` first | `hs.ax.elementAtPosition()` with bounded timeout inside middle-click tap; panel as `panel.lua` |
-| `zathura_windows.lua` | Verify `hs.ax` first | Depends on `AXFrontmost` by PID with bounded timeout and `keyDown` tap |
+| `cmd_switcher.lua` | Port + verify | Verify an `hs.eventtap` on `keyDown` swallows `⌘⇥` ahead of AltTab and sees `flagsChanged` for the `⌘` release; shows the HUD through `middle_menu` |
 | `app_hotkeys.lua` | Verify `hs.ax` first | Depends on walking Chrome's `"Profiles"` `AXMenuBarItem` via `hs.ax` |
 
 ## Open API checks when 1.0 ships
@@ -71,8 +71,8 @@ Before migrating the harder modules, enable `hs.ipc.start()` in
 verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 
 1. **`hs.ax` timeouts & Dock observer:** does `hs.ax` expose per-element messaging
-   timeouts (`AXUIElementSetMessagingTimeout`, needed by `middle_menu`, `zathura_windows`,
-   and `clear_notifications`), and does `hs.ax.on` fire `selectedChildrenChanged` on
+   timeouts (`AXUIElementSetMessagingTimeout`, needed by `middle_menu` and
+   `clear_notifications`), and does `hs.ax.on` fire `selectedChildrenChanged` on
    the Dock's `AXList` element?
 2. **`hs.ui` over fullscreen Spaces:** can an `hs.ui` floating panel appear over a
    fullscreen Ghostty Space (`fullScreenAuxiliary` / `moveToActiveSpace`), take
@@ -97,7 +97,7 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
    `menubar_pill`, `eye_breaks` + `eye_breaks_core` + `display_wake`, `mic_mute`,
    `ghostty_rshot`.
 3. **Wave 3 (`hs.ax` + default browser):** `app_hotkeys`, `clear_notifications`,
-   `zathura_windows`, `middle_menu`, `dock_cycle`, `url_dispatcher`.
+   `middle_menu`, `cmd_switcher`, `dock_cycle`, `url_dispatcher`.
 4. **Wave 4 (cutover):** retire `home/.hammerspoon/`, switch `Brewfile` from
    `hammerspoon` to `hammerspoon2`, wire `~/.config/Hammerspoon2` in
    `scripts/setup_user_symlinks.sh`, and update `scripts/update.sh` (`hs2`).

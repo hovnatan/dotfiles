@@ -1,10 +1,14 @@
--- middle_menu.lua (through real alttab.lua and shortcuts_registry.lua) against
--- Hammerspoon doubles:
+-- middle_menu.lua and cmd_switcher.lua (through real panel.lua, alttab.lua
+-- and shortcuts_registry.lua) against Hammerspoon doubles:
 --
 --   plain middle-click (any app)  --> swallow down/drag/up, open HUD on up
 --   Option+middle-click (any app) --> strip alt flag, pass native middle-click
 --   other modified middle-clicks  --> pass through untouched
 --   rail actions / pane picks     --> dispatch cleanly, focus restore, error guard
+--   Left Command tapped alone     --> HUD centered, or closed
+--   Cmd+Tab / Cmd+`               --> a flick focuses with no HUD; held, the
+--                                     HUD, whose page is told the steps and
+--                                     the release
 --
 -- Runs under plain Lua in CI on Linux and macOS.
 local repo = assert(arg[1], "pass the repo path")
@@ -29,6 +33,10 @@ local TYPES = {
   otherMouseDown = "otherMouseDown",
   otherMouseDragged = "otherMouseDragged",
   otherMouseUp = "otherMouseUp",
+  leftMouseDown = "leftMouseDown",
+  rightMouseDown = "rightMouseDown",
+  flagsChanged = "flagsChanged",
+  keyDown = "keyDown",
 }
 local PROPS = {
   mouseEventButtonNumber = "button",
@@ -101,6 +109,38 @@ local function makeMouseEvent(kind, pos, opts)
   }
 end
 
+local function makeKeyEvent(kind, keyCode, flagsList)
+  local flags = makeFlags(flagsList)
+  return {
+    getType = function()
+      return kind
+    end,
+    getKeyCode = function()
+      return keyCode
+    end,
+    getFlags = function()
+      return flags
+    end,
+  }
+end
+
+-- hs.keycodes.map's, for the keys the module and these tests name.
+local KEYCODES = { rightcmd = 54, cmd = 55, tab = 48, ["`"] = 50, escape = 53, up = 126, down = 125, c = 8 }
+
+-- What the key tap answers (true: swallowed) to Left Command going down and
+-- up, and to `key` pressed with `flags` held (Command alone unless given).
+local function cmdDown()
+  return world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.cmd, { "cmd" }))
+end
+
+local function cmdUp()
+  return world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.cmd, {}))
+end
+
+local function press(key, flags)
+  return world.onCmd(makeKeyEvent(TYPES.keyDown, KEYCODES[key], flags or { "cmd" }))
+end
+
 local function makeApp(pid, bundle, name)
   return {
     pid = function()
@@ -112,11 +152,15 @@ local function makeApp(pid, bundle, name)
     name = function()
       return name
     end,
-    activate = function()
+    activate = function(self)
       table.insert(world.activated, bundle)
+      world.frontApp = self
     end,
   }
 end
+
+-- In front while a panel is up: hs.focus() activates Hammerspoon itself.
+local HAMMERSPOON_APP = makeApp(1, "org.hammerspoon.Hammerspoon", "Hammerspoon")
 
 local function viewDouble()
   local view = {}
@@ -164,9 +208,17 @@ local function viewDouble()
   end
   function view.evaluateJavaScript(_, code, callback)
     table.insert(world.calls, code:match("^%w+"))
+    table.insert(world.scripts, code)
     if callback then
       local payload = world.lastPayload
-      callback({ rail = payload and #payload.rail or 0, pane = payload and payload.activePane or nil }, nil)
+      local function finish()
+        callback({ rail = payload and #payload.rail or 0, pane = payload and payload.activePane or nil }, nil)
+      end
+      if world.deferRender and code:sub(1, 7) == "render(" then
+        world.finishRender = finish
+      else
+        finish()
+      end
     end
   end
   return view
@@ -191,6 +243,21 @@ local function stubHs()
         note("alert: %s", msg)
       end,
     },
+    keycodes = { map = KEYCODES },
+    fs = {
+      attributes = function()
+        return world.chromeLocalState and { ino = 1, modification = 1, size = 1 } or nil
+      end,
+    },
+    window = {
+      focusedWindow = function()
+        return {
+          screen = function()
+            return screen
+          end,
+        }
+      end,
+    },
     eventtap = {
       event = {
         types = TYPES,
@@ -199,7 +266,19 @@ local function stubHs()
           return makeMouseEvent(kind, pos)
         end,
       },
-      new = function(_, fn)
+      new = function(types, fn)
+        local isKey = types[1] == TYPES.flagsChanged
+        if isKey then
+          world.onCmd = fn
+          return {
+            start = function()
+              world.keyTapRunning = true
+            end,
+            stop = function()
+              world.keyTapRunning = false
+            end,
+          }
+        end
         world.onMouse = fn
         return {
           start = function()
@@ -249,6 +328,9 @@ local function stubHs()
     execute = function(cmd)
       table.insert(world.execs, cmd)
       if cmd:find("--detailed-list", 1, true) then
+        if world.listFail then
+          return "AltTab is not running", false, "exit", 1
+        end
         return "WINDOWS_JSON", true, "exit", 0
       end
       if cmd:find("--focus=", 1, true) then
@@ -263,9 +345,16 @@ local function stubHs()
       decode = function()
         return { windows = world.windows }
       end,
+      -- render()'s payload, else the arguments of a Panel:call().
       encode = function(data)
-        world.lastPayload = data
-        return "{}"
+        if data.rail then
+          world.lastPayload = data
+          return "{}"
+        end
+        return "[" .. table.concat(data, ",") .. "]"
+      end,
+      read = function()
+        return world.chromeLocalState
       end,
     },
     webview = {
@@ -317,8 +406,12 @@ local function stubHs()
     },
     focus = function()
       table.insert(world.calls, "focus")
+      world.frontApp = HAMMERSPOON_APP
     end,
     timer = {
+      secondsSinceEpoch = function()
+        return world.now
+      end,
       doAfter = function(seconds, fn)
         local t = { seconds = seconds, fire = fn, stopped = false }
         function t:stop()
@@ -328,8 +421,10 @@ local function stubHs()
           world.listTimer = t
         elseif seconds == 1 then
           world.revealTimer = t
+        elseif seconds == 0.1 then
+          world.showTimer = t
         else
-          world.holdTimer = t
+          error("a timer of " .. tostring(seconds) .. " s: none is expected")
         end
         return t
       end,
@@ -348,10 +443,31 @@ local DEFAULT_WINDOWS = {
   { id = 301, title = "Slack", appBundleId = "com.tinyspeck.slackmacgap", appName = "Slack", lastFocusOrder = 3 },
 }
 
+-- Three Zathura viewers, each a process of its own with the one bundle id;
+-- 503 is in front, 501 was before it.
+local ZATHURA_APP = makeApp(40, "com.hovnatan.zathura.viewer", "Zathura")
+local function viewerWindow(id, lastFocusOrder)
+  return {
+    id = id,
+    title = "/Users/me/Library/CloudStorage/Drive-me/My Drive/books/paper " .. id .. ".pdf",
+    appBundleId = "com.hovnatan.zathura.viewer",
+    appName = "Zathura",
+    lastFocusOrder = lastFocusOrder,
+  }
+end
+local VIEWER_WINDOWS = {
+  viewerWindow(503, 0),
+  { id = 101, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 1 },
+  viewerWindow(501, 2),
+  viewerWindow(502, 3),
+}
+
 local function loadMod(opts)
   opts = opts or {}
   world = {
+    now = 1000.0,
     calls = {},
+    scripts = {},
     alerts = {},
     activated = {},
     posted = {},
@@ -363,6 +479,7 @@ local function loadMod(opts)
     underPid = opts.underPid == nil and 10 or opts.underPid,
     axError = opts.axError,
     focusFail = opts.focusFail or false,
+    listFail = opts.listFail or false,
     micMuted = opts.micMuted or false,
     eyeStatus = opts.eyeStatus or {
       title = "12m",
@@ -373,12 +490,17 @@ local function loadMod(opts)
       stopped = false,
     },
     banners = opts.banners or { { desc = "a" }, { desc = "b" } },
+    chromeLocalState = opts.chromeLocalState,
+    deferRender = opts.deferRender or false,
   }
 
   for _, name in ipairs({
     "middle_menu",
+    "cmd_switcher",
     "panel",
     "alttab",
+    "chrome",
+    "local_config",
     "shortcuts_registry",
     "event_log",
     "failure",
@@ -389,6 +511,7 @@ local function loadMod(opts)
   }) do
     package.loaded[name] = nil
   end
+  package.loaded.local_config = opts.localConfig or {}
 
   package.preload.event_log = function()
     return {
@@ -472,12 +595,31 @@ local function loadMod(opts)
   registry.register({ id = "eye_break_due", group = "Global", keys = "⌥9", desc = "Start due eye break" })
   registry.register({ id = "shortcuts", group = "Global", keys = "⌥/", desc = "Show shortcuts" })
   local mod = require("middle_menu")
+  require("cmd_switcher")
   world.navigate("didFinishNavigation")
   return mod
 end
 
 local function say(body)
   world.onMessage({ body = body })
+end
+
+-- Cmd+Tab (or `key`) held until the HUD shows: the list comes, then SHOW_DELAY
+-- passes.
+local function holdSwitch(key)
+  cmdDown()
+  eq(press(key or "tab"), true, "the switch key is swallowed")
+  world.listTimer.fire()
+  world.showTimer.fire()
+end
+
+-- Cmd let go with the HUD up: the page is asked what is selected, and answers
+-- `pane` and `id`.
+local function releaseOn(pane, id)
+  eq(cmdUp(), false, "cmd up passes")
+  world.listTimer.fire()
+  eq(world.scripts[#world.scripts], "commit()", "the page is asked to commit")
+  say({ action = "commit", pane = pane, id = id })
 end
 
 local failures = 0
@@ -504,14 +646,15 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
   assert(mod.isOpen(), "HUD open")
   eq(world.alpha, 0, "transparent until painted")
   eq(world.lastPayload.activePane, "app_windows", "default pane for Ghostty")
+  eq(world.lastPayload.theme, "gruvbox", "Ghostty uses gruvbox palette")
   eq(world.lastPayload.panes.app_windows.selected, 1, "2nd window pre-selected (0-based)")
   eq(#world.lastPayload.panes.app_windows.rows, 2, "only Ghostty windows")
-  -- Pointer lands 40 px inside the right pane (2 + 216 + 14 + 40 = 272) and
-  -- vertically centered on row 2 (2 + 1 + 36 + 6 + 1.5*44 = 111), with both
-  -- columns top-aligned.
-  eq(world.frame.x, 804 - 272, "anchored 40px inside right pane")
-  eq(world.frame.y, 402 - 111, "anchored vertically on row 2 middle")
-  eq(world.frame.h, 404, "top-aligned panel height")
+  -- Pointer lands 40 px inside the right pane (12 + 216 + 10 + 40 = 278) and
+  -- vertically centered on row 2 (12 + 1 + 36 + 6 + 1.5*44 = 121), with both
+  -- columns top-aligned inside the outer HUD frame.
+  eq(world.frame.x, 804 - 278, "anchored 40px inside right pane")
+  eq(world.frame.y, 402 - 121, "anchored vertically on row 2 middle")
+  eq(world.frame.h, 424, "top-aligned panel height")
 
   say({ action = "painted", opening = 1 })
   eq(world.alpha, 1, "revealed on painted")
@@ -523,6 +666,16 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   eq(world.lastPayload.activePane, "all_windows", "single-window app falls back to all_windows")
   eq(world.lastPayload.panes.all_windows.selected, 1, "2nd overall window selected")
   eq(#world.lastPayload.panes.app_windows.rows, 1, "app_windows still holds Slack's 1 window")
+
+  -- Ghostty is no exception.
+  local oneGhostty = {
+    { id = 101, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 0 },
+    { id = 201, title = "Docs", appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = 1 },
+  }
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = oneGhostty })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(world.lastPayload.activePane, "all_windows", "Ghostty with one window opens on all_windows too")
+  eq(world.lastPayload.theme, "gruvbox", "and keeps its theme")
 end)
 
 test("plain middle-click in Chrome opens HUD immediately on release", function()
@@ -531,6 +684,63 @@ test("plain middle-click in Chrome opens HUD immediately on release", function()
   eq(world.onMouse(makeMouseEvent(TYPES.otherMouseUp, { x = 600, y = 300 })), true, "up swallowed in Chrome")
   world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened in Chrome")
+end)
+
+test("Chrome windows strip suffix and show prominent profile tags", function()
+  local mod = loadMod({
+    frontApp = CHROME_APP,
+    underPid = 20,
+    localConfig = { work_chrome_profile = "Profile 1", default_chrome_profile = "Default" },
+    chromeLocalState = {
+      profile = {
+        info_cache = {
+          ["Profile 1"] = { name = "alice@work.example" },
+          ["Default"] = { name = "alice@personal.example" },
+        },
+      },
+    },
+    windows = {
+      {
+        id = 201,
+        title = "Meet - standup - Google Chrome - Alice (alice@work.example)",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 0,
+      },
+      {
+        id = 202,
+        title = "Inbox - Gmail - Google Chrome - GuestName",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 1,
+      },
+      {
+        id = 203,
+        title = "Docs - Google Chrome - Alice (alice@personal.example)",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 2,
+      },
+    },
+  })
+  mod.open({ x = 800, y = 400 }, CHROME_APP)
+  eq(world.lastPayload.activePane, "app_windows", "multi-window Chrome defaults to app_windows")
+  eq(world.lastPayload.theme, "neutral", "non-Ghostty uses neutral palette")
+  local rows = world.lastPayload.panes.app_windows.rows
+  eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
+  eq(rows[1].tag.text, "Work", "work profile mapped to Work")
+  eq(rows[1].tag.tone, "amber", "work profile amber tag")
+  eq(rows[2].title, "Inbox - Gmail", "other profile tab title stripped")
+  eq(rows[2].tag.text, "GuestName", "other profile keeps name")
+  eq(rows[2].tag.tone, "purple", "other profile purple tag")
+  eq(rows[3].title, "Docs", "personal tab title stripped")
+  eq(rows[3].tag.text, "Personal", "default profile mapped to Personal")
+  eq(rows[3].tag.tone, "green", "personal profile green tag")
+
+  local allRows = world.lastPayload.panes.all_windows.rows
+  eq(allRows[1].detail, "Chrome · Work", "All windows includes profile in detail")
+  eq(allRows[2].detail, "Chrome · GuestName", "All windows includes other profile")
+  eq(allRows[3].detail, "Chrome · Personal", "All windows includes Personal profile")
 end)
 
 test("Option+middle-click strips alt and passes native middle-click through", function()
@@ -576,6 +786,15 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(world.lastPayload.rail[2].dot, "off", "muted mic uses neutral dot, not red")
   eq(world.lastPayload.rail[2].tone, nil, "muted mic has no red border")
   eq(world.lastPayload.rail[6].badge, 2, "live notification count")
+  local seenKeys = {}
+  for _, tile in ipairs(world.lastPayload.rail) do
+    assert(type(tile.key) == "string" and #tile.key == 1, "rail tile has single-char key: " .. tile.id)
+    assert(not seenKeys[tile.key], "duplicate rail key: " .. tile.key)
+    seenKeys[tile.key] = true
+  end
+  local quick = world.lastPayload.rail[1].quick
+  eq(quick.action, "eye_break_due", "the eye-break tile's quick key starts the break")
+  assert(not seenKeys[quick.key], "quick key " .. quick.key .. " does not collide with rail keys")
 
   say({ action = "run", id = "mic_mute" })
   assert(not mod.isOpen(), "closed immediately after mic toggle")
@@ -620,12 +839,14 @@ test("picking app and eye_breaks snooze dispatch through module APIs", function(
   say({ action = "pick", pane = "apps", id = "chrome_personal" })
   eq(world.actions[1], "app:chrome_personal", "app_hotkeys.focus called")
 
+  -- The pick brought Chrome forward.
+  world.frontApp = CHROME_APP
   world.activated = {}
   world.actions = {}
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   say({ action = "pick", pane = "eye_breaks", id = "snooze" })
   eq(world.actions[1], "eye_snooze", "eye_breaks.snooze called")
-  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored after snooze")
+  eq(world.activated[1], "com.google.Chrome", "the app in front is restored after snooze")
 end)
 
 test("middle-click while open closes HUD and restores focus; focus loss does not reactivate", function()
@@ -644,6 +865,313 @@ test("middle-click while open closes HUD and restores focus; focus loss does not
   eq(#world.activated, 0, "no reactivation on focus loss")
 end)
 
+test("single Left Command tap toggles HUD centered immediately on release", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  assert(world.keyTapRunning, "keyTap started")
+
+  eq(cmdDown(), false, "down never swallowed")
+  world.now = world.now + 0.08
+  eq(cmdUp(), false, "up never swallowed")
+  assert(world.listTimer, "deferred open scheduled on release")
+
+  world.listTimer.fire()
+  assert(mod.isOpen(), "HUD opened after single Left Cmd tap")
+  eq(world.frame.x, math.floor((1920 - 670) / 2), "horizontally centered")
+  eq(world.frame.y, math.floor((1080 - 424) / 2), "vertically centered")
+
+  -- A second single tap toggles it closed and restores focus.
+  world.listTimer = nil
+  world.now = world.now + 1.0
+  cmdDown()
+  world.now = world.now + 0.06
+  cmdUp()
+  world.listTimer.fire()
+  assert(not mod.isOpen(), "closed on second single Left Cmd tap")
+  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+end)
+
+test("Left Command chords, long holds, and Right Command do not open HUD", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  -- Left Cmd + C
+  cmdDown()
+  press("c")
+  world.now = world.now + 0.08
+  cmdUp()
+  eq(world.listTimer, nil, "chord does not open HUD")
+
+  -- Left Cmd + click
+  cmdDown()
+  world.onCmd(makeKeyEvent(TYPES.leftMouseDown, 0, { "cmd" }))
+  world.now = world.now + 0.08
+  cmdUp()
+  eq(world.listTimer, nil, "cmd+click does not open HUD")
+
+  -- Long hold (> 0.30s)
+  cmdDown()
+  world.now = world.now + 0.40
+  cmdUp()
+  eq(world.listTimer, nil, "long hold does not open HUD")
+
+  -- Right Cmd (54) ignored (free for Superwhisper)
+  world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.rightcmd, { "cmd" }))
+  world.now = world.now + 0.06
+  world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.rightcmd, {}))
+  eq(world.listTimer, nil, "right Cmd does not open HUD")
+  assert(not mod.isOpen(), "HUD never opened")
+end)
+
+test("Cmd+Tab held shows All windows after the delay; the page gets the steps and the release", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  -- DEFAULT_WINDOWS sorted by lastFocusOrder: 101 (0), 201 (1), 102 (2), 301 (3)
+  eq(cmdDown(), false, "cmd down passes")
+  eq(press("tab"), true, "Cmd+Tab swallowed")
+  world.listTimer.fire()
+  assert(not mod.isOpen(), "no HUD before the delay")
+  eq(world.lastPayload, nil, "nothing rendered before the delay")
+  -- A step before the HUD shows moves the row it opens on.
+  eq(press("tab"), true, "2nd Tab swallowed")
+  eq(#world.scripts, 0, "no page to tell yet")
+  world.showTimer.fire()
+  assert(mod.isOpen(), "HUD opened")
+  eq(world.lastPayload.activePane, "all_windows", "Cmd+Tab opens all_windows")
+  eq(world.lastPayload.switchMode, "⌘⇥", "Cmd+Tab sets switchMode indicator")
+  eq(world.lastPayload.panes.all_windows.selected, 2, "on the 3rd window (id 102), two steps on")
+
+  eq(press("tab"), true, "3rd Tab swallowed")
+  eq(world.scripts[#world.scripts], "moveSelection(...[1])", "a step on goes to the page")
+  eq(press("tab", { "cmd", "shift" }), true, "Shift+Tab swallowed")
+  eq(world.scripts[#world.scripts], "moveSelection(...[-1])", "a step back goes to the page")
+  eq(press("down"), true, "Down swallowed")
+  eq(world.scripts[#world.scripts], "moveSelection(...[1])", "Down steps on")
+
+  releaseOn("all_windows", "301")
+  assert(not mod.isOpen(), "HUD closed on Cmd release")
+  assert(world.execs[#world.execs]:find("--focus=301", 1, true), "focused what the page had selected")
+  eq(press("down", {}), false, "Down passes through once the switch is over")
+end)
+
+test("Cmd+Tab with the HUD already up turns it to the switch at once", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  world.onMouse(makeMouseEvent(TYPES.otherMouseDown, { x = 700, y = 400 }))
+  world.onMouse(makeMouseEvent(TYPES.otherMouseUp, { x = 700, y = 400 }))
+  world.listTimer.fire()
+  assert(mod.isOpen(), "HUD opened by the click")
+  eq(world.lastPayload.switchMode, nil, "not a switch yet")
+
+  world.showTimer = nil
+  cmdDown()
+  eq(press("tab"), true, "Cmd+Tab swallowed")
+  world.listTimer.fire()
+  eq(world.showTimer, nil, "no delay for a HUD that is up")
+  eq(world.lastPayload.activePane, "all_windows", "turned to all_windows")
+  eq(world.lastPayload.switchMode, "⌘⇥", "as a switch")
+  releaseOn("all_windows", "201")
+  assert(world.execs[#world.execs]:find("--focus=201", 1, true), "focused what the page had selected")
+end)
+
+test("Cmd+` with the HUD up is over the windows of the app it is up over, not Hammerspoon's", function()
+  local mod = loadMod({ frontApp = ZATHURA_APP, underPid = 40, windows = VIEWER_WINDOWS })
+  -- A Left Command tap: the HUD is up, and Hammerspoon in front.
+  cmdDown()
+  world.now = world.now + 0.08
+  cmdUp()
+  world.listTimer.fire()
+  assert(mod.isOpen(), "HUD opened by the tap")
+  eq(world.frontApp, HAMMERSPOON_APP, "Hammerspoon is in front while it is up")
+
+  world.now = world.now + 1.7
+  cmdDown()
+  eq(press("`"), true, "Cmd+` swallowed")
+  world.listTimer.fire()
+  eq(world.lastPayload.switchMode, "⌘`", "the HUD turns to the switch")
+  eq(world.lastPayload.rail[3].label, "Zathura", "over the app the HUD is up over")
+  eq(#world.lastPayload.panes.app_windows.rows, 3, "its windows")
+  eq(world.lastPayload.panes.app_windows.selected, 1, "on the one before")
+  releaseOn("app_windows", "501")
+  assert(world.execs[#world.execs]:find("--focus=501", 1, true), "and brings that one forward")
+end)
+
+test("a Cmd+Tab flick focuses directly, with no HUD", function()
+  -- Cmd up before the list has come.
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  cmdDown()
+  eq(press("tab"), true, "Cmd+Tab swallowed")
+  eq(cmdUp(), false, "cmd up")
+  world.listTimer.fire()
+  eq(world.showTimer, nil, "no HUD scheduled")
+  assert(world.execs[#world.execs]:find("--focus=201", 1, true), "focused 2nd window (201) directly")
+
+  -- Cmd up after the list, within the delay; two steps on.
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  cmdDown()
+  press("tab")
+  world.listTimer.fire()
+  press("tab")
+  cmdUp()
+  eq(world.showTimer.stopped, true, "the HUD is called off")
+  world.listTimer.fire()
+  assert(world.execs[#world.execs]:find("--focus=102", 1, true), "focused 3rd window (102) directly")
+  assert(not mod.isOpen(), "HUD never opened")
+  eq(world.lastPayload, nil, "nothing was rendered")
+end)
+
+test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cmd release", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  holdSwitch()
+  assert(mod.isOpen(), "HUD open")
+
+  local execsBefore = #world.execs
+  eq(press("escape"), true, "Esc swallowed")
+  assert(not mod.isOpen(), "HUD closed on Esc")
+  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+
+  world.listTimer = nil
+  cmdUp()
+  eq(world.listTimer, nil, "Cmd release after Esc does not commit")
+  eq(#world.execs, execsBefore, "AltTab --focus was not called")
+
+  -- Esc within the delay: no HUD comes.
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  cmdDown()
+  press("tab")
+  world.listTimer.fire()
+  eq(press("escape"), true, "Esc swallowed before the HUD shows")
+  eq(world.showTimer.stopped, true, "the HUD is called off")
+  eq(press("down", {}), false, "Down passes through after the cancel")
+end)
+
+test("a window list that fails ends the switch: later keys pass through", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, listFail = true })
+  cmdDown()
+  eq(press("tab"), true, "Cmd+Tab swallowed")
+  world.listTimer.fire()
+  eq(#world.alerts, 1, "the failed list is alerted")
+  assert(not mod.isOpen(), "no HUD without a list")
+  cmdUp()
+  eq(press("down", {}), false, "Down passes through once the switch has failed")
+  eq(press("escape", {}), false, "Esc passes through too")
+end)
+
+test("Cmd+` opens App windows", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  holdSwitch("`")
+  assert(mod.isOpen(), "HUD open")
+  eq(world.lastPayload.activePane, "app_windows", "Cmd+` opens app_windows")
+  eq(world.lastPayload.switchMode, "⌘`", "Cmd+` sets switchMode indicator")
+  eq(world.lastPayload.panes.app_windows.selected, 1, "2nd Ghostty window (id 102) selected")
+
+  releaseOn("app_windows", "102")
+  assert(world.execs[#world.execs]:find("--focus=102", 1, true), "focused 2nd Ghostty window")
+end)
+
+test("Cmd+` over a Zathura viewer switches among the viewers like any app's windows", function()
+  -- A flick: the viewer in front before this one.
+  local mod = loadMod({ frontApp = ZATHURA_APP, underPid = 40, windows = VIEWER_WINDOWS })
+  cmdDown()
+  eq(press("`"), true, "Cmd+` swallowed")
+  world.listTimer.fire()
+  cmdUp()
+  world.listTimer.fire()
+  assert(world.execs[#world.execs]:find("--focus=501", 1, true), "focused the viewer before this one")
+  assert(not mod.isOpen(), "no HUD on a flick")
+
+  -- Held: the HUD, on the viewers.
+  mod = loadMod({ frontApp = ZATHURA_APP, underPid = 40, windows = VIEWER_WINDOWS })
+  holdSwitch("`")
+  assert(mod.isOpen(), "HUD open over the viewer")
+  eq(world.lastPayload.activePane, "app_windows", "on App windows")
+  local rows = world.lastPayload.panes.app_windows.rows
+  eq(#rows, 3, "every viewer is a row, though each is a process of its own")
+  eq(rows[1].id .. " " .. rows[2].id .. " " .. rows[3].id, "503 501 502", "the most recent first")
+  eq(rows[1].title, "paper 503.pdf", "a viewer's row is the file's name, not the path that would hide it")
+  eq(world.lastPayload.panes.all_windows.rows[1].title, "paper 503.pdf", "in All windows too")
+  eq(world.lastPayload.panes.all_windows.rows[2].title, "[vm/api]", "another app's title with a slash is left alone")
+  eq(world.lastPayload.panes.app_windows.selected, 1, "on the viewer before this one")
+  releaseOn("app_windows", "502")
+  assert(world.execs[#world.execs]:find("--focus=502", 1, true), "focused the viewer the page had selected")
+end)
+
+test("a Zathura title that is no path is shown as it is", function()
+  local windows = { viewerWindow(503, 0), viewerWindow(501, 1) }
+  windows[1].title = "zathura"
+  windows[2].title = "~/books/paper 501.pdf"
+  local mod = loadMod({ frontApp = ZATHURA_APP, underPid = 40, windows = windows })
+  mod.open({ x = 800, y = 400 }, ZATHURA_APP)
+  local rows = world.lastPayload.panes.app_windows.rows
+  eq(rows[1].title, "zathura", "a viewer with no document")
+  eq(rows[2].title, "paper 501.pdf", "a path from the home directory")
+end)
+
+test("Cmd release brings forward a window or an app, and nothing else", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  holdSwitch()
+  releaseOn("apps", "ghostty")
+  assert(not mod.isOpen(), "closed on an app row")
+  eq(world.actions[1], "app:ghostty", "the app comes forward")
+
+  -- No row selected (the pointer is on an action tile): closed, focus given back.
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  holdSwitch()
+  local execsBefore = #world.execs
+  releaseOn(nil, nil)
+  assert(not mod.isOpen(), "closed with nothing selected")
+  eq(world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(#world.execs, execsBefore, "no --focus called")
+
+  -- An eye-break choice is not run by letting go of a key.
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  holdSwitch()
+  releaseOn("eye_breaks", "snooze")
+  assert(not mod.isOpen(), "closed on an eye-break row")
+  eq(#world.actions, 0, "the choice was not run")
+end)
+
+test("a pick by mouse ends the switch while Cmd is still down", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  holdSwitch()
+  say({ action = "pick", pane = "all_windows", id = "301" })
+  assert(not mod.isOpen(), "closed on the pick")
+  assert(world.execs[#world.execs]:find("--focus=301", 1, true), "focused the picked window")
+
+  eq(press("down"), false, "Down passes through: the switch is over")
+  local scripts = #world.scripts
+  world.listTimer = nil
+  cmdUp()
+  eq(world.listTimer, nil, "Cmd release commits nothing")
+  eq(#world.scripts, scripts, "the page is not asked")
+end)
+
+test("Cmd release while render() is still in flight cancels the HUD and focuses directly", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, deferRender = true })
+  holdSwitch()
+  assert(not mod.isOpen(), "render() is still in flight so HUD is not open yet")
+  assert(world.finishRender, "render callback queued")
+
+  -- Another Tab during the render window still updates the target window.
+  eq(press("tab"), true, "Tab during render swallowed")
+  eq(cmdUp(), false, "cmd up")
+  world.listTimer.fire()
+  assert(world.execs[#world.execs]:find("--focus=102", 1, true), "focused 3rd window (102) directly")
+  assert(not mod.isOpen(), "HUD stays closed")
+
+  -- When the in-flight render() callback finally arrives, it is dropped.
+  world.finishRender()
+  assert(not mod.isOpen(), "late render() does not leave HUD stuck open")
+end)
+
+test("flicking Cmd+` on a 0-window app while HUD is open closes the HUD", function()
+  local mod = loadMod({ frontApp = SLACK_APP, underPid = 30, windows = {} })
+  mod.open({ x = 800, y = 400 }, SLACK_APP)
+  assert(mod.isOpen(), "HUD open")
+
+  cmdDown()
+  eq(press("`"), true, "Cmd+` swallowed")
+  cmdUp()
+  world.listTimer.fire()
+  assert(not mod.isOpen(), "HUD closed after 0-window flick")
+  eq(world.activated[1], "com.tinyspeck.slackmacgap", "previous app restored")
+end)
+
 test("AX lookup error passes middle-click through safely and shutdown cleans up", function()
   local prevCalled = false
   loadMod({
@@ -656,6 +1184,7 @@ test("AX lookup error passes middle-click through safely and shutdown cleans up"
 
   _G.hs.shutdownCallback()
   eq(world.tapRunning, false, "tap stopped on shutdown")
+  eq(world.keyTapRunning, false, "keyTap stopped on shutdown")
   eq(world.deleted, 1, "webview deleted on shutdown")
   assert(prevCalled, "previous shutdownCallback chained")
 end)

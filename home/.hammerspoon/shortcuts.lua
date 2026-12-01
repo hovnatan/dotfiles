@@ -34,12 +34,6 @@ view = panel.new({
   },
 })
 
-local function targetScreen()
-  local win = hs.window.focusedWindow()
-  local s = win and win:screen()
-  return s or panel.screenAt(hs.mouse.absolutePosition()) or hs.screen.primaryScreen()
-end
-
 function M.show()
   local groups = registry.list()
   local total = 0
@@ -50,7 +44,7 @@ function M.show()
     fail("no shortcuts registered or active")
   end
 
-  local bounds = targetScreen():frame()
+  local bounds = panel.focusedScreen():frame()
   local w = math.min(PANEL_WIDTH, math.floor(bounds.w * 0.9))
   local maxH = math.floor(bounds.h * MAX_HEIGHT_SHARE)
   local data = {

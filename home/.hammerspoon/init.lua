@@ -19,11 +19,11 @@ require("clear_notifications")
 require("ghostty_rshot")
 require("dock_cycle")
 require("appearance")
-require("zathura_windows")
 require("eye_breaks")
 require("mpv_night_shift")
 require("mic_mute")
 require("middle_menu")
+require("cmd_switcher")
 require("shortcuts")
 
 -- hs CLI (`hs -c "..."`) for scripting and debugging from the shell.

@@ -1,12 +1,14 @@
--- Middle-click two-pane HUD: top-aligned left rail and right pane, anchored
--- with the pre-selected row directly under the click point (so middle-click +
--- left-click with no movement flips windows without warping the cursor):
+-- Two-pane HUD: top-aligned left rail and right pane, anchored with the
+-- pre-selected row directly under the click point when opened by mouse (so
+-- middle-click + left-click with no movement flips windows without warping the
+-- cursor), or centered on the focused screen when opened by key
+-- (cmd_switcher.lua: Left Command, Cmd+Tab, Cmd+`):
 --
 --   [ Break in 12m     ]   [ Ghostty Windows        3 windows ]
 --   [ Mic: Live        ]   [   current window                 ]
 --   [ App windows    3 ]   [ > * previous window (click here) ]
 --   [ All windows   14 ]   [   older window                   ]
---   [ Apps        ⌥1-5 ]   [                                  ]
+--   [ Apps        ⌥1-4 ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts     ⌥/ ]   [                                  ]
 --
@@ -20,8 +22,10 @@
 -- The panel lifecycle is panel.lua's.
 local alttabMod = require("alttab")
 local appHotkeys = require("app_hotkeys")
+local chrome = require("chrome")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
+local localCfg = require("local_config")
 local micMute = require("mic_mute")
 local panel = require("panel")
 local shortcuts = require("shortcuts_registry")
@@ -35,9 +39,10 @@ local MIDDLE = 2
 -- Pixels, for both the page's CSS (render() sets them) and the placement
 -- here.
 local SIZES = {
-  ["shell-pad"] = 2,
+  ["shell-border"] = 2,
+  ["shell-pad"] = 10,
   ["rail-w"] = 216,
-  gap = 14,
+  gap = 10,
   ["pane-border"] = 1,
   header = 36,
   ["body-pad"] = 6,
@@ -48,15 +53,25 @@ local PANE_W = 420
 -- Pixels from the pane's left edge to the pointer: inside the pre-selected row
 -- so middle-click + left-click (no mouse movement) flips windows.
 local POINTER_INSET = 40
-local PANEL_W = 2 * SIZES["shell-pad"] + SIZES["rail-w"] + SIZES.gap + PANE_W
-local PANEL_H = SIZES["pane-h"] + 2 * SIZES["shell-pad"]
+local SHELL_INSET = SIZES["shell-border"] + SIZES["shell-pad"]
+local PANEL_W = 2 * SHELL_INSET + SIZES["rail-w"] + SIZES.gap + PANE_W
+local PANEL_H = SIZES["pane-h"] + 2 * SHELL_INSET
 local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
 
--- Per-app default right pane overrides (bundle ID -> pane ID). Apps not listed
--- default to "app_windows" when they have >= 2 windows, else "all_windows".
-local APP_DEFAULTS = {
-  ["com.mitchellh.ghostty"] = "app_windows",
+-- The theme the HUD takes over an app (bundle ID -> theme); neutral over any
+-- other.
+local APP_THEMES = {
+  ["com.mitchellh.ghostty"] = "gruvbox",
+}
+
+-- The bundle id scripts/macos/build_zathura_app.sh gives Helpers/Zathura.app.
+local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
+
+-- Chrome profiles tagged by role; any other shows under its own name.
+local CHROME_ROLES = {
+  { dir = localCfg.work_chrome_profile, label = "Work", tone = "amber" },
+  { dir = localCfg.default_chrome_profile, label = "Personal", tone = "green" },
 }
 
 -- Eye-break choices after which the app in front gets the keyboard back; the
@@ -97,12 +112,39 @@ local function appAtPoint(pos)
   return pid and hs.application.applicationForPID(pid) or nil, nil
 end
 
+-- The tag { text, tone } for the profile suffix of a Chrome window's title.
+local function chromeProfileTag(profile)
+  for _, role in ipairs(CHROME_ROLES) do
+    local name = chrome.profileName(role.dir)
+    if name and chrome.profileMatchesTitle(profile, name) then
+      return { text = role.label, tone = role.tone }
+    end
+  end
+  return { text = chrome.profileShortName(profile), tone = "purple" }
+end
+
 local function buildWindowRows(windows, showAppName)
   local rows = {}
   for i, w in ipairs(windows) do
+    local title, tag = w.title, nil
+    if w.appBundleId == chrome.BUNDLE_ID then
+      local profile
+      title, profile = chrome.parseWindowTitle(w.title)
+      tag = profile and chromeProfileTag(profile)
+    elseif w.appBundleId == ZATHURA_VIEWER then
+      -- Zathura titles a window with the document's whole path, of which a
+      -- row would show the folders and cut the file's name off.
+      title = title:match("^[/~].*/([^/]+)$") or title
+    end
+    local displayTitle = title ~= "" and title or (w.appName or "(untitled)")
     local detail
     if showAppName then
-      detail = (w.appName or w.appBundleId or "") .. (w.isMinimized and " (minimized)" or "")
+      local appLabel = tag and ("Chrome · " .. tag.text) or (w.appName or w.appBundleId or "")
+      if appLabel == displayTitle then
+        detail = w.isMinimized and "minimized" or ""
+      else
+        detail = appLabel .. (w.isMinimized and " (minimized)" or "")
+      end
     elseif i == 1 then
       detail = "current"
     elseif w.isMinimized then
@@ -112,27 +154,32 @@ local function buildWindowRows(windows, showAppName)
     end
     table.insert(rows, {
       id = string.format("%d", w.id),
-      title = w.title ~= "" and w.title or (w.appName or "(untitled)"),
+      title = displayTitle,
       detail = detail,
+      tag = not showAppName and tag or nil,
     })
   end
   return rows
 end
 
 local function eyeBreakTile(st)
-  local tile = { id = "eye_breaks", pane = "eye_breaks" }
+  local tile = { id = "eye_breaks", pane = "eye_breaks", key = "b" }
   if st.stopped then
     tile.label, tile.sub, tile.dot, tile.tone = "Eye breaks stopped", "Reload Hammerspoon", "red", "red"
   elseif st.due then
     local tone = st.due == "long" and "purple" or "red"
     tile.label = st.due == "long" and "Long break due" or "Eye break due"
-    tile.sub, tile.dot, tile.tone, tile.badge, tile.badgeTone = "Click to start", tone, tone, st.title, tone
+    tile.dot, tile.tone, tile.badge, tile.badgeTone = tone, tone, st.title, tone
     tile.actionId = "eye_break_due"
   elseif st.snoozed then
-    tile.label, tile.sub, tile.dot = "Break snoozed", st.snoozed .. " left", "amber"
+    tile.label, tile.dot = "Break snoozed", "amber"
     tile.badge, tile.badgeTone = st.snoozed, "amber"
   else
-    tile.label, tile.sub, tile.dot, tile.badge = "Eye breaks", "Next in " .. st.title, "green", st.title
+    tile.label, tile.dot, tile.badge = "Eye breaks", "green", st.title
+  end
+  if not st.stopped then
+    tile.sub = "Start now"
+    tile.quick = { key = "e", action = "eye_break_due" }
   end
   return tile
 end
@@ -163,11 +210,11 @@ local function notificationCount()
   return banners and #banners or 0
 end
 
-local function buildPayload(targetApp)
+-- What the page renders for `targetApp`, given altTab.allWindows().
+local function buildPayload(targetApp, allWindows)
   local targetBundle = targetApp and targetApp:bundleID() or nil
   local targetName = targetApp and targetApp:name() or "Current app"
 
-  local allWindows = altTab.allWindows()
   local appWindows = targetBundle and alttabMod.ofApp(allWindows, targetBundle) or {}
 
   local mic = micMute.status()
@@ -193,6 +240,7 @@ local function buildPayload(targetApp)
     {
       id = "mic_mute",
       actionId = "mic_mute",
+      key = "m",
       label = mic.muted and "Mic: Muted" or "Mic: Live",
       sub = mic.device,
       dot = mic.muted and "off" or "red",
@@ -203,6 +251,7 @@ local function buildPayload(targetApp)
     {
       id = "app_windows",
       pane = "app_windows",
+      key = "w",
       label = targetName,
       sub = "App windows",
       badge = #appWindows,
@@ -210,6 +259,7 @@ local function buildPayload(targetApp)
     {
       id = "all_windows",
       pane = "all_windows",
+      key = "a",
       label = "All windows",
       sub = "Recent (AltTab)",
       badge = #allWindows,
@@ -217,6 +267,7 @@ local function buildPayload(targetApp)
     {
       id = "apps",
       pane = "apps",
+      key = "p",
       label = "Apps",
       sub = "Pinned switcher",
       badge = appKeys,
@@ -224,6 +275,7 @@ local function buildPayload(targetApp)
     {
       id = "clear_notifications",
       actionId = "clear_notifications",
+      key = "c",
       label = "Clear notifications",
       sub = notifCount == 0 and "None on screen" or "Dismiss banners",
       dot = (notifCount and notifCount > 0) and "amber" or nil,
@@ -233,6 +285,7 @@ local function buildPayload(targetApp)
     {
       id = "shortcuts",
       pane = "shortcuts",
+      key = "/",
       label = "Shortcuts",
       sub = tostring(shortcutTotal) .. " active",
       badge = shortcutKeys,
@@ -272,18 +325,13 @@ local function buildPayload(targetApp)
     },
   }
 
-  local activePane = targetBundle and APP_DEFAULTS[targetBundle] or nil
-  if activePane == "app_windows" and #appWindows == 0 then
-    activePane = nil
-  end
-  if not activePane then
-    if #appWindows >= 2 then
-      activePane = "app_windows"
-    elseif #allWindows >= 1 then
-      activePane = "all_windows"
-    else
-      activePane = "apps"
-    end
+  local activePane
+  if #appWindows >= 2 then
+    activePane = "app_windows"
+  elseif #allWindows >= 1 then
+    activePane = "all_windows"
+  else
+    activePane = "apps"
   end
 
   return {
@@ -291,30 +339,31 @@ local function buildPayload(targetApp)
     panes = panes,
     activePane = activePane,
     light = hs.host.interfaceStyle() ~= "Dark",
+    theme = APP_THEMES[targetBundle] or "neutral",
   }
 end
 
 local view
+local closed = function() end
 
-local function openAt(point, targetApp)
-  local app = targetApp or hs.application.frontmostApplication()
-  local payload = buildPayload(app)
-
-  local bounds = (panel.screenAt(point) or hs.screen.primaryScreen()):frame()
-  local sel = payload.panes[payload.activePane].selected or 0
-  local rowMidInPane = SIZES["pane-border"] + SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
-  local anchorX = SIZES["shell-pad"] + SIZES["rail-w"] + SIZES.gap + POINTER_INSET
-  local anchorY = SIZES["shell-pad"] + rowMidInPane
+-- Shows `payload`, built for `app`, with its pre-selected row under `point`;
+-- with no point (opened by key), centered on the focused screen.
+local function showPayload(payload, app, point)
+  local screen = point and (panel.screenAt(point) or hs.screen.primaryScreen()) or panel.focusedScreen()
+  local bounds = screen:frame()
   payload.sizes = SIZES
 
   local w = math.min(PANEL_W, bounds.w - 2 * SCREEN_MARGIN)
   local h = math.min(PANEL_H, bounds.h - 2 * SCREEN_MARGIN)
-  local frame = {
-    x = clamp(math.floor(point.x - anchorX), bounds.x + SCREEN_MARGIN, bounds.x + bounds.w - w - SCREEN_MARGIN),
-    y = clamp(math.floor(point.y - anchorY), bounds.y + SCREEN_MARGIN, bounds.y + bounds.h - h - SCREEN_MARGIN),
-    w = w,
-    h = h,
-  }
+  local frame = panel.centered(bounds, w, h)
+  if point then
+    local sel = payload.panes[payload.activePane].selected or 0
+    local rowMidInPane = SIZES["pane-border"] + SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
+    local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + POINTER_INSET
+    local anchorY = SHELL_INSET + rowMidInPane
+    frame.x = clamp(math.floor(point.x - anchorX), bounds.x + SCREEN_MARGIN, bounds.x + bounds.w - w - SCREEN_MARGIN)
+    frame.y = clamp(math.floor(point.y - anchorY), bounds.y + SCREEN_MARGIN, bounds.y + bounds.h - h - SCREEN_MARGIN)
+  end
 
   view:show(payload, function(result)
     if type(result) ~= "table" or result.rail ~= #payload.rail or result.pane ~= payload.activePane then
@@ -322,6 +371,11 @@ local function openAt(point, targetApp)
     end
     return frame, string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
   end)
+end
+
+local function openAt(point, targetApp)
+  local app = targetApp or view:appInFront()
+  showPayload(buildPayload(app, altTab.allWindows()), app, point)
 end
 
 -- Rail tiles that run something: { fn, giveBack }.
@@ -470,7 +524,21 @@ view = panel.new({
     pick = function(body)
       pickRow(body.pane, body.id)
     end,
+    -- The page's answer to commitSwitch(): a window or an app comes forward;
+    -- a row of any other pane (an eye-break choice) is not run by letting go
+    -- of a key.
+    commit = function(body)
+      local focus = PANE_FOCUS[body.pane]
+      if focus and body.id then
+        view:pick("cmd-switch " .. tostring(body.id), focus, body.id)
+      else
+        view:close("cmd-switch empty", true)
+      end
+    end,
   },
+  onClose = function()
+    closed()
+  end,
   onShutdown = function()
     if state.listTimer then
       state.listTimer:stop()
@@ -488,6 +556,51 @@ end
 
 function M.isOpen()
   return view.open
+end
+
+-- The rest is for cmd_switcher.lua, the HUD by keyboard.
+
+-- Opens centered, or closes when open.
+function M.toggle(why)
+  if view.open then
+    view:close(why, true)
+  else
+    openAt(nil)
+  end
+end
+
+function M.close(why, giveBack)
+  view:close(why, giveBack ~= false)
+end
+
+-- The app a switch starts from: the one the HUD is up over, when it is up.
+function M.appInFront()
+  return view:appInFront()
+end
+
+-- `fn` is called whenever the HUD closes, whatever closed it.
+function M.onClose(fn)
+  closed = fn
+end
+
+-- Opens centered for a hold-to-switch: on `pane`, its row `index` (1-based)
+-- selected, `label` the keys held; `allWindows` is altTab.allWindows(), which
+-- the caller has. From here the page owns the selection: stepSwitch moves it
+-- and commitSwitch brings it forward (handlers.commit).
+function M.openSwitch(app, allWindows, pane, index, label)
+  local payload = buildPayload(app, allWindows)
+  payload.activePane = pane
+  payload.panes[pane].selected = math.max(0, index - 1)
+  payload.switchMode = label
+  showPayload(payload, app)
+end
+
+function M.stepSwitch(delta)
+  view:call("moveSelection", delta)
+end
+
+function M.commitSwitch()
+  view:call("commit")
 end
 
 M.tap = hs.eventtap.new({ TYPES.otherMouseDown, TYPES.otherMouseDragged, TYPES.otherMouseUp }, onOtherMouse)

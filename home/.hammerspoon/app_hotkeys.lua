@@ -14,24 +14,8 @@ local shortcuts = require("shortcuts_registry")
 -- which synchronously serializes Chrome's entire menu bar (History, Bookmarks).
 local menuTitles = {} -- profile directory -> decorated Profiles menu title
 
-local function profileMatchesTitle(title, name)
-  if title == name then
-    return true
-  end
-  local suffix = " (" .. name .. ")"
-  return #title > #suffix and title:sub(-#suffix) == suffix
-end
-
--- Read per walk, i.e. only on a cache miss (it is one small JSON file), so
--- a profile rename resolves without a config reload.
-local function profileName(profileDir)
-  local state = hs.json.read(os.getenv("HOME") .. "/Library/Application Support/Google/Chrome/Local State")
-  local info = state and state.profile and state.profile.info_cache
-  return info and info[profileDir] and info[profileDir].name
-end
-
 local function findMenuTitle(app, profileDir)
-  local name = profileName(profileDir)
+  local name = chrome.profileName(profileDir)
   if not name then
     return nil
   end
@@ -42,7 +26,7 @@ local function findMenuTitle(app, profileDir)
       local submenu = (menu:attributeValue("AXChildren") or {})[1]
       for _, item in ipairs(submenu and submenu:attributeValue("AXChildren") or {}) do
         local title = item:attributeValue("AXTitle") or ""
-        if profileMatchesTitle(title, name) then
+        if chrome.profileMatchesTitle(title, name) then
           return title
         end
       end
