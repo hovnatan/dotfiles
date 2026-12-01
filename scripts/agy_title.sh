@@ -4,7 +4,7 @@
 # Wired into ~/.gemini/antigravity-cli/settings.json under `title` by
 # scripts/setup_user_symlinks.sh. Whenever session state changes, agy pipes
 # its JSON state payload to stdin and sets the terminal title (OSC 0/2) to
-# stdout. Inside tmux that title names the window (home/.config/tmux/tmux.conf,
+# stdout. Inside tmux that title names the window (home/.config/tmux/status.conf,
 # automatic-rename-format); outside tmux the machine name leads it, matching
 # fish_title.fish:
 #

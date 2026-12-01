@@ -1,0 +1,107 @@
+# shellcheck shell=bash
+#
+# macos.sh -- setup_user_symlinks.sh's part for a Mac: mpv, Hammerspoon,
+# the launch agents, system settings and Zathura.app. Nothing on Linux.
+
+# macOS only
+if [ "$(uname)" = "Darwin" ]; then
+  # mpv (nix/flake.nix). ~/.config/mpv is a real directory, not a link into
+  # the repo: mpv writes its watch-later files there.
+  mkdir -p ~/.config/mpv
+  ln -sf ~/.dotfiles/home/.config/mpv/mpv.conf ~/.config/mpv/mpv.conf
+  ln -sf ~/.dotfiles/home/.config/mpv/input.conf ~/.config/mpv/input.conf
+  ln -sfn ~/.dotfiles/home/.config/mpv/scripts ~/.config/mpv/scripts
+  ln -sfn ~/.dotfiles/home/.config/mpv/shaders ~/.config/mpv/shaders
+
+  # IINA's config used to live in this repo (removed 2026-11-23, mpv took its
+  # place); drop the link left dangling.
+  if [ -L ~/.config/iina ] && [ ! -e ~/.config/iina ]; then
+    rm ~/.config/iina
+  fi
+
+  # colima's config used to live in this repo (removed 2026-10-07, colima
+  # unused); drop the link left dangling rather than let colima trip on it.
+  if [ -L ~/.colima/default/colima.yaml ] && [ ! -e ~/.colima/default/colima.yaml ]; then
+    rm ~/.colima/default/colima.yaml
+  fi
+
+  ln -sfn ~/.dotfiles/home/.hammerspoon ~/.hammerspoon
+  # Machine-private Hammerspoon settings (Chrome profiles, work URLs) stay out
+  # of this repo: ~/.dotfiles-private/machines/<name>/ links them in, like
+  # ~/.ssh/local_config (private.sh). The link is git-ignored; init.lua simply requires "local_hammerspoon", since
+  # Hammerspoon already searches ~/.hammerspoon/?.lua.
+
+  # Login key remaps (caps lock -> ctrl, PC menu key -> right option)
+  mkdir -p ~/Library/LaunchAgents
+  keyremap_label=com.hovnatan.keyremap
+  ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$keyremap_label".plist ~/Library/LaunchAgents/
+  launchctl bootout "gui/$(id -u)/$keyremap_label" 2>/dev/null
+  launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/"$keyremap_label".plist
+
+  # Recurring tasks (scripts/periodic.sh): hourly, and at load, so this
+  # install runs whatever is overdue. Reloaded every install, which picks
+  # up an edited plist.
+  periodic_label=com.hovnatan.periodic
+  ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$periodic_label".plist ~/Library/LaunchAgents/
+  launchctl bootout "gui/$(id -u)/$periodic_label" 2>/dev/null
+  launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/"$periodic_label".plist
+
+  # D-Bus session bus, over which scripts/appearance.sh recolours the zathura
+  # windows that are open (scripts/macos/dbus_session.sh). Started only if
+  # it does not run: zathura joins the bus once, at its start, so a restart
+  # would cut every open window off from it.
+  dbus_label=com.hovnatan.dbus-session
+  ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$dbus_label".plist ~/Library/LaunchAgents/
+  if [ ! -x ~/.nix-profile/bin/dbus-daemon ]; then
+    warn "dbus is not installed yet, so open zathura windows will not follow light/dark:
+       nix profile upgrade nix (dotup does it after this script), then re-run scripts/setup_user_symlinks.sh"
+  elif ! launchctl print "gui/$(id -u)/$dbus_label" 2>/dev/null | grep -q 'state = running'; then
+    launchctl bootout "gui/$(id -u)/$dbus_label" 2>/dev/null
+    launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/"$dbus_label".plist
+    for _ in $(seq 50); do
+      [ -S ~/.cache/bus ] && break
+      sleep 0.1
+    done
+    [ -S ~/.cache/bus ] || warn "the D-Bus session bus did not come up at ~/.cache/bus; see the newest ~/.dotfiles/.logs/*_dbus_session/events.log"
+  fi
+
+  # Preview markup colors (magenta annotations for LLM screenshot review) are
+  # not applied here: the script has to quit Preview, which declines with
+  # open documents, and a warning on every run whenever Preview was open cost
+  # more than the colors are worth. Run it by hand when wanted:
+  #   ~/.dotfiles/scripts/macos/setup_preview_markup.sh
+
+  # Keyboard navigation (System Settings > Keyboard): Tab moves focus to
+  # every button in a dialog and Space presses it, not only Return (default
+  # button) and Esc (Cancel). E.g. a three-button dialog: Tab, Tab, Space
+  # reaches the third button without the mouse. Apps launched afterwards
+  # pick it up; restart the ones already running.
+  defaults write -g AppleKeyboardUIMode -int 2
+
+  # Ctrl+Return is Claude Code's "send queued prompt now" (chat:sendNow), but
+  # macOS binds it system-wide to "Show contextual menu" (symbolic hotkey 159,
+  # System Settings > Keyboard > Keyboard Shortcuts > Keyboard), so the key
+  # opened the terminal's context menu and never reached the program. Disable
+  # that shortcut; parameters keep the stock key (65535 = no char, 36 = Return,
+  # 262144 = ctrl) so re-enabling it in System Settings restores it as it was.
+  # activateSettings applies it to the running session without a re-login.
+  defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 159 \
+    '<dict><key>enabled</key><false/><key>value</key><dict><key>parameters</key><array><integer>65535</integer><integer>36</integer><integer>262144</integer></array><key>type</key><string>standard</string></dict></dict>'
+  /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u \
+    || warn "activateSettings failed; log out and back in for the Ctrl+Return shortcut change"
+
+  # iTerm2's profile used to live in this repo (removed 2026-11-10, Ghostty
+  # only); drop the link left dangling. The com.googlecode.iterm2 defaults it
+  # wrote stay until iTerm2 itself is uninstalled.
+  iterm_profile="$HOME/Library/Application Support/iTerm2/DynamicProfiles/dotfiles.json"
+  if [ -L "$iterm_profile" ] && [ ! -e "$iterm_profile" ]; then
+    rm "$iterm_profile"
+  fi
+
+  # ~/Applications/Zathura.app: Finder/"Open With" front end for the Nix
+  # zathura (the script says why not homebrew-zathura's). Rebuilt each run,
+  # about a second, so the app follows the script.
+  ~/.dotfiles/scripts/macos/build_zathura_app.sh >/dev/null \
+    || warn "Zathura.app build failed (scripts/macos/build_zathura_app.sh)"
+
+fi

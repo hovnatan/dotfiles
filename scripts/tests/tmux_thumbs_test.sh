@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # tmux_thumbs_test.sh -- end-to-end check of prefix f, tmux-thumbs
-# (nix/flake.nix): its lines of home/.config/tmux/tmux.conf in a throwaway
+# (nix/flake.nix): its lines of home/.config/tmux/{tmux,keys}.conf in a throwaway
 # tmux server and HOME, pressed by a client in a pty as a terminal sends the
 # keys. Needs tmux, python3 and tmux-thumbs in ~/.nix-profile; ~5 s.
 #
@@ -61,8 +61,8 @@ thumbs_up() { t list-windows -F '#{window_name}' | grep -qx '\[thumbs\]'; }
 thumbs_gone() { ! thumbs_up; }
 press() { printf '%s\n' "$1" >"$WORK/keys"; }
 
-grep -E '^(set-option -g prefix |set-option -g @thumbs-|bind-key f )' \
-  "$REPO/home/.config/tmux/tmux.conf" >"$WORK/thumbs.conf"
+grep -hE '^(set-option -g prefix |set-option -g @thumbs-|bind-key f )' \
+  "$REPO/home/.config/tmux/tmux.conf" "$REPO/home/.config/tmux/keys.conf" >"$WORK/thumbs.conf"
 
 # Two distinct matches in reverse order (@thumbs-reverse): the bottom line
 # gets hint 'a' (near the prompt) and the top line gets 's' (qwerty).
@@ -73,7 +73,7 @@ t -f /dev/null new-session -d -s a -x 120 -y 30 \
 
 if t source-file "$WORK/thumbs.conf" 2>"$WORK/out" \
   && t list-keys -T prefix | grep -qE '^bind-key +-T prefix f .*tmux-thumbs\.sh'; then
-  pass "$("$TMUX_BIN" -V) loads tmux-thumbs from home/.config/tmux/tmux.conf: prefix f is bound"
+  pass "$("$TMUX_BIN" -V) loads tmux-thumbs from home/.config/tmux/keys.conf: prefix f is bound"
 else
   fail "tmux-thumbs not loaded: $(cat "$WORK/thumbs.conf" "$WORK/out")"
 fi

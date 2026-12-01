@@ -13,15 +13,17 @@ It is kept short on purpose - every line here is paid on every session.
   only one skill runs sits beside that skill's `SKILL.md` instead
   (`home/.agents/skills/<name>/`), named there by file name alone, its test in
   `scripts/tests/` with the rest.
-  `scripts/setup_user_symlinks.sh` is the authoritative install map - add a line there
-  when adding a file under `home/`.
+  `scripts/setup_user_symlinks.sh` with its parts in `scripts/setup_user_symlinks.d/`
+  is the authoritative install map - add a line to the part for its topic when adding
+  a file under `home/`.
   It is safe to re-run; `scripts/update.sh` (alias `dotup`) pulls and re-runs it
   to update a machine. `CONTEXT.md` holds the vocabulary (install, update, ...).
 - Shell scripts must run on both macOS and Linux: macOS has BSD userland, so
   avoid GNU-only flags and commands (`sed -i` without a suffix arg, `readlink -f`,
   `date -d`, `stat -c`, `grep -P`, `timeout`) or branch on `uname`. Target bash 5 (Nix
   on macOS) via `#!/usr/bin/env bash`; never `#!/bin/bash`, which is 3.2 on macOS.
-- `nix/flake.nix` is the curated CLI package list for Linux and macOS
+- `nix/packages.nix` is the curated CLI package list for Linux and macOS, built by
+  `nix/flake.nix`
   (pinned by `nix/flake.lock`; setup in README.md); `Brewfile` (repo root)
   holds only the Mac apps; `apt/Aptfile` holds what an Ubuntu box needs from
   apt (daemons such as docker), applied by `scripts/apt_bundle.sh`. Read the

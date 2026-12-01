@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # tmux_extrakto_test.sh -- end-to-end check of prefix Tab, extrakto
-# (home/.config/tmux/extrakto/): its lines of home/.config/tmux/tmux.conf in
+# (home/.config/tmux/extrakto/): its lines of home/.config/tmux/{tmux,keys}.conf in
 # a throwaway tmux server and HOME, pressed by a client in a pty as a
 # terminal sends the keys, with extrakto's fzf running in the popup. Needs
 # tmux, fzf and python3; ~10 s.
@@ -100,8 +100,8 @@ pick() {
   press "$key"
 }
 
-grep -E '^(set-option -g prefix |set-option -g @extrakto_|bind-key Tab )' \
-  "$REPO/home/.config/tmux/tmux.conf" >"$WORK/extrakto.conf"
+grep -hE '^(set-option -g prefix |set-option -g @extrakto_|bind-key Tab )' \
+  "$REPO/home/.config/tmux/tmux.conf" "$REPO/home/.config/tmux/keys.conf" >"$WORK/extrakto.conf"
 t -f /dev/null new-session -d -s a -x 120 -y 40 "printf 'alpha reconcile_ledger.py beta\n'; sleep 300"
 t set-option -g @extrakto_fzf_tool "$FZF"
 t split-window -t a "exec cat"
@@ -110,7 +110,7 @@ t new-session -d -s b "printf 'session_two_marker.py\n'; sleep 300"
 # tab_bound: `list-keys -T prefix Tab` prints nothing on 3.7c, hence the grep
 tab_bound() { t list-keys -T prefix | grep -qE '^bind-key +-T prefix Tab .*extrakto_plugin\.py'; }
 if t source-file "$WORK/extrakto.conf" 2>"$WORK/out" && tab_bound; then
-  pass "$("$TMUX_BIN" -V) loads extrakto from home/.config/tmux/tmux.conf: prefix Tab is bound"
+  pass "$("$TMUX_BIN" -V) loads extrakto from home/.config/tmux/keys.conf: prefix Tab is bound"
 else
   fail "extrakto not loaded: $(cat "$WORK/extrakto.conf" "$WORK/out")"
 fi

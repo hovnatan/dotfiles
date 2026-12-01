@@ -13,12 +13,9 @@ exempt home/.config/mpv/shaders/FSRCNNX_x2_8-0-4-1.glsl
 
 47233 home/.agents/skills/book-scan/scantailor_boxes.py
 29785 home/.claude/mods/session-done/hooks/register.test.ts
-34559 home/.config/tmux/tmux.conf
-34125 home/.hammerspoon/eye_breaks.lua
 25611 home/.hammerspoon/eye_breaks_core.lua
+34125 home/.hammerspoon/eye_breaks.lua
 26977 home/.hammerspoon/hud.html
-21298 nix/flake.nix
-32654 scripts/setup_user_symlinks.sh
 20694 scripts/tests/claude_tmux_test.sh
 42630 scripts/tests/eye_breaks_test.lua
 20806 scripts/tests/ghostty_rshot_test.lua

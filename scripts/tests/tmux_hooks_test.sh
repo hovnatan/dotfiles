@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # tmux_hooks_test.sh -- end-to-end checks for the tmux hooks' log: the hook
-# lines of home/.config/tmux/tmux.conf and the scripts they run, in a throwaway tmux
+# lines of home/.config/tmux/hooks.conf and the scripts they run, in a throwaway tmux
 # server and HOME, with a client in a pty that reports focus as a terminal
 # does. Needs tmux (3.6 or later, for the focus hooks), python3 and fzf;
 # about 70 s.
@@ -174,8 +174,8 @@ gone() { ! kill -0 "$1" 2>/dev/null; }
 cp "$COPY_BASH" "$WORK/claude"
 mkfifo "$WORK/never"
 grep -E '^set-hook -g (client-(attached|detached|session-changed|focus-in|focus-out)|pane-title-changed)' \
-  "$REPO/home/.config/tmux/tmux.conf" >"$WORK/hooks.conf"
-grep -E '^set-option -g @claude_pane ' "$REPO/home/.config/tmux/tmux.conf" >"$WORK/claude_pane.conf"
+  "$REPO/home/.config/tmux/hooks.conf" >"$WORK/hooks.conf"
+grep -E '^set-option -g @claude_pane ' "$REPO/home/.config/tmux/keys.conf" >"$WORK/claude_pane.conf"
 t -f /dev/null new-session -d -s a 'sleep 300'
 t new-session -d -s b "$WORK/claude -c 'read -r -t 300 <>$WORK/never'"
 t source-file "$WORK/claude_pane.conf"
@@ -188,7 +188,7 @@ t send-keys -t =c: C-z
 until_ok 5 pane_runs c 0 || fail "the claude of session c was not suspended"
 t set -g focus-events on
 if t source-file "$WORK/hooks.conf" 2>"$WORK/out"; then
-  pass "$("$TMUX_BIN" -V) takes the $(wc -l <"$WORK/hooks.conf" | tr -d ' ') hook lines of home/.config/tmux/tmux.conf"
+  pass "$("$TMUX_BIN" -V) takes the $(wc -l <"$WORK/hooks.conf" | tr -d ' ') hook lines of hooks.conf"
 else
   fail "hook lines refused: $(cat "$WORK/out")"
 fi
@@ -377,8 +377,8 @@ title() { tw display -p -t =w: '#{T:set-titles-string}'; }
 # refuses stops the line with the script's reason, and on a server that has
 # no name yet (the option unset, as at its start) the title is the session
 # alone. The name put right, the same line brings the lead back.
-grep -E "^run-shell -E 'name=.*machine_name\.sh" "$REPO/home/.config/tmux/tmux.conf" >"$WORK/name.conf"
-[ "$(wc -l <"$WORK/name.conf" | tr -d ' ')" = 1 ] || fail "home/.config/tmux/tmux.conf has no one line that names the machine"
+grep -E "^run-shell -E 'name=.*machine_name\.sh" "$REPO/home/.config/tmux/status.conf" >"$WORK/name.conf"
+[ "$(wc -l <"$WORK/name.conf" | tr -d ' ')" = 1 ] || fail "status.conf has no one line that names the machine"
 tw set -gu @machine
 echo "two words" >"$NAME_FILE"
 out=$(tw source-file "$WORK/name.conf" 2>&1)

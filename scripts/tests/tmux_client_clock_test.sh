@@ -57,7 +57,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The throwaway HOME holds the repo at ~/.dotfiles, as tmux.conf's #()
+# The throwaway HOME holds the repo at ~/.dotfiles, as status.conf's #()
 # lines name it, and takes the event log lines (~/.dotfiles/.logs).
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/home" "$H/.dotfiles/home"
@@ -149,7 +149,7 @@ t -f "$H/.dotfiles/home/.config/tmux/tmux.conf" new-session -d -s w -x 120 -y 30
   || fail "the server would not start from tmux.conf: $(cat "$WORK/out")"
 
 # The bar draws the server's strftime clock; client-clock.sh is kept, not
-# wired in. Wire it in here the way tmux.conf's comment says, the job in place
+# wired in. Wire it in here the way status.conf's comment says, the job in place
 # of `%d %b %H:%M %Z`, so the script stays tested end to end while unused.
 right=$(t show-options -gv status-right)
 [[ "$right" == *"$FORMAT"* ]] \

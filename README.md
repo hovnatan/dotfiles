@@ -21,18 +21,11 @@ Everything outside `home/` is repo tooling that never lands in `$HOME`:
 `scripts/` (the executables, invoked by absolute path; a script only one skill
 runs sits in that skill's folder instead), `claude_tmux_session/`,
 `nix/`, `apt/`, `docs/` (handoffs for one-off migrations), `.devcontainer/`,
-`docker/`. `scripts/setup_user_symlinks.sh` performs the install and is the
-authoritative map of what goes where. Nothing in this repo is on `PATH`;
-`~/.local/bin` is the PATH directory.
+`docker/`. `scripts/setup_user_symlinks.sh` performs the install and, with its parts
+in `scripts/setup_user_symlinks.d/`, is the authoritative map of what goes where.
+Nothing in this repo is on `PATH`; `~/.local/bin` is the PATH directory.
 
-To setup standalone:
-
-```bash
-curl https://raw.githubusercontent.com/hovnatan/dotfiles/main/scripts/setup_user_standalone.sh -o ~/setup_user_standalone.sh
-bash -x ~/setup_user_standalone.sh
-```
-
-For setup symlinks:
+To install on a new machine:
 
 ```bash
 git clone https://github.com/hovnatan/dotfiles.git ~/.dotfiles
@@ -83,7 +76,7 @@ has the commands.
 
 Command-line tools come from Nix, the same set at the same versions on
 Linux boxes and Macs (since 2026-09-23; the `Brewfile` keeps only the casks,
-App Store apps and VS Code extensions). The curated list is `nix/flake.nix`:
+App Store apps and VS Code extensions). The curated list is `nix/packages.nix`:
 almost everything is in its `common` list, and the per-OS lists hold the
 few exceptions, each with its reason beside it. `nix/flake.lock`
 pins the nixpkgs revision, so every machine that applies the same commit
@@ -156,7 +149,7 @@ Gotchas:
   client is on the wrong PATH. Contexts without the Nix PATH (non-login
   shells, systemd's own PATH) still resolve `/usr/bin/tmux`.
 - `nix profile add nixpkgs#foo` installs an unpinned package that no other
-  machine knows about. Add it to `nix/flake.nix` instead.
+  machine knows about. Add it to `nix/packages.nix` instead.
 
 ## Apt packages
 
@@ -249,7 +242,7 @@ on a machine whose SSH access you trust.
 
 Every tmux server in tmux's own socket folder snapshots its sessions every 10 minutes: each
 session, its windows in order, and the directory of each window's active pane. Not the
-programs, the splits or the text. `home/.config/tmux/tmux.conf` starts one
+programs, the splits or the text. `home/.config/tmux/hooks.conf` starts one
 `scripts/tmux_server_arrangement.py run` per server; it ends with the server, and `dotup`
 sends it SIGHUP to run on the pulled code. A snapshot the same as the one before is not
 written; two weeks of them are kept. They are plain text, in

@@ -12,7 +12,7 @@
 #                 own bell reached it
 #          no  (none attached, all unfocused, or focus gone stale):
 #     -> @bell "1!" and @bell_at <epoch> on solo, which the bar's
-#        @bell_marker (tmux.conf) draws as " solo:1! " first on the right of
+#        @bell_marker (status.conf) draws as " solo:1! " first on the right of
 #        every other session's bar, until solo is looked at; prefix C-s
 #        goes there (bell-next.sh, the oldest @bell_at first)
 #     -> ~/.dotfiles/.logs/<UTC day>_tmux_hooks/events.log, with what tmux
@@ -22,7 +22,7 @@
 #
 # Why @bell: tmux marks a bell itself (#{session_alerts}) only in a window no
 # client shows; one in the window an unfocused tab shows leaves no trace.
-# tmux.conf's client-attached, client-session-changed and client-focus-in
+# hooks.conf's client-attached, client-session-changed and client-focus-in
 # hooks unset it once a client of the session is attached, switched to it, or
 # focused. A terminal whose focus reports stopped sends no focus-in, so the
 # marker also hides once the session has input after @bell_at

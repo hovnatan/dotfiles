@@ -16,7 +16,7 @@ function fish_title
     # a shell not reached over ssh said "(local)". Not in tmux: there this
     # title names the window in the bar, where every window is on this
     # machine, and tmux titles the terminal itself, lead included
-    # (~/.config/tmux/tmux.conf, set-titles-string):
+    # (home/.config/tmux/status.conf, set-titles-string):
     #   no tmux   "(<machine>) fish: ~/x"
     #   tmux      "fish: ~/x"  (window "1 fish: ~/x")
     if not set -q TMUX

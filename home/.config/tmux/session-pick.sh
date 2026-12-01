@@ -13,7 +13,7 @@
 #
 # The client's own session holds a bell for a window of it out of view. The
 # order below it is bell-sessions.sh's, as for prefix C-s; the label is in
-# the bar's bell colours (window-status-bell-style, tmux.conf).
+# the bar's bell colours (window-status-bell-style, status.conf).
 #
 #   session-pick.sh <socket> <client> <the client's session id>
 #       opens the popup, on itself with --pick: the three as arguments, so

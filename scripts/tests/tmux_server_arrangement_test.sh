@@ -2,7 +2,7 @@
 #
 # tmux_server_arrangement_test.sh -- the tmux snapshots and their restore
 # (scripts/tmux_server_arrangement.py): the file format and restore's pick,
-# then the snapshot run as tmux.conf starts it, and restore and replace, on
+# then the snapshot run as hooks.conf starts it, and restore and replace, on
 # throwaway tmux servers. The stages are listed in
 # tmux_server_arrangement_test.py's docstring. Needs tmux and python3 (3.11
 # or later); about 10 s.

@@ -24,7 +24,7 @@ function fish_right_prompt --description 'Write out the prompt'
 
     # The trailing space lines the time up with the tmux bar's clock, which
     # stops one column short of the edge (status-right ends in a space,
-    # tmux.conf); without it the prompt ran one column past the clock:
+    # tmux's status.conf); without it the prompt ran one column past the clock:
     #
     #   bar      ...   19 Nov 12:01 EST |
     #   prompt   0.014s   19 Nov 11:59:20 |

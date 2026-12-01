@@ -1,0 +1,203 @@
+# shellcheck shell=bash
+#
+# agents.sh -- setup_user_symlinks.sh's part for the coding agents: their
+# global instructions, Claude Code's settings and themes, the skills folder
+# every agent reads, and agy (installed and configured).
+
+mkdir -p ~/.codex
+ln -sf ~/.dotfiles/home/.codex/config.toml ~/.codex/config.toml
+
+# Global agent instructions: one canonical file,
+# home/AGENTS_global_instructions.md, installed under whatever name each tool
+# reads. At user level Claude Code reads only ~/.claude/CLAUDE.md (since
+# v2.1.277 it reads AGENTS.md in projects, never at user level); Codex reads
+# ~/.codex/AGENTS.md; Antigravity (agy, the app, IDE) and Gemini CLI read
+# ~/.gemini/GEMINI.md (Antigravity also reads ~/.gemini/AGENTS.md). Add
+# ~/.config/opencode/AGENTS.md if opencode is ever installed. The source is
+# not named AGENTS.md: in a project an agent loads every AGENTS.md above the
+# files it reads, so work under home/ got the same instructions a second time.
+ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.codex/AGENTS.md
+
+mkdir -p ~/.gemini
+ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.gemini/GEMINI.md
+
+mkdir -p ~/.claude
+ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.claude/CLAUDE.md
+ln -sf ~/.dotfiles/home/.claude/settings.json ~/.claude/settings.json
+ln -sf ~/.dotfiles/home/.claude/keybindings.json ~/.claude/keybindings.json
+# Claude Code's own idle bell, back on. From 2026-11-19 to 2026-11-20 the
+# session-done mod (home/.claude/mods/session-done/) rang in its place, and
+# turned it off by setting messageIdleNotifThresholdMs in claude's state file
+# to 2^31-1 ms: a key with no settings.json form, which outlives the mod.
+# Where that value is still there the key goes, and the engine rings a minute
+# after a turn's end again, its default; any other value is the person's own
+# and stays. The new copy is renamed into place, so a running claude never
+# reads half a file; what one writes between jq's read and the rename is
+# lost (a counter, a tip's history), once a machine. Delete this block after
+# 2026-12-31: every machine has run it by then, and from then on that value
+# in the file would be somebody's own choice.
+claude_state="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+if grep -Eqs '"messageIdleNotifThresholdMs": *2147483647' "$claude_state"; then
+  if claude_state_new=$(mktemp "$claude_state.XXXXXX") \
+    && jq 'del(.messageIdleNotifThresholdMs)' "$claude_state" >"$claude_state_new" \
+    && mv "$claude_state_new" "$claude_state"; then
+    echo "turned Claude Code's own idle bell back on (messageIdleNotifThresholdMs out of $claude_state)"
+  else
+    rm -f "$claude_state_new"
+    warn "could not turn Claude Code's own idle bell back on: jq 'del(.messageIdleNotifThresholdMs)' on $claude_state failed"
+  fi
+fi
+# Custom /theme presets (gruvbox-light, gruvbox-dark). Claude Code watches this
+# directory, and "New custom theme..." in /theme writes here, so themes made
+# there land in the repo too.
+ln -sfn ~/.dotfiles/home/.claude/themes ~/.claude/themes
+# settings.json names the theme "custom:gruvbox": gruvbox.json in there is a
+# machine-local link to the light or the dark one, pointed at the end of
+# setup_user_symlinks.sh (scripts/appearance.sh).
+
+# Skills, for every agent. The real folder is home/.agents/skills/ in this repo:
+#   ~/.agents/skills          Codex, and any tool that follows that convention
+#   ~/.gemini/config/skills   Antigravity (agy and the app; also reads
+#                             ~/.gemini/skills, never ~/.agents/skills globally)
+#   ~/.claude/skills          Claude Code: a real directory with one link per
+#                             skill, so its own synced/ account-skill cache
+#                             stays out of this checkout and out of Codex's
+#                             recursive ~/.agents/skills scan
+#
+# Where each skill comes from (keep this the only place that says so):
+#   own       home/.agents/skills/<name>/, written here.
+#   plugin    mattpocock-skills@mattpocock, from the author's own marketplace
+#             (mattpocock/skills), both declared in home/.claude/settings.json;
+#             its skills resolve by bare name (/grill-me, /tdd, /retro, ...).
+#             ~/.gemini/config/skills.json points Antigravity at that same
+#             auto-updated marketplace checkout (skills/engineering and
+#             skills/productivity); rendered with $HOME below because agy's
+#             skills.json loader requires absolute paths and does not expand ~.
+#             Not @claude-plugins-official: that catalog's pin lagged upstream
+#             by weeks. Never copy them into the skills folder: a loose copy
+#             shadows the plugin and stops updating.
+# Gotcha: `npx skills add <repo> --skill=<name>` with a non-interactive flag
+# copies EVERY skill in the repo, not just <name>. Copy the one in by hand.
+skills=~/.dotfiles/home/.agents/skills
+for link in ~/.agents/skills ~/.gemini/config/skills; do
+  if [ -d "$link" ] && [ ! -L "$link" ]; then
+    warn "$link is a real directory holding skills of its own; move them into $skills or delete them, remove it and re-run"
+    continue
+  fi
+  mkdir -p "$(dirname "$link")"
+  ln -sfn "$skills" "$link"
+done
+
+agy_skills_json=~/.gemini/config/skills.json
+agy_skills_root=$HOME/.claude/plugins/marketplaces/mattpocock/skills
+if command -v jq >/dev/null; then
+  agy_skills_want=$(jq -n --arg root "$agy_skills_root" \
+    '{entries: [{path: ($root + "/engineering")}, {path: ($root + "/productivity")}]}')
+  if [ -L "$agy_skills_json" ] || [ ! -f "$agy_skills_json" ] \
+    || [ "$(cat "$agy_skills_json")" != "$agy_skills_want" ]; then
+    agy_skills_new=$(mktemp "$agy_skills_json.XXXXXX") \
+      && printf '%s\n' "$agy_skills_want" >"$agy_skills_new" \
+      && mv "$agy_skills_new" "$agy_skills_json"
+  fi
+else
+  warn "jq is not installed; skipping $agy_skills_json"
+fi
+
+if [ -L ~/.claude/skills ]; then
+  if [ "$(readlink ~/.claude/skills)" = "$skills" ]; then
+    rm ~/.claude/skills
+  else
+    warn "$HOME/.claude/skills is a symlink, not a real directory; remove it and re-run"
+  fi
+fi
+if [ ! -L ~/.claude/skills ]; then
+  mkdir -p ~/.claude/skills
+  for skill in "$skills"/*/; do
+    [ -f "${skill}SKILL.md" ] || continue
+    link=~/.claude/skills/"$(basename "$skill")"
+    # A real directory here (e.g. a skill installed by `npx skills add`)
+    # would make ln -sfn drop the link *inside* it rather than replace it.
+    # Stop and let the user decide which copy wins.
+    if [ -d "$link" ] && [ ! -L "$link" ]; then
+      warn "$link is a real directory, not a symlink; remove or move it first"
+      continue
+    fi
+    ln -sfn "${skill%/}" "$link"
+  done
+  # A skill removed from (or moved within) the repo leaves its link dangling:
+  # drop only links into this repo's skills dirs; anything else is not ours
+  # to judge.
+  for old in ~/.claude/skills/*; do
+    [ -L "$old" ] && [ ! -e "$old" ] || continue
+    case $(readlink "$old") in
+      "$HOME"/.dotfiles/home/.agents/skills/* | "$HOME"/.dotfiles/home/.claude/skills/*)
+        rm "$old" && echo "removed $old (its skill left the repo)"
+        ;;
+    esac
+  done
+fi
+
+# agy -- Google's Antigravity CLI, from Google's installer rather than
+# nix/flake.nix: the binary it puts at ~/.local/bin/agy updates itself, which
+# a copy in the Nix store cannot. Gated on the binary being absent, so a
+# re-run downloads nothing. The installer runs with a throwaway HOME: its last
+# step (`agy install`) appends a PATH line to every shell profile under HOME,
+# home/.config/fish/config.fish among them through the ~/.config/fish link,
+# and ~/.local/bin is on PATH already (home/.profile.shared).
+if [ ! -x ~/.local/bin/agy ]; then
+  echo "agy: installing with https://antigravity.google/cli/install.sh"
+  agy_bin=$HOME/.local/bin
+  agy_home=$(mktemp -d)
+  curl -fsSL https://antigravity.google/cli/install.sh -o "$agy_home/install.sh" \
+    && HOME="$agy_home" bash "$agy_home/install.sh" --dir "$agy_bin"
+  rm -rf "$agy_home"
+  if [ -x "$agy_bin/agy" ]; then
+    echo "agy: installed at $agy_bin/agy (the path the installer names above is in its throwaway HOME)"
+  else
+    warn "agy did not install (message above); re-run, or see https://antigravity.google/docs/cli/install"
+  fi
+fi
+
+# agy settings (~/.gemini/antigravity-cli/settings.json). The file is not
+# linked into this repo: agy writes machine-local state there (trustedWorkspaces,
+# /config and /permissions changes) and replaces the file atomically (0600),
+# which would drop a symlink. Merge just the shared defaults when missing or
+# different; Remote Control has no settings.json key, so --remote-control stays
+# in home/.config/fish/functions/agy.fish.
+agy_settings=~/.gemini/antigravity-cli/settings.json
+agy_title_cmd=$HOME/.dotfiles/scripts/agy_title.sh
+agy_statusline_cmd=$HOME/.dotfiles/scripts/agy_statusline.sh
+agy_allow='["command(git push)","command(git add)","command(git commit)"]'
+if ! command -v jq >/dev/null; then
+  warn "jq is not installed; skipping $agy_settings defaults"
+elif [ ! -f "$agy_settings" ] \
+  || ! jq -e --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
+    '(.permissions.allow // []) as $cur
+     | .altScreenMode == "always"
+       and .model == "Gemini 4 Neon (High)"
+       and .title == {type: "command", command: $title_cmd, enabled: true}
+       and .statusLine == {type: "command", command: $statusline_cmd, enabled: true}
+       and (($allow - $cur) | length == 0)' \
+    "$agy_settings" >/dev/null 2>&1; then
+  mkdir -p "$(dirname "$agy_settings")"
+  agy_settings_in=/dev/null
+  [ -f "$agy_settings" ] && agy_settings_in=$agy_settings
+  if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
+    && jq -s --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
+      '(.[0] // {})
+       | . + {
+           altScreenMode: "always",
+           model: "Gemini 4 Neon (High)",
+           title: {type: "command", command: $title_cmd, enabled: true},
+           statusLine: {type: "command", command: $statusline_cmd, enabled: true}
+         }
+       | .permissions = ((.permissions // {}) | .allow = ((.allow // []) + ($allow - (.allow // []))))' \
+      "$agy_settings_in" >"$agy_settings_new" \
+    && chmod 600 "$agy_settings_new" \
+    && mv "$agy_settings_new" "$agy_settings"; then
+    echo "agy: updated $agy_settings (altScreenMode, model, title, statusLine, permissions.allow)"
+  else
+    rm -f "${agy_settings_new:-}"
+    warn "could not update $agy_settings"
+  fi
+fi

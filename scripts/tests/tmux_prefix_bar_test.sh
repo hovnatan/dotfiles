@@ -3,12 +3,12 @@
 # tmux_prefix_bar_test.sh -- the bar's right part, from the title to the
 # zone, is drawn reversed while the prefix waits for its key, and only then;
 # the current window's tab is not (the status-right line of
-# home/.config/tmux/tmux.conf). Two throwaway tmux servers and a throwaway
+# home/.config/tmux/status.conf). Two throwaway tmux servers and a throwaway
 # HOME, so no live session is touched; about 3 s.
 #
 #   outer server (-f /dev/null): stands in for the terminal, 120 columns
 #     its one pane runs a client of
-#   inner server (-f /dev/null + five lines of tmux.conf: @bell_held,
+#   inner server (-f /dev/null + five lines of status.conf: @bell_held,
 #     @bell_marker, status-right, status-right-length,
 #     window-status-current-style)
 #     session t, window "tab", prefix C-b (tmux's default),
@@ -34,7 +34,7 @@ command -v tmux >/dev/null || {
 
 # shellcheck source=scripts/tests/lib.sh
 . "$(dirname "$0")/lib.sh"
-CONF="$REPO/home/.config/tmux/tmux.conf"
+CONF="$REPO/home/.config/tmux/status.conf"
 WORK=$(mktemp -d)
 # Unix socket paths are capped near 104 bytes, so not under $WORK.
 SOCKDIR=$(mktemp -d /tmp/pfxtest.XXXXXX)
@@ -60,9 +60,9 @@ trap cleanup EXIT
 grep -E '^set-option -g (@bell_held|@bell_marker|status-right|status-right-length|window-status-current-style) ' \
   "$CONF" >"$WORK/bar.conf"
 if [ "$(wc -l <"$WORK/bar.conf")" -eq 5 ]; then
-  pass "tmux.conf has the five lines: the marker and its rule, status-right, its length, the tab's style"
+  pass "status.conf has the five lines: the marker and its rule, status-right, its length, the tab's style"
 else
-  fail "tmux.conf: expected five lines, got: $(cat "$WORK/bar.conf")"
+  fail "status.conf: expected five lines, got: $(cat "$WORK/bar.conf")"
 fi
 
 # status-right runs ~/.dotfiles/home/.config/tmux/status-stats.sh: the

@@ -11,7 +11,7 @@
 #         $3|1|0|1795200000|1795199000|1!,3!|4|notes
 #         $1||1|1795200100|||2|mail
 #       First the sessions holding a bell, the one that rang longest ago on
-#       top: <held> is the marker of the bars (@bell_held, tmux.conf),
+#       top: <held> is the marker of the bars (@bell_held, status.conf),
 #       <window> the first it names, <rang> its @bell_at (bell-elsewhere.sh),
 #       0 for a bell not stamped yet, as its hook runs in the background. So
 #       a session that rings again goes to the back, and an unstamped one

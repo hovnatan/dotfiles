@@ -3,7 +3,7 @@
 pure      render() / parse(): a round trip, a directory's spaces kept; each
           malformed line refused, naming it
           default_restore(): the newest snapshot before the server started
-end to    the run as tmux.conf starts it (its own line, cut out, a snapshot
+end to    the run as hooks.conf starts it (its own line, cut out, a snapshot
 end       every second, not ten minutes), on throwaway servers in a socket
           folder of their own (TMUX_TMPDIR) and a throwaway HOME:
 
@@ -157,14 +157,14 @@ ENV = {
 def setup() -> None:
     """Make the throwaway HOME, the directories, and the config.
 
-    tmux.conf's own run line, a snapshot every second; panes run sh, an
+    hooks.conf's own run line, a snapshot every second; panes run sh, an
     idle shell to replace.
     """
     (HOME / ".dotfiles").mkdir(parents=True)
     (HOME / ".dotfiles/scripts").symlink_to(REPO / "scripts")
     for d in ("a", "b  c ", "e", "f", "main"):
         (D / d).mkdir(parents=True)
-    conf = (REPO / "home/.config/tmux/tmux.conf").read_text().splitlines()
+    conf = (REPO / "home/.config/tmux/hooks.conf").read_text().splitlines()
     (line,) = [
         x
         for x in conf

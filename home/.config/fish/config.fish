@@ -55,7 +55,7 @@ if status --is-interactive
 
     # When a command taking > 1s finishes, ring the terminal bell: tmux window
     # flag, Ghostty dock bounce + tab mark. tmux forwards the bell
-    # natively (monitor-bell/bell-action, tmux.conf), so it needs no
+    # natively (monitor-bell/bell-action, tmux's hooks.conf), so it needs no
     # passthrough wrapping. No desktop notification on purpose: it doubled
     # the dock count and tmux dropped it for hidden panes. Same behaviour
     # as the zsh hook in .zshrc.shared; fish hands postexec $CMD_DURATION (ms).
@@ -118,7 +118,7 @@ if status --is-interactive
 
     # The right prompt's timer (fish_right_prompt): after every command, how
     # long it took, to the millisecond, and when it finished, its date in the
-    # tmux bar's order ("13 Nov", tmux.conf status-right):
+    # tmux bar's order ("13 Nov", status-right in tmux's status.conf):
     #
     #   true            -> "0.002s   13 Nov 00:18:05"
     #   sleep 2         -> "2.004s   13 Nov 00:18:05"

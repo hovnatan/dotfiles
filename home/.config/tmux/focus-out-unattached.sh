@@ -22,7 +22,7 @@ if [ -z "$socket" ]; then
   [ -n "$socket" ] || exit 0
 fi
 
-# Which panes run Claude Code is tmux.conf's @claude_pane, true for a pane
+# Which panes run Claude Code is keys.conf's @claude_pane, true for a pane
 # with claude in the foreground. A suspended claude is not one: send-keys
 # writes into the tty, so the escape would land on the shell's prompt. Without
 # the option the sweep would match nothing and say nothing.

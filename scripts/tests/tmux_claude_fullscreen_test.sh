@@ -4,7 +4,7 @@
 # that read a pane's history are claude's own instead: prefix / is passed on
 # as Ctrl-o /, and Ctrl-u and Ctrl-d as PgUp and PgDn (the @claude_pane,
 # @claude_fullscreen, C-d, C-u and `bind-key /` lines of
-# home/.config/tmux/tmux.conf). Anywhere else they are tmux's own. Two
+# home/.config/tmux/keys.conf). Anywhere else they are tmux's own. Two
 # throwaway tmux servers, so no live session is touched; about 3 s.
 #
 #   outer server (-f /dev/null): stands in for the terminal
@@ -35,7 +35,7 @@ command -v tmux >/dev/null || {
 
 # shellcheck source=scripts/tests/lib.sh
 . "$(dirname "$0")/lib.sh"
-CONF="$REPO/home/.config/tmux/tmux.conf"
+CONF="$REPO/home/.config/tmux/keys.conf"
 WORK=$(mktemp -d)
 # Unix socket paths are capped near 104 bytes, so not under $WORK.
 SOCKDIR=$(mktemp -d /tmp/fullscreentest.XXXXXX)
@@ -64,9 +64,9 @@ trap cleanup EXIT
   sed -n '/^bind-key \/ /,/^}$/p' "$CONF"
 } >"$WORK/keys.conf"
 if [ "$(wc -l <"$WORK/keys.conf")" -eq 13 ]; then
-  pass "tmux.conf has the lines: the two rules, and C-d, C-u and prefix / with their blocks"
+  pass "keys.conf has the lines: the two rules, and C-d, C-u and prefix / with their blocks"
 else
-  fail "tmux.conf: expected 13 lines, got: $(cat "$WORK/keys.conf")"
+  fail "keys.conf: expected 13 lines, got: $(cat "$WORK/keys.conf")"
 fi
 
 # --- the stand-ins ------------------------------------------------------------

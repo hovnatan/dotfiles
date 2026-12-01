@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # check_nix_flake.sh -- the checks CI runs on nix/ (.github/workflows/nix.yml).
-# Run it before pushing a change to nix/flake.nix or nix/flake.lock: `dotup`
+# Run it before pushing a change under nix/ (the list, the flake or its lock): `dotup`
 # applies that flake on every machine, so a mistake here breaks all of them.
 #
 #   1. evaluate    every system's package set (nix flake check --all-systems),
@@ -31,7 +31,7 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # zathura and its plugins plus a makeWrapper script). One real build, accepted on
 # purpose: azure-cli.withExtensions re-runs the azure-cli Python package build
 # and its `az self-test`, ~80s on an M-series Mac, no C compiles
-# (2026-09-23, nix/flake.nix). And terraform, unfree so never in the cache: a
+# (2026-09-23, nix/packages.nix). And terraform, unfree so never in the cache: a
 # Go build of ~4.5 min on an 8-CPU VM, after each lock bump (2026-09-23).
 # Hydra skips everything only an unfree package needs, so terraform's two
 # fixed-output fetches come along: its `source` (the GitHub tarball; that
@@ -43,7 +43,7 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # small C extensions) - 59 s in all on an M-series Mac (2026-10-05). They
 # match by shape, not name, so a lock bump that changes the gem set passes;
 # the cost is that a ruby3.x- package added later would slip past this check.
-# And slack-cli, Slack's release binary (not in nixpkgs, nix/flake.nix): the
+# And slack-cli, Slack's release binary (not in nixpkgs, nix/slack-cli.nix): the
 # hash-pinned tarball download and an install that copies one file
 # (2026-10-25).
 # And mpv (Mac only): mpv-with-scripts, a makeWrapper script over the
@@ -51,7 +51,7 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # the symlink farm of the Lua its wrapper points at; 7 s for the whole set
 # on an M-series Mac (2026-11-23).
 # And vobsub2srt-with-tessdata (Mac only): a symlink farm and a makeWrapper
-# script over the substituted vobsub2srt (nix/flake.nix), 1 s (2026-11-25).
+# script over the substituted vobsub2srt (nix/vobsub2srt.nix), 1 s (2026-11-25).
 # Extend only with a derivation you have checked is trivial, or say here what
 # it costs.
 LOCAL_OK='^(dotfiles-packages|slack-cli-[0-9.]+|slack_cli_[0-9.]+_(linux|macOS)_[a-z0-9]+\.tar\.gz|builder\.pl|hunspell-with-dicts-[0-9.]+|nodejs-[0-9.]+|azure-cli-extensions|zathura-with-plugins-[0-9.]+|mpv-with-scripts-[0-9.]+|vobsub2srt-with-tessdata|lua-[0-9.]+-env|python3\.[0-9]+-azure-cli-[0-9.]+|terraform-[0-9.]+(-go-modules)?|source|vagrant-[0-9.]+|vagrant-spec-[0-9a-f]+|ruby3\.[0-9]+-.+|.+\.gem|Gemfile(\.lock)?|gemfile-and-lockfile)$'

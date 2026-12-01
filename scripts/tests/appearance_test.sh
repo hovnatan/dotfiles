@@ -26,7 +26,7 @@
 #                after the theme's, in light and in dark
 #   refused      a window answering false fails the run
 #   theme file   a line that is not a `set` fails the run
-#   tmux         the theme lines of home/.config/tmux/tmux.conf (six hooks, the
+#   tmux         the theme lines of home/.config/tmux/{theme,status}.conf (six hooks, the
 #                dim colours and bar styles, the bar's default, four reload
 #                lines, the `theme` option), in a throwaway server: a client in
 #                a pty reports its theme as a terminal does (CSI ? 997 ; 2 n = light, ; 1 n =
@@ -238,19 +238,19 @@ fi
 
 # --- tmux ---------------------------------------------------------------------
 
-# The hooks as home/.config/tmux/tmux.conf has them, and nothing else of it. They name
+# The hooks as home/.config/tmux/{theme,status}.conf have them, and nothing else. They name
 # ~/.dotfiles/scripts/appearance.sh, so the throwaway HOME gets that path.
 # The server's PATH is the system's: the machine's zathura stays out of reach.
 sed -i.bak '$d' "$H/.config/zathura/gruvbox-dark" # the map line from above
 rm "$H/bin/zathura"
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
-grep -E "^(set-hook -g client-(dark|light)-theme(\[[0-9]+\])? |set-option -g @(dim|bar)_|set-option -gF status-style |set-option -s theme |if-shell -F '#\{==:#\{client_theme\})" \
-  "$REPO/home/.config/tmux/tmux.conf" >"$WORK/hooks.conf"
+grep -hE "^(set-hook -g client-(dark|light)-theme(\[[0-9]+\])? |set-option -g @(dim|bar)_|set-option -gF status-style |set-option -s theme |if-shell -F '#\{==:#\{client_theme\})" \
+  "$REPO/home/.config/tmux/theme.conf" "$REPO/home/.config/tmux/status.conf" >"$WORK/hooks.conf"
 if [ "$(wc -l <"$WORK/hooks.conf")" -eq 16 ]; then
-  pass "tmux: home/.config/tmux/tmux.conf has the sixteen theme lines"
+  pass "tmux: theme.conf and status.conf have the sixteen theme lines"
 else
-  fail "tmux: hooks in home/.config/tmux/tmux.conf: $(cat "$WORK/hooks.conf")"
+  fail "tmux: theme lines in theme.conf and status.conf: $(cat "$WORK/hooks.conf")"
 fi
 t() { env -i HOME="$H" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$SOCKDIR" TERM=xterm-256color "$TMUX_BIN" -S "$SOCKDIR/tmux" "$@"; }
 t -f /dev/null new-session -d -s t

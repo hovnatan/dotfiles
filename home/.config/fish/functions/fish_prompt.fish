@@ -63,7 +63,7 @@ function fish_prompt --description 'Write out the prompt'
     # The machine's name in a block, e.g. " mbp ", on every prompt, past ones
     # included: a landmark to find in the scrollback where each command began
     # and the last one's output ended. The same over ssh as here. In the tmux
-    # bar's colours (tmux.conf, @bar_light / @bar_dark), following the
+    # bar's colours (tmux's status.conf, @bar_light / @bar_dark), following the
     # terminal's light or dark theme, so the prompt and the bar read as one
     # family; any filled block is enough to scan by. A terminal that does not
     # report its colours ("unknown") gets the name in plain text.

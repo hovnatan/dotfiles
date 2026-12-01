@@ -92,7 +92,7 @@ awk -v limit="$LIMIT" -v list="$LIST" '
       print "  - A test file splits by the behaviour under test, shared setup going to a"
       print "    helper that each part loads."
       print "  - Register each new file where the old one is registered (for anything"
-      print "    under home/, scripts/setup_user_symlinks.sh)."
+      print "    under home/, its part in scripts/setup_user_symlinks.d/)."
     }
     if (failed) exit 1
     print files " files within " limit " bytes (" tokens(limit) " tokens), " \
