@@ -21,6 +21,7 @@ local log = require("event_log").new("mic_mute")
 local fail, guarded = require("failure").new("mic_mute", log)
 local menubarPill = require("menubar_pill")
 local shortcuts = require("shortcuts_registry")
+local toastMod = require("toast")
 
 local M = {}
 
@@ -32,7 +33,6 @@ local TOAST_SECONDS = 0.8
 local COLORS = {
   muted = { red = 0.45, green = 0.45, blue = 0.48, alpha = 0.9 },
   talking = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
-  live = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
 }
 
 local muted = false
@@ -196,18 +196,18 @@ end
 
 local function closeToast()
   if alertId then
-    hs.alert.closeSpecific(alertId)
+    toastMod.close(alertId)
     alertId = nil
   end
 end
 
 local function toast(msg, kind, duration)
   closeToast()
-  local style = {
-    strokeColor = COLORS[kind] or COLORS.live,
-    fadeInDuration = 0.05,
-  }
-  alertId = hs.alert.show(msg, style, hs.screen.mainScreen(), duration)
+  alertId = toastMod.show(msg, {
+    tone = kind == "muted" and "edge" or "red",
+    seconds = duration,
+    fadeIn = 0.05,
+  })
 end
 
 local function playCue(name)

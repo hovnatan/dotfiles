@@ -45,6 +45,16 @@ local function stubHs(frontmost)
   return {
     configdir = "/stub/.hammerspoon",
     processInfo = { bundleID = "org.hammerspoon.Hammerspoon" },
+    host = {
+      interfaceStyle = function()
+        return "Dark"
+      end,
+    },
+    screen = {
+      mainScreen = function()
+        return "mainScreen"
+      end,
+    },
     alert = {
       show = function(msg)
         table.insert(world.alerts, msg)

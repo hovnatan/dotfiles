@@ -75,6 +75,16 @@ local function stubHs()
     end,
   })
   return {
+    host = {
+      interfaceStyle = function()
+        return "Dark"
+      end,
+    },
+    screen = {
+      mainScreen = function()
+        return "mainScreen"
+      end,
+    },
     alert = {
       show = function(msg)
         table.insert(world.alerts, msg)

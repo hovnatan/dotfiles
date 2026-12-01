@@ -2,6 +2,8 @@
 -- an existing profile window, url_dispatcher hands a URL to one); this owns
 -- the argv contract and the app lookup so a change to either lands in one
 -- place.
+local toast = require("toast")
+
 local M = {}
 
 M.BUNDLE_ID = "com.google.Chrome"
@@ -46,7 +48,10 @@ function M.open(opts)
     running[task] = nil
     if code ~= 0 then
       local detail = ((stderr or "") .. (stdout or "")):match("^%s*(.-)%s*$")
-      hs.alert.show(string.format("chrome: open failed (exit %s): %s", tostring(code), detail), 4)
+      toast.show(string.format("chrome: open failed (exit %s): %s", tostring(code), detail), {
+        tone = "red",
+        seconds = 4,
+      })
       return
     end
     if opts.raise then

@@ -13,8 +13,8 @@
 --   ⌘⇥ --> AltTab's list is asked for, off the tap; the 2nd row is stepped to
 --     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
 --     else, or at once if the HUD is up already --> the HUD, on that row. Its
---              page owns the selection from here: ⇥ ` ↑ ↓ step it and ⌘ up
---              commits it, both passed on to it
+--              page owns the selection from here: ⇥ ` ↓ step forward, ⇧ ↑ step
+--              back, and ⌘ up commits it, all passed on to it
 --   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
 --
 -- The keys are swallowed in a tap, so AltTab's own panel stays closed while
@@ -61,6 +61,7 @@ local cmdDownAt = nil
 --   key          SWITCH_KEYS' entry for the key that began it
 --   steps        rows to step from the window in front, until the list comes
 --   released     ⌘ came up before the list did
+--   shiftDown    ⇧ is held, so only its next going down is a step back
 --   list, index  the pane's windows and the one stepped to, once listed
 --   showTimer    shows the HUD after SHOW_DELAY
 --   shown        the HUD has it, and its page the selection
@@ -196,7 +197,7 @@ local function onKeyDown(event)
     if switchKey then
       local flags = event:getFlags()
       if flags.cmd and not flags.ctrl and not flags.alt then
-        delta = flags.shift and -1 or 1
+        delta = 1
       end
     end
     if delta then
@@ -212,7 +213,7 @@ local function onKeyDown(event)
   if not (flags:containExactly({ "cmd" }) or flags:containExactly({ "cmd", "shift" })) then
     return false
   end
-  switch = { key = switchKey, steps = flags.shift and -1 or 1 }
+  switch = { key = switchKey, steps = flags.shift and -1 or 1, shiftDown = flags.shift }
   defer(switchStep, list)
   return true
 end
@@ -243,6 +244,14 @@ local function onFlagsChanged(event)
       defer(commit, sw)
     else
       sw.released = true
+    end
+    return false
+  end
+  if switch then
+    local pressed = flags.shift and not switch.shiftDown and not flags.ctrl and not flags.alt
+    switch.shiftDown = flags.shift
+    if pressed then
+      switchStep(step, -1)
     end
     return false
   end

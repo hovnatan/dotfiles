@@ -44,3 +44,13 @@ A colored, rounded status chip in the macOS menu bar highlighting an active or o
 state (such as `MUTE`, `TALK`, or an overdue eye break); clicking it either toggles the
 state directly or opens a menu of related actions.
 _Avoid_: Menu-bar badge, status icon, chip, indicator
+
+**Picker**:
+A standalone single-list choice overlay (no **Rail**) for picking one **Row** and
+returning focus, such as confirming a Ghostty remote image upload.
+_Avoid_: Chooser, dialog, prompt, menu
+
+**Toast**:
+A brief, non-interactive status or error notification styled to match the **HUD** (such
+as upload progress, mic state, or module failures).
+_Avoid_: Alert, banner, notification, popup

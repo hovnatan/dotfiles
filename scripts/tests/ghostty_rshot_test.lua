@@ -283,6 +283,11 @@ local function stubHs()
         }
       end,
     },
+    host = {
+      interfaceStyle = function()
+        return "Dark"
+      end,
+    },
     screen = {
       mainScreen = function()
         return {

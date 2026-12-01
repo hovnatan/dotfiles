@@ -100,6 +100,16 @@ local function stubHs()
         return "mainScreen"
       end,
     },
+    host = {
+      interfaceStyle = function()
+        return "Dark"
+      end,
+    },
+    application = {
+      frontmostApplication = function()
+        return nil
+      end,
+    },
     styledtext = {
       defaultFonts = { menuBar = { name = "SF", size = 13 } },
       new = function(text)

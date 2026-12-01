@@ -29,6 +29,15 @@ local function eq(got, want, what)
   assert(got == want, string.format("%s: got %s, want %s", what, tostring(got), tostring(want)))
 end
 
+-- The HUD's sizes are ui_theme.lua's, which scale with its BASE_FONT: what
+-- follows from them is worked out here, the fixed parts written out.
+local uiTheme = require("ui_theme")
+local SIZES = uiTheme.hud.sizes
+local SHELL_INSET = SIZES["shell-border"] + SIZES["shell-pad"]
+local PANEL_W = 2 * SHELL_INSET + SIZES["rail-w"] + SIZES.gap + uiTheme.hud.paneW
+local PANEL_H = SIZES["pane-h"] + 2 * SHELL_INSET
+local ICON_DIMS = string.format("%dx%d", SIZES.icon, SIZES.icon)
+
 local TYPES = {
   otherMouseDown = "otherMouseDown",
   otherMouseDragged = "otherMouseDragged",
@@ -125,7 +134,7 @@ local function makeKeyEvent(kind, keyCode, flagsList)
 end
 
 -- hs.keycodes.map's, for the keys the module and these tests name.
-local KEYCODES = { rightcmd = 54, cmd = 55, tab = 48, ["`"] = 50, escape = 53, up = 126, down = 125, c = 8 }
+local KEYCODES = { rightcmd = 54, cmd = 55, shift = 56, tab = 48, ["`"] = 50, escape = 53, up = 126, down = 125, c = 8 }
 
 -- What the key tap answers (true: swallowed) to Left Command going down and
 -- up, and to `key` pressed with `flags` held (Command alone unless given).
@@ -238,8 +247,9 @@ local function stubHs()
     processInfo = { bundleID = "org.hammerspoon.Hammerspoon" },
     inspect = tostring,
     alert = {
-      show = function(msg)
+      show = function(msg, style)
         table.insert(world.alerts, msg)
+        world.alertStyle = style
         note("alert: %s", msg)
       end,
     },
@@ -409,6 +419,9 @@ local function stubHs()
         return { screen }
       end,
       primaryScreen = function()
+        return screen
+      end,
+      mainScreen = function()
         return screen
       end,
     },
@@ -666,15 +679,17 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
   assert(mod.isOpen(), "HUD open")
   eq(world.alpha, 0, "transparent until painted")
   eq(world.lastPayload.activePane, "app_windows", "default pane for Ghostty")
-  eq(world.lastPayload.theme, "gruvbox", "Ghostty uses gruvbox palette")
+  eq(world.lastPayload.colors.mark, "#d79921", "Ghostty uses gruvbox palette")
   eq(world.lastPayload.panes.app_windows.selected, 1, "2nd window pre-selected (0-based)")
   eq(#world.lastPayload.panes.app_windows.rows, 2, "only Ghostty windows")
-  -- Pointer lands 40 px inside the right pane (12 + 216 + 10 + 40 = 278) and
-  -- vertically centered on row 2 (12 + 1 + 36 + 6 + 1.5*44 = 121), with both
-  -- columns top-aligned inside the outer HUD frame.
-  eq(world.frame.x, 804 - 278, "anchored 40px inside right pane")
-  eq(world.frame.y, 402 - 121, "anchored vertically on row 2 middle")
-  eq(world.frame.h, 424, "top-aligned panel height")
+  -- Pointer lands 40 px inside the pane (past the shell, the rail and the gap)
+  -- and vertically centered on row 2 (under the pane's border, header and
+  -- padding), with both columns top-aligned inside the outer HUD frame.
+  local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + 40
+  local anchorY = SHELL_INSET + SIZES["pane-border"] + SIZES.header + SIZES["body-pad"] + 1.5 * SIZES.row
+  eq(world.frame.x, math.floor(804 - anchorX), "anchored 40px inside pane")
+  eq(world.frame.y, math.floor(402 - anchorY), "anchored vertically on row 2 middle")
+  eq(world.frame.h, PANEL_H, "top-aligned panel height")
 
   say({ action = "painted", opening = 1 })
   eq(world.alpha, 1, "revealed on painted")
@@ -682,7 +697,7 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
   -- Clicking low on the screen clamps to fullFrame (not frame, which reserves
   -- the Dock strip).
   mod.open({ x = 800, y = 1040 }, GHOSTTY_APP)
-  eq(world.frame.y, 1080 - 424 - 8, "bottom edge clamps to fullFrame minus margin")
+  eq(world.frame.y, 1080 - PANEL_H - 8, "bottom edge clamps to fullFrame minus margin")
 end)
 
 test("single-window app falls back to all_windows pane with row 2 selected", function()
@@ -700,7 +715,7 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = oneGhostty })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(world.lastPayload.activePane, "all_windows", "Ghostty with one window opens on all_windows too")
-  eq(world.lastPayload.theme, "gruvbox", "and keeps its theme")
+  eq(world.lastPayload.colors.mark, "#d79921", "and keeps its theme")
 end)
 
 test("plain middle-click in Chrome opens HUD immediately on release", function()
@@ -750,7 +765,7 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   })
   mod.open({ x = 800, y = 400 }, CHROME_APP)
   eq(world.lastPayload.activePane, "app_windows", "multi-window Chrome defaults to app_windows")
-  eq(world.lastPayload.theme, "neutral", "non-Ghostty uses neutral palette")
+  eq(world.lastPayload.colors.mark, "#0a84ff", "non-Ghostty uses neutral palette")
   local rows = world.lastPayload.panes.app_windows.rows
   eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
   eq(rows[1].tag.text, "Work", "work profile mapped to Work")
@@ -790,17 +805,17 @@ test("All windows carries app icons cached per appearance and sent only once", f
   eq(#world.iconLookups, 3, "each unique bundle encoded once despite 2 Ghostty windows")
   eq(
     world.lastPayload.icons["dark:com.mitchellh.ghostty"],
-    "data:image/png;base64,dark:com.mitchellh.ghostty:24x24",
-    "24pt dark Retina PNG"
+    "data:image/png;base64,dark:com.mitchellh.ghostty:" .. ICON_DIMS,
+    "dark Retina PNG at the row icon's size"
   )
   eq(
     world.lastPayload.icons["dark:com.google.Chrome"],
-    "data:image/png;base64,dark:com.google.Chrome:24x24",
+    "data:image/png;base64,dark:com.google.Chrome:" .. ICON_DIMS,
     "Chrome dark icon sent"
   )
   eq(
     world.lastPayload.icons["dark:com.tinyspeck.slackmacgap"],
-    "data:image/png;base64,dark:com.tinyspeck.slackmacgap:24x24",
+    "data:image/png;base64,dark:com.tinyspeck.slackmacgap:" .. ICON_DIMS,
     "Slack dark icon sent"
   )
 
@@ -816,7 +831,7 @@ test("All windows carries app icons cached per appearance and sent only once", f
   eq(#world.iconLookups, 6, "light variants encoded once per bundle")
   eq(
     world.lastPayload.icons["light:com.google.Chrome"],
-    "data:image/png;base64,light:com.google.Chrome:24x24",
+    "data:image/png;base64,light:com.google.Chrome:" .. ICON_DIMS,
     "Chrome light icon sent"
   )
   world.interfaceStyle = "Dark"
@@ -830,7 +845,7 @@ test("All windows carries app icons cached per appearance and sent only once", f
   eq(#world.iconLookups, 7, "only the newly seen bundle is encoded")
   eq(
     world.lastPayload.icons["dark:com.hovnatan.zathura.viewer"],
-    "data:image/png;base64,dark:com.hovnatan.zathura.viewer:24x24",
+    "data:image/png;base64,dark:com.hovnatan.zathura.viewer:" .. ICON_DIMS,
     "new app icon sent"
   )
   eq(world.lastPayload.icons["dark:com.mitchellh.ghostty"], nil, "previously sent icon omitted")
@@ -969,8 +984,8 @@ test("single Left Command tap toggles HUD centered immediately on release", func
 
   world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened after single Left Cmd tap")
-  eq(world.frame.x, math.floor((1920 - 670) / 2), "horizontally centered")
-  eq(world.frame.y, math.floor((1080 - 424) / 2), "vertically centered")
+  eq(world.frame.x, math.floor((1920 - PANEL_W) / 2), "horizontally centered")
+  eq(world.frame.y, math.floor((1080 - PANEL_H) / 2), "vertically centered")
 
   -- A second single tap toggles it closed and restores focus.
   world.listTimer = nil
@@ -1032,8 +1047,15 @@ test("Cmd+Tab held shows All windows after the delay; the page gets the steps an
 
   eq(press("tab"), true, "3rd Tab swallowed")
   eq(world.scripts[#world.scripts], "moveSelection(...[1])", "a step on goes to the page")
-  eq(press("tab", { "cmd", "shift" }), true, "Shift+Tab swallowed")
-  eq(world.scripts[#world.scripts], "moveSelection(...[-1])", "a step back goes to the page")
+  -- Pressing Shift alone while Cmd is held steps back (AltTab behavior).
+  eq(world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.shift, { "cmd", "shift" })), false, "Shift down passes")
+  eq(world.scripts[#world.scripts], "moveSelection(...[-1])", "Shift down steps back")
+  eq(world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.shift, { "cmd" })), false, "Shift up passes")
+  local scriptCount = #world.scripts
+  eq(world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.shift, { "cmd" })), false, "redundant Shift up is a no-op")
+  eq(#world.scripts, scriptCount, "Shift up does not step")
+  eq(press("tab", { "cmd", "shift" }), true, "Tab with Shift still steps forward (no double-back)")
+  eq(world.scripts[#world.scripts], "moveSelection(...[1])", "Tab steps forward")
   eq(press("down"), true, "Down swallowed")
   eq(world.scripts[#world.scripts], "moveSelection(...[1])", "Down steps on")
 
@@ -1316,6 +1338,25 @@ test("AX lookup error passes middle-click through safely and shutdown cleans up"
   eq(world.keyTapRunning, false, "keyTap stopped on shutdown")
   eq(world.deleted, 1, "webview deleted on shutdown")
   assert(prevCalled, "previous shutdownCallback chained")
+end)
+
+test("a toast takes the HUD palette of the app in front and the appearance; its tone is the border", function()
+  loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local toast = require("toast")
+
+  toast.show("over Ghostty", { tone = "accent" })
+  eq(world.alertStyle.textSize, uiTheme.font.toast, "the type scale's toast font")
+  eq(world.alertStyle.fillColor.hex, "#1d2021", "gruvbox dark fill over Ghostty")
+  eq(world.alertStyle.strokeColor.hex, "#d79921", "gruvbox dark accent border")
+
+  world.frontApp = CHROME_APP
+  world.interfaceStyle = false
+  toast.show("over Chrome", { tone = "red" })
+  eq(world.alertStyle.fillColor.hex, "#e8e8ed", "neutral light fill over Chrome")
+  eq(world.alertStyle.strokeColor.hex, "#d93025", "neutral light red border")
+
+  eq(pcall(toast.show, "bogus theme", { theme = "bogus" }), false, "unknown theme raises loudly")
+  eq(pcall(toast.show, "bogus tone", { tone = "bogus" }), false, "unknown tone raises loudly")
 end)
 
 if failures > 0 then

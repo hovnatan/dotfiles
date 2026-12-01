@@ -29,6 +29,7 @@ local localCfg = require("local_config")
 local micMute = require("mic_mute")
 local panel = require("panel")
 local shortcuts = require("shortcuts_registry")
+local uiTheme = require("ui_theme")
 
 local M = {}
 
@@ -36,20 +37,10 @@ local TYPES = hs.eventtap.event.types
 local BUTTON = hs.eventtap.event.properties.mouseEventButtonNumber
 local MIDDLE = 2
 
--- Pixels, for both the page's CSS (render() sets them) and the placement
--- here.
-local SIZES = {
-  ["shell-border"] = 2,
-  ["shell-pad"] = 10,
-  ["rail-w"] = 216,
-  gap = 10,
-  ["pane-border"] = 1,
-  header = 36,
-  ["body-pad"] = 6,
-  row = 44,
-  ["pane-h"] = 400,
-}
-local PANE_W = 420
+-- Pixels, from ui_theme.lua, for both the page's CSS (render() sets them) and
+-- placement here.
+local SIZES = uiTheme.hud.sizes
+local PANE_W = uiTheme.hud.paneW
 -- Pixels from the pane's left edge to the pointer: inside the pre-selected row
 -- so middle-click + left-click (no mouse movement) flips windows.
 local POINTER_INSET = 40
@@ -58,7 +49,7 @@ local PANEL_W = 2 * SHELL_INSET + SIZES["rail-w"] + SIZES.gap + PANE_W
 local PANEL_H = SIZES["pane-h"] + 2 * SHELL_INSET
 local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
-local ICON_PX = 24
+local ICON_PX = SIZES.icon
 
 -- Encoded app icon data URLs keyed by "<appearance>:<bundleId>" (false when
 -- unavailable), and which ones the loaded page already holds in its own cache.
@@ -79,12 +70,6 @@ local function appIcon(appearance, bundleId)
   iconCache[key] = url or false
   return url
 end
-
--- The theme the HUD takes over an app (bundle ID -> theme); neutral over any
--- other.
-local APP_THEMES = {
-  ["com.mitchellh.ghostty"] = "gruvbox",
-}
 
 -- The bundle id scripts/macos/build_zathura_app.sh gives Helpers/Zathura.app.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
@@ -307,8 +292,7 @@ local function buildPayload(targetApp, allWindows)
     },
   }
 
-  local dark = hs.host.interfaceStyle() == "Dark"
-  local appearance = dark and "dark" or "light"
+  local appearance = uiTheme.appearance()
 
   local panes = {
     app_windows = {
@@ -371,8 +355,7 @@ local function buildPayload(targetApp, allWindows)
     panes = panes,
     activePane = activePane,
     icons = next(newIcons) and newIcons or nil,
-    light = not dark,
-    theme = APP_THEMES[targetBundle] or "neutral",
+    colors = uiTheme.palette(uiTheme.themeFor(targetBundle), appearance),
   }
 end
 
@@ -400,7 +383,7 @@ local function showPayload(payload, app, point)
     frame.y = clamp(math.floor(point.y - anchorY), bounds.y + SCREEN_MARGIN, bounds.y + bounds.h - h - SCREEN_MARGIN)
   end
 
-  view:show(payload, function(result)
+  view:show(payload, frame, function(result)
     if type(result) ~= "table" or result.rail ~= #payload.rail or result.pane ~= payload.activePane then
       fail("unexpected render result: " .. hs.inspect(result))
     end
@@ -409,7 +392,7 @@ local function showPayload(payload, app, point)
         sentIcons[bundle] = true
       end
     end
-    return frame, string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
+    return string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
   end)
 end
 

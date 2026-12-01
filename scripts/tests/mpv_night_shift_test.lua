@@ -40,6 +40,16 @@ end
 
 local function stubHs()
   return {
+    host = {
+      interfaceStyle = function()
+        return "Dark"
+      end,
+    },
+    screen = {
+      mainScreen = function()
+        return "mainScreen"
+      end,
+    },
     alert = {
       show = function(msg)
         table.insert(world.alerts, msg)
@@ -75,6 +85,9 @@ local function stubHs()
       end,
     },
     application = {
+      frontmostApplication = function()
+        return nil
+      end,
       applicationsForBundleID = function(bundle)
         assert(bundle == MPV, "asked for " .. tostring(bundle))
         local apps = {}

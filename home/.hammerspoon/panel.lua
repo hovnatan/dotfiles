@@ -5,10 +5,10 @@
 --
 --   local p = panel.new({ name = "picker", log = log, fail = fail,
 --                         guarded = guarded, handlers = { pick = fn(body) } })
---   p:show(data, place)  place(render's result) --> frame, log detail
+--   p:show(data, frame, check)  check(render's result) --> log detail
 --
---   show --render(data)--> page --result--> place() sizes and places it;
---        Hammerspoon activated, panel shown fully transparent
+--   show --sized and placed at `frame`; render(data)--> page --result-->
+--        check(); Hammerspoon activated, panel shown fully transparent
 --   page --"painted" (two animation frames on)--> made opaque; none within
 --        REVEAL_SECONDS --> closed, the keyboard given back, onDismiss(),
 --        alerted
@@ -268,12 +268,16 @@ function Panel:call(fn, ...)
   )
 end
 
--- Renders `data` (JSON is a JavaScript literal: it reaches the page as data),
--- then shows the panel at `place(result)`, the frame for what render()
--- returned, and a detail for the log line. Seen only once the page has
--- painted, so an opening never flashes the last one's (see the top of this
--- file).
-function Panel:show(data, place)
+-- Places the panel at `frame`, renders `data` in it (JSON is a JavaScript
+-- literal: it reaches the page as data), then shows it; `check(result)` raises
+-- unless render() returned what it should, and gives a detail for the log
+-- line. Placed first because the page lays out in the frame its view has:
+-- rendered in the 1x1 view of the first opening after a load, the selected
+-- row's scrollIntoView() left the list scrolled past its first rows in the
+-- real frame (measured 2026-12-01: scrollTop 107 against 0). Seen only once
+-- the page has painted, so an opening never flashes the last one's (see the
+-- top of this file).
+function Panel:show(data, frame, check)
   local fail = self.fail
   if not self.view then
     fail(self.name .. " panel has been deleted")
@@ -284,6 +288,7 @@ function Panel:show(data, place)
   self:stopReveal()
   self.renderSeq = self.renderSeq + 1
   local seq = self.renderSeq
+  self.view:frame(frame)
 
   self.view:evaluateJavaScript(
     "render(" .. hs.json.encode(data) .. ")",
@@ -295,7 +300,7 @@ function Panel:show(data, place)
       if err and err.code ~= 0 then
         fail("the page failed to render: " .. hs.inspect(err))
       end
-      local frame, detail = place(result)
+      local detail = check(result)
       -- The app to give the keyboard back to; not Hammerspoon itself, when
       -- the panel is shown again while up.
       local front = hs.application.frontmostApplication()
@@ -305,7 +310,6 @@ function Panel:show(data, place)
       self:stopReveal()
       self.opening = self.opening + 1
       local opening = self.opening
-      self.view:frame(frame)
       self.view:alpha(0)
       hs.focus()
       self.view:show()

@@ -17,6 +17,8 @@
 -- at once, on Hammerspoon's one thread, so no other fail() can run between
 -- one alerting and the guard catching it. Without it, a guard had to ask
 -- each module it calls into for that module's last failure.
+local toast = require("toast")
+
 local M = {}
 
 -- The message the last fail() raised, of whichever module.
@@ -32,7 +34,7 @@ function M.new(name, log)
     log("ERROR %s", msg)
     local full = name .. ": " .. msg
     M.last = full
-    hs.alert.show(full, 4)
+    toast.show(full, { tone = "red", seconds = 4 })
     error(full, 0)
   end
 

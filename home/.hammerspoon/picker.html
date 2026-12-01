@@ -3,7 +3,7 @@
   The page of picker.lua: a list of rows, one selected, no filter field.
   Loaded once, hidden between openings; each opening calls render().
 
-    picker.lua -- render({rows, selected, theme, sizes}) -> this page
+    picker.lua -- render({rows, selected, colors, sizes}) -> this page
     picker.lua -- whenPainted(opening) -> this page, the panel up, transparent
     this page  -- postMessage({action: "pick", id} | {action: "cancel"}
                   | {action: "painted", opening}) -> picker.lua
@@ -18,24 +18,8 @@
   <head>
     <meta charset="utf-8" />
     <style>
-      :root {
-        --bg: #282828;
-        --selected: #504945;
-        --mark: #d79921;
-        --fg: #ebdbb2;
-        --sub: #a89984;
-        --row: 44px;
-        --pad: 6px;
-        --title: 18px;
-        --detail: 14px;
-      }
-      :root.light {
-        --bg: #fbf1c7;
-        --selected: #d5c4a1;
-        --mark: #b57614;
-        --fg: #3c3836;
-        --sub: #7c6f64;
-      }
+      /* Colors and sizes (--bg, --shell-edge, --row, --title, ...):
+         set by render() from ui_theme.lua via picker.lua. */
       html,
       body {
         margin: 0;
@@ -50,7 +34,8 @@
         box-sizing: border-box;
         height: 100%;
         padding: var(--pad);
-        border-radius: 10px;
+        border: var(--shell-border) solid var(--shell-edge);
+        border-radius: 12px;
         background: var(--bg);
         overflow-y: auto;
         font-family: -apple-system, sans-serif;
@@ -107,11 +92,13 @@
 
       // Called by picker.lua at each opening, e.g.
       //   render({rows: [{id: "w1", title: "~/.dotfiles", detail: "3 tabs"}],
-      //           selected: 0, light: false,
-      //           sizes: {row: 44, pad: 6, title: 18, detail: 14}})
+      //           selected: 0, colors: {bg: "#282828", fg: "#ebdbb2", ...},
+      //           sizes: {row: 48, pad: 6, title: 15.5, ...}})
       // `selected` is 0-based here, picker.lua's is 1-based.
       function render(data) {
-        document.documentElement.classList.toggle("light", data.light);
+        for (const [name, val] of Object.entries(data.colors)) {
+          document.documentElement.style.setProperty("--" + name, val);
+        }
         for (const [name, px] of Object.entries(data.sizes)) {
           document.documentElement.style.setProperty("--" + name, px + "px");
         }

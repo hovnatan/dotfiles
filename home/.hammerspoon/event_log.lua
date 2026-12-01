@@ -17,6 +17,8 @@
 --
 -- The first log of a load also prunes the old ones (scripts/prune_logs.sh,
 -- which says what goes; once a day), in a process of its own.
+local toast = require("toast")
+
 local M = {}
 
 -- The dotfiles checkout is where ~/.hammerspoon points; anything else is an
@@ -40,7 +42,7 @@ local function prune(repo)
     hs.task.new(repo .. "/scripts/prune_logs.sh", function(code, out, err)
       if code ~= 0 then
         local msg = string.format("prune_logs.sh failed (exit %d): %s%s", code, out, err)
-        hs.alert.show("event_log: " .. msg, 4)
+        toast.show("event_log: " .. msg, { tone = "red", seconds = 4 })
         error("event_log: " .. msg)
       end
     end),

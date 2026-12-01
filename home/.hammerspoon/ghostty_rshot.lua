@@ -16,6 +16,7 @@ local appWatcher = require("app_watcher")
 local core = require("ghostty_rshot_core")
 local picker = require("picker")
 local shortcuts = require("shortcuts_registry")
+local toast = require("toast")
 
 local M = {}
 
@@ -209,14 +210,18 @@ local function startUpload(pending)
     table.insert(shArgs, a)
   end
 
-  local alertId =
-    hs.alert.show("Uploading image to " .. pending.target.displayHost .. "...", nil, pending.screen, UPLOAD_TIMEOUT + 5)
+  local alertId = toast.show("Uploading image to " .. pending.target.displayHost .. "...", {
+    theme = "gruvbox",
+    tone = "accent",
+    screen = pending.screen,
+    seconds = UPLOAD_TIMEOUT + 5,
+  })
   log("uploading %s to %s as ~/screenshots/%s", core.formatBytes(pending.size), pending.target.displayHost, filename)
 
   local task, timer
   local function cleanup()
     if alertId then
-      hs.alert.closeSpecific(alertId)
+      toast.close(alertId)
       alertId = nil
     end
     removeTemp(pending.tmpPath)
@@ -267,7 +272,12 @@ local function startUpload(pending)
       end
 
       log("uploaded -> %s:%s", pending.target.displayHost, remotePath)
-      hs.alert.show("Pasted " .. pending.target.displayHost .. ":~/screenshots/" .. filename, nil, pending.screen, 2)
+      toast.show("Pasted " .. pending.target.displayHost .. ":~/screenshots/" .. filename, {
+        theme = "gruvbox",
+        tone = "green",
+        screen = pending.screen,
+        seconds = 2,
+      })
     end)
   end, shArgs)
 
@@ -340,7 +350,7 @@ local function handleCtrlV()
     return
   end
   if M.uploadTask then
-    hs.alert.show("ghostty_rshot: upload already in progress", 2)
+    toast.show("ghostty_rshot: upload already in progress", { theme = "gruvbox", tone = "accent", seconds = 2 })
     return
   end
 

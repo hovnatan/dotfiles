@@ -24,11 +24,13 @@
 -- is panel.lua's.
 local M = {}
 
--- Pixels, for both the page's CSS (render() sets them) and the panel's
--- height here: 2 * pad + rows * row. A row fits a title and a detail line
--- (21 + 17 px at these font sizes, measured) with a little to spare; 56 left a
--- title-only row looking double-spaced (2026-11-13).
-local SIZES = { row = 44, pad = 6, title = 18, detail = 14 }
+local panel = require("panel")
+local uiTheme = require("ui_theme")
+
+-- Pixels, from ui_theme.lua, matching the HUD's pane for both the page's CSS
+-- (render() sets them) and the panel's height here:
+-- 2 * (shell-border + pad) + rows * row.
+local SIZES = uiTheme.picker.sizes
 -- More rows than this scroll.
 local MAX_ROWS = 12
 -- Of the screen's width: a long title still fits.
@@ -44,8 +46,6 @@ log, M.logDir = require("event_log").new("picker", { console = false })
 -- fail() alerts and raises; guarded() alerts what no fail() did, the
 -- caller's (onPick, onCancel) included (failure.lua).
 local fail, guarded = require("failure").new("picker", log)
-
-local panel = require("panel")
 
 local Picker = {}
 Picker.__index = Picker
@@ -89,21 +89,24 @@ function Picker:show(rows, opts)
     fail(string.format("no screen at (%.0f, %.0f)", opts.at.x, opts.at.y))
   end
   local bounds = screen:frame()
-  local frame =
-    panel.centered(bounds, math.floor(bounds.w * WIDTH_SHARE), 2 * SIZES.pad + math.min(#rows, MAX_ROWS) * SIZES.row)
+  local frame = panel.centered(
+    bounds,
+    math.floor(bounds.w * WIDTH_SHARE),
+    2 * (SIZES["shell-border"] + SIZES.pad) + math.min(#rows, MAX_ROWS) * SIZES.row
+  )
 
   -- The page sets the rows as text only (picker.html).
   local data = {
     rows = rows,
     selected = opts.selected - 1,
-    light = hs.host.interfaceStyle() ~= "Dark",
+    colors = uiTheme.palette("gruvbox", uiTheme.appearance()),
     sizes = SIZES,
   }
-  self.panel:show(data, function(result)
+  self.panel:show(data, frame, function(result)
     if result ~= #rows then
       fail(string.format("the page rendered %s rows of %d", tostring(result), #rows))
     end
-    return frame, string.format("%d rows, row %d selected", #rows, opts.selected)
+    return string.format("%d rows, row %d selected", #rows, opts.selected)
   end)
 end
 

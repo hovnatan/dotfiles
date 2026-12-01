@@ -38,6 +38,7 @@ local function viewDouble()
     end
   end
   function view.frame(self, value)
+    table.insert(world.calls, "frame")
     world.frame = value
     return self
   end
@@ -134,6 +135,9 @@ local function stubHs()
       end,
     },
     screen = {
+      mainScreen = function()
+        return "mainScreen"
+      end,
       allScreens = function()
         local bounds = { x = 0, y = 0, w = 1920, h = 1080 }
         return {
@@ -255,6 +259,7 @@ end
 test("an opening comes up transparent, after its rows are in the page", function()
   local p = load()
   open(p)
+  assert(placeOf("frame") < placeOf("render"), "the rows went in before the panel had its size")
   assert(placeOf("render") < placeOf("alpha 0"), "transparent before the rows went in")
   assert(placeOf("alpha 0") < placeOf("show"), "shown opaque, with the last opening's frame")
   assert(placeOf("show") < placeOf("whenPainted"), "asked before showing, when no frame comes")
@@ -343,8 +348,9 @@ test("the panel is centered on the screen the point is on", function()
     { { id = "1", title = "a", detail = "" }, { id = "2", title = "b", detail = "" } },
     { at = { x = 100, y = 100 }, selected = 1 }
   )
+  local sizes = require("ui_theme").picker.sizes
   local expectedW = math.floor(1920 * 0.32)
-  local expectedH = 2 * 6 + 2 * 44
+  local expectedH = 2 * (sizes["shell-border"] + sizes.pad) + 2 * sizes.row
   assert(world.frame.x == math.floor((1920 - expectedW) / 2), "x: " .. tostring(world.frame.x))
   assert(world.frame.y == math.floor((1080 - expectedH) / 2), "y: " .. tostring(world.frame.y))
 end)

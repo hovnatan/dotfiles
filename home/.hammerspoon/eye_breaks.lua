@@ -55,6 +55,8 @@ local displayWake = require("display_wake")
 local menubarPill = require("menubar_pill")
 local pushover = require("pushover")
 local shortcuts = require("shortcuts_registry")
+local toast = require("toast")
+local uiTheme = require("ui_theme")
 
 local M = {}
 
@@ -75,11 +77,14 @@ local RETURN_SOUND, RETURN_VOLUME = "Glass", 0.3
 --        +-----------|
 --       (    +29m    |   the menu-bar clock's text: the due break is 29
 --        +-----------|   minutes overdue
--- No words on it, by request; EDGE_TAB_W fits "+1h02m" at EDGE_TAB_TEXT, and
--- padding. Corners are rounded on the left only. EDGE_TAB_PAD is the fill
--- above and below the text, in EDGE_TAB_H: 6 + the number's 16 + 6.
-local EDGE_TAB_W, EDGE_TAB_H, EDGE_TAB_RADIUS, EDGE_TAB_TEXT, EDGE_TAB_AT = 58, 28, 8, 12, 0.5
-local EDGE_TAB_PAD = 6
+-- Dimensions and text sizes come from ui_theme.lua (scaled with BASE_FONT);
+-- corners are rounded on the left only.
+local EDGE_TAB_W = uiTheme.edgeTab.w
+local EDGE_TAB_H = uiTheme.edgeTab.h
+local EDGE_TAB_RADIUS = uiTheme.edgeTab.radius
+local EDGE_TAB_TEXT = uiTheme.edgeTab.text
+local EDGE_TAB_AT = 0.5
+local EDGE_TAB_PAD = uiTheme.edgeTab.pad
 -- A second line under the number, smaller: the time without input, once
 -- that is a minute (by request; the core's view.idle), which says how far
 -- a rest taken by just stopping has got. It is as old as the last tick,
@@ -89,24 +94,23 @@ local EDGE_TAB_PAD = 6
 --       (    +29m    |   29 minutes overdue,
 --       (     3m     |   and no key or mouse for 3 of them
 --        +-----------|
--- The line takes EDGE_TAB_IDLE_H between the number and the padding under
--- it: 6 + 16 + 12 + 6, 40 in all.
-local EDGE_TAB_IDLE_TEXT, EDGE_TAB_IDLE_H = 10, 12
+local EDGE_TAB_IDLE_TEXT = uiTheme.edgeTab.idleText
+local EDGE_TAB_IDLE_H = uiTheme.edgeTab.idleH
 -- The longer the break is overdue, the taller the edge tab (by request): a
 -- step with each minute its number counts (the core's overdueMinutes), so
 -- the two change together, EDGE_TAB_H more over EDGE_TAB_DOUBLES_IN minutes, to
 -- EDGE_TAB_MAX of the screen's height at most. It grows about the point
 -- EDGE_TAB_AT down it, its middle, which stays where it was on the screen.
 -- And never less than `lines`, the height of the text on it: with the
--- idle line that is 40, which the first minutes' heights are under.
+-- idle line that is 45, which the first minutes' heights are under.
 --
 --   overdue   height   with the idle line
---   +0m        28       40    EDGE_TAB_H; the two lines
---   +1m        33       40    and so for all of that minute
---   +2m        39       40
---   +5m        56       56
---   +20m      140      140
---   +1h       364      364    or EDGE_TAB_MAX of the screen: 300 on one 900 high
+--   +0m        30       45    EDGE_TAB_H; the two lines
+--   +1m        36       45    and so for all of that minute
+--   +2m        42       45
+--   +5m        60       60
+--   +20m      150      150
+--   +1h       390      390    or EDGE_TAB_MAX of the screen: 300 on one 900 high
 local EDGE_TAB_DOUBLES_IN, EDGE_TAB_MAX = 5, 1 / 3
 local function edgeTabHeight(overdueMinutes, screenHeight, lines)
   local grown = math.floor(EDGE_TAB_H * (1 + overdueMinutes / EDGE_TAB_DOUBLES_IN))
@@ -659,7 +663,7 @@ end
 local function action(what, change)
   return function()
     if stopped then
-      hs.alert.show("eye_breaks: stopped after an error; reload Hammerspoon", 4)
+      toast.show("eye_breaks: stopped after an error; reload Hammerspoon", { tone = "red", seconds = 4 })
       return
     end
     local clean = guarded(function()

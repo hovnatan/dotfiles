@@ -25,7 +25,11 @@ require("mic_mute")
 require("hud")
 require("cmd_switcher")
 
--- hs CLI (`hs -c "..."`) for scripting and debugging from the shell.
+-- hs CLI (`hs -c "..."`) for scripting and debugging from the shell. Where
+-- stdin is not a terminal (a script, an agent's shell) give it `</dev/null`:
+-- hs reads such a stdin for more code until it ends, and on one that never
+-- does (an agent harness's socket) it hangs once the command has run, with
+-- the result still in its buffer (2026-12-01).
 -- cliInstall puts the man page in <prefix>/share/man/man1 but does not create
 -- that directory; without it only `hs` installs and every later config load
 -- logs "incomplete installation of 'hs' and 'hs.1'".
