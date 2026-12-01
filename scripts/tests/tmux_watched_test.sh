@@ -6,8 +6,8 @@
 # about a session (for the bell marker). Runs it on a throwaway tmux server,
 # with real clients attached in ptys, and reads its exit status and what it
 # prints. What the callers do with the answers is theirs to test: the mod's
-# hooks/register.test.ts (scripts/tests/claude_mods_test.sh runs it) and
-# scripts/tests/tmux_hooks_test.sh. Needs tmux and python3; about 3 s.
+# hooks/push.test.ts (scripts/tests/claude_mods_test.sh runs it) and
+# scripts/tests/tmux_bells_test.sh. Needs tmux and python3; about 3 s.
 #
 #   scenario    what is attached                 pane <its first pane>   session
 #   nobody      no client                        1 "no client attached"  1

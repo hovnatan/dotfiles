@@ -11,4 +11,3 @@
 exempt scripts/macos/zathura_icon/Assets.car
 exempt home/.config/mpv/shaders/FSRCNNX_x2_8-0-4-1.glsl
 
-57820 scripts/tests/tmux_hooks_test.sh

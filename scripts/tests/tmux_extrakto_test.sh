@@ -49,7 +49,7 @@ SOCKDIR=$(mktemp -d /tmp/extraktotest.XXXXXX)
 SOCK="$SOCKDIR/default"
 TMUX_BIN=$(command -v tmux)
 # extrakto runs from the server's PATH: this tmux (a distro one found first
-# cannot talk to this server, see tmux_hooks_test.sh), fzf and python3.
+# cannot talk to this server, see tmux_hooks_lib.sh), fzf and python3.
 SERVER_PATH="$(dirname "$TMUX_BIN"):$(dirname "$(command -v fzf)"):$(dirname "$(command -v python3)"):/usr/bin:/bin"
 
 cleanup() {
