@@ -308,6 +308,10 @@ fi
 #   plugin    mattpocock-skills@mattpocock, from the author's own marketplace
 #             (mattpocock/skills), both declared in home/.claude/settings.json;
 #             its skills resolve by bare name (/grill-me, /tdd, /retro, ...).
+#             ~/.gemini/config/skills.json points Antigravity at that same
+#             auto-updated marketplace checkout (skills/engineering and
+#             skills/productivity); rendered with $HOME below because agy's
+#             skills.json loader requires absolute paths and does not expand ~.
 #             Not @claude-plugins-official: that catalog's pin lagged upstream
 #             by weeks. Never copy them into the skills folder: a loose copy
 #             shadows the plugin and stops updating.
@@ -322,6 +326,21 @@ for link in ~/.agents/skills ~/.gemini/config/skills; do
   mkdir -p "$(dirname "$link")"
   ln -sfn "$skills" "$link"
 done
+
+agy_skills_json=~/.gemini/config/skills.json
+agy_skills_root=$HOME/.claude/plugins/marketplaces/mattpocock/skills
+if command -v jq >/dev/null; then
+  agy_skills_want=$(jq -n --arg root "$agy_skills_root" \
+    '{entries: [{path: ($root + "/engineering")}, {path: ($root + "/productivity")}]}')
+  if [ -L "$agy_skills_json" ] || [ ! -f "$agy_skills_json" ] \
+    || [ "$(cat "$agy_skills_json")" != "$agy_skills_want" ]; then
+    agy_skills_new=$(mktemp "$agy_skills_json.XXXXXX") \
+      && printf '%s\n' "$agy_skills_want" >"$agy_skills_new" \
+      && mv "$agy_skills_new" "$agy_skills_json"
+  fi
+else
+  warn "jq is not installed; skipping $agy_skills_json"
+fi
 
 if [ -L ~/.claude/skills ]; then
   if [ "$(readlink ~/.claude/skills)" = "$skills" ]; then
