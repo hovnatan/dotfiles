@@ -81,9 +81,6 @@ local clock = os.time
 -- --- state --------------------------------------------------------------------
 
 local saved = hs.settings.get(SETTINGS_KEY)
-if type(saved) == "table" and saved.badge ~= nil and saved.edgeTab == nil then
-  saved.edgeTab, saved.badge = saved.badge, nil
-end
 local ok, state, restoreNote = pcall(core.new, cfg, saved, clock())
 if not ok then
   fail(string.format("%s. Clear it with: hs -q -c 'hs.settings.clear(\"%s\")', then reload", state, SETTINGS_KEY))
