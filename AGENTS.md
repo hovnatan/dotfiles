@@ -42,7 +42,10 @@ It is kept short on purpose - every line here is paid on every session.
   after a push means rewriting history and force-pushing.
 - `scripts/check.sh` runs every check CI runs. The `pre-push` hook runs its lint
   alone (`check.sh lint`, seconds; `scripts/git-hooks/`, wired by the installer): when
-  it stops a push, fix what it names and push again. The tests and the flake check are
+  it stops a push, fix what it names and push again. The `pre-commit` hook runs
+  `check.sh size`: no file over 5,000 tokens (bytes/4) but those pinned in
+  `scripts/file_size_limits.txt`; when it stops a commit, split the file, never raise
+  its pin. The tests and the flake check are
   CI's: do not run the full set before a commit, only the test a change extends
   (`scripts/tests/<name>_test.sh`). Linux-only tests skip on a Mac: run them in the
   local Ubuntu guest,

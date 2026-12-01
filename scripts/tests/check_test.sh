@@ -6,7 +6,7 @@
 #   selection    check.sh --list: what it picks, read against this repo's
 #                real tests
 #     named / none       -> just those / every check
-#     lint               -> the seven lint checks, no nix, no test
+#     lint               -> the eight lint checks, no nix, no test
 #
 #   hook         a throwaway clone whose scripts/check.sh is a stub that
 #                logs its arguments and fails when the pushed commit holds
@@ -43,7 +43,7 @@ picks() {
   fi
 }
 
-lint="shell lua python typescript configs markdown yaml"
+lint="shell lua python typescript configs markdown yaml size"
 all_tests=$(for t in "$REPO"/scripts/tests/*_test.sh; do
   n=${t##*/}
   printf 'test:%s ' "${n%_test.sh}"

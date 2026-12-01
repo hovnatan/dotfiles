@@ -1,0 +1,27 @@
+# file_size_limits.txt -- the exceptions to scripts/check_file_size.sh's
+# limit of 5,000 tokens (20,000 bytes) a file; its header has the rules.
+#
+#   <bytes> <path>   over the limit when the check came in, pinned at the size
+#                    it had then: it may shrink, not grow. Split a part out
+#                    before adding to it, and delete the line once it is under.
+#   exempt <path>    binary or vendored, not ours to split
+#
+# Never add a new file here or raise a pin to get a commit through: split it.
+
+exempt scripts/macos/zathura_icon/Assets.car
+exempt home/.config/mpv/shaders/FSRCNNX_x2_8-0-4-1.glsl
+
+47233 home/.agents/skills/book-scan/scantailor_boxes.py
+29785 home/.claude/mods/session-done/hooks/register.test.ts
+34559 home/.config/tmux/tmux.conf
+34125 home/.hammerspoon/eye_breaks.lua
+25611 home/.hammerspoon/eye_breaks_core.lua
+26977 home/.hammerspoon/hud.html
+21298 nix/flake.nix
+32654 scripts/setup_user_symlinks.sh
+20694 scripts/tests/claude_tmux_test.sh
+42630 scripts/tests/eye_breaks_test.lua
+20806 scripts/tests/ghostty_rshot_test.lua
+50800 scripts/tests/hud_test.lua
+57820 scripts/tests/tmux_hooks_test.sh
+28506 scripts/tmux_server_arrangement.py

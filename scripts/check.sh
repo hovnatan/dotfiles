@@ -19,6 +19,10 @@
 #   markdown   markdownlint-cli2 on every tracked .md          markdown.yml
 #   yaml       yamlfmt -lint and yamllint --strict on every    yaml.yml
 #              tracked .yml/.yaml, actionlint on workflows
+#   size       scripts/check_file_size.sh: no tracked file     file_size.yml
+#              over 5,000 tokens (bytes/4) unless listed in
+#              scripts/file_size_limits.txt; the pre-commit
+#              hook runs this one alone
 #   nix        scripts/check_nix_flake.sh (nix.yml adds        nix.yml
 #              --build on Linux)
 #   tests      scripts/tests/*_test.sh, each a check of its    tests.yml
@@ -27,7 +31,7 @@
 # Usage:
 #   scripts/check.sh                       every check
 #   scripts/check.sh lua tests             just those
-#   scripts/check.sh lint                  shell to yaml in the table: all
+#   scripts/check.sh lint                  shell to size in the table: all
 #                                          but nix and the tests (the
 #                                          pre-push hook's mode)
 #   --list first (before the rest)         print the checks it would run,
@@ -47,7 +51,7 @@ cd "$REPO" || exit 1
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 usage() {
-  echo "usage: $0 [--list] [lint|shell|lua|python|typescript|configs|markdown|yaml|nix|tests ...]" >&2
+  echo "usage: $0 [--list] [lint|shell|lua|python|typescript|configs|markdown|yaml|size|nix|tests ...]" >&2
   exit 2
 }
 
@@ -148,6 +152,8 @@ check_yaml() {
   actionlint
 }
 
+check_size() { scripts/check_file_size.sh; }
+
 check_nix() { scripts/check_nix_flake.sh; }
 
 # test_os <test>: the OS of the test's `# check.sh runs-on:` line, if any.
@@ -161,8 +167,8 @@ test_name() {
 
 # --- what to run --------------------------------------------------------------
 
-checks=() # shell lua python typescript configs markdown yaml nix test:<name> ...
-lint=(shell lua python typescript configs markdown yaml)
+checks=() # shell lua python typescript configs markdown yaml size nix test:<name> ...
+lint=(shell lua python typescript configs markdown yaml size)
 add_all_tests() {
   local t
   for t in scripts/tests/*_test.sh; do checks+=("test:$(test_name "$t")"); done
@@ -180,7 +186,7 @@ if [ $# -eq 0 ]; then
 else
   for c; do
     case "$c" in
-      shell | lua | python | typescript | configs | markdown | yaml | nix) checks+=("$c") ;;
+      shell | lua | python | typescript | configs | markdown | yaml | size | nix) checks+=("$c") ;;
       lint) checks+=("${lint[@]}") ;;
       tests) add_all_tests ;;
       *) usage ;;

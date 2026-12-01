@@ -1,0 +1,15 @@
+# No tracked file over 5,000 tokens (bytes/4) unless scripts/file_size_limits.txt
+# lists it: scripts/check.sh's `size` check, which the pre-commit and pre-push
+# hooks run too. Needs only git and awk, so no Nix.
+name: file size
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  file-size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: file size
+        run: scripts/check.sh size

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#
+# pre-commit -- the file-size check (scripts/check.sh size, under a second)
+# on what the commit will hold, so an agent hears that a file has grown too
+# big while it still has the change in hand. The rest of the lint waits for
+# the pre-push hook. Installed with it by scripts/setup_user_symlinks.sh
+# (core.hooksPath = scripts/git-hooks).
+#
+# git's environment is kept: for `git commit -a` or `git commit <paths>`
+# GIT_INDEX_FILE names the index being committed, which is what the check
+# must read.
+#
+# Skip it once with `git commit --no-verify`; the pre-push hook and CI still
+# run the check. Each commit is noted in the day's event log
+# (.logs/<day>_git_pre_commit/).
+
+set -uo pipefail
+
+REPO=$(git rev-parse --show-toplevel) || exit 1
+. "$REPO/scripts/lib/event_log.sh"
+event_log_daily git_pre_commit --no-prune || exit 1
+
+if "$REPO/scripts/check.sh" size; then
+  log "size check passed"
+else
+  log "size check FAILED - commit stopped (split the file, or skip once with git commit --no-verify)"
+  exit 1
+fi
