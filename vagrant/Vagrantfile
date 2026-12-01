@@ -6,6 +6,7 @@
 #   vagrant rsync                  copy the working tree in again after an edit
 #   vagrant ssh -c 'cd ~/.dotfiles && scripts/check.sh'    what CI runs
 #   vagrant ssh -c 'cd ~/.dotfiles && scripts/tests/claude_tmux_test.sh'
+#   vagrant ssh -c 'cd ~/.dotfiles && scripts/tests/claude_tmux_reap_test.sh'
 #   vagrant halt                   stop it, disk kept; vagrant destroy -f removes it
 #   vagrant provision --provision-with claude   real claude, see the end of this file
 #
