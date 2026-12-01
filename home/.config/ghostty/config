@@ -99,3 +99,8 @@ mouse-hide-while-typing = true
 # an event (copy-mode's WheelUpPane), so a notch was 15 lines, not 5.
 # discrete: wheels only; a trackpad keeps its default.
 mouse-scroll-multiplier = discrete:1
+
+# Workaround for Ghostty #15260 (1.4.0, macOS): dismissing the Shift+right-click
+# context menu swallows rightMouseUp, leaving the right button stuck pressed so
+# pointer motion reports as SGR 34 (right drag) and tmux swallows left clicks.
+right-click-action = ignore
