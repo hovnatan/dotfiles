@@ -38,3 +38,9 @@ _Avoid_: Cheatsheet, keymap overlay, help menu
 A floating, non-activating tab protruding inward from the right edge of the screen to
 surface an ambient, clickable reminder or status — currently used for overdue eye breaks.
 _Avoid_: Badge, sticky note, side tab, tab
+
+**Menu-bar pill**:
+A colored, rounded status chip in the macOS menu bar highlighting an active or overdue
+state (such as `MUTE`, `TALK`, or an overdue eye break); clicking it either toggles the
+state directly or opens a menu of related actions.
+_Avoid_: Menu-bar badge, status icon, chip, indicator

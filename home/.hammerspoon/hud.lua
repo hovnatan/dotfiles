@@ -60,22 +60,23 @@ local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
 local ICON_PX = 24
 
--- Encoded app icon data URLs by bundle ID (false when unavailable), and which
--- ones the loaded page already holds in its own cache.
+-- Encoded app icon data URLs keyed by "<appearance>:<bundleId>" (false when
+-- unavailable), and which ones the loaded page already holds in its own cache.
 local iconCache = {}
 local sentIcons = {}
 
-local function appIcon(bundleId)
+local function appIcon(appearance, bundleId)
   if not bundleId or bundleId == "" then
     return nil
   end
-  local cached = iconCache[bundleId]
+  local key = appearance .. ":" .. bundleId
+  local cached = iconCache[key]
   if cached ~= nil then
     return cached or nil
   end
   local img = hs.image.imageFromAppBundle(bundleId)
   local url = img and img:setSize({ w = ICON_PX, h = ICON_PX }):encodeAsURLString(false, "PNG") or nil
-  iconCache[bundleId] = url or false
+  iconCache[key] = url or false
   return url
 end
 
@@ -139,7 +140,7 @@ local function chromeProfileTag(profile)
   return { text = chrome.profileShortName(profile), tone = "purple" }
 end
 
-local function buildWindowRows(windows, allApps)
+local function buildWindowRows(windows, iconAppearance)
   local rows = {}
   for i, w in ipairs(windows) do
     local title, tag = w.title, nil
@@ -160,15 +161,19 @@ local function buildWindowRows(windows, allApps)
       detail = "minimized"
     end
     local rowTag = tag
-    if tag and allApps then
+    if tag and iconAppearance then
       rowTag = { text = tag.text, tone = tag.tone, trailing = true }
+    end
+    local icon = nil
+    if iconAppearance and w.appBundleId and w.appBundleId ~= "" then
+      icon = iconAppearance .. ":" .. w.appBundleId
     end
     table.insert(rows, {
       id = string.format("%d", w.id),
       title = displayTitle,
       detail = detail,
       tag = rowTag,
-      icon = allApps and w.appBundleId ~= "" and w.appBundleId or nil,
+      icon = icon,
     })
   end
   return rows
@@ -302,6 +307,9 @@ local function buildPayload(targetApp, allWindows)
     },
   }
 
+  local dark = hs.host.interfaceStyle() == "Dark"
+  local appearance = dark and "dark" or "light"
+
   local panes = {
     app_windows = {
       kind = "list",
@@ -309,7 +317,7 @@ local function buildPayload(targetApp, allWindows)
       hint = tostring(#appWindows) .. (#appWindows == 1 and " window" or " windows"),
       empty = "No windows for " .. targetName,
       selected = #appWindows >= 2 and 1 or 0,
-      rows = buildWindowRows(appWindows, false),
+      rows = buildWindowRows(appWindows, nil),
     },
     all_windows = {
       kind = "list",
@@ -317,7 +325,7 @@ local function buildPayload(targetApp, allWindows)
       hint = tostring(#allWindows) .. " recent",
       empty = "No windows listed by AltTab",
       selected = #allWindows >= 2 and 1 or 0,
-      rows = buildWindowRows(allWindows, true),
+      rows = buildWindowRows(allWindows, appearance),
     },
     apps = {
       kind = "list",
@@ -347,10 +355,13 @@ local function buildPayload(targetApp, allWindows)
   local newIcons = {}
   for _, w in ipairs(allWindows) do
     local bundle = w.appBundleId
-    if bundle and bundle ~= "" and not sentIcons[bundle] and not newIcons[bundle] then
-      local url = appIcon(bundle)
-      if url then
-        newIcons[bundle] = url
+    if bundle and bundle ~= "" then
+      local key = appearance .. ":" .. bundle
+      if not sentIcons[key] and not newIcons[key] then
+        local url = appIcon(appearance, bundle)
+        if url then
+          newIcons[key] = url
+        end
       end
     end
   end
@@ -360,7 +371,7 @@ local function buildPayload(targetApp, allWindows)
     panes = panes,
     activePane = activePane,
     icons = next(newIcons) and newIcons or nil,
-    light = hs.host.interfaceStyle() ~= "Dark",
+    light = not dark,
     theme = APP_THEMES[targetBundle] or "neutral",
   }
 end
@@ -372,7 +383,9 @@ local closed = function() end
 -- with no point (opened by key), centered on the focused screen.
 local function showPayload(payload, app, point)
   local screen = point and (panel.screenAt(point) or hs.screen.primaryScreen()) or panel.focusedScreen()
-  local bounds = screen:frame()
+  -- fullFrame rather than frame: the HUD floats above the Dock (popUpMenu
+  -- level) and frame() reserves the Dock strip even in full-screen Spaces.
+  local bounds = screen:fullFrame()
   payload.sizes = SIZES
 
   local w = math.min(PANEL_W, bounds.w - 2 * SCREEN_MARGIN)

@@ -230,7 +230,7 @@ local function stubHs()
       return { x = 0, y = 0, w = 1920, h = 1080 }
     end,
     frame = function()
-      return { x = 0, y = 0, w = 1920, h = 1080 }
+      return { x = 0, y = 31, w = 1920, h = 962 }
     end,
   }
   return {
@@ -261,7 +261,8 @@ local function stubHs()
             return self
           end,
           encodeAsURLString = function(self)
-            return string.format("data:image/png;base64,%s:%dx%d", bundle, self.size.w, self.size.h)
+            local mode = world.interfaceStyle == "Dark" and "dark" or "light"
+            return string.format("data:image/png;base64,%s:%s:%dx%d", mode, bundle, self.size.w, self.size.h)
           end,
         }
       end,
@@ -418,7 +419,7 @@ local function stubHs()
     },
     host = {
       interfaceStyle = function()
-        return "Dark"
+        return world.interfaceStyle
       end,
     },
     focus = function()
@@ -492,6 +493,7 @@ local function loadMod(opts)
     actions = {},
     iconLookups = {},
     missingIcons = opts.missingIcons,
+    interfaceStyle = opts.interfaceStyle == nil and "Dark" or opts.interfaceStyle,
     windows = opts.windows or DEFAULT_WINDOWS,
     appsByPid = { [10] = GHOSTTY_APP, [20] = CHROME_APP, [30] = SLACK_APP },
     frontApp = opts.frontApp or GHOSTTY_APP,
@@ -676,6 +678,11 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
 
   say({ action = "painted", opening = 1 })
   eq(world.alpha, 1, "revealed on painted")
+
+  -- Clicking low on the screen clamps to fullFrame (not frame, which reserves
+  -- the Dock strip).
+  mod.open({ x = 800, y = 1040 }, GHOSTTY_APP)
+  eq(world.frame.y, 1080 - 424 - 8, "bottom edge clamps to fullFrame minus margin")
 end)
 
 test("single-window app falls back to all_windows pane with row 2 selected", function()
@@ -770,40 +777,63 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(allRows[3].tag.trailing, true, "All windows personal tag trails")
 end)
 
-test("All windows carries app icons cached across openings and sent only once per bundle", function()
+test("All windows carries app icons cached per appearance and sent only once", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(world.lastPayload.panes.app_windows.rows[1].icon, nil, "App windows rows have no app icon")
-  eq(world.lastPayload.panes.all_windows.rows[1].icon, "com.mitchellh.ghostty", "All windows rows reference bundle id")
-  eq(world.lastPayload.panes.all_windows.rows[2].icon, "com.google.Chrome", "Chrome row references bundle id")
+  eq(
+    world.lastPayload.panes.all_windows.rows[1].icon,
+    "dark:com.mitchellh.ghostty",
+    "All windows rows reference dark icon key"
+  )
+  eq(world.lastPayload.panes.all_windows.rows[2].icon, "dark:com.google.Chrome", "Chrome row references dark icon key")
   eq(#world.iconLookups, 3, "each unique bundle encoded once despite 2 Ghostty windows")
   eq(
-    world.lastPayload.icons["com.mitchellh.ghostty"],
-    "data:image/png;base64,com.mitchellh.ghostty:24x24",
-    "24pt Retina PNG"
+    world.lastPayload.icons["dark:com.mitchellh.ghostty"],
+    "data:image/png;base64,dark:com.mitchellh.ghostty:24x24",
+    "24pt dark Retina PNG"
   )
-  eq(world.lastPayload.icons["com.google.Chrome"], "data:image/png;base64,com.google.Chrome:24x24", "Chrome icon sent")
   eq(
-    world.lastPayload.icons["com.tinyspeck.slackmacgap"],
-    "data:image/png;base64,com.tinyspeck.slackmacgap:24x24",
-    "Slack icon sent"
+    world.lastPayload.icons["dark:com.google.Chrome"],
+    "data:image/png;base64,dark:com.google.Chrome:24x24",
+    "Chrome dark icon sent"
+  )
+  eq(
+    world.lastPayload.icons["dark:com.tinyspeck.slackmacgap"],
+    "data:image/png;base64,dark:com.tinyspeck.slackmacgap:24x24",
+    "Slack dark icon sent"
   )
 
-  -- Second open with the same apps: neither re-encoded nor resent.
+  -- Second open in the same appearance: neither re-encoded nor resent.
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(#world.iconLookups, 3, "no new icon lookups on second open")
   eq(world.lastPayload.icons, nil, "already-sent icons are not resent")
 
+  -- Switching to light mode encodes and sends light variants once, then caches both.
+  world.interfaceStyle = false
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
+  eq(#world.iconLookups, 6, "light variants encoded once per bundle")
+  eq(
+    world.lastPayload.icons["light:com.google.Chrome"],
+    "data:image/png;base64,light:com.google.Chrome:24x24",
+    "Chrome light icon sent"
+  )
+  world.interfaceStyle = "Dark"
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(#world.iconLookups, 6, "switching back to dark uses cached icons")
+  eq(world.lastPayload.icons, nil, "dark icons stay cached on the page")
+
   -- A new app appears: only its icon is encoded and sent.
   world.windows = VIEWER_WINDOWS
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(#world.iconLookups, 4, "only the newly seen bundle is encoded")
+  eq(#world.iconLookups, 7, "only the newly seen bundle is encoded")
   eq(
-    world.lastPayload.icons["com.hovnatan.zathura.viewer"],
-    "data:image/png;base64,com.hovnatan.zathura.viewer:24x24",
+    world.lastPayload.icons["dark:com.hovnatan.zathura.viewer"],
+    "data:image/png;base64,dark:com.hovnatan.zathura.viewer:24x24",
     "new app icon sent"
   )
-  eq(world.lastPayload.icons["com.mitchellh.ghostty"], nil, "previously sent icon omitted")
+  eq(world.lastPayload.icons["dark:com.mitchellh.ghostty"], nil, "previously sent icon omitted")
 end)
 
 test("Option+middle-click strips alt and passes native middle-click through", function()
