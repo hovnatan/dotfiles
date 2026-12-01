@@ -14,11 +14,11 @@
 --
 -- A short break is due breakAfter (20 min) after the last rest, a long one
 -- longBreakAfter (75 min) after the last long rest. The menu bar and the
--- badge show one number, the same in both: the time until the next break
--- is due, and once one is, how long it has been. (The badge had the time
+-- edge tab show one number, the same in both: the time until the next break
+-- is due, and once one is, how long it has been. (The edge tab had the time
 -- worked and the time to the short break, and the menu bar the time since
 -- a rest: three numbers for one question, so they went, by request.) Under
--- it the badge has the time without input, once that is a minute (by
+-- it the edge tab has the time without input, once that is a minute (by
 -- request): how far a rest taken by just stopping has got, see M.view.
 --
 --   since a rest   since a 10 min rest   shown
@@ -26,11 +26,11 @@
 --   49m            1h05m                 "+29m"  red: it is 29 min overdue
 --   8m             1h17m                 "+2m"   purple: the long one is, 2 min
 --
--- A break screen comes up only when asked for: a click on the badge, or the
+-- A break screen comes up only when asked for: a click on the edge tab, or the
 -- menu. (Breaks that came up by themselves every 20 min, with a snooze and
 -- pauses, were here and went, by request; so did a session clock that
 -- restarted after 5 min away.) Breaks come in two lengths, and the one the
--- badge's click brings follows the long clock:
+-- edge tab's click brings follows the long clock:
 --
 --   since a rest   since a 10 min rest  the break that comes
 --   22m            45m                  short, 30 s
@@ -44,10 +44,10 @@
 -- one of two lengths (by request; this is not the snooze of the breaks
 -- that came up by themselves, above):
 --
---   snoozeFor, 10 min       a right click on the badge, the menu
+--   snoozeFor, 10 min       a right click on the edge tab, the menu
 --   longSnoozeFor, 30 min   the menu
 --
--- No break is due for that long, so the badge goes down and the clock
+-- No break is due for that long, so the edge tab goes down and the clock
 -- counts down plain. That is no rest, and the rest clocks run on under it,
 -- so the break comes back as overdue as it really is:
 --
@@ -68,7 +68,7 @@
 --   25:00   "20m"   plain: the next break is due at 45:00
 --   45:00   "+0m"   red: overdue from 45:00, though the last rest is 0:00
 --
---                  asked for (badge click, menu)
+--                  asked for (edge-tab click, menu)
 --     +---------+ ---------------------------------------> +----------+
 --     | working |                                          | on break |
 --     +---------+ <--------------------------------------- +----------+
@@ -83,16 +83,16 @@
 -- Away is: screen locked, or no input for awayAfter with nothing keeping
 -- the display awake (a playing video is no input and all eyes), or no tick
 -- for asleepAfter (the Mac slept). There are no office hours, by request:
--- the clocks run, and the badge follows them, on every day and at any hour.
+-- the clocks run, and the edge tab follows them, on every day and at any hour.
 --
 -- An app keeping the display awake is someone watching (a video, a call).
--- That is no rest, so the clocks run on; but the badge stays down over it,
+-- That is no rest, so the clocks run on; but the edge tab stays down over it,
 -- by request, and is back when the app lets the display go. The menu-bar
--- clock keeps its colour all the while. Down, the badge still comes up for
+-- clock keeps its colour all the while. Down, the edge tab still comes up for
 -- glimpseLength (5 s) whenever it has not shown for glimpseEvery (15 min),
 -- also by request: a film should not bury a due break for its two hours.
 --
---   a film from 20:00, the badge up until then; rested last at 0:00
+--   a film from 20:00, the edge tab up until then; rested last at 0:00
 --   20:00   down
 --   35:00   up, "+20m", until 35:05
 --   50:00   up, "+35m", until 50:05
@@ -123,15 +123,15 @@ M.defaults = {
   -- so that a late one is not taken for sleep (it checks).
   asleepAfter = 2 * 60,
   returnSoundAfter = 5 * 60, -- back from at least this long away: a sound says the clock restarted
-  -- A short break is due this long after the last rest: the badge comes up,
+  -- A short break is due this long after the last rest: the edge tab comes up,
   -- and the menu-bar clock takes its colour.
   breakAfter = 20 * 60,
-  -- The badge, down over a video: not up for glimpseEvery, it comes up for
+  -- The edge tab, down over a video: not up for glimpseEvery, it comes up for
   -- glimpseLength. Long enough to catch the eye, too short to be in the way.
   glimpseEvery = 15 * 60,
   glimpseLength = 5,
   -- A due break snoozed (M.snooze): no break is due for this long. The
-  -- first is the badge's right click and the menu's, the second the menu's.
+  -- first is the edge tab's right click and the menu's, the second the menu's.
   snoozeFor = 10 * 60,
   longSnoozeFor = 30 * 60,
 }
@@ -145,7 +145,7 @@ local SAVED = {
   lastRestAt = "number",
   lastLongRestAt = "number",
   lastTickAt = "number",
-  badge = "boolean",
+  edgeTab = "boolean",
   cancelledAt = "number or nil",
   longCancelledAt = "number or nil",
   snoozedUntil = "number or nil",
@@ -217,22 +217,22 @@ end
 -- The eyes rested for `lasted` seconds, until `now` (a break that ran to
 -- its end, or time away): lastRestAt restarts, and the long clock too when
 -- it lasted a long break's length (9 min 55 s away: no; 10 min: yes).
--- Returns whether it was such a long rest. The badge has not been up
--- since (s.badgeUpAt, see M.tick): what it showed was the break before.
+-- Returns whether it was such a long rest. The edge tab has not been up
+-- since (s.edgeTabUpAt, see M.tick): what it showed was the break before.
 local function rest(s, now, lasted)
   local long = lasted >= s.cfg.longBreakLength
   s.lastRestAt = now
-  s.badgeUpAt = nil
+  s.edgeTabUpAt = nil
   if long then
     s.lastLongRestAt = now
   end
   return long
 end
 
--- Seconds since the badge last went up, s.badgeUpAt; no end of them when it
+-- Seconds since the edge tab last went up, s.edgeTabUpAt; no end of them when it
 -- has not since the last rest.
-local function sinceBadgeUp(s, now)
-  return now - (s.badgeUpAt or -math.huge)
+local function sinceEdgeTabUp(s, now)
+  return now - (s.edgeTabUpAt or -math.huge)
 end
 
 -- The break on screen, s.onBreak: when it went up, how long its countdown
@@ -245,7 +245,7 @@ end
 -- what was made of it for the log. A saved table that does not match SAVED
 -- raises: it is not one to guess at.
 function M.new(cfg, saved, now)
-  local s = { cfg = cfg, badge = true, lastTickAt = now, idleFor = 0 }
+  local s = { cfg = cfg, edgeTab = true, lastTickAt = now, idleFor = 0 }
   rest(s, now, math.huge) -- both clocks start now
   if saved == nil then
     return s, "no saved state: clocks start now"
@@ -321,9 +321,9 @@ end
 --   { kind = "break_done", long = <bool>,      a long break is a long rest;
 --     locked = <bool> }                        locked: nobody saw it end
 --   { kind = "returned", away = <s>, sound = <bool>, longRest = <bool> }
---   { kind = "badge_hidden", app = <name> }    the badge is down over what
---   { kind = "badge_unhidden", app = <name> }  that app shows; and no longer
---   { kind = "badge_glimpse", app = <name> }   down over it, up for a moment
+--   { kind = "edge_tab_hidden", app = <name> }    the edge tab is down over what
+--   { kind = "edge_tab_unhidden", app = <name> }  that app shows; and no longer
+--   { kind = "edge_tab_glimpse", app = <name> }   down over it, up for a moment
 --   { kind = "watching", app = <name> }        idle, but not away: see below
 --   { kind = "watching_ended", app = <name> }
 function M.tick(s, obs)
@@ -333,37 +333,37 @@ function M.tick(s, obs)
 
   -- The app keeping the display awake, if any. obs.watching() costs a
   -- process, so it is asked only when the answer is used: idle is long
-  -- enough to be away, which a video makes it not; or the badge would be
+  -- enough to be away, which a video makes it not; or the edge tab would be
   -- up, which a video keeps down. And not under a lock or after sleep,
   -- which are away whatever plays.
   local asleep = gap >= cfg.asleepAfter
   local idleLong = obs.idle >= cfg.awayAfter
-  local badgeWanted = s.badge and dueAt(s, now) ~= nil
+  local edgeTabWanted = s.edgeTab and dueAt(s, now) ~= nil
   local holder = nil
-  if (idleLong or badgeWanted) and not obs.locked and not asleep then
+  if (idleLong or edgeTabWanted) and not obs.locked and not asleep then
     holder = obs.watching()
   end
 
-  -- The badge stays down over what is being watched (s.hiding is the app).
-  local hiding = badgeWanted and holder or nil
+  -- The edge tab stays down over what is being watched (s.hiding is the app).
+  local hiding = edgeTabWanted and holder or nil
   if hiding ~= s.hiding then
-    table.insert(events, { kind = hiding and "badge_hidden" or "badge_unhidden", app = hiding or s.hiding })
+    table.insert(events, { kind = hiding and "edge_tab_hidden" or "edge_tab_unhidden", app = hiding or s.hiding })
     s.hiding = hiding
   end
 
-  -- Down, it comes up for a glimpse every glimpseEvery. s.badgeUpAt is when
-  -- the badge last went up: the last tick with nothing hiding it, or the
+  -- Down, it comes up for a glimpse every glimpseEvery. s.edgeTabUpAt is when
+  -- the edge tab last went up: the last tick with nothing hiding it, or the
   -- start of the last glimpse; nil when it has not since the last rest, as
   -- on a break that came due under the video, which so shows at once. The
   -- glimpse lasts glimpseLength from there (M.view), and eye_breaks.lua
   -- ticks by the second to take it down.
   if not hiding then
-    if badgeWanted then
-      s.badgeUpAt = now
+    if edgeTabWanted then
+      s.edgeTabUpAt = now
     end
-  elseif sinceBadgeUp(s, now) >= cfg.glimpseEvery then
-    s.badgeUpAt = now
-    table.insert(events, { kind = "badge_glimpse", app = hiding })
+  elseif sinceEdgeTabUp(s, now) >= cfg.glimpseEvery then
+    s.edgeTabUpAt = now
+    table.insert(events, { kind = "edge_tab_glimpse", app = hiding })
   end
 
   -- Watching: idle for awayAfter, but an app keeps the display awake.
@@ -386,7 +386,7 @@ function M.tick(s, obs)
   -- 11:00 after 40 idle minutes makes it away at 11:05, not at once. Input
   -- after the stretch is later than its end, so obs.idle is then the smaller.
   local idleFor = s.watch and math.min(obs.idle, now - s.watch.to) or obs.idle
-  -- Kept for the badge's second line (M.view), and from a minute on as a
+  -- Kept for the edge tab's second line (M.view), and from a minute on as a
   -- stretch for the menu, which outlasts it: the click that opens the menu
   -- is input, so the idle time anyone could read there is always over.
   --   no input 10:00 to 10:07, ticks 30 s apart   { from = 10:00, to = 10:07 }
@@ -437,7 +437,7 @@ end
 -- The user's actions. None of them is rest, so the clocks stay; but see
 -- M.skip for the long break taken down part-way.
 
--- A break now: short, long, or the due one (the badge's click; returns
+-- A break now: short, long, or the due one (the edge tab's click; returns
 -- whether that was the long one).
 function M.breakNow(s, now)
   startBreak(s, now, false)
@@ -470,21 +470,21 @@ end
 
 -- Snooze the due break: none is due from `now` for snoozeFor, or with
 -- `long` for longSnoozeFor. Returns whether a break was due; with none,
--- nothing changes. The badge counts as not shown since (s.badgeUpAt, see
+-- nothing changes. The edge tab counts as not shown since (s.edgeTabUpAt, see
 -- M.tick): what comes due at the end is to show at once, video or not.
 function M.snooze(s, now, long)
   if dueAt(s, now) == nil then
     return false
   end
   s.snoozedUntil = now + (long and s.cfg.longSnoozeFor or s.cfg.snoozeFor)
-  s.badgeUpAt = nil
+  s.edgeTabUpAt = nil
   return true
 end
 
 -- Cancel the due break: its due time counts from `now`, and with the long
 -- one the short one's too. Returns which it was, "short" or "long"; nil
--- with none due, when nothing changes. As in a snooze the badge counts as
--- not shown since (s.badgeUpAt): a long break that comes due soon after a
+-- with none due, when nothing changes. As in a snooze the edge tab counts as
+-- not shown since (s.edgeTabUpAt): a long break that comes due soon after a
 -- short one's cancel is to show at once, video or not.
 function M.cancel(s, now)
   local due = dueAt(s, now)
@@ -495,12 +495,12 @@ function M.cancel(s, now)
   if due == "long" then
     s.longCancelledAt = now
   end
-  s.badgeUpAt = nil
+  s.edgeTabUpAt = nil
   return due
 end
 
-function M.setBadge(s, on)
-  s.badge = on
+function M.setEdgeTab(s, on)
+  s.edgeTab = on
 end
 
 -- What to show at `now`:
@@ -509,35 +509,35 @@ end
 --   shortWhen    the short break against its due time, for the menu:
 --                "due in 3m" or "29m overdue"
 --   longWhen     the same for the long break
---   title        the menu-bar clock, and the badge's text: the time until
+--   title        the menu-bar clock, and the edge tab's text: the time until
 --                the next break is due ("3m"), then how long the due one
 --                has been ("+29m"); "break" while one is on screen
 --   overlay      { remaining = <s>, long = <bool> } while a break is on
 --                screen, else nil
---   due          the break that is due, which a click on the badge brings:
+--   due          the break that is due, which a click on the edge tab brings:
 --                "short" (breakAfter since the last rest or cancel) or "long" (which
 --                wins); nil when none is, as under a break screen. It
---                colours the badge and the menu-bar clock.
+--                colours the edge tab and the menu-bar clock.
 --   overdueMinutes  the minutes the due break has been due, the number
 --                in the title ("+29m" is 29); nil when none is due. The
---                badge's height goes by it, so the two step together.
---   badge        whether the badge is up: a break is due, the badge is
+--                edge tab's height goes by it, so the two step together.
+--   edgeTab      whether the edge tab is up: a break is due, the edge tab is
 --                switched on, and nothing hides it, or it does and this is
 --                a glimpse
---   hiddenBy     the app whose video (or call) the badge stays down over,
---                as of the last tick; nil when the badge is not wanted
---   glimpse      whether the badge is up over that app for a moment: the
+--   hiddenBy     the app whose video (or call) the edge tab stays down over,
+--                as of the last tick; nil when the edge tab is not wanted
+--   glimpse      whether the edge tab is up over that app for a moment: the
 --                glimpseLength after it went up. Ticks must then come by
 --                the second, to take it down on time.
 --   watched      { app = <name>, from = <epoch s>, to = <epoch s> }: the
 --                last idle stretch that was not rest because that app kept
 --                the display awake. Only while it explains the clock, i.e.
 --                until the next rest; else nil.
---   badgeOn      the badge's toggle, for the menu
+--   edgeTabOn      the edge tab's toggle, for the menu
 --   snoozed      the time a snooze still runs, as the title counts it
 --                ("14m"); nil with none
 --   idle         the time without input, as of the last tick, for the
---                badge's second line: "3m"; nil under a minute, which is
+--                edge tab's second line: "3m"; nil under a minute, which is
 --                working. It is the time that makes it away at awayAfter,
 --                so it counts from a video's end, not through it:
 --                  no input since 10:00, at 10:03          "3m"
@@ -553,7 +553,7 @@ function M.view(s, now)
     sinceLong = now - s.lastLongRestAt,
     shortWhen = when(shortIn),
     longWhen = when(longIn),
-    badgeOn = s.badge,
+    edgeTabOn = s.edgeTab,
     snoozed = snoozedFor and countdown(snoozedFor),
     idle = wholeMinutes(s.idleFor) >= 1 and M.fmt(s.idleFor) or nil,
     lastIdle = s.lastIdle,
@@ -573,10 +573,10 @@ function M.view(s, now)
   v.due = due
   v.title = countdown(dueIn)
   v.overdueMinutes = due and wholeMinutes(-dueIn) or nil
-  local wanted = s.badge and due ~= nil
+  local wanted = s.edgeTab and due ~= nil
   v.hiddenBy = wanted and s.hiding or nil
-  v.glimpse = v.hiddenBy ~= nil and sinceBadgeUp(s, now) < s.cfg.glimpseLength
-  v.badge = wanted and (not v.hiddenBy or v.glimpse)
+  v.glimpse = v.hiddenBy ~= nil and sinceEdgeTabUp(s, now) < s.cfg.glimpseLength
+  v.edgeTab = wanted and (not v.hiddenBy or v.glimpse)
   return v
 end
 

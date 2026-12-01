@@ -1,4 +1,4 @@
--- middle_menu.lua and cmd_switcher.lua (through real panel.lua, alttab.lua
+-- hud.lua and cmd_switcher.lua (through real panel.lua, alttab.lua
 -- and shortcuts_registry.lua) against Hammerspoon doubles:
 --
 --   plain middle-click (any app)  --> swallow down/drag/up, open HUD on up
@@ -249,6 +249,23 @@ local function stubHs()
         return world.chromeLocalState and { ino = 1, modification = 1, size = 1 } or nil
       end,
     },
+    image = {
+      imageFromAppBundle = function(bundle)
+        table.insert(world.iconLookups, bundle)
+        if world.missingIcons and world.missingIcons[bundle] then
+          return nil
+        end
+        return {
+          setSize = function(self, size)
+            self.size = size
+            return self
+          end,
+          encodeAsURLString = function(self)
+            return string.format("data:image/png;base64,%s:%dx%d", bundle, self.size.w, self.size.h)
+          end,
+        }
+      end,
+    },
     window = {
       focusedWindow = function()
         return {
@@ -473,6 +490,8 @@ local function loadMod(opts)
     posted = {},
     execs = {},
     actions = {},
+    iconLookups = {},
+    missingIcons = opts.missingIcons,
     windows = opts.windows or DEFAULT_WINDOWS,
     appsByPid = { [10] = GHOSTTY_APP, [20] = CHROME_APP, [30] = SLACK_APP },
     frontApp = opts.frontApp or GHOSTTY_APP,
@@ -495,7 +514,7 @@ local function loadMod(opts)
   }
 
   for _, name in ipairs({
-    "middle_menu",
+    "hud",
     "cmd_switcher",
     "panel",
     "alttab",
@@ -518,7 +537,7 @@ local function loadMod(opts)
       new = function()
         return function(fmt, ...)
           note("module: %s", string.format(fmt, ...))
-        end, "/logs/middle_menu"
+        end, "/logs/hud"
       end,
     }
   end
@@ -593,7 +612,7 @@ local function loadMod(opts)
   -- The badge the HUD looks up, registered by eye_breaks.lua.
   local registry = require("shortcuts_registry")
   registry.register({ id = "eye_break_due", group = "Global", keys = "⌥9", desc = "Start due eye break" })
-  local mod = require("middle_menu")
+  local mod = require("hud")
   require("cmd_switcher")
   world.navigate("didFinishNavigation")
   return mod
@@ -737,9 +756,54 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(rows[3].tag.tone, "green", "personal profile green tag")
 
   local allRows = world.lastPayload.panes.all_windows.rows
-  eq(allRows[1].detail, "Chrome · Work", "All windows includes profile in detail")
-  eq(allRows[2].detail, "Chrome · GuestName", "All windows includes other profile")
-  eq(allRows[3].detail, "Chrome · Personal", "All windows includes Personal profile")
+  eq(allRows[1].detail, "current", "All windows drops app name, marks current row")
+  eq(allRows[1].tag.text, "Work", "All windows carries work profile tag")
+  eq(allRows[1].tag.tone, "amber", "All windows work tag is amber")
+  eq(allRows[1].tag.trailing, true, "All windows tag trails title so rows stay left-aligned")
+  eq(allRows[2].detail, "", "All windows has no app-name footer on other rows")
+  eq(allRows[2].tag.text, "GuestName", "All windows carries other profile tag")
+  eq(allRows[2].tag.tone, "purple", "All windows other profile tag is purple")
+  eq(allRows[2].tag.trailing, true, "All windows other profile tag trails")
+  eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
+  eq(allRows[3].tag.text, "Personal", "All windows carries personal profile tag")
+  eq(allRows[3].tag.tone, "green", "All windows personal tag is green")
+  eq(allRows[3].tag.trailing, true, "All windows personal tag trails")
+end)
+
+test("All windows carries app icons cached across openings and sent only once per bundle", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(world.lastPayload.panes.app_windows.rows[1].icon, nil, "App windows rows have no app icon")
+  eq(world.lastPayload.panes.all_windows.rows[1].icon, "com.mitchellh.ghostty", "All windows rows reference bundle id")
+  eq(world.lastPayload.panes.all_windows.rows[2].icon, "com.google.Chrome", "Chrome row references bundle id")
+  eq(#world.iconLookups, 3, "each unique bundle encoded once despite 2 Ghostty windows")
+  eq(
+    world.lastPayload.icons["com.mitchellh.ghostty"],
+    "data:image/png;base64,com.mitchellh.ghostty:24x24",
+    "24pt Retina PNG"
+  )
+  eq(world.lastPayload.icons["com.google.Chrome"], "data:image/png;base64,com.google.Chrome:24x24", "Chrome icon sent")
+  eq(
+    world.lastPayload.icons["com.tinyspeck.slackmacgap"],
+    "data:image/png;base64,com.tinyspeck.slackmacgap:24x24",
+    "Slack icon sent"
+  )
+
+  -- Second open with the same apps: neither re-encoded nor resent.
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(#world.iconLookups, 3, "no new icon lookups on second open")
+  eq(world.lastPayload.icons, nil, "already-sent icons are not resent")
+
+  -- A new app appears: only its icon is encoded and sent.
+  world.windows = VIEWER_WINDOWS
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(#world.iconLookups, 4, "only the newly seen bundle is encoded")
+  eq(
+    world.lastPayload.icons["com.hovnatan.zathura.viewer"],
+    "data:image/png;base64,com.hovnatan.zathura.viewer:24x24",
+    "new app icon sent"
+  )
+  eq(world.lastPayload.icons["com.mitchellh.ghostty"], nil, "previously sent icon omitted")
 end)
 
 test("Option+middle-click strips alt and passes native middle-click through", function()
@@ -1122,7 +1186,7 @@ test("Cmd release brings forward a window or an app, and nothing else", function
   assert(not mod.isOpen(), "closed on an app row")
   eq(world.actions[1], "app:ghostty", "the app comes forward")
 
-  -- No row selected (the pointer is on an action tile): closed, focus given back.
+  -- No row selected (e.g. an empty pane): closed, focus given back.
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   holdSwitch()
   local execsBefore = #world.execs

@@ -207,7 +207,7 @@ done
 
 # Declares no document types, so it never shows up under "Open With". Its
 # executable is compiled, not a script: see the header on interpreters.
-# home/.hammerspoon/force_us_layout.lua and middle_menu.lua know the viewers
+# home/.hammerspoon/force_us_layout.lua and hud.lua know the viewers
 # by this bundle id: change it there too.
 mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
 cp "$icons/Assets.car" "$helper/Contents/Resources/Assets.car"

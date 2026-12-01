@@ -1,5 +1,5 @@
 -- AltTab's command line, for the modules that list windows and bring one
--- forward (middle_menu.lua, cmd_switcher.lua, dock_cycle.lua). It asks the
+-- forward (hud.lua, cmd_switcher.lua, dock_cycle.lua). It asks the
 -- AltTab running:
 --
 --   AltTab --detailed-list --> every app's windows, as JSON

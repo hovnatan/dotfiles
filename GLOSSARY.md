@@ -1,44 +1,40 @@
 # Glossary
 
-Shared names for the desktop UI pieces and workflows in this repo. For dotfiles
+Shared vocabulary for the desktop UI pieces and workflows in this repo. For dotfiles
 install, update, and machine-file vocabulary, see [CONTEXT.md](CONTEXT.md).
 
 ## Desktop UI
 
-**HUD** (`home/.hammerspoon/middle_menu.lua`, `middle_menu.html`; its keyboard
-triggers in `cmd_switcher.lua`):
-The two-pane Hammerspoon overlay for switching windows, apps, and toggling quick
-system actions.
+**HUD**:
+A floating two-part desktop overlay composed of a **Rail** and a **Pane**, used to switch
+windows or apps and trigger quick system actions.
+_Avoid_: Middle menu, overlay, switcher, popup
 
-- **Triggers**: plain middle-click anywhere opens it with the pre-selected row
-  under the pointer (so middle-click followed by left-click flips to the previous
-  window without moving the mouse); single `Left ⌘` tap toggles it centered on
-  the focused screen immediately on release (leaving `Right ⌘` free for
-  Superwhisper); `⌘⇥` / `⇧⌘⇥` (All windows) and `` ⌘` `` / `` ⇧⌘` `` (App
-  windows) hold-to-switch via AltTab's CLI and focus on `⌘` release (the HUD
-  shows after 0.1 s of holding; a flick shorter than that switches directly
-  without it). Zathura's viewers, each a process of its own, count as one
-  app's windows.
-  `Option+middle-click` strips Option and sends a native middle-click to the
-  app.
-- **Left rail**: stacked tiles for Eye breaks, Mic mute, App windows, All
-  windows, Apps, Clear notifications, and Shortcuts. Hovering a pane tile swaps
-  the right pane; hovering an action-only tile (Mic mute, Clear notifications)
-  hides the right pane; clicking an action tile runs it and closes the HUD.
-- **Right pane**: defaults to the active app's MRU windows (from AltTab), with
-  row 2 pre-selected; falls back to All windows when the app has fewer than two
-  windows. Chrome rows strip the ` - Google Chrome - <Profile>` suffix and show
-  a colored profile tag on the left. Zathura rows show the document's file
-  name, not the whole path Zathura titles its window with.
-- **In-HUD keys**: `e` (start eye break now), `b` (Eye breaks pane), `m` (toggle
-  Mic mute), `w` (App windows), `a` (All windows), `p` (Pinned apps), `c` (Clear
-  notifications), `/` or `?` (Shortcuts); `1`–`9` picks a row directly;
-  `↑`/`↓`/`j`/`k`/`Ctrl+P`/`Ctrl+N` moves selection, `←`/`→`/`h`/`l` cycles
-  panes, `Enter`/`Space` picks, and `Esc`/`q`/`Left ⌘` closes.
-- **Appearance**: gruvbox dark/light over Ghostty; neutral macOS light/dark over
-  all other apps.
+**Rail**:
+The left-hand vertical column of **Tile**s in the **HUD**.
+_Avoid_: Sidebar, left panel, menu
 
-**Shortcuts pane** (the HUD's, from `home/.hammerspoon/shortcuts_registry.lua`):
-The read-only list of every active Hammerspoon keyboard shortcut and trigger
-registered in `shortcuts_registry.lua`, plus any live `hs.hotkey` bound outside
-it. Reached from the HUD only.
+**Tile**:
+An item in the **HUD**'s **Rail** that selects a **Pane**, triggers an immediate action,
+or both, optionally carrying a live status badge.
+_Avoid_: Button, card, tab, rail item
+
+**Pane**:
+The right-hand content area of the **HUD** displaying the currently selected view (a list
+of **Row**s or a read-only view like the **Shortcuts pane**), hidden when an action-only
+**Tile** is active.
+_Avoid_: Panel, right sidebar
+
+**Row**:
+A selectable item inside a list **Pane** of the **HUD**, such as a window, a pinned app,
+or an eye-break choice.
+_Avoid_: Item, entry, option
+
+**Shortcuts pane**:
+A read-only **Pane** in the **HUD** listing every active desktop shortcut and trigger.
+_Avoid_: Cheatsheet, keymap overlay, help menu
+
+**Edge tab**:
+A floating, non-activating tab protruding inward from the right edge of the screen to
+surface an ambient, clickable reminder or status — currently used for overdue eye breaks.
+_Avoid_: Badge, sticky note, side tab, tab

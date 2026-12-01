@@ -1,19 +1,19 @@
 <!doctype html>
 <!--
-  The two-pane middle-click HUD of middle_menu.lua:
-  left rail of live status/action tiles and pane switchers, right pane showing
+  The HUD of hud.lua:
+  rail of live status/action tiles and pane switchers, pane showing
   the active app's default view (or whichever rail pane is hovered).
 
-    middle_menu.lua -- render({rail, panes, activePane, theme, light, sizes,
-                               switchMode}) -> this page
-    middle_menu.lua -- whenPainted(opening) -> this page, panel up, transparent
-    middle_menu.lua -- moveSelection(delta) | commit() -> this page, the steps
-                       and the end of a hold-to-switch (cmd_switcher.lua)
-    this page       -- postMessage({action: "painted", opening}
-                     | {action: "pick", pane, id}
-                     | {action: "run", id}
-                     | {action: "commit", pane, id}  commit()'s answer
-                     | {action: "cancel"}) -> middle_menu.lua
+    hud.lua   -- render({rail, panes, activePane, theme, light, sizes,
+                         switchMode, icons}) -> this page
+    hud.lua   -- whenPainted(opening) -> this page, panel up, transparent
+    hud.lua   -- moveSelection(delta) | commit() -> this page, the steps
+                 and the end of a hold-to-switch (cmd_switcher.lua)
+    this page -- postMessage({action: "painted", opening}
+                  | {action: "pick", pane, id}
+                  | {action: "run", id}
+                  | {action: "commit", pane, id}  commit()'s answer
+                  | {action: "cancel"}) -> hud.lua
 
   Every label comes from window titles or system state and is set via
   textContent, never parsed as HTML.
@@ -40,7 +40,7 @@
         --purple: #b16286;
         --purple-bg: rgba(177, 98, 134, 0.26);
         --amber-bg: rgba(215, 153, 33, 0.22);
-        /* Sizes (--row, --rail-w, ...): set by render() from middle_menu.lua,
+        /* Sizes (--row, --rail-w, ...): set by render() from hud.lua,
            which places the panel by them. */
       }
       :root.light {
@@ -150,7 +150,7 @@
         cursor: pointer;
         transition: background 80ms ease, border-color 80ms ease;
       }
-      .tile:hover {
+      #shell:not(.switching) .tile:hover {
         background: var(--surface);
       }
       .tile.active {
@@ -161,7 +161,7 @@
         border-color: var(--red);
         background: var(--bg);
       }
-      .tile.tone-red:hover,
+      #shell:not(.switching) .tile.tone-red:hover,
       .tile.tone-red.active {
         background: var(--surface);
       }
@@ -355,6 +355,15 @@
         min-width: 0;
         flex: 1 1 auto;
       }
+      .row-icon {
+        flex: 0 0 24px;
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        object-fit: contain;
+        display: block;
+        pointer-events: none;
+      }
       .row-tag {
         flex: 0 0 auto;
         min-width: 72px;
@@ -466,9 +475,33 @@
         activePane: null,
         selected: -1,
       };
+      const iconCache = {};
+
+      // Hover stays disarmed after render() until the pointer moves by a few
+      // pixels, so a panel appearing under a stationary cursor never flips or
+      // clears the pane on WebKit's synthetic enter/move events. In switchMode
+      // (⌘⇥ / ⌘`), hover is ignored altogether.
+      const HOVER_MOVE_PX = 4;
+      let hoverArmed = false;
+      let hoverOrigin = null;
+
+      document.addEventListener(
+        "mousemove",
+        (e) => {
+          if (state.switchMode || hoverArmed) return;
+          if (!hoverOrigin) {
+            hoverOrigin = { x: e.clientX, y: e.clientY };
+            return;
+          }
+          if (Math.hypot(e.clientX - hoverOrigin.x, e.clientY - hoverOrigin.y) >= HOVER_MOVE_PX) {
+            hoverArmed = true;
+          }
+        },
+        true,
+      );
 
       function send(message) {
-        window.webkit.messageHandlers.middle_menu.postMessage(message);
+        window.webkit.messageHandlers.hud.postMessage(message);
       }
 
       function paneRows() {
@@ -602,14 +635,33 @@
           return;
         }
 
+        const showIcons = rows.some((r) => r.icon && iconCache[r.icon]);
         const nodes = rows.map((row, i) => {
           const el = document.createElement("div");
           el.className = "row" + (row.disabled ? " disabled" : "");
+          if (showIcons) {
+            const src = row.icon && iconCache[row.icon];
+            if (src) {
+              const icon = document.createElement("img");
+              icon.className = "row-icon";
+              icon.src = src;
+              icon.alt = "";
+              icon.draggable = false;
+              el.append(icon);
+            } else {
+              const spacer = document.createElement("span");
+              spacer.className = "row-icon";
+              el.append(spacer);
+            }
+          }
+          let tagEl = null;
           if (row.tag) {
-            const tag = document.createElement("span");
-            tag.className = "row-tag" + (row.tag.tone ? " " + row.tag.tone : "");
-            tag.textContent = row.tag.text;
-            el.append(tag);
+            tagEl = document.createElement("span");
+            tagEl.className = "row-tag" + (row.tag.tone ? " " + row.tag.tone : "");
+            tagEl.textContent = row.tag.text;
+          }
+          if (tagEl && !row.tag.trailing) {
+            el.append(tagEl);
           }
           const main = document.createElement("div");
           main.className = "row-main";
@@ -624,6 +676,9 @@
             main.append(detail);
           }
           el.append(main);
+          if (tagEl && row.tag.trailing) {
+            el.append(tagEl);
+          }
           if (row.badge) {
             const kbd = document.createElement("kbd");
             kbd.textContent = row.badge;
@@ -636,6 +691,7 @@
           }
           if (!row.disabled) {
             el.addEventListener("mousemove", () => {
+              if (state.switchMode || !hoverArmed) return;
               if (i !== state.selected) selectRow(i);
             });
             el.addEventListener("click", () => {
@@ -713,7 +769,8 @@
             el.append(right);
           }
 
-          el.addEventListener("mouseenter", () => {
+          el.addEventListener("mousemove", () => {
+            if (state.switchMode || !hoverArmed) return;
             if (tile.pane) {
               showPane(tile.pane);
             } else if (state.activePane !== null) {
@@ -738,9 +795,14 @@
         for (const [name, px] of Object.entries(data.sizes)) {
           document.documentElement.style.setProperty("--" + name, px + "px");
         }
+        if (data.icons) {
+          Object.assign(iconCache, data.icons);
+        }
         state.rail = data.rail || [];
         state.panes = data.panes || {};
         state.switchMode = data.switchMode || null;
+        hoverArmed = false;
+        hoverOrigin = null;
         shell.classList.toggle("switching", Boolean(state.switchMode));
         renderRail();
         renderPane(data.activePane);

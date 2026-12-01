@@ -235,7 +235,7 @@
             pkgs.lftp
             # Lua 5.4, the version Hammerspoon embeds: runs its modules
             # outside the app, against stub `hs` objects
-            # (scripts/tests/middle_menu_test.sh). CI installs the
+            # (scripts/tests/hud_test.sh). CI installs the
             # same attribute (.github/workflows/tests.yml); without it here
             # the test only ran locally through `nix shell` (2026-10-02)
             pkgs.lua5_4

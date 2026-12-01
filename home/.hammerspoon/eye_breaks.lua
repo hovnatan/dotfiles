@@ -1,49 +1,49 @@
 -- Eye breaks: a menu-bar clock that counts down to the next break, a tab on
--- the screen's right edge (the badge) while a break is due, and a break
--- screen when the badge is clicked; no break comes up by itself. A short
+-- the screen's right edge (the edge tab) while a break is due, and a break
+-- screen when the edge tab is clicked; no break comes up by itself. A short
 -- break, 30 seconds, is due 20 minutes after the last rest; a long one, 10
 -- minutes, after 75 minutes without a rest of that length. A right click
--- on the badge snoozes the due break for 10 minutes; the menu has that
+-- on the edge tab snoozes the due break for 10 minutes; the menu has that
 -- too, a snooze of 30, and a cancel, after which the next break is due a
 -- whole interval on.
 --
 --   nothing due       menu bar  3m        plain: a break is due in 3 min
 --   short break due   menu bar (+29m)     on red: it is 29 min overdue
---                     badge    (+29m|     the same number, on red
+--                     edge tab (+29m|     the same number, on red
 --   long break due    both      +2m       on purple
 --
--- The clock is coloured badge or no badge; the times since each rest are
--- in the menu. The badge stays down while an app keeps the display awake
+-- The clock is coloured edge tab or no edge tab; the times since each rest are
+-- in the menu. The edge tab stays down while an app keeps the display awake
 -- (a playing video): the break is as due, but not in the way. It still
 -- comes up for 5 seconds every 15 minutes, so that a film does not bury
 -- it. The timing and its settings are eye_breaks_core.lua (the state
 -- machine is drawn there); this file is its senses and its drawing:
 --
 --   hs.timer, every 30 s (1 s during a break,  +
---   or a glimpse of the badge), and each lock  |
+--   or a glimpse of the edge tab), and each lock  |
 --   and unlock as it happens ------------------+
 --   hs.host.idleTime, lock watcher, -----------+--> core.tick --> events --> log, sound,
 --                                              |                             phone (Pushover)
 --   display_wake (is a video keeping the       |
 --   display awake? then idle is not away,      |
---   and the badge stays down)                  |
+--   and the edge tab stays down)                  |
 --                                              |
---   badge click, menu clicks, the break -------+--> core.dueBreakNow / skip /
---   screen's Skip button, Esc; a right         |    snooze / setBadge / ...
---   click on the badge                         |
+--   edge-tab click, menu clicks, the break -------+--> core.dueBreakNow / skip /
+--   screen's Skip button, Esc; a right         |    snooze / setEdgeTab / ...
+--   click on the edge tab                         |
 --   (its Lock button locks the screen)         |
 --                                              |
 --                                              v
---                    core.view  --> menu-bar title, badge, break screen
+--                    core.view  --> menu-bar title, edge tab, break screen
 --                    core.saved --> hs.settings "eye_breaks.state"
 --
--- The menu-bar item has the two breaks and the badge's switch, which
+-- The menu-bar item has the two breaks and the edge tab's switch, which
 -- outlives a reload, as a snooze and a cancel do (SAVED in the core has
--- what is saved). Option-9 anywhere is the badge's click from the
+-- what is saved). Option-9 anywhere is the edge tab's click from the
 -- keyboard, with a break due or not. From a shell:
 --   hs -q -c 'require("eye_breaks").breakNow()'
--- also longBreakNow(), dueBreakNow() (the badge's click), skip(), lock(),
--- snooze() (a right click on the badge), longSnooze(), cancel().
+-- also longBreakNow(), dueBreakNow() (the edge tab's click), skip(), lock(),
+-- snooze() (a right click on the edge tab), longSnooze(), cancel().
 -- Keep the -q: without it Hammerspoon echoes every console line to the
 -- connected `hs`. One that was killed used to make print() raise in whatever
 -- module logged next (2026-11-17, here: the timer stopped); print_guard.lua
@@ -62,12 +62,12 @@ local cfg = core.defaults
 local SETTINGS_KEY = "eye_breaks.state"
 -- Seconds between ticks. Nothing shown is finer than a minute, and a lock
 -- or unlock ticks at once (below), so the regular tick can be slow; the
--- break screen counts down by the second, and the badge's 5 s glimpse over
+-- break screen counts down by the second, and the edge tab's 5 s glimpse over
 -- a video ends by it.
 local TICK, BREAK_TICK = 30, 1
 local RETURN_SOUND, RETURN_VOLUME = "Glass", 0.3
 
--- The badge: a tab on the screen's right edge, BADGE_AT of the way down
+-- The edge tab: a tab on the screen's right edge, EDGE_TAB_AT of the way down
 -- it, up while a break is due. Its colour is the break a click on it
 -- brings: red a short one, purple a long one.
 --
@@ -75,11 +75,11 @@ local RETURN_SOUND, RETURN_VOLUME = "Glass", 0.3
 --        +-----------|
 --       (    +29m    |   the menu-bar clock's text: the due break is 29
 --        +-----------|   minutes overdue
--- No words on it, by request; BADGE_W fits "+1h02m" at BADGE_TEXT, and
--- padding. Corners are rounded on the left only. BADGE_PAD is the fill
--- above and below the text, in BADGE_H: 6 + the number's 16 + 6.
-local BADGE_W, BADGE_H, BADGE_RADIUS, BADGE_TEXT, BADGE_AT = 58, 28, 8, 12, 0.5
-local BADGE_PAD = 6
+-- No words on it, by request; EDGE_TAB_W fits "+1h02m" at EDGE_TAB_TEXT, and
+-- padding. Corners are rounded on the left only. EDGE_TAB_PAD is the fill
+-- above and below the text, in EDGE_TAB_H: 6 + the number's 16 + 6.
+local EDGE_TAB_W, EDGE_TAB_H, EDGE_TAB_RADIUS, EDGE_TAB_TEXT, EDGE_TAB_AT = 58, 28, 8, 12, 0.5
+local EDGE_TAB_PAD = 6
 -- A second line under the number, smaller: the time without input, once
 -- that is a minute (by request; the core's view.idle), which says how far
 -- a rest taken by just stopping has got. It is as old as the last tick,
@@ -89,30 +89,30 @@ local BADGE_PAD = 6
 --       (    +29m    |   29 minutes overdue,
 --       (     3m     |   and no key or mouse for 3 of them
 --        +-----------|
--- The line takes BADGE_IDLE_H between the number and the padding under
+-- The line takes EDGE_TAB_IDLE_H between the number and the padding under
 -- it: 6 + 16 + 12 + 6, 40 in all.
-local BADGE_IDLE_TEXT, BADGE_IDLE_H = 10, 12
--- The longer the break is overdue, the taller the badge (by request): a
+local EDGE_TAB_IDLE_TEXT, EDGE_TAB_IDLE_H = 10, 12
+-- The longer the break is overdue, the taller the edge tab (by request): a
 -- step with each minute its number counts (the core's overdueMinutes), so
--- the two change together, BADGE_H more over BADGE_DOUBLES_IN minutes, to
--- BADGE_MAX of the screen's height at most. It grows about the point
--- BADGE_AT down it, its middle, which stays where it was on the screen.
+-- the two change together, EDGE_TAB_H more over EDGE_TAB_DOUBLES_IN minutes, to
+-- EDGE_TAB_MAX of the screen's height at most. It grows about the point
+-- EDGE_TAB_AT down it, its middle, which stays where it was on the screen.
 -- And never less than `lines`, the height of the text on it: with the
 -- idle line that is 40, which the first minutes' heights are under.
 --
 --   overdue   height   with the idle line
---   +0m        28       40    BADGE_H; the two lines
+--   +0m        28       40    EDGE_TAB_H; the two lines
 --   +1m        33       40    and so for all of that minute
 --   +2m        39       40
 --   +5m        56       56
 --   +20m      140      140
---   +1h       364      364    or BADGE_MAX of the screen: 300 on one 900 high
-local BADGE_DOUBLES_IN, BADGE_MAX = 5, 1 / 3
-local function badgeHeight(overdueMinutes, screenHeight, lines)
-  local grown = math.floor(BADGE_H * (1 + overdueMinutes / BADGE_DOUBLES_IN))
-  return math.max(lines, math.min(grown, math.floor(screenHeight * BADGE_MAX)))
+--   +1h       364      364    or EDGE_TAB_MAX of the screen: 300 on one 900 high
+local EDGE_TAB_DOUBLES_IN, EDGE_TAB_MAX = 5, 1 / 3
+local function edgeTabHeight(overdueMinutes, screenHeight, lines)
+  local grown = math.floor(EDGE_TAB_H * (1 + overdueMinutes / EDGE_TAB_DOUBLES_IN))
+  return math.max(lines, math.min(grown, math.floor(screenHeight * EDGE_TAB_MAX)))
 end
--- The due break's colour, under white text: the badge's fill, and the
+-- The due break's colour, under white text: the edge tab's fill, and the
 -- menu-bar clock's (below).
 local DUE_COLOR = {
   short = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
@@ -123,7 +123,7 @@ local function dueColor(due)
 end
 -- Above other apps' windows, on every Space, and over full-screen apps.
 -- A canvas with it is deleted when it comes down, never kept hidden to be
--- shown again: macOS takes a hidden one off its Spaces (the badge, below).
+-- shown again: macOS takes a hidden one off its Spaces (the edge tab, below).
 local ON_TOP = { "canJoinAllSpaces", "stationary", "fullScreenAuxiliary" }
 
 -- The two canvas elements everything here is drawn from: a filled
@@ -154,7 +154,11 @@ local clock = os.time
 
 -- --- state --------------------------------------------------------------------
 
-local ok, state, restoreNote = pcall(core.new, cfg, hs.settings.get(SETTINGS_KEY), clock())
+local saved = hs.settings.get(SETTINGS_KEY)
+if type(saved) == "table" and saved.badge ~= nil and saved.edgeTab == nil then
+  saved.edgeTab, saved.badge = saved.badge, nil
+end
+local ok, state, restoreNote = pcall(core.new, cfg, saved, clock())
 if not ok then
   fail(string.format("%s. Clear it with: hs -q -c 'hs.settings.clear(\"%s\")', then reload", state, SETTINGS_KEY))
 end
@@ -165,45 +169,45 @@ if cfg.asleepAfter < 3 * TICK then
   fail(string.format("asleepAfter (%d s) must be at least 3 ticks (%d s)", cfg.asleepAfter, 3 * TICK))
 end
 
--- --- the badge ----------------------------------------------------------------
+-- --- the edge tab ----------------------------------------------------------------
 
 -- A tab on the right edge of the screen with the focused window. A click
 -- on it starts the due break (so it takes the clicks on its own rectangle;
 -- they do not reach the window, or the scroll bar, under it), without
 -- taking focus.
 --
--- A new canvas each time the badge goes up, deleted when it comes down,
+-- A new canvas each time the edge tab goes up, deleted when it comes down,
 -- and never one kept hidden in between: when a full-screen Space is
 -- removed (an app's full-screen window closes), macOS leaves a hidden
 -- window on Desktop 1 alone, and shown again it is drawn over no
 -- full-screen Space. Seen 2026-11-20, with the one canvas this had then:
 --
---   05:04:26  badge down for a video        canvas hidden
+--   05:04:26  edge tab down for a video        canvas hidden
 --   05:05:17  a full-screen Space removed   macOS: that window -> Desktop 1
---   05:05:26  badge up again                up, as far as this file knew;
+--   05:05:26  edge tab up again                up, as far as this file knew;
 --                                           drawn on Desktop 1 only
 --
 -- Nothing brought that window back (hide and show, its behaviour or its
 -- level set again); a new canvas joins every Space. One that is up when
 -- the Space goes keeps them all: both tried with stand-in canvases that
--- day, so nothing here watches for a badge that is up and not drawn.
+-- day, so nothing here watches for an edge tab that is up and not drawn.
 --
--- M.badge is that canvas while the badge is up, and nil while it is down;
+-- M.edgeTab is that canvas while the edge tab is up, and nil while it is down;
 -- on M so that a shell can look at it:
---   hs -q -c 'local b = require("eye_breaks").badge return b and b:isOccluded()'
+--   hs -q -c 'local t = require("eye_breaks").edgeTab return t and t:isOccluded()'
 -- true there, on a full-screen Space, is the fault above.
-local function newBadge()
-  local canvas = hs.canvas.new({ x = 0, y = 0, w = BADGE_W, h = BADGE_H })
+local function newEdgeTab()
+  local canvas = hs.canvas.new({ x = 0, y = 0, w = EDGE_TAB_W, h = EDGE_TAB_H })
   canvas:level(hs.canvas.windowLevels.overlay)
   canvas:behavior(ON_TOP)
   canvas:clickActivating(false)
   -- Wider than the canvas by the radius: the right corners fall outside it
   -- and are cut off, which leaves that side square against the edge; and as
-  -- tall as the canvas, whatever height drawBadge gives that. The colour,
-  -- the text and where the text sits are drawBadge's too, at each draw.
-  canvas[1] = fill(DUE_COLOR.short, BADGE_RADIUS, { x = 0, y = 0, w = BADGE_W + BADGE_RADIUS, h = "100%" })
-  canvas[2] = centredText("", BADGE_TEXT, 1)
-  canvas[3] = centredText("", BADGE_IDLE_TEXT, 1)
+  -- tall as the canvas, whatever height drawEdgeTab gives that. The colour,
+  -- the text and where the text sits are drawEdgeTab's too, at each draw.
+  canvas[1] = fill(DUE_COLOR.short, EDGE_TAB_RADIUS, { x = 0, y = 0, w = EDGE_TAB_W + EDGE_TAB_RADIUS, h = "100%" })
+  canvas[2] = centredText("", EDGE_TAB_TEXT, 1)
+  canvas[3] = centredText("", EDGE_TAB_IDLE_TEXT, 1)
   canvas:canvasMouseEvents(true)
   -- A click takes the due break. A ctrl-click, macOS's other way to
   -- right-click, snoozes it as a right click does (below).
@@ -220,16 +224,16 @@ local function newBadge()
   return canvas
 end
 
--- A right click on the badge snoozes the due break (by request), as the
+-- A right click on the edge tab snoozes the due break (by request), as the
 -- menu's "Snooze this break" does. The canvas calls back "mouseDown" for
 -- every button without saying which, and the buttons read at that moment
 -- are up again after a quick click, so the right button is caught as its
--- own event, on a tap that runs only while the badge is up (drawBadge
--- starts it, closeBadge stops it):
+-- own event, on a tap that runs only while the edge tab is up (drawEdgeTab
+-- starts it, closeEdgeTab stops it):
 --
---   right button down, on the badge  --> swallowed; snooze
+--   right button down, on the edge tab  --> swallowed; snooze
 --   right button up after it         --> swallowed too, so that nothing
---                                        under the badge gets half a click
+--                                        under the edge tab gets half a click
 --   any other right click            --> passed on untouched
 local TYPES = hs.eventtap.event.types
 local swallowUp = false
@@ -239,7 +243,7 @@ local rightTap = hs.eventtap.new({ TYPES.rightMouseDown, TYPES.rightMouseUp }, f
     swallowUp = false
     return mine
   end
-  local at, f = event:location(), M.badge and M.badge:frame()
+  local at, f = event:location(), M.edgeTab and M.edgeTab:frame()
   if not (f and at.x >= f.x and at.x < f.x + f.w and at.y >= f.y and at.y < f.y + f.h) then
     return false
   end
@@ -251,72 +255,77 @@ local rightTap = hs.eventtap.new({ TYPES.rightMouseDown, TYPES.rightMouseUp }, f
 end)
 M.rightTap = rightTap
 
--- The tap on, for a badge that is up. macOS can switch a tap off by itself
--- (one that was slow to answer); a draw of a badge that `wasUp` already
+-- The tap on, for an edge tab that is up. macOS can switch a tap off by itself
+-- (one that was slow to answer); a draw of an edge tab that `wasUp` already
 -- finds that here and starts it again, with a line in the log.
 local function listenForRightClicks(wasUp)
   if rightTap:isEnabled() then
     return
   end
   if wasUp then
-    log("macOS had switched off the tap for right clicks on the badge: starting it again")
+    log("macOS had switched off the tap for right clicks on the edge tab: starting it again")
   end
   rightTap:start()
   if not rightTap:isEnabled() then
-    fail("could not start the event tap for right clicks on the badge: does Hammerspoon have Accessibility access?")
+    fail("could not start the event tap for right clicks on the edge tab: does Hammerspoon have Accessibility access?")
   end
 end
 
--- The badge down: its canvas deleted, and the tap off with it. M.badge is
+-- The edge tab down: its canvas deleted, and the tap off with it. M.edgeTab is
 -- cleared before the delete, as closeOverlay does, so that a delete that
 -- raises leaves no dead canvas for the next draw to use.
-local function closeBadge()
-  local canvas = M.badge
+local function closeEdgeTab()
+  local canvas = M.edgeTab
   if not canvas then
     return
   end
-  M.badge = nil
+  M.edgeTab = nil
   swallowUp = false
   rightTap:stop()
   canvas:delete()
 end
 
--- The badge with `text` on it, and `idle` under that if given, in the
+-- The edge tab with `text` on it, and `idle` under that if given, in the
 -- colour of `due` and as tall as `overdueMinutes` makes it; down, its
 -- canvas deleted, with no text.
-local function drawBadge(text, due, overdueMinutes, idle)
+local function drawEdgeTab(text, due, overdueMinutes, idle)
   -- No screen at all (lid shut, displays asleep) has nowhere to draw.
   local screen = text and hs.screen.mainScreen()
   if not screen then
-    closeBadge()
+    closeEdgeTab()
     return
   end
 
   local f = screen:frame()
-  -- The text is the number's BADGE_H, and the idle line's height in it.
-  local lines = BADGE_H + (idle and BADGE_IDLE_H or 0)
-  local height = badgeHeight(overdueMinutes, f.h, lines)
+  -- The text is the number's EDGE_TAB_H, and the idle line's height in it.
+  local lines = EDGE_TAB_H + (idle and EDGE_TAB_IDLE_H or 0)
+  local height = edgeTabHeight(overdueMinutes, f.h, lines)
   -- A new canvas is drawn in full before it is shown (below), so that it
   -- does not come up empty at the screen's corner first.
-  local new = not M.badge
+  local new = not M.edgeTab
   if new then
-    M.badge = newBadge()
+    M.edgeTab = newEdgeTab()
   end
-  local badge = M.badge
-  badge:frame({ x = f.x + f.w - BADGE_W, y = f.y + math.floor((f.h - height) * BADGE_AT), w = BADGE_W, h = height })
-  badge[1].fillColor = dueColor(due)
-  -- The text keeps to the middle of a taller badge. From `top` down:
-  -- BADGE_PAD, the number, the idle line where the number's lower padding
+  local tab = M.edgeTab
+  tab:frame({
+    x = f.x + f.w - EDGE_TAB_W,
+    y = f.y + math.floor((f.h - height) * EDGE_TAB_AT),
+    w = EDGE_TAB_W,
+    h = height,
+  })
+  tab[1].fillColor = dueColor(due)
+  -- The text keeps to the middle of a taller edge tab. From `top` down:
+  -- EDGE_TAB_PAD, the number, the idle line where the number's lower padding
   -- would be, and that padding under it (its box runs to there, for a
   -- text line is taller than its letters).
   local top = (height - lines) / 2
-  local idleTop = top + BADGE_H - BADGE_PAD
-  badge[2].text = text
-  badge[2].frame = { x = 0, y = top + BADGE_PAD, w = BADGE_W, h = BADGE_H - BADGE_PAD }
-  badge[3].text = idle or ""
-  badge[3].frame = { x = 0, y = idleTop, w = BADGE_W, h = BADGE_IDLE_H + BADGE_PAD }
+  local idleTop = top + EDGE_TAB_H - EDGE_TAB_PAD
+  tab[2].text = text
+  tab[2].frame = { x = 0, y = top + EDGE_TAB_PAD, w = EDGE_TAB_W, h = EDGE_TAB_H - EDGE_TAB_PAD }
+  tab[3].text = idle or ""
+  tab[3].frame = { x = 0, y = idleTop, w = EDGE_TAB_W, h = EDGE_TAB_IDLE_H + EDGE_TAB_PAD }
   if new then
-    badge:show()
+    tab:show()
   end
   listenForRightClicks(not new)
 end
@@ -463,7 +472,7 @@ local function haltAfterError()
   end
   stopped = true
   closeOverlay()
-  closeBadge()
+  closeEdgeTab()
   showTitle("breaks: error", nil)
   log("timer stopped after the error above; reload Hammerspoon once it is fixed")
 end
@@ -543,7 +552,7 @@ end
 local function render()
   local v = core.view(state, clock())
   showTitle(v.title, v.due)
-  drawBadge(v.badge and v.title, v.due, v.overdueMinutes, v.idle)
+  drawEdgeTab(v.edgeTab and v.title, v.due, v.overdueMinutes, v.idle)
   drawOverlay(v.overlay)
   save()
   schedule((v.overlay or v.glimpse) and BREAK_TICK or TICK)
@@ -566,10 +575,10 @@ local function tellPhone(long)
 end
 
 -- The app keeping the display awake, for the core, which asks at every
--- tick of an idle stretch, and at every tick with the badge wanted: pmset
+-- tick of an idle stretch, and at every tick with the edge tab wanted: pmset
 -- runs asynchronously at most once in TICK seconds so it never blocks
 -- Hammerspoon's UI/eventtap thread. When the holder changes, tick() runs
--- immediately so the badge updates within ~10 ms instead of waiting a tick.
+-- immediately so the edge tab updates within ~10 ms instead of waiting a tick.
 local watch = { at = nil, holder = nil, task = nil }
 local function refreshWatching()
   if watch.task then
@@ -619,13 +628,13 @@ function step()
       if event.sound then
         playReturnSound()
       end
-    elseif event.kind == "badge_hidden" then
+    elseif event.kind == "edge_tab_hidden" then
       -- watch.holder is the answer the core just got, here and below.
-      log('badge hidden: %s keeps the display awake (%s "%s")', event.app, watch.holder.kind, watch.holder.name)
-    elseif event.kind == "badge_glimpse" then
-      log("badge up for %s over %s: not shown for %s", span(cfg.glimpseLength), event.app, span(cfg.glimpseEvery))
-    elseif event.kind == "badge_unhidden" then
-      log("badge no longer hidden: %s let the display go, or no break is due", event.app)
+      log('edge tab hidden: %s keeps the display awake (%s "%s")', event.app, watch.holder.kind, watch.holder.name)
+    elseif event.kind == "edge_tab_glimpse" then
+      log("edge tab up for %s over %s: not shown for %s", span(cfg.glimpseLength), event.app, span(cfg.glimpseEvery))
+    elseif event.kind == "edge_tab_unhidden" then
+      log("edge tab no longer hidden: %s let the display go, or no break is due", event.app)
     elseif event.kind == "watching" then
       log('idle but not away: %s keeps the display awake (%s "%s")', event.app, watch.holder.kind, watch.holder.name)
     elseif event.kind == "watching_ended" then
@@ -641,7 +650,7 @@ end
 
 -- A function that applies `change(now)` to the state, steps and logs it:
 -- `what`, and after it the string `change` returns, if any, for what shows
--- only once it is done. A step, not only a redraw: whether the badge shows
+-- only once it is done. A step, not only a redraw: whether the edge tab shows
 -- hangs on what a tick sees (a video playing), and a break skipped under a
 -- video would put it up until the next one. Step before log: the screen
 -- should follow a click even if the log line cannot be written. With the
@@ -670,7 +679,7 @@ end)
 M.longBreakNow = action("long break asked for", function(now)
   core.longBreakNow(state, now)
 end)
--- The badge's click.
+-- The edge tab's click.
 M.dueBreakNow = action("break asked for", function(now)
   return core.dueBreakNow(state, now) and ": the long one, which was due"
 end)
@@ -692,7 +701,7 @@ M.skip = action("break skipped", function(now)
 end)
 
 -- The due break snoozed, with no screen, for the core's two lengths:
---   M.snooze       10 min: a right click on the badge, the menu
+--   M.snooze       10 min: a right click on the edge tab, the menu
 --   M.longSnooze   30 min: the menu
 local function snoozing(long)
   return action("due break snoozed", function(now)
@@ -715,20 +724,20 @@ function M.lock()
   hs.caffeinate.lockScreen()
 end
 
-local function setBadge(on)
-  return action(on and "badge on" or "badge off", function()
-    core.setBadge(state, on)
+local function setEdgeTab(on)
+  return action(on and "edge tab on" or "edge tab off", function()
+    core.setEdgeTab(state, on)
   end)
 end
 
--- The break choices, in the menu below and middle_menu.lua's pane (by id).
+-- The break choices, in the menu below and hud.lua's pane (by id).
 local function breakActions(v)
   return {
     { id = "short", title = "Take a " .. span(cfg.breakLength) .. " break now", fn = M.breakNow },
     { id = "long", title = "Take a " .. span(cfg.longBreakLength) .. " break now", fn = M.longBreakNow },
     -- Always there, so the menu keeps its shape, and greyed out while no
     -- break is due (by request): "Snooze this break for 10m" and "... for
-    -- 30m". With a snooze running the first says why the badge is down,
+    -- 30m". With a snooze running the first says why the edge tab is down,
     -- whichever of the two it was: "Break snoozed, 9m left".
     {
       id = "snooze",
@@ -788,12 +797,12 @@ local function menuItems()
     ) or "Last idle: none of a minute yet",
     disabled = true,
   })
-  -- Says where the badge is, while a break is due and it is not on screen.
-  -- "Badge hidden: Google Chrome keeps the display awake (up 5s every 15m)"
+  -- Says where the edge tab is, while a break is due and it is not on screen.
+  -- "Edge tab hidden: Google Chrome keeps the display awake (up 5s every 15m)"
   if v.hiddenBy then
     table.insert(items, {
       title = string.format(
-        "Badge hidden: %s keeps the display awake (up %s every %s)",
+        "Edge tab hidden: %s keeps the display awake (up %s every %s)",
         v.hiddenBy,
         span(cfg.glimpseLength),
         span(cfg.glimpseEvery)
@@ -816,14 +825,14 @@ local function menuItems()
     table.insert(items, item)
   end
   table.insert(items, { title = "-" })
-  table.insert(items, { title = "Show badge", checked = v.badgeOn, fn = setBadge(not v.badgeOn) })
+  table.insert(items, { title = "Show edge tab", checked = v.edgeTabOn, fn = setEdgeTab(not v.edgeTabOn) })
   return items
 end
 menu:setMenu(menuItems)
 M.menuItems = menuItems
 
 -- core.view's fields, whether the module stopped, and the break actions
--- (middle_menu.lua's eye-break pane).
+-- (hud.lua's eye-break pane).
 function M.status()
   local v = core.view(state, clock())
   v.stopped = stopped
@@ -832,7 +841,7 @@ function M.status()
 end
 
 -- The timer first, which a step that raises stops (tick, above). Then the
--- first step, which draws: a step and not only a draw, so that a badge a
+-- first step, which draws: a step and not only a draw, so that an edge tab a
 -- video hides is not up until the first tick. The lock watcher's ticks
 -- stop the timer too, so it starts after.
 schedule(TICK)

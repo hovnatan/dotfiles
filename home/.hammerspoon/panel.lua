@@ -1,5 +1,5 @@
 -- A panel of our own page that holds the keyboard while up: the webview
--- lifecycle under picker.lua and middle_menu.lua. The caller
+-- lifecycle under picker.lua and hud.lua. The caller
 -- brings the page (<name>.html), what its messages mean, and where the panel
 -- goes; this module does the rest:
 --

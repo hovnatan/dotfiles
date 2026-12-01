@@ -1,8 +1,8 @@
--- Two-pane HUD: top-aligned left rail and right pane, anchored with the
--- pre-selected row directly under the click point when opened by mouse (so
--- middle-click + left-click with no movement flips windows without warping the
--- cursor), or centered on the focused screen when opened by key
--- (cmd_switcher.lua: Left Command, Cmd+Tab, Cmd+`):
+-- HUD: top-aligned rail and pane, anchored with the pre-selected row directly
+-- under the click point when opened by mouse (so middle-click + left-click with
+-- no movement flips windows without warping the cursor), or centered on the
+-- focused screen when opened by key (cmd_switcher.lua: Left Command, Cmd+Tab,
+-- Cmd+`):
 --
 --   [ Break in 12m     ]   [ Ghostty Windows        3 windows ]
 --   [ Mic: Live        ]   [   current window                 ]
@@ -58,6 +58,26 @@ local PANEL_W = 2 * SHELL_INSET + SIZES["rail-w"] + SIZES.gap + PANE_W
 local PANEL_H = SIZES["pane-h"] + 2 * SHELL_INSET
 local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
+local ICON_PX = 24
+
+-- Encoded app icon data URLs by bundle ID (false when unavailable), and which
+-- ones the loaded page already holds in its own cache.
+local iconCache = {}
+local sentIcons = {}
+
+local function appIcon(bundleId)
+  if not bundleId or bundleId == "" then
+    return nil
+  end
+  local cached = iconCache[bundleId]
+  if cached ~= nil then
+    return cached or nil
+  end
+  local img = hs.image.imageFromAppBundle(bundleId)
+  local url = img and img:setSize({ w = ICON_PX, h = ICON_PX }):encodeAsURLString(false, "PNG") or nil
+  iconCache[bundleId] = url or false
+  return url
+end
 
 -- The theme the HUD takes over an app (bundle ID -> theme); neutral over any
 -- other.
@@ -75,8 +95,8 @@ local CHROME_ROLES = {
 }
 
 local log
-log, M.logDir = require("event_log").new("middle_menu", { console = false })
-local fail, guarded = require("failure").new("middle_menu", log)
+log, M.logDir = require("event_log").new("hud", { console = false })
+local fail, guarded = require("failure").new("hud", log)
 local altTab = alttabMod.new(fail)
 
 local SYSTEM = hs.axuielement.systemWideElement()
@@ -119,7 +139,7 @@ local function chromeProfileTag(profile)
   return { text = chrome.profileShortName(profile), tone = "purple" }
 end
 
-local function buildWindowRows(windows, showAppName)
+local function buildWindowRows(windows, allApps)
   local rows = {}
   for i, w in ipairs(windows) do
     local title, tag = w.title, nil
@@ -133,26 +153,22 @@ local function buildWindowRows(windows, showAppName)
       title = title:match("^[/~].*/([^/]+)$") or title
     end
     local displayTitle = title ~= "" and title or (w.appName or "(untitled)")
-    local detail
-    if showAppName then
-      local appLabel = tag and ("Chrome · " .. tag.text) or (w.appName or w.appBundleId or "")
-      if appLabel == displayTitle then
-        detail = w.isMinimized and "minimized" or ""
-      else
-        detail = appLabel .. (w.isMinimized and " (minimized)" or "")
-      end
-    elseif i == 1 then
+    local detail = ""
+    if i == 1 then
       detail = "current"
     elseif w.isMinimized then
       detail = "minimized"
-    else
-      detail = ""
+    end
+    local rowTag = tag
+    if tag and allApps then
+      rowTag = { text = tag.text, tone = tag.tone, trailing = true }
     end
     table.insert(rows, {
       id = string.format("%d", w.id),
       title = displayTitle,
       detail = detail,
-      tag = not showAppName and tag or nil,
+      tag = rowTag,
+      icon = allApps and w.appBundleId ~= "" and w.appBundleId or nil,
     })
   end
   return rows
@@ -328,10 +344,22 @@ local function buildPayload(targetApp, allWindows)
     activePane = "apps"
   end
 
+  local newIcons = {}
+  for _, w in ipairs(allWindows) do
+    local bundle = w.appBundleId
+    if bundle and bundle ~= "" and not sentIcons[bundle] and not newIcons[bundle] then
+      local url = appIcon(bundle)
+      if url then
+        newIcons[bundle] = url
+      end
+    end
+  end
+
   return {
     rail = rail,
     panes = panes,
     activePane = activePane,
+    icons = next(newIcons) and newIcons or nil,
     light = hs.host.interfaceStyle() ~= "Dark",
     theme = APP_THEMES[targetBundle] or "neutral",
   }
@@ -362,6 +390,11 @@ local function showPayload(payload, app, point)
   view:show(payload, function(result)
     if type(result) ~= "table" or result.rail ~= #payload.rail or result.pane ~= payload.activePane then
       fail("unexpected render result: " .. hs.inspect(result))
+    end
+    if payload.icons then
+      for bundle in pairs(payload.icons) do
+        sentIcons[bundle] = true
+      end
     end
     return frame, string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
   end)
@@ -504,7 +537,7 @@ local function onOtherMouse(event)
 end
 
 view = panel.new({
-  name = "middle_menu",
+  name = "hud",
   log = log,
   fail = fail,
   guarded = guarded,
@@ -526,7 +559,7 @@ view = panel.new({
       if focus and body.id then
         view:pick("cmd-switch " .. tostring(body.id), focus, body.id)
       else
-        view:close("cmd-switch empty")
+        view:close(string.format("cmd-switch empty (pane=%s, id=%s)", tostring(body.pane), tostring(body.id)))
       end
     end,
   },
@@ -609,7 +642,7 @@ M.tap:start()
 shortcuts.register({
   group = "Global",
   keys = "Middle-click",
-  desc = "Quick HUD (⌥+Middle-click for native middle-click)",
+  desc = "HUD (⌥+Middle-click for native middle-click)",
 })
 
 return M

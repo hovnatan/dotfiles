@@ -1,4 +1,4 @@
--- The HUD (middle_menu.lua) by keyboard:
+-- The HUD (hud.lua) by keyboard:
 --
 --   Left ⌘ tapped alone   opens it centered, or closes it. Not in a chord,
 --                         not held past CMD_MAX_HOLD, and not Right ⌘, which
@@ -23,7 +23,7 @@
 -- AltTab started while it was registered had no working ⌘` in any app until
 -- it was restarted (tested 2026-10-01).
 local alttabMod = require("alttab")
-local hud = require("middle_menu")
+local hud = require("hud")
 local shortcuts = require("shortcuts_registry")
 
 local M = {}
@@ -292,7 +292,7 @@ end
 shortcuts.register({
   group = "Global",
   keys = "Left ⌘",
-  desc = "Quick HUD, centered (tap)",
+  desc = "HUD, centered (tap)",
 })
 shortcuts.register({
   group = "Global",

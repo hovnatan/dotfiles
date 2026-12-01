@@ -1,7 +1,7 @@
 -- eye_breaks_core.lua, the real module, on a made-up clock:
 --
 --   test --work()/tick()--> core.tick --> events (break_done, returned, ...)
---   test --core.skip() etc--> state   --> core.view: title, badge, overlay
+--   test --core.skip() etc--> state   --> core.view: title, edge tab, overlay
 --
 -- and display_wake.lua's parse and first on saved `pmset -g assertions`
 -- output (PMSET below), at the end.
@@ -141,16 +141,16 @@ local function expect(events, want)
   check(summary(events) == want, "events were '%s', expected '%s'", summary(events), want)
 end
 
--- "+29m short": the badge's text and its colour, or "hidden".
-local function badgeLine(view)
-  return view.badge and view.title .. " " .. view.due or "hidden"
+-- "+29m short": the edge tab's text and its colour, or "hidden".
+local function edgeTabLine(view)
+  return view.edgeTab and view.title .. " " .. view.due or "hidden"
 end
 
 -- --- no break comes by itself; one asked for is rest when it runs out ---------
 local s = start("a break asked for")
 expect(work(s, at(0), at(20)), "")
 eq(core.view(s, at(20)).title, "+5m", "title before the break, 5 min overdue")
-eq(core.view(s, at(20)).overdueMinutes, 5, "which the badge's height goes by: overdueMinutes")
+eq(core.view(s, at(20)).overdueMinutes, 5, "which the edge tab's height goes by: overdueMinutes")
 -- The height and the number step at the same second.
 local v = core.view(s, at(20, 59))
 eq(v.title .. " " .. v.overdueMinutes, "+5m 5", "a second before the next minute: title and overdueMinutes")
@@ -163,7 +163,7 @@ eq(v.overlay.long, false, "a short break is up: long")
 eq(v.overlay.remaining, 25, "seconds left at 5 s in")
 eq(v.title, "break", "title under the break screen")
 eq(v.due, nil, "nothing is due under the break screen")
-eq(badgeLine(v), "hidden", "nor is the badge up")
+eq(edgeTabLine(v), "hidden", "nor is the edge tab up")
 local events = work(s, at(20), at(20, 40))
 expect(events, "break_done@1230")
 eq(events[1].long, false, "the short break ran out: long")
@@ -188,8 +188,8 @@ expect(events, "returned@1025")
 eq(events[1].away, 425, "back after 7 min 5 s: away")
 eq(events[1].sound, true, "with the sound")
 
--- --- the badge's second line: the time without input -------------------------
-s = start("idle on the badge")
+-- --- the edge tab's second line: the time without input -------------------------
+s = start("idle on the edge tab")
 work(s, at(0), at(20))
 v = core.view(s, at(20))
 eq(v.idle, nil, "typing is no idle time: idle")
@@ -203,10 +203,10 @@ work(s, at(20, 55), at(21), { idleSince = at(20) })
 eq(core.view(s, at(21)).idle, "1m", "a minute without input is")
 work(s, at(21), at(24, 55), { idleSince = at(20) })
 v = core.view(s, at(24, 55))
-eq(badgeLine(v) .. " " .. v.idle, "+9m short 4m", "4 min 55 s of it, under the number")
+eq(edgeTabLine(v) .. " " .. v.idle, "+9m short 4m", "4 min 55 s of it, under the number")
 -- At 5 min that is away, a rest: the short break is no longer due.
 work(s, at(24, 55), at(25), { idleSince = at(20) })
-eq(badgeLine(core.view(s, at(25))), "hidden", "5 min of it is a rest, and the badge down")
+eq(edgeTabLine(core.view(s, at(25))), "hidden", "5 min of it is a rest, and the edge tab down")
 work(s, at(25), at(25, 5))
 v = core.view(s, at(25, 5))
 eq(v.idle, nil, "input ends it")
@@ -298,7 +298,7 @@ expect(events, "break_done@1500")
 eq(events[1].long, true, "the long break is over at the wake: long")
 eq(core.view(s, at(25)).sinceLong, 0, "since a long rest")
 
--- --- the long break: the badge says which break its click brings --------------
+-- --- the long break: the edge tab says which break its click brings --------------
 s = start("long break")
 work(s, at(0), at(30))
 core.breakNow(s, at(30))
@@ -306,7 +306,7 @@ expect(work(s, at(30), at(77)), "break_done@1830")
 v = core.view(s, at(77))
 eq(v.since, 2790, "at 77 min: since")
 eq(v.sinceLong, 4620, "at 77 min: since a long rest")
-eq(badgeLine(v), "+2m long", "the badge is for a long one, 2 min overdue")
+eq(edgeTabLine(v), "+2m long", "the edge tab is for a long one, 2 min overdue")
 eq(core.dueBreakNow(s, at(77)), true, "its click brings the long break")
 v = core.view(s, at(77, 10))
 eq(v.overlay.long, true, "a long break is up: long")
@@ -324,10 +324,10 @@ eq(core.skip(s, at(78, 40)), true, "skip at 40 s is a short rest")
 v = core.view(s, at(78, 40))
 eq(v.since, 0, "the rest clock restarts: since")
 eq(v.sinceLong, 4720, "the long clock runs on: since a long rest")
-eq(badgeLine(v), "+3m long", "the badge still asks for the long one")
+eq(edgeTabLine(v), "+3m long", "the edge tab still asks for the long one")
 expect(work(s, at(78, 40), at(94)), "")
 v = core.view(s, at(94))
-eq(badgeLine(v), "+19m long", "15 min on both are due, and the number is the long one's")
+eq(edgeTabLine(v), "+19m long", "15 min on both are due, and the number is the long one's")
 eq(v.shortWhen, "0m overdue", "the menu's line for the short break")
 eq(v.longWhen, "19m overdue", "the menu's line for the long break")
 -- Sat through: a long rest.
@@ -400,7 +400,7 @@ events = work(s, at(6, 35), at(15, 5))
 expect(events, "break_done@900")
 eq(events[1].long, true, "and runs out as a long rest: long")
 
--- --- skip: the screen goes, the clock and the badge stay -----------------------
+-- --- skip: the screen goes, the clock and the edge tab stay -----------------------
 s = start("skip")
 work(s, at(0), at(20))
 core.breakNow(s, at(20))
@@ -408,11 +408,11 @@ eq(core.skip(s, at(20, 5)), false, "a short break skipped is rest")
 v = core.view(s, at(20, 5))
 eq(v.overlay, nil, "skip takes the screen down")
 eq(v.since, 1205, "and keeps the clock: since")
-eq(badgeLine(v), "+5m short", "the badge still asks for the break")
+eq(edgeTabLine(v), "+5m short", "the edge tab still asks for the break")
 
 -- --- one number: the time to the next break, then how long it is overdue -----
-s = start("title and badge")
--- { seconds after T0, the menu-bar title, the badge: its text and colour }
+s = start("title and edge tab")
+-- { seconds after T0, the menu-bar title, the edge tab: its text and colour }
 for _, want in ipairs({
   { 0, "15m", "hidden" },
   { 1, "15m", "hidden" },
@@ -427,26 +427,26 @@ for _, want in ipairs({
 }) do
   v = core.view(s, at(0, want[1]))
   eq(v.title, want[2], "title at " .. want[1] .. " s")
-  eq(badgeLine(v), want[3], "badge at " .. want[1] .. " s")
+  eq(edgeTabLine(v), want[3], "edge tab at " .. want[1] .. " s")
 end
 -- Switched off it is hidden, and the break is due all the same: the
 -- menu-bar clock goes on saying so.
-core.setBadge(s, false)
+core.setEdgeTab(s, false)
 v = core.view(s, at(45))
-eq(badgeLine(v), "hidden", "the badge switched off")
-eq(v.due, "short", "what is due with the badge off")
-eq(v.badgeOn, false, "the switch, for the menu")
--- A short rest at 67:30: the badge goes, and is back for the long break
+eq(edgeTabLine(v), "hidden", "the edge tab switched off")
+eq(v.due, "short", "what is due with the edge tab off")
+eq(v.edgeTabOn, false, "the switch, for the menu")
+-- A short rest at 67:30: the edge tab goes, and is back for the long break
 -- alone, with the short one 8 min off.
-s = start("badge for the long break alone")
+s = start("edge tab for the long break alone")
 work(s, at(0), at(67))
 core.breakNow(s, at(67))
 expect(work(s, at(67), at(67, 30)), "break_done@4050")
 v = core.view(s, at(74, 59))
-eq(badgeLine(v), "hidden", "a second before the long break is due")
+eq(edgeTabLine(v), "hidden", "a second before the long break is due")
 eq(v.title, "1m", "the title counts down to the long break, the nearer one")
 eq(v.shortWhen, "due in 8m", "the menu's line for the short break")
-eq(badgeLine(core.view(s, at(75))), "+0m long", "at 75 min the long one is due")
+eq(edgeTabLine(core.view(s, at(75))), "+0m long", "at 75 min the long one is due")
 
 -- --- a playing video: idle, but not away -------------------------------------
 s = start("watching is not rest")
@@ -458,11 +458,11 @@ local function chrome()
 end
 -- No input from 10:00, and Chrome keeps the display awake until 30:00.
 -- From 15:00 that is 5 min idle, and a break is due: both ask about Chrome.
--- The break came due under the video, so the badge shows at once, for 5 s,
+-- The break came due under the video, so the edge tab shows at once, for 5 s,
 -- and 15 min later again.
 expect(
   work(s, at(10), at(30), { idleSince = at(10), watching = chrome }),
-  "badge_hidden@900 badge_glimpse@900 watching@900 badge_glimpse@1800"
+  "edge_tab_hidden@900 edge_tab_glimpse@900 watching@900 edge_tab_glimpse@1800"
 )
 eq(asked, 181, "asked once a tick from 5 min idle on (181 ticks), not before: times asked")
 v = core.view(s, at(30))
@@ -474,7 +474,7 @@ check(
   "the view says who held the clock, and from when to when"
 )
 -- The video ends; still no input. Away 5 min after its end, not at once.
-expect(work(s, at(30), at(34, 55), { idleSince = at(10) }), "badge_unhidden@1805 watching_ended@1805")
+expect(work(s, at(30), at(34, 55), { idleSince = at(10) }), "edge_tab_unhidden@1805 watching_ended@1805")
 v = core.view(s, at(34, 55))
 eq(v.since, 2095, "4 min 55 s after the video the clock still runs: since")
 eq(v.idle, "4m", "and the idle time counts from the video's end, not the 24 min since a key")
@@ -494,98 +494,98 @@ v = core.view(s, at(16, 5))
 eq(v.since, 965, "no rest came of it: since")
 eq(v.watched and v.watched.to, at(16), "the stretch is still shown once it is over: its end")
 
--- --- a video keeps the badge down; the clock and the title's colour stay ------
-s = start("a video hides the badge")
+-- --- a video keeps the edge tab down; the clock and the title's colour stay ------
+s = start("a video hides the edge tab")
 work(s, at(0), at(20))
-eq(badgeLine(core.view(s, at(20))), "+5m short", "the badge, 5 min overdue, before the video")
+eq(edgeTabLine(core.view(s, at(20))), "+5m short", "the edge tab, 5 min overdue, before the video")
 -- A video plays from 20:00 to 22:00, with a key pressed now and then.
 asked = 0
-expect(work(s, at(20), at(22), { watching = chrome }), "badge_hidden@1205")
-eq(asked, 24, "asked once a tick while the badge is wanted: times asked")
+expect(work(s, at(20), at(22), { watching = chrome }), "edge_tab_hidden@1205")
+eq(asked, 24, "asked once a tick while the edge tab is wanted: times asked")
 v = core.view(s, at(22))
-eq(badgeLine(v), "hidden", "the badge over the video")
+eq(edgeTabLine(v), "hidden", "the edge tab over the video")
 eq(v.hiddenBy, "Google Chrome", "the app the menu names")
 eq(v.due, "short", "the break is as due")
 eq(v.title, "+7m", "and the title counts on")
-expect(work(s, at(22), at(22, 5)), "badge_unhidden@1325")
+expect(work(s, at(22), at(22, 5)), "edge_tab_unhidden@1325")
 v = core.view(s, at(22, 5))
-eq(badgeLine(v), "+7m short", "the badge is back when the video ends")
+eq(edgeTabLine(v), "+7m short", "the edge tab is back when the video ends")
 eq(v.hiddenBy, nil, "and nothing hides it")
--- Switched off, the badge is not wanted, and nobody is asked.
-core.setBadge(s, false)
+-- Switched off, the edge tab is not wanted, and nobody is asked.
+core.setEdgeTab(s, false)
 asked = 0
 expect(work(s, at(22, 5), at(23), { watching = chrome }), "")
-eq(asked, 0, "not asked with the badge switched off: times asked")
--- A break asked for under the video: its screen comes up, the badge is not
+eq(asked, 0, "not asked with the edge tab switched off: times asked")
+-- A break asked for under the video: its screen comes up, the edge tab is not
 -- wanted, and it comes back hidden once the break was skipped.
-core.setBadge(s, true)
+core.setEdgeTab(s, true)
 work(s, at(23), at(23, 5), { watching = chrome })
 core.dueBreakNow(s, at(23, 5))
-expect(work(s, at(23, 5), at(23, 10), { watching = chrome }), "badge_unhidden@1390")
+expect(work(s, at(23, 5), at(23, 10), { watching = chrome }), "edge_tab_unhidden@1390")
 core.skip(s, at(23, 10))
-expect(work(s, at(23, 10), at(23, 15), { watching = chrome }), "badge_hidden@1395")
+expect(work(s, at(23, 10), at(23, 15), { watching = chrome }), "edge_tab_hidden@1395")
 
--- --- under a video the badge comes up for 5 s every 15 min --------------------
-s = start("a glimpse of the badge under a video")
+-- --- under a video the edge tab comes up for 5 s every 15 min --------------------
+s = start("a glimpse of the edge tab under a video")
 work(s, at(0), at(20))
--- The badge was up until 20:00, when a film starts; a key now and then.
-expect(work(s, at(20), at(34, 55), { watching = chrome }), "badge_hidden@1205")
-eq(badgeLine(core.view(s, at(34, 55))), "hidden", "down for 14 min 55 s: the badge")
+-- The edge tab was up until 20:00, when a film starts; a key now and then.
+expect(work(s, at(20), at(34, 55), { watching = chrome }), "edge_tab_hidden@1205")
+eq(edgeTabLine(core.view(s, at(34, 55))), "hidden", "down for 14 min 55 s: the edge tab")
 -- 15 min after it was last up: a glimpse.
-expect(tick(s, at(35), { watching = chrome }), "badge_glimpse@2100")
+expect(tick(s, at(35), { watching = chrome }), "edge_tab_glimpse@2100")
 v = core.view(s, at(35))
-eq(badgeLine(v), "+20m short", "the badge at the glimpse")
+eq(edgeTabLine(v), "+20m short", "the edge tab at the glimpse")
 eq(v.glimpse, true, "which asks for ticks by the second: glimpse")
 eq(v.hiddenBy, "Google Chrome", "the menu still names the app")
 -- As eye_breaks.lua ticks it: by the second, and down on the fifth.
 for second = 1, 4 do
   expect(tick(s, at(35, second), { watching = chrome }), "")
 end
-eq(badgeLine(core.view(s, at(35, 4))), "+20m short", "still up 4 s in")
+eq(edgeTabLine(core.view(s, at(35, 4))), "+20m short", "still up 4 s in")
 expect(tick(s, at(35, 5), { watching = chrome }), "")
 v = core.view(s, at(35, 5))
-eq(badgeLine(v), "hidden", "down again after 5 s")
+eq(edgeTabLine(v), "hidden", "down again after 5 s")
 eq(v.glimpse, false, "and the slow ticks are back: glimpse")
 -- The next one 15 min after that one began.
 expect(work(s, at(35, 5), at(49, 55), { watching = chrome }), "")
-expect(tick(s, at(50), { watching = chrome }), "badge_glimpse@3000")
--- The film ends during a glimpse: the badge stays, now for good.
-expect(tick(s, at(50, 2)), "badge_unhidden@3002")
+expect(tick(s, at(50), { watching = chrome }), "edge_tab_glimpse@3000")
+-- The film ends during a glimpse: the edge tab stays, now for good.
+expect(tick(s, at(50, 2)), "edge_tab_unhidden@3002")
 v = core.view(s, at(50, 2))
-eq(badgeLine(v), "+35m short", "the badge after the film")
+eq(edgeTabLine(v), "+35m short", "the edge tab after the film")
 eq(v.glimpse, false, "is no glimpse")
-eq(badgeLine(core.view(s, at(50, 30))), "+35m short", "and is still up half a minute on")
--- Another film at once: the badge was just up (50:02), so 15 min pass first.
-expect(work(s, at(50, 2), at(64, 57), { watching = chrome }), "badge_hidden@3007")
-expect(tick(s, at(65, 2), { watching = chrome }), "badge_glimpse@3902")
--- A click on the badge in its glimpse brings the break; skipped, the badge
+eq(edgeTabLine(core.view(s, at(50, 30))), "+35m short", "and is still up half a minute on")
+-- Another film at once: the edge tab was just up (50:02), so 15 min pass first.
+expect(work(s, at(50, 2), at(64, 57), { watching = chrome }), "edge_tab_hidden@3007")
+expect(tick(s, at(65, 2), { watching = chrome }), "edge_tab_glimpse@3902")
+-- A click on the edge tab in its glimpse brings the break; skipped, the edge tab
 -- is down again, and not due up for another 15 min.
 core.dueBreakNow(s, at(65, 3))
-expect(tick(s, at(65, 4), { watching = chrome }), "badge_unhidden@3904")
+expect(tick(s, at(65, 4), { watching = chrome }), "edge_tab_unhidden@3904")
 eq(core.view(s, at(65, 4)).glimpse, nil, "no glimpse under a break screen")
 core.skip(s, at(65, 5))
-expect(work(s, at(65, 5), at(80), { watching = chrome }), "badge_hidden@3910")
-eq(badgeLine(core.view(s, at(80))), "hidden", "14 min 58 s after the last glimpse began: the badge")
+expect(work(s, at(65, 5), at(80), { watching = chrome }), "edge_tab_hidden@3910")
+eq(edgeTabLine(core.view(s, at(80))), "hidden", "14 min 58 s after the last glimpse began: the edge tab")
 -- By now the long break is due (75 min), and the glimpse is in its colour.
-expect(work(s, at(80), at(80, 10), { watching = chrome }), "badge_glimpse@4805")
-eq(badgeLine(core.view(s, at(80, 5))), "+5m long", "the badge at a glimpse with the long break due")
--- Switched off, the badge is not wanted, and there is nothing to glimpse.
-core.setBadge(s, false)
-expect(work(s, at(80, 10), at(100), { watching = chrome }), "badge_unhidden@4815")
-eq(badgeLine(core.view(s, at(100))), "hidden", "switched off, no glimpse in 20 min: the badge")
+expect(work(s, at(80), at(80, 10), { watching = chrome }), "edge_tab_glimpse@4805")
+eq(edgeTabLine(core.view(s, at(80, 5))), "+5m long", "the edge tab at a glimpse with the long break due")
+-- Switched off, the edge tab is not wanted, and there is nothing to glimpse.
+core.setEdgeTab(s, false)
+expect(work(s, at(80, 10), at(100), { watching = chrome }), "edge_tab_unhidden@4815")
+eq(edgeTabLine(core.view(s, at(100))), "hidden", "switched off, no glimpse in 20 min: the edge tab")
 
 -- --- a break that comes due under a video shows at once -----------------------
 s = start("due under a video")
 work(s, at(0), at(74))
-eq(badgeLine(core.view(s, at(74))), "+59m short", "the badge was up a minute before the film")
+eq(edgeTabLine(core.view(s, at(74))), "+59m short", "the edge tab was up a minute before the film")
 -- A short break at 74:00, then a film. The long break comes due at 75:00:
--- the badge has not shown since the rest, so it does not wait out 15 min
+-- the edge tab has not shown since the rest, so it does not wait out 15 min
 -- from 74:00.
 core.breakNow(s, at(74))
 expect(work(s, at(74), at(74, 30)), "break_done@4470")
-expect(work(s, at(74, 30), at(76), { watching = chrome }), "badge_hidden@4500 badge_glimpse@4500")
-eq(badgeLine(core.view(s, at(75))), "+0m long", "the badge as the long break comes due")
-eq(badgeLine(core.view(s, at(75, 5))), "hidden", "and 5 s later")
+expect(work(s, at(74, 30), at(76), { watching = chrome }), "edge_tab_hidden@4500 edge_tab_glimpse@4500")
+eq(edgeTabLine(core.view(s, at(75))), "+0m long", "the edge tab as the long break comes due")
+eq(edgeTabLine(core.view(s, at(75, 5))), "hidden", "and 5 s later")
 
 -- --- the question costs a process: not asked with input, a lock, or sleep ----
 s = start("watching is asked only when idle")
@@ -596,18 +596,18 @@ work(s, at(20) - 5, at(20), { idle = 600, watching = chrome })
 eq(asked, 0, "not asked while typing, locked, or just woken: times asked")
 eq(core.view(s, at(20)).since, 0, "a lock and a sleep are rest whatever plays: since")
 
--- --- a due break snoozed: for 10 min (a right click on the badge, the menu)
+-- --- a due break snoozed: for 10 min (a right click on the edge tab, the menu)
 -- --- or for 15 (the menu), and neither is a rest -------------------------------
 s = start("a due break snoozed")
 work(s, at(0), at(5))
 eq(core.snooze(s, at(5)), false, "with no break due there is nothing to snooze: snooze")
 eq(core.view(s, at(5)).title, "10m", "and nothing changed: title")
 work(s, at(5), at(20))
-eq(badgeLine(core.view(s, at(20))), "+5m short", "the badge before it")
+eq(edgeTabLine(core.view(s, at(20))), "+5m short", "the edge tab before it")
 eq(core.snooze(s, at(20)), true, "a due break is snoozed: snooze")
 v = core.view(s, at(20))
 eq(v.due, nil, "no break is due after it")
-eq(badgeLine(v), "hidden", "so the badge is down")
+eq(edgeTabLine(v), "hidden", "so the edge tab is down")
 eq(v.title, "10m", "and the title counts down to its end")
 eq(v.shortWhen, "due in 10m", "as the menu's line does")
 eq(v.snoozed, "10m", "and the menu's greyed-out item: snoozed")
@@ -615,7 +615,7 @@ eq(v.since, 1200, "but it was no rest: since")
 expect(work(s, at(20), at(30)), "")
 eq(core.view(s, at(29, 59)).title, "1m", "a second before its end: title")
 v = core.view(s, at(30))
-eq(badgeLine(v), "+15m short", "then the break is as overdue as it really is")
+eq(edgeTabLine(v), "+15m short", "then the break is as overdue as it really is")
 eq(v.snoozed, nil, "and nothing is snoozed")
 -- Snoozed again, and a break taken inside the 10 min: the next one is due
 -- 15 min after that rest (50:30), not at the snooze's end (40:00).
@@ -630,13 +630,13 @@ s = start("a due break snoozed for 30 min")
 work(s, at(0), at(20))
 eq(core.snooze(s, at(20), true), true, "a due break is snoozed: snooze")
 v = core.view(s, at(20))
-eq(badgeLine(v), "hidden", "the badge is down")
+eq(edgeTabLine(v), "hidden", "the edge tab is down")
 eq(v.title, "30m", "and the title counts down the long snooze's 30 min")
 eq(v.snoozed, "30m", "as the menu's item does: snoozed")
 eq(v.since, 1200, "and it was no rest either: since")
 expect(work(s, at(20), at(50)), "")
 eq(core.view(s, at(49, 59)).title, "1m", "a second before its end: title")
-eq(badgeLine(core.view(s, at(50))), "+35m short", "then the break is as overdue as it really is")
+eq(edgeTabLine(core.view(s, at(50))), "+35m short", "then the break is as overdue as it really is")
 -- The short snooze after the long one runs its own 10 min.
 core.snooze(s, at(50))
 eq(core.view(s, at(50)).snoozed, "10m", "a snooze after a long one runs 10 min: snoozed")
@@ -644,23 +644,23 @@ eq(core.view(s, at(50)).snoozed, "10m", "a snooze after a long one runs 10 min: 
 -- The long break, snoozed: both are, and it comes back as the long one.
 s = start("the long break snoozed")
 work(s, at(0), at(77))
-eq(badgeLine(core.view(s, at(77))), "+2m long", "the badge before it")
+eq(edgeTabLine(core.view(s, at(77))), "+2m long", "the edge tab before it")
 eq(core.view(s, at(77)).overdueMinutes, 2, "by the long break's time, not the short one's 62 min: overdueMinutes")
 core.snooze(s, at(77), true)
 v = core.view(s, at(77))
 eq(v.title, "30m", "the title after it")
 eq(v.longWhen, "due in 30m", "the menu's line for the long break")
 eq(v.shortWhen, "due in 30m", "and for the short one, which was due too")
-eq(badgeLine(core.view(s, at(107))), "+32m long", "30 min on the long one is back")
+eq(edgeTabLine(core.view(s, at(107))), "+32m long", "30 min on the long one is back")
 
--- A film over the snooze's end: the badge shows the moment the break is due
+-- A film over the snooze's end: the edge tab shows the moment the break is due
 -- again. With a snooze of 5 min, to tell it from the glimpse that 15 min
--- without the badge bring anyway.
+-- without the edge tab being anyway.
 begin("a snooze ends under a video")
 s = core.new(setmetatable({ snoozeFor = 5 * 60 }, { __index = cfg }), nil, at(0))
 work(s, at(0), at(20))
 core.snooze(s, at(20))
-expect(work(s, at(20), at(26), { watching = chrome }), "badge_hidden@1500 badge_glimpse@1500")
+expect(work(s, at(20), at(26), { watching = chrome }), "edge_tab_hidden@1500 edge_tab_glimpse@1500")
 
 -- --- a due break cancelled: the next is due a whole interval on, with no rest --
 s = start("a due break cancelled")
@@ -668,16 +668,16 @@ work(s, at(0), at(5))
 eq(core.cancel(s, at(5)), nil, "with no break due there is nothing to cancel: cancel")
 eq(core.view(s, at(5)).title, "10m", "and nothing changed: title")
 work(s, at(5), at(20))
-eq(badgeLine(core.view(s, at(20))), "+5m short", "the badge before it")
+eq(edgeTabLine(core.view(s, at(20))), "+5m short", "the edge tab before it")
 eq(core.cancel(s, at(20)), "short", "cancel says which break it was")
 v = core.view(s, at(20))
-eq(badgeLine(v), "hidden", "the badge is down")
+eq(edgeTabLine(v), "hidden", "the edge tab is down")
 eq(v.title, "15m", "and the next break is a whole 15 min on: title")
 eq(v.snoozed, nil, "it is no snooze")
 eq(v.since, 1200, "and no rest: since")
 expect(work(s, at(20), at(35)), "")
 eq(
-  badgeLine(core.view(s, at(35))),
+  edgeTabLine(core.view(s, at(35))),
   "+0m short",
   "the next break is overdue by its own due time, not the cancelled one's"
 )
@@ -688,23 +688,23 @@ eq(core.view(s, at(40)).title, "11m", "after a rest the 15 min count from the re
 
 s = start("the long break cancelled")
 work(s, at(0), at(77))
-eq(badgeLine(core.view(s, at(77))), "+2m long", "the badge before it")
+eq(edgeTabLine(core.view(s, at(77))), "+2m long", "the edge tab before it")
 eq(core.cancel(s, at(77)), "long", "cancel says which break it was")
 v = core.view(s, at(77))
 eq(v.title, "15m", "the short break, due too, went with it: title")
 eq(v.longWhen, "due in 1h15m", "and the long one is a whole 75 min on")
 eq(v.sinceLong, 77 * 60, "with no long rest: since a long rest")
 work(s, at(77), at(92))
-eq(badgeLine(core.view(s, at(92))), "+0m short", "15 min on a short break is due")
-eq(core.dueBreakNow(s, at(92)), false, "and that is the break a click on the badge brings")
+eq(edgeTabLine(core.view(s, at(92))), "+0m short", "15 min on a short break is due")
+eq(core.dueBreakNow(s, at(92)), false, "and that is the break a click on the edge tab brings")
 
 s = start("a short break cancelled, the long one near")
 work(s, at(0), at(70))
 eq(core.cancel(s, at(70)), "short", "the short break is the due one")
 eq(core.view(s, at(70)).title, "5m", "the long break is due when it was: title")
--- Under a film, 5 min after the badge was last up: no glimpse would be due yet.
-expect(work(s, at(70), at(75), { watching = chrome }), "badge_hidden@4500 badge_glimpse@4500")
-eq(badgeLine(core.view(s, at(75))), "+0m long", "and shows the moment it comes due")
+-- Under a film, 5 min after the edge tab was last up: no glimpse would be due yet.
+expect(work(s, at(70), at(75), { watching = chrome }), "edge_tab_hidden@4500 edge_tab_glimpse@4500")
+eq(edgeTabLine(core.view(s, at(75))), "+0m long", "and shows the moment it comes due")
 
 s = start("a snoozed break is not cancelled")
 work(s, at(0), at(20))
@@ -719,7 +719,7 @@ eq(core.sameButTick(unsnoozed, core.saved(s)), false, "a snooze is a change to w
 work(s, at(20), at(25))
 v = reloaded(s, at(25, 2))
 eq(v.snoozed, "25m", "after a reload the snooze runs on: snoozed")
-eq(badgeLine(v), "hidden", "and the badge is down")
+eq(edgeTabLine(v), "hidden", "and the edge tab is down")
 
 s = start("a cancel outlasts a reload")
 work(s, at(0), at(77))
@@ -737,13 +737,13 @@ eq(v.longWhen, "due in 1h10m", "the long one from its cancel still")
 -- --- saved state: a reload keeps the clocks, a long gap is rest --------------
 s = start("save and restore")
 work(s, at(0), at(12))
-core.setBadge(s, false)
+core.setEdgeTab(s, false)
 local saved = core.saved(s)
 check(saved.cfg == nil and saved.awaySince == nil, "saved holds only the persisted fields")
 eq(saved.lastLongRestAt, at(0), "the long clock is saved")
 v = reloaded(s, at(12, 2))
 eq(v.since, 722, "a reload keeps the clock: since")
-eq(v.badgeOn, false, "and the badge's switch")
+eq(v.edgeTabOn, false, "and the edge tab's switch")
 v = reloaded(s, at(15))
 eq(v.since, 0, "3 min not running is rest: since")
 eq(v.sinceLong, 900, "and not a long one: since a long rest")
@@ -765,8 +765,8 @@ local function same()
 end
 tick(s, at(10, 5))
 eq(same(), true, "a tick at the screen moves only lastTickAt: same")
-core.setBadge(s, false)
-eq(same(), false, "the badge switched off is a change: same")
+core.setEdgeTab(s, false)
+eq(same(), false, "the edge tab switched off is a change: same")
 written = core.saved(s)
 -- Locked from 10:10. The rest clock restarts at every tick from 30 s on:
 -- the first is a change, the ones after are that rest running on.
@@ -792,14 +792,14 @@ local function state(fields)
     lastRestAt = 1,
     lastLongRestAt = 1,
     lastTickAt = 3,
-    badge = true,
+    edgeTab = true,
   }
   for key, value in pairs(fields) do
     t[key] = value
   end
   return t
 end
-raises("badge is a string, not a boolean", "a wrong type", core.new, cfg, state({ badge = "yes" }), at(0))
+raises("edgeTab is a string, not a boolean", "a wrong type", core.new, cfg, state({ edgeTab = "yes" }), at(0))
 local short = state({})
 short.lastTickAt = nil
 raises("lastTickAt is a nil, not a number", "a missing field", core.new, cfg, short, at(0))
