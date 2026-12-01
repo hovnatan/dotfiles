@@ -12,6 +12,5 @@ exempt scripts/macos/zathura_icon/Assets.car
 exempt home/.config/mpv/shaders/FSRCNNX_x2_8-0-4-1.glsl
 
 47233 home/.agents/skills/book-scan/scantailor_boxes.py
-29785 home/.claude/mods/session-done/hooks/register.test.ts
 50800 scripts/tests/hud_test.lua
 57820 scripts/tests/tmux_hooks_test.sh

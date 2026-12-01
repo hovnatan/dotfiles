@@ -9,8 +9,8 @@
 #   per mod:
 #     claude plugin validate   the manifest, the module and its state contract
 #                              load as the engine reads them
-#     claude plugin test       hooks/register.test.ts: what the mod does, case
-#                              by case (the header of its register.ts)
+#     claude plugin test       hooks/*.test.ts: what the mod does, case by
+#                              case (the header of its register.ts)
 #     tsc                      the module and its tests against the types of
 #                              the installed Claude Code's API, which claude
 #                              writes into .claude-plugin/types/ (git ignores
