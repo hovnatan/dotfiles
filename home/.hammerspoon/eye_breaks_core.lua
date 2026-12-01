@@ -1,5 +1,5 @@
 -- Eye-break timing: the state machine behind eye_breaks.lua. It makes no
--- Hammerspoon calls, so scripts/tests/eye_breaks_test.lua drives it with
+-- Hammerspoon calls, so scripts/tests/eye_breaks_*test.lua drive it with
 -- plain Lua and a made-up clock.
 --
 -- Two clocks run side by side:
@@ -13,18 +13,8 @@
 --                   short break does not restart it.
 --
 -- A short break is due breakAfter (20 min) after the last rest, a long one
--- longBreakAfter (75 min) after the last long rest. The menu bar and the
--- edge tab show one number, the same in both: the time until the next break
--- is due, and once one is, how long it has been. (The edge tab had the time
--- worked and the time to the short break, and the menu bar the time since
--- a rest: three numbers for one question, so they went, by request.) Under
--- it the edge tab has the time without input, once that is a minute (by
--- request): how far a rest taken by just stopping has got, see M.view.
---
---   since a rest   since a 10 min rest   shown
---   17m            17m                   "3m"    plain: a short break in 3 min
---   49m            1h05m                 "+29m"  red: it is 29 min overdue
---   8m             1h17m                 "+2m"   purple: the long one is, 2 min
+-- longBreakAfter (75 min) after the last long rest. What the menu bar and the
+-- edge tab show of it is eye_breaks_view.lua.
 --
 -- A break screen comes up only when asked for: a click on the edge tab, or the
 -- menu. (Breaks that came up by themselves every 20 min, with a snooze and
@@ -105,7 +95,8 @@
 --   11:20:30     30 s   no     break ends, the rest clock restarts ("break_done")
 --   11:30:55    295 s   no     reading, as far as it can tell: clock runs on
 --   11:31:00    300 s   no     away since 11:26:00: rest, no event yet
---   11:31:05     1 s    no     "returned" after 305 s
+local savedState = require("eye_breaks_saved")
+
 local M = {}
 
 M.defaults = {
@@ -136,21 +127,6 @@ M.defaults = {
   longSnoozeFor = 30 * 60,
 }
 
--- What survives a Hammerspoon reload (M.saved / M.new), and its type: the
--- clocks and what the user set. Not the break on screen (s.onBreak), which
--- a reload takes down, nor what the next tick finds again. "or nil" is a
--- field that is not there until there is one, so a state saved without it
--- fits.
-local SAVED = {
-  lastRestAt = "number",
-  lastLongRestAt = "number",
-  lastTickAt = "number",
-  edgeTab = "boolean",
-  cancelledAt = "number or nil",
-  longCancelledAt = "number or nil",
-  snoozedUntil = "number or nil",
-}
-
 -- The minutes every number shown counts in: whole ones, rounded down.
 --   59 -> 0, 60 -> 1, 1799 -> 29
 local function wholeMinutes(seconds)
@@ -164,18 +140,6 @@ function M.fmt(seconds)
     return string.format("%dm", minutes)
   end
   return string.format("%dh%02dm", minutes // 60, minutes % 60)
-end
-
--- A break's due time, `seconds` ahead (or behind, when 0 or less), as the
--- menu bar shows it and as the menu says it. Ahead it is rounded up, so
--- that the last minute reads "1m" and not "0m"; behind, down.
---   241 -> "5m",        240 -> "4m",        0 -> "+0m",        -1740 -> "+29m"
---   241 -> "due in 5m", 240 -> "due in 4m", 0 -> "0m overdue", -1740 -> "29m overdue"
-local function countdown(seconds)
-  return seconds > 0 and M.fmt(seconds + 59) or "+" .. M.fmt(-seconds)
-end
-local function when(seconds)
-  return seconds > 0 and "due in " .. M.fmt(seconds + 59) or M.fmt(-seconds) .. " overdue"
 end
 
 -- The seconds until the short and the long break are owed, 0 or less once
@@ -242,8 +206,8 @@ local function startBreak(s, now, long)
 end
 
 -- A state from what the last load saved (nil on a first run), and a note on
--- what was made of it for the log. A saved table that does not match SAVED
--- raises: it is not one to guess at.
+-- what was made of it for the log. A saved table that does not fit raises
+-- (eye_breaks_saved.lua).
 function M.new(cfg, saved, now)
   local s = { cfg = cfg, edgeTab = true, lastTickAt = now, idleFor = 0 }
   rest(s, now, math.huge) -- both clocks start now
@@ -251,26 +215,7 @@ function M.new(cfg, saved, now)
     return s, "no saved state: clocks start now"
   end
 
-  for key in pairs(saved) do
-    if not SAVED[key] then
-      error("saved state has an unknown field: " .. tostring(key))
-    end
-  end
-  for key, kind in pairs(SAVED) do
-    local value = saved[key]
-    if not kind:find(type(value), 1, true) then
-      error(string.format("saved state field %s is a %s, not a %s", key, type(value), kind))
-    end
-    s[key] = value
-  end
-  -- A long rest is a rest.
-  if s.lastLongRestAt > s.lastRestAt then
-    error("saved state does not have lastLongRestAt <= lastRestAt")
-  end
-  -- A long break's cancel is a cancel.
-  if (s.longCancelledAt or 0) > (s.cancelledAt or 0) then
-    error("saved state does not have longCancelledAt <= cancelledAt")
-  end
+  savedState.restore(s, saved)
 
   -- Hammerspoon was not running (reboot, quit), so nobody counted. Taken as
   -- rest here, not left to the first tick, which would greet a login with
@@ -284,35 +229,9 @@ function M.new(cfg, saved, now)
   return s, "saved state restored; " .. M.fmt(now - s.lastRestAt) .. " since the last rest"
 end
 
-function M.saved(s)
-  local out = {}
-  for key in pairs(SAVED) do
-    out[key] = s[key]
-  end
-  return out
-end
-
--- Whether two M.saved tables, `a` the earlier, differ in nothing but what
--- moves at every tick: lastTickAt, and with it a rest clock while time away
--- runs on, which restarts at each tick and so equals lastTickAt in both.
--- eye_breaks.lua need not write such a one at each second of a break: M.new
--- reads lastTickAt only against asleepAfter, minutes, and a rest clock that
--- is seconds behind is no different.
---
---   a (written)            b (now)                same?
---   rest 11:00, tick 11:20  rest 11:00, tick 11:21  yes: only the tick moved
---   rest 11:00, tick 11:20  rest 11:21, tick 11:21  no: a rest was credited
---   rest 11:21, tick 11:21  rest 11:22, tick 11:22  yes: that rest runs on
---   rest 11:22, tick 11:22  rest 11:30, tick 11:31  no: back, the clock runs
-function M.sameButTick(a, b)
-  for key in pairs(SAVED) do
-    local runsOn = a[key] == a.lastTickAt and b[key] == b.lastTickAt
-    if key ~= "lastTickAt" and a[key] ~= b[key] and not runsOn then
-      return false
-    end
-  end
-  return true
-end
+-- What a reload keeps of `s` (eye_breaks_saved.lua).
+M.saved = savedState.of
+M.sameButTick = savedState.sameButTick
 
 -- Advance to obs.now. obs = { now = <epoch s>, idle = <s since the last
 -- input>, locked = <bool>, watching = <function: the name of an app keeping
@@ -355,8 +274,8 @@ function M.tick(s, obs)
   -- the edge tab last went up: the last tick with nothing hiding it, or the
   -- start of the last glimpse; nil when it has not since the last rest, as
   -- on a break that came due under the video, which so shows at once. The
-  -- glimpse lasts glimpseLength from there (M.view), and eye_breaks.lua
-  -- ticks by the second to take it down.
+  -- glimpse lasts glimpseLength from there (eye_breaks_view.lua), and
+  -- eye_breaks.lua ticks by the second to take it down.
   if not hiding then
     if edgeTabWanted then
       s.edgeTabUpAt = now
@@ -386,9 +305,10 @@ function M.tick(s, obs)
   -- 11:00 after 40 idle minutes makes it away at 11:05, not at once. Input
   -- after the stretch is later than its end, so obs.idle is then the smaller.
   local idleFor = s.watch and math.min(obs.idle, now - s.watch.to) or obs.idle
-  -- Kept for the edge tab's second line (M.view), and from a minute on as a
-  -- stretch for the menu, which outlasts it: the click that opens the menu
-  -- is input, so the idle time anyone could read there is always over.
+  -- Kept for the edge tab's second line (eye_breaks_view.lua), and from a
+  -- minute on as a stretch for the menu, which outlasts it: the click that
+  -- opens the menu is input, so the idle time anyone could read there is
+  -- always over.
   --   no input 10:00 to 10:07, ticks 30 s apart   { from = 10:00, to = 10:07 }
   --   typing since, then none from 10:20 to 10:21 { from = 10:20, to = 10:21 }
   s.idleFor = idleFor
@@ -503,81 +423,9 @@ function M.setEdgeTab(s, on)
   s.edgeTab = on
 end
 
--- What to show at `now`:
---   since        s since the last rest
---   sinceLong    s since the last rest of a long break's length
---   shortWhen    the short break against its due time, for the menu:
---                "due in 3m" or "29m overdue"
---   longWhen     the same for the long break
---   title        the menu-bar clock, and the edge tab's text: the time until
---                the next break is due ("3m"), then how long the due one
---                has been ("+29m"); "break" while one is on screen
---   overlay      { remaining = <s>, long = <bool> } while a break is on
---                screen, else nil
---   due          the break that is due, which a click on the edge tab brings:
---                "short" (breakAfter since the last rest or cancel) or "long" (which
---                wins); nil when none is, as under a break screen. It
---                colours the edge tab and the menu-bar clock.
---   overdueMinutes  the minutes the due break has been due, the number
---                in the title ("+29m" is 29); nil when none is due. The
---                edge tab's height goes by it, so the two step together.
---   edgeTab      whether the edge tab is up: a break is due, the edge tab is
---                switched on, and nothing hides it, or it does and this is
---                a glimpse
---   hiddenBy     the app whose video (or call) the edge tab stays down over,
---                as of the last tick; nil when the edge tab is not wanted
---   glimpse      whether the edge tab is up over that app for a moment: the
---                glimpseLength after it went up. Ticks must then come by
---                the second, to take it down on time.
---   watched      { app = <name>, from = <epoch s>, to = <epoch s> }: the
---                last idle stretch that was not rest because that app kept
---                the display awake. Only while it explains the clock, i.e.
---                until the next rest; else nil.
---   edgeTabOn      the edge tab's toggle, for the menu
---   snoozed      the time a snooze still runs, as the title counts it
---                ("14m"); nil with none
---   idle         the time without input, as of the last tick, for the
---                edge tab's second line: "3m"; nil under a minute, which is
---                working. It is the time that makes it away at awayAfter,
---                so it counts from a video's end, not through it:
---                  no input since 10:00, at 10:03          "3m"
---                  the same, a video playing all along     nil
---                  that video ended at 10:20, at 10:22     "2m"
---   lastIdle     { from = <epoch s>, to = <epoch s> }: the last such time
---                of a minute or more, running still or over, for the
---                menu; nil when there has been none since the load
-function M.view(s, now)
-  local due, shortIn, longIn, snoozedFor = dueAt(s, now)
-  local v = {
-    since = now - s.lastRestAt,
-    sinceLong = now - s.lastLongRestAt,
-    shortWhen = when(shortIn),
-    longWhen = when(longIn),
-    edgeTabOn = s.edgeTab,
-    snoozed = snoozedFor and countdown(snoozedFor),
-    idle = wholeMinutes(s.idleFor) >= 1 and M.fmt(s.idleFor) or nil,
-    lastIdle = s.lastIdle,
-    watched = s.watch and s.watch.to > s.lastRestAt and s.watch or nil,
-  }
-
-  local b = s.onBreak
-  if b then
-    v.overlay = { remaining = math.max(0, b.from + b.length - now), long = b.long }
-    v.title = "break"
-    return v
-  end
-
-  -- The number is the due break's, the long one's when both are; with
-  -- neither due, the nearer one's.
-  local dueIn = due == "long" and longIn or math.min(shortIn, longIn)
-  v.due = due
-  v.title = countdown(dueIn)
-  v.overdueMinutes = due and wholeMinutes(-dueIn) or nil
-  local wanted = s.edgeTab and due ~= nil
-  v.hiddenBy = wanted and s.hiding or nil
-  v.glimpse = v.hiddenBy ~= nil and sinceEdgeTabUp(s, now) < s.cfg.glimpseLength
-  v.edgeTab = wanted and (not v.hiddenBy or v.glimpse)
-  return v
-end
+-- For eye_breaks_view.lua.
+M.wholeMinutes = wholeMinutes
+M.dueAt = dueAt
+M.sinceEdgeTabUp = sinceEdgeTabUp
 
 return M

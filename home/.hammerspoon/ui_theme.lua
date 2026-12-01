@@ -1,5 +1,5 @@
 -- Shared typography scale and color palettes for Hammerspoon UI surfaces
--- (hud.lua, picker.lua, toast.lua, eye_breaks.lua).
+-- (hud.lua, picker.lua, toast.lua, eye_breaks_draw.lua).
 --
 -- Change BASE_FONT here to scale fonts and layout proportions together across
 -- HUD, Picker, Toast, and Edge tab. Pure Lua at require time so unit tests

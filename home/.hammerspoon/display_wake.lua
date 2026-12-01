@@ -15,7 +15,7 @@
 -- is not counted: listening is not looking.
 --
 -- M.parse and M.first make no Hammerspoon calls, so
--- scripts/tests/eye_breaks_test.lua runs them on saved pmset output.
+-- scripts/tests/display_wake_test.lua runs them on saved pmset output.
 local M = {}
 
 -- The assertion types that keep the display on for a user-facing reason.
