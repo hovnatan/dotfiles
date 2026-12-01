@@ -129,6 +129,18 @@ function M.new(opts)
   end
   local html = file:read("a")
   file:close()
+  -- The webview is handed the page as a string, with no folder to load from,
+  -- so a stylesheet beside it is put in its <link>'s place.
+  html = html:gsub('<link rel="stylesheet" href="([%w_.-]+)" />', function(sheet)
+    local path = hs.configdir .. "/" .. sheet
+    local css = io.open(path)
+    if not css then
+      fail("cannot read " .. path .. ", which " .. page .. " links")
+    end
+    local text = css:read("a")
+    css:close()
+    return "<style>\n" .. text .. "</style>"
+  end)
 
   -- What the page sends (window.webkit.messageHandlers.<name>).
   local content = hs.webview.usercontent.new(self.name)
