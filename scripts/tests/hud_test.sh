@@ -13,4 +13,6 @@ command -v lua >/dev/null || {
   log "ERROR: lua is missing; it is in the Nix package set (nix/flake.nix): nix profile upgrade nix"
   exit 1
 }
-lua "$REPO/scripts/tests/hud_test.lua" "$REPO" "$EVENT_LOG_FILE"
+for test in hud_test hud_switch_test; do
+  lua "$REPO/scripts/tests/$test.lua" "$REPO" "$EVENT_LOG_FILE"
+done
