@@ -210,7 +210,7 @@ local function startUpload(pending)
     table.insert(shArgs, a)
   end
 
-  local alertId = toast.show("Uploading image to " .. pending.target.displayHost .. "...", {
+  local toastId = toast.show("Uploading image to " .. pending.target.displayHost .. "...", {
     theme = "gruvbox",
     tone = "accent",
     screen = pending.screen,
@@ -220,9 +220,9 @@ local function startUpload(pending)
 
   local task, timer
   local function cleanup()
-    if alertId then
-      toast.close(alertId)
-      alertId = nil
+    if toastId then
+      toast.close(toastId)
+      toastId = nil
     end
     removeTemp(pending.tmpPath)
   end

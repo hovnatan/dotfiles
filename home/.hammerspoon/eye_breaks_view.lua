@@ -42,7 +42,7 @@ end
 --   title        the menu-bar clock, and the edge tab's text: the time until
 --                the next break is due ("3m"), then how long the due one
 --                has been ("+29m"); "break" while one is on screen
---   overlay      { remaining = <s>, long = <bool> } while a break is on
+--   breakScreen  { remaining = <s>, long = <bool> } while a break is on
 --                screen, else nil
 --   due          the break that is due, which a click on the edge tab brings:
 --                "short" (breakAfter since the last rest or cancel) or "long" (which
@@ -92,7 +92,7 @@ function M.at(s, now)
 
   local b = s.onBreak
   if b then
-    v.overlay = { remaining = math.max(0, b.from + b.length - now), long = b.long }
+    v.breakScreen = { remaining = math.max(0, b.from + b.length - now), long = b.long }
     v.title = "break"
     return v
   end

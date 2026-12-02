@@ -1,5 +1,5 @@
--- Eye breaks: a menu-bar clock that counts down to the next break, a tab on
--- the screen's right edge (the edge tab) while a break is due, and a break
+-- Eye breaks: a menu-bar clock that counts down to the next break, the edge
+-- tab on the screen's right edge while a break is due, and a break
 -- screen when the edge tab is clicked; no break comes up by itself. A short
 -- break, 30 seconds, is due 20 minutes after the last rest; a long one, 10
 -- minutes, after 75 minutes without a rest of that length. A right click
@@ -143,7 +143,7 @@ local function haltAfterError()
     M.timer:stop()
   end
   stopped = true
-  draw.closeOverlay()
+  draw.closeBreakScreen()
   draw.closeEdgeTab()
   showTitle("breaks: error", nil)
   log("timer stopped after the error above; reload Hammerspoon once it is fixed")
@@ -225,9 +225,9 @@ local function render()
   local v = view.at(state, clock())
   showTitle(v.title, v.due)
   draw.drawEdgeTab(v.edgeTab and v.title, v.due, v.overdueMinutes, v.idle)
-  draw.drawOverlay(v.overlay)
+  draw.drawBreakScreen(v.breakScreen)
   save()
-  schedule((v.overlay or v.glimpse) and BREAK_TICK or TICK)
+  schedule((v.breakScreen or v.glimpse) and BREAK_TICK or TICK)
   return v
 end
 
@@ -340,7 +340,7 @@ local function action(what, change)
       log("%s%s", what, more or "")
     end)
     if not clean then
-      draw.closeOverlay()
+      draw.closeBreakScreen()
     end
   end
 end
@@ -361,7 +361,7 @@ M.hotkey = shortcuts.bind(
   "9",
   { id = "eye_break_due", group = "Global", desc = "Start due eye break" },
   function()
-    if not draw.overlayUp() then
+    if not draw.breakScreenUp() then
       M.dueBreakNow()
     end
   end

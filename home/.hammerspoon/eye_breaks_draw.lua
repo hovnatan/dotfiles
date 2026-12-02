@@ -107,7 +107,7 @@ end
 
 -- --- the edge tab ----------------------------------------------------------------
 
--- A tab on the right edge of the screen with the focused window. A click
+-- It sits on the right edge of the screen with the focused window. A click
 -- on it starts the due break (so it takes the clicks on its own rectangle;
 -- they do not reach the window, or the scroll bar, under it), without
 -- taking focus.
@@ -208,7 +208,7 @@ local function listenForRightClicks(wasUp)
 end
 
 -- The edge tab down: its canvas deleted, and the tap off with it. M.edgeTab is
--- cleared before the delete, as closeOverlay does, so that a delete that
+-- cleared before the delete, as closeBreakScreen does, so that a delete that
 -- raises leaves no dead canvas for the next draw to use.
 function M.closeEdgeTab()
   local canvas = M.edgeTab
@@ -274,7 +274,7 @@ end
 --
 -- A break screen left up by an error would cover every display with nothing
 -- running to take it down, so: Esc is bound before any canvas shows, each
--- canvas is recorded before the next is made, and M.closeOverlay() takes down
+-- canvas is recorded before the next is made, and M.closeBreakScreen() takes down
 -- whatever part exists (eye_breaks.lua's error paths call it).
 --
 -- The display is not kept awake under it, by request (it was, for a day):
@@ -283,7 +283,7 @@ end
 -- goes dark part-way; the Lock button locks at once, and a break that ends
 -- under the lock tells the phone (eye_breaks.lua's step), as nothing can
 -- draw over the lock screen.
-local overlays, overlayLong, escKey = nil, nil, nil
+local breakScreens, breakScreenLong, escKey = nil, nil, nil
 local COUNT = 4 -- index of the countdown element below
 
 local function button(id, caption, x, y)
@@ -295,7 +295,7 @@ local function button(id, caption, x, y)
   return box, text
 end
 
-local function overlayFor(screen, long)
+local function breakScreenFor(screen, long)
   local f = screen:fullFrame()
   local mid = f.h / 2
   local function text(str, size, white, y, h)
@@ -332,9 +332,9 @@ local function overlayFor(screen, long)
   return canvas
 end
 
-function M.closeOverlay()
-  local canvases, key = overlays or {}, escKey
-  overlays, overlayLong, escKey = nil, nil, nil
+function M.closeBreakScreen()
+  local canvases, key = breakScreens or {}, escKey
+  breakScreens, breakScreenLong, escKey = nil, nil, nil
   for _, canvas in ipairs(canvases) do
     canvas:delete()
   end
@@ -343,36 +343,36 @@ function M.closeOverlay()
   end
 end
 
-function M.drawOverlay(o)
+function M.drawBreakScreen(o)
   if not o then
-    M.closeOverlay()
+    M.closeBreakScreen()
     return
   end
 
   -- The other kind of break than the one on screen (a long one asked for
   -- from the shell under a short one): its screen is built anew.
-  if overlays and overlayLong ~= o.long then
-    M.closeOverlay()
+  if breakScreens and breakScreenLong ~= o.long then
+    M.closeBreakScreen()
   end
-  if not overlays then
+  if not breakScreens then
     escKey = hs.hotkey.bind({}, "escape", function()
       on.skip()
     end)
-    overlays, overlayLong = {}, o.long
+    breakScreens, breakScreenLong = {}, o.long
     for _, screen in ipairs(hs.screen.allScreens()) do
-      table.insert(overlays, overlayFor(screen, o.long):show())
+      table.insert(breakScreens, breakScreenFor(screen, o.long):show())
     end
   end
   -- "17" for the short break, "9:32" for the long one.
   local count = o.long and string.format("%d:%02d", o.remaining // 60, o.remaining % 60) or tostring(o.remaining)
-  for _, canvas in ipairs(overlays) do
+  for _, canvas in ipairs(breakScreens) do
     canvas[COUNT].text = count
   end
 end
 
 -- Whether a break screen is up.
-function M.overlayUp()
-  return overlays ~= nil
+function M.breakScreenUp()
+  return breakScreens ~= nil
 end
 
 return M

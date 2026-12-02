@@ -42,7 +42,7 @@ local savedVolumes = {} -- uid -> pre-mute gain for devices without hardware mut
 local unsupportedLogged = {} -- uid -> true once skipped
 local watchedDev = nil
 local activeSound = nil
-local alertId = nil
+local toastId = nil
 
 local function defaultDeviceName()
   local dev = hs.audiodevice.defaultInputDevice()
@@ -195,15 +195,15 @@ local function render()
 end
 
 local function closeToast()
-  if alertId then
-    toastMod.close(alertId)
-    alertId = nil
+  if toastId then
+    toastMod.close(toastId)
+    toastId = nil
   end
 end
 
 local function toast(msg, kind, duration)
   closeToast()
-  alertId = toastMod.show(msg, {
+  toastId = toastMod.show(msg, {
     tone = kind == "muted" and "edge" or "red",
     seconds = duration,
     fadeIn = 0.05,

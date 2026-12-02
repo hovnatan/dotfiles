@@ -211,7 +211,7 @@ local function buildPayload(targetApp, allWindows)
       pane = "apps",
       key = "p",
       title = "Apps",
-      sub = "Pinned switcher",
+      sub = "Pinned apps",
       badge = appKeys,
     },
     {

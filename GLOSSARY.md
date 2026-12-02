@@ -15,16 +15,8 @@ _Avoid_: Setup, bootstrap, link
 **Update**:
 Bringing a machine's clone to the latest published state on origin and then running an
 **Install**, so files added since get linked. Done by `scripts/update.sh` (alias `dotup`)
-on the **Target machine**.
+on the machine being updated: nothing is pushed into a machine from elsewhere.
 _Avoid_: Sync, pull (the git step is only half of it)
-
-**Source machine**:
-The machine on which a dotfiles edit was made and pushed.
-
-**Target machine**:
-The machine being updated. The **Update** always runs on it; nothing is pushed into a
-machine from elsewhere.
-_Avoid_: Remote, second computer
 
 **Machine-local file**:
 A file that lives on one machine only and is in no repo, written there by hand or by a
@@ -63,15 +55,16 @@ list, the grammar-drill bank, Pushover credentials in `~/.config/pushover/`, and
 machine's own files) and `~/.hov-dotfiles-private` (work: the work log config, internal
 documents, hosts).
 
-**Plugin skill**:
-A skill that resolves from an enabled plugin by bare name and is never copied into
-`home/.agents/skills/`, since a loose copy would shadow it and stop updating.
-
 ## Desktop UI
 
+**Panel**:
+A floating window of this repo's own page that holds the keyboard while it is up and
+closes when it loses it. The **HUD** is one, and so is each **Picker**.
+_Avoid_: Overlay, popup, dialog
+
 **HUD**:
-A floating two-part desktop overlay composed of a **Rail** and a **Pane**, used to switch
-windows or apps and trigger quick system actions.
+The **Panel** of two parts, a **Rail** and a **Pane**, used to switch windows or apps and
+trigger quick system actions.
 _Avoid_: Middle menu, overlay, switcher, popup
 
 **Rail**:
@@ -80,18 +73,18 @@ _Avoid_: Sidebar, left panel, menu
 
 **Tile**:
 An item in the **HUD**'s **Rail** that selects a **Pane**, triggers an immediate action,
-or both, optionally carrying a live status badge.
+or both, optionally carrying a **Badge**.
 _Avoid_: Button, card, tab, rail item
 
 **Pane**:
 The right-hand content area of the **HUD** displaying the currently selected view (a list
 of **Row**s or a read-only view like the **Shortcuts pane**), hidden when an action-only
 **Tile** is active.
-_Avoid_: Panel, right sidebar
+_Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 
 **Row**:
-A selectable item inside a list **Pane** of the **HUD**, such as a window, a pinned app,
-or an eye-break choice.
+A selectable item in a list: in a **Pane** of the **HUD**, such as a window, a pinned app,
+or an eye-break choice, or in a **Picker**.
 _Avoid_: Item, entry, option
 
 **Tag**:
@@ -100,9 +93,30 @@ its app alone does not: a Chrome window's profile (`Work`, `Personal`) or a Ghos
 **Machine name** (`mbp`).
 _Avoid_: Label, badge, pill, chip
 
+**Badge**:
+A short status or key hint at the right end of a **Tile** or a **Row**: a count, a
+countdown, a state such as `MUTE`, or the shortcut that does the same thing.
+_Avoid_: Tag (that says where a window belongs), pill, chip
+
 **Shortcuts pane**:
 A read-only **Pane** in the **HUD** listing every active desktop shortcut and trigger.
 _Avoid_: Cheatsheet, keymap overlay, help menu
+
+**Switch**:
+Going to another window with Command held: from the first Command-Tab (every window) or
+Command-backtick (the windows of the app in front) until Command comes up, the **HUD**
+showing the list meanwhile if the hold lasts.
+_Avoid_: Switcher
+
+**Picker**:
+A **Panel** holding a single list (no **Rail**) for picking one **Row** and returning
+focus, such as confirming a Ghostty remote image upload.
+_Avoid_: Chooser, dialog, prompt, menu
+
+**Toast**:
+A brief, non-interactive status or error notification styled to match the **HUD** (such
+as upload progress, mic state, or module failures).
+_Avoid_: Alert, banner, notification, popup
 
 **Edge tab**:
 A floating, non-activating tab protruding inward from the right edge of the screen to
@@ -110,17 +124,12 @@ surface an ambient, clickable reminder or status — currently used for overdue 
 _Avoid_: Badge, sticky note, side tab, tab
 
 **Menu-bar pill**:
-A colored, rounded status chip in the macOS menu bar highlighting an active or overdue
-state (such as `MUTE`, `TALK`, or an overdue eye break); clicking it either toggles the
-state directly or opens a menu of related actions.
+A colored, rounded patch behind a short status word in the macOS menu bar, marking an
+active or overdue state (such as `MUTE`, `TALK`, or an overdue eye break); clicking it
+either toggles the state directly or opens a menu of related actions.
 _Avoid_: Menu-bar badge, status icon, chip, indicator
 
-**Picker**:
-A standalone single-list choice overlay (no **Rail**) for picking one **Row** and
-returning focus, such as confirming a Ghostty remote image upload.
-_Avoid_: Chooser, dialog, prompt, menu
-
-**Toast**:
-A brief, non-interactive status or error notification styled to match the **HUD** (such
-as upload progress, mic state, or module failures).
-_Avoid_: Alert, banner, notification, popup
+**Break screen**:
+The full-screen cover an eye break puts over every display while it runs, with its
+countdown and its Skip and Lock buttons.
+_Avoid_: Overlay, lock screen, popup
