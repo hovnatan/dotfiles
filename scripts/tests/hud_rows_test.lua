@@ -100,6 +100,7 @@ test("Ghostty windows strip machine prefix and carry location tags in App and Al
     eq(rows[1].title, "[eye-breaks]", paneName .. " strips local machine prefix")
     eq(rows[1].tag.text, "mbp", paneName .. " local machine tag text")
     eq(rows[1].tag.tone, "green", paneName .. " local machine tag is green")
+    eq(rows[1].app, "Ghostty", paneName .. " carries appName for Search")
 
     eq(rows[2].title, BELL .. " [backend]", paneName .. " strips remote machine prefix and keeps bell")
     eq(rows[2].tag.text, "vm-8cpu", paneName .. " remote machine tag text")

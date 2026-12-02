@@ -1,0 +1,374 @@
+// Unit tests for home/.hammerspoon/hud.js (Search filtering, Switch-to-Search
+// handoff, bare s in normal HUD mode, keyboard and mouse behavior).
+// Runs under Node 24 from scripts/tests/hud_test.sh.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const repo = process.argv[2];
+const logPath = process.argv[3];
+assert(repo, 'pass the repo path');
+assert(logPath, 'pass the event log path');
+
+const { filterRows, initHud } = require(path.join(repo, 'home/.hammerspoon/hud.js'));
+
+let scenario = 'setup';
+function note(msg) {
+  const line = `${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')} [${scenario}] ${msg}\n`;
+  fs.appendFileSync(logPath, line);
+  process.stdout.write(line);
+}
+
+// Minimal DOM double sufficient to drive initHud() end to end.
+class FakeClassList {
+  set = new Set();
+  add(name) {
+    this.set.add(name);
+  }
+  remove(name) {
+    this.set.delete(name);
+  }
+  toggle(name, force) {
+    assert.notEqual(force, undefined, 'the double takes toggle() with force only');
+    if (force) this.set.add(name);
+    else this.set.delete(name);
+  }
+  contains(name) {
+    return this.set.has(name);
+  }
+}
+
+class FakeElement {
+  children = [];
+  dataset = {};
+  style = { setProperty() {} };
+  classList = new FakeClassList();
+  listeners = new Map();
+  textContent = '';
+  value = '';
+  placeholder = '';
+  scrollTop = 0;
+  focused = false;
+
+  set className(val) {
+    this.classList.set = new Set(val.split(/\s+/).filter(Boolean));
+  }
+  append(...nodes) {
+    this.children.push(...nodes);
+  }
+  replaceChildren(...nodes) {
+    this.children = nodes;
+  }
+  addEventListener(type, fn) {
+    if (!this.listeners.has(type)) this.listeners.set(type, []);
+    this.listeners.get(type).push(fn);
+  }
+  dispatch(type, event = {}) {
+    let prevented = false;
+    const ev = {
+      ...event,
+      target: event.target || this,
+      preventDefault() {
+        prevented = true;
+      },
+    };
+    for (const fn of this.listeners.get(type) || []) {
+      fn(ev);
+    }
+    return prevented;
+  }
+  querySelectorAll(selector) {
+    assert(selector.startsWith('.'), `unsupported selector: ${selector}`);
+    const cls = selector.slice(1);
+    const out = [];
+    const walk = (el) => {
+      for (const child of el.children) {
+        if (child.classList.contains(cls)) out.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return out;
+  }
+  getBoundingClientRect() {
+    return { width: this.textContent.length * 8 };
+  }
+  scrollIntoView() {}
+  focus() {
+    this.focused = true;
+  }
+  blur() {
+    this.focused = false;
+  }
+}
+
+function makeEnv() {
+  const ids = Object.fromEntries(
+    ['shell', 'rail', 'pane', 'pane-title', 'pane-search', 'pane-hint', 'pane-body'].map((id) => [
+      id,
+      new FakeElement(),
+    ]),
+  );
+  const doc = Object.assign(new FakeElement(), {
+    documentElement: new FakeElement(),
+    getElementById: (id) => ids[id],
+    createElement: () => new FakeElement(),
+  });
+  const messages = [];
+  const rafQueue = [];
+  const win = {
+    webkit: { messageHandlers: { hud: { postMessage: (m) => messages.push(m) } } },
+    requestAnimationFrame: (cb) => rafQueue.push(cb),
+  };
+  const hud = initHud(doc, win);
+  return { hud, doc, ids, messages, rafQueue };
+}
+
+function samplePayload(extra = {}) {
+  return {
+    colors: { fg: '#fff', mark: '#fc0' },
+    sizes: { row: 48 },
+    rail: [
+      { id: 'app_windows', pane: 'app_windows', key: 'w', title: 'Ghostty' },
+      { id: 'all_windows', pane: 'all_windows', key: 'a', title: 'All windows' },
+      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye breaks' },
+      { id: 'mic_mute', actionId: 'mic_mute', key: 'm', title: 'Mic: Live' },
+      { id: 'shortcuts', pane: 'shortcuts', key: '/', title: 'Shortcuts' },
+    ],
+    panes: {
+      app_windows: {
+        kind: 'list',
+        title: 'Ghostty Windows',
+        hint: '2 windows',
+        empty: 'No windows for Ghostty',
+        selected: 1,
+        rows: [
+          { id: '101', title: '[vm/api]', detail: 'current', tag: { text: 'mbp', tone: 'green' }, app: 'Ghostty' },
+          { id: '102', title: '~/.dotfiles', detail: '', app: 'Ghostty' },
+        ],
+      },
+      all_windows: {
+        kind: 'list',
+        title: 'All Windows',
+        hint: '4 recent',
+        empty: 'No windows listed by AltTab',
+        selected: 1,
+        rows: [
+          { id: '101', title: '[vm/api]', detail: 'current', tag: { text: 'mbp', tone: 'green' }, app: 'Ghostty' },
+          {
+            id: '201',
+            title: 'Meet - standup',
+            detail: '',
+            tag: { text: 'Work', tone: 'amber' },
+            app: 'Google Chrome',
+          },
+          { id: '102', title: '~/.dotfiles', detail: 'minimized', app: 'Ghostty' },
+          { id: '301', title: 'general', detail: '', app: 'Slack' },
+        ],
+      },
+      eye_breaks: {
+        kind: 'list',
+        title: 'Eye Breaks',
+        hint: '12m',
+        selected: 0,
+        rows: [
+          { id: 'short', title: 'Take a 30s break now', detail: 'Short: 12m' },
+          { id: 'snooze', title: 'Snooze 10m', detail: '', disabled: true },
+          { id: 'long', title: 'Take a 10m break now', detail: 'Long: 50m' },
+        ],
+      },
+      shortcuts: {
+        kind: 'shortcuts',
+        title: 'Hammerspoon Shortcuts',
+        hint: '1 active',
+        groups: [{ name: 'HUD', items: [{ keys: 'S', desc: 'Search active pane' }] }],
+      },
+    },
+    activePane: 'all_windows',
+    ...extra,
+  };
+}
+
+let failures = 0;
+function test(name, fn) {
+  scenario = name;
+  try {
+    fn();
+    note('PASS');
+  } catch (err) {
+    failures += 1;
+    note(`FAIL: ${err.stack || err}`);
+  }
+}
+
+test('filterRows matches multi-token case-insensitive substrings across title, tag, app, detail in MRU order', () => {
+  const rows = samplePayload().panes.all_windows.rows;
+  assert.deepEqual(
+    filterRows(rows, '').map((r) => r.id),
+    ['101', '201', '102', '301'],
+  );
+  assert.deepEqual(
+    filterRows(rows, '   ').map((r) => r.id),
+    ['101', '201', '102', '301'],
+  );
+  assert.deepEqual(
+    filterRows(rows, 'chrome').map((r) => r.id),
+    ['201'],
+  );
+  assert.deepEqual(
+    filterRows(rows, 'work meet').map((r) => r.id),
+    ['201'],
+  );
+  assert.deepEqual(
+    filterRows(rows, 'GHOSTTY').map((r) => r.id),
+    ['101', '102'],
+  );
+  assert.deepEqual(
+    filterRows(rows, 'mbp api').map((r) => r.id),
+    ['101'],
+  );
+  assert.deepEqual(
+    filterRows(rows, 'minimized').map((r) => r.id),
+    ['102'],
+  );
+  assert.deepEqual(filterRows(rows, 'ghostty chrome'), []);
+});
+
+test('Switch header shows s search hint, and startSearch hands off while preserving selection', () => {
+  const { hud, ids, doc, messages } = makeEnv();
+  hud.render(samplePayload({ switchMode: '⌘⇥' }));
+  assert.equal(ids.shell.classList.contains('switching'), true);
+  assert.equal(ids['pane-hint'].textContent, '⌘⇥ · s search · release ⌘');
+
+  // Row index 1 (id 201) is initially selected; step to row index 2 (id 102).
+  hud.moveSelection(1);
+  hud.startSearch();
+
+  assert.equal(ids.shell.classList.contains('switching'), false);
+  assert.equal(ids.shell.classList.contains('searching'), true);
+  assert.equal(ids['pane-search'].focused, true);
+  assert.equal(ids['pane-search'].placeholder, 'Search All Windows…');
+  assert.equal(ids['pane-hint'].textContent, '4 / 4');
+
+  // Enter immediately (empty query) picks the preserved selection (id 102).
+  assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
+  assert.deepEqual(messages, [{ action: 'pick', pane: 'all_windows', id: '102' }]);
+});
+
+test('startSearch straight after render opens in Search, focused before whenPainted', () => {
+  const { hud, ids, rafQueue, messages } = makeEnv();
+  hud.render(samplePayload({ switchMode: '⌘⇥' }));
+  hud.startSearch();
+  assert.equal(ids.shell.classList.contains('searching'), true);
+  assert.equal(ids.shell.classList.contains('switching'), false);
+  assert.equal(ids['pane-hint'].textContent, '4 / 4');
+  assert.equal(ids['pane-search'].focused, true);
+
+  hud.whenPainted(1);
+  while (rafQueue.length > 0) rafQueue.shift()();
+  assert.deepEqual(messages, [{ action: 'painted', opening: 1 }]);
+});
+
+test('typing filters rows live, selects first match, handles navigation/Enter/Esc and no-matches', () => {
+  const { hud, ids, doc, messages } = makeEnv();
+  hud.render(samplePayload());
+  hud.startSearch();
+
+  // Typing "gh" matches Ghostty windows 101 and 102 in MRU order and selects index 0 (101).
+  ids['pane-search'].value = 'gh';
+  ids['pane-search'].dispatch('input');
+  assert.equal(ids['pane-hint'].textContent, '2 / 4');
+  assert.equal(ids['pane-body'].querySelectorAll('.row').length, 2);
+
+  // Regular letters, digits, and left/right arrows are not swallowed by document keydown.
+  for (const key of ['j', 'k', 'h', 'l', 'q', '1', 'a', 'w', ' ', 'ArrowLeft', 'ArrowRight']) {
+    assert.equal(doc.dispatch('keydown', { key }), false, `${key} should go to input`);
+  }
+
+  // ArrowDown / Ctrl+N / Tab move selection among filtered rows.
+  assert.equal(doc.dispatch('keydown', { key: 'ArrowDown' }), true);
+  assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '102' });
+
+  assert.equal(doc.dispatch('keydown', { key: 'p', ctrlKey: true }), true);
+  assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '101' });
+
+  assert.equal(doc.dispatch('keydown', { key: 'Tab' }), true);
+  assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '102' });
+
+  // No matches: Enter is a no-op, empty message reads "No matches", Esc cancels.
+  ids['pane-search'].value = 'zzzz';
+  ids['pane-search'].dispatch('input');
+  assert.equal(ids['pane-hint'].textContent, '0 / 4');
+  assert.equal(ids['pane-body'].children[0].textContent, 'No matches');
+  assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
+  assert.equal(messages.length, 0);
+
+  assert.equal(doc.dispatch('keydown', { key: 'Escape' }), true);
+  assert.deepEqual(messages.pop(), { action: 'cancel' });
+});
+
+test('bare s starts Search in normal HUD mode on list panes only, and re-render resets Search', () => {
+  const { hud, ids, doc } = makeEnv();
+  hud.render(samplePayload({ activePane: 'shortcuts' }));
+  assert.equal(doc.dispatch('keydown', { key: 's' }), false, 's is a no-op on shortcuts pane');
+  assert.equal(ids.shell.classList.contains('searching'), false);
+
+  hud.render(samplePayload({ activePane: 'eye_breaks' }));
+  assert.equal(ids['pane-hint'].textContent, '12m', 'normal header stays clean');
+  assert.equal(doc.dispatch('keydown', { key: 's' }), true, 's prevented so it is not typed');
+  assert.equal(ids.shell.classList.contains('searching'), true);
+  assert.equal(ids['pane-search'].placeholder, 'Search Eye Breaks…');
+
+  // Navigation skips disabled rows during Search.
+  assert.equal(doc.dispatch('keydown', { key: 'ArrowDown' }), true);
+  assert.equal(ids['pane-body'].querySelectorAll('.row')[2].classList.contains('selected'), true);
+
+  // Re-rendering resets Search cleanly.
+  hud.render(samplePayload({ activePane: 'all_windows' }));
+  assert.equal(ids.shell.classList.contains('searching'), false);
+  assert.equal(ids['pane-search'].value, '');
+  assert.equal(ids['pane-hint'].textContent, '4 recent');
+});
+
+test('mouse behavior in Search: rail hover ignored, rail click exits Search, row hover/click works', () => {
+  const { hud, ids, doc, messages } = makeEnv();
+  hud.render(samplePayload());
+  hud.startSearch();
+
+  // Arm hover by moving > 4px.
+  doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
+  doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
+
+  // Hovering a rail tile does NOT switch panes while searching.
+  const tiles = ids.rail.querySelectorAll('.tile');
+  tiles[0].dispatch('mousemove');
+  assert.equal(ids['pane-title'].textContent, 'All Windows');
+  assert.equal(ids.shell.classList.contains('searching'), true);
+
+  // Mousedown outside input prevents focus steal; inside input does not.
+  assert.equal(ids.shell.dispatch('mousedown', { target: ids['pane-body'] }), true);
+  assert.equal(ids.shell.dispatch('mousedown', { target: ids['pane-search'] }), false);
+
+  // Hovering and clicking a row selects/picks it.
+  const rows = ids['pane-body'].querySelectorAll('.row');
+  rows[3].dispatch('mousemove');
+  assert.equal(rows[3].classList.contains('selected'), true);
+  rows[3].dispatch('click');
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '301' });
+
+  // Clicking a rail tile switches pane and exits Search.
+  tiles[0].dispatch('click');
+  assert.equal(ids.shell.classList.contains('searching'), false);
+  assert.equal(ids['pane-title'].textContent, 'Ghostty Windows');
+  assert.equal(ids['pane-hint'].textContent, '2 windows');
+});
+
+scenario = 'summary';
+if (failures > 0) {
+  note(`FAILED: ${failures} scenario(s)`);
+  process.exit(1);
+}
+note('ALL PASSED');

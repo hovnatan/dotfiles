@@ -34,8 +34,8 @@ jobs:
         run: |
           nix profile add --inputs-from "path:$PWD/nix" \
             nixpkgs#tmux nixpkgs#tmuxPlugins.tmux-thumbs nixpkgs#bashInteractive nixpkgs#python3 \
-            nixpkgs#lua5_4 nixpkgs#fish nixpkgs#fzf nixpkgs#zsh nixpkgs#atuin nixpkgs#sqlite \
-            nixpkgs#coreutils-prefixed nixpkgs#uv
+            nixpkgs#lua5_4 nixpkgs#nodejs_24 nixpkgs#fish nixpkgs#fzf nixpkgs#zsh nixpkgs#atuin \
+            nixpkgs#sqlite nixpkgs#coreutils-prefixed nixpkgs#uv
           echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
 
       # systemd-run --user and systemctl --user need the runner's user

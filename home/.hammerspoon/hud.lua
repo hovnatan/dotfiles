@@ -573,6 +573,11 @@ function M.commitSwitch()
   view:call("commit")
 end
 
+-- The switch is over on the page, which turns to Search on its pane.
+function M.startSearch()
+  view:call("startSearch")
+end
+
 M.tap = hs.eventtap.new({ TYPES.otherMouseDown, TYPES.otherMouseDragged, TYPES.otherMouseUp }, onOtherMouse)
 M.tap:start()
 
@@ -580,6 +585,11 @@ shortcuts.register({
   group = "Global",
   keys = "Middle-click",
   desc = "HUD (⌥+Middle-click for native middle-click)",
+})
+shortcuts.register({
+  group = "HUD",
+  keys = "S",
+  desc = "Search active pane (also during Switch)",
 })
 
 return M

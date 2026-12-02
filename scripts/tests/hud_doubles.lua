@@ -106,7 +106,18 @@ local function makeKeyEvent(kind, keyCode, flagsList)
 end
 
 -- hs.keycodes.map's, for the keys the module and these tests name.
-local KEYCODES = { rightcmd = 54, cmd = 55, shift = 56, tab = 48, ["`"] = 50, escape = 53, up = 126, down = 125, c = 8 }
+local KEYCODES = {
+  rightcmd = 54,
+  cmd = 55,
+  shift = 56,
+  tab = 48,
+  ["`"] = 50,
+  escape = 53,
+  up = 126,
+  down = 125,
+  c = 8,
+  s = 1,
+}
 
 -- What the key tap answers (true: swallowed) to Left Command going down and
 -- up, and to `key` pressed with `flags` held (Command alone unless given).

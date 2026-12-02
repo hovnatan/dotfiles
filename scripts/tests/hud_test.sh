@@ -9,10 +9,13 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 EVENT_LOG_ROOT="$REPO/.logs"
 event_log_start hud_test --no-prune
 log "regression log: $EVENT_LOG_FILE"
-command -v lua >/dev/null || {
-  log "ERROR: lua is missing; it is in the Nix package set (nix/flake.nix): nix profile upgrade nix"
-  exit 1
-}
-for test in hud_test hud_rows_test hud_switch_test; do
+for cmd in lua node; do
+  command -v "$cmd" >/dev/null || {
+    log "ERROR: $cmd is missing; it is in the Nix package set (nix/flake.nix): nix profile upgrade nix"
+    exit 1
+  }
+done
+for test in hud_test hud_rows_test hud_switch_test hud_search_test; do
   lua "$REPO/scripts/tests/$test.lua" "$REPO" "$EVENT_LOG_FILE"
 done
+node "$REPO/scripts/tests/hud_page_test.js" "$REPO" "$EVENT_LOG_FILE"

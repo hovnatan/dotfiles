@@ -130,26 +130,32 @@ function M.new(opts)
   local html = file:read("a")
   file:close()
   -- The webview is handed the page as a string, with no folder to load from,
-  -- so a stylesheet beside it is put in its <link>'s place.
-  html = html:gsub('<link rel="stylesheet" href="([%w_.-]+)" />', function(sheet)
-    local path = hs.configdir .. "/" .. sheet
-    local css = io.open(path)
-    if not css then
-      fail("cannot read " .. path .. ", which " .. page .. " links")
-    end
-    local text = css:read("a")
-    css:close()
-    return "<style>\n" .. text .. "</style>"
-  end)
-  local stray = html:match("<link[^>]*>")
-  if stray then
-    fail(
-      string.format(
-        '%s has %s, which the webview cannot load: write it <link rel="stylesheet" href="<file>" />, the file beside the page',
-        page,
-        stray
+  -- so a stylesheet or script beside it is put in its tag's place.
+  for _, sidecar in ipairs({
+    { tag = '<link rel="stylesheet" href="([%w_.-]+)" />', stray = "<link[^>]*>", inline = "style" },
+    { tag = '<script src="([%w_.-]+)"></script>', stray = "<script[^>]*src=[^>]*>", inline = "script" },
+  }) do
+    html = html:gsub(sidecar.tag, function(name)
+      local path = hs.configdir .. "/" .. name
+      local beside = io.open(path)
+      if not beside then
+        fail("cannot read " .. path .. ", which " .. page .. " names")
+      end
+      local text = beside:read("a")
+      beside:close()
+      return string.format("<%s>\n%s</%s>", sidecar.inline, text, sidecar.inline)
+    end)
+    local stray = html:match(sidecar.stray)
+    if stray then
+      fail(
+        string.format(
+          "%s has %s, which the webview cannot load: write it %s, the file beside the page",
+          page,
+          stray,
+          (sidecar.tag:gsub("%b()", "<file>"))
+        )
       )
-    )
+    end
   end
 
   -- What the page sends (window.webkit.messageHandlers.<name>).

@@ -93,6 +93,7 @@ function M.new(fail)
         title = displayTitle,
         detail = detail,
         tag = tag,
+        app = w.appName,
         icon = icon,
       })
     end

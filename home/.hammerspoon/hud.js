@@ -1,0 +1,513 @@
+// Page script for hud.html (inlined into the webview by panel.lua).
+
+function rowSearchText(row) {
+  return [row.title, row.tag?.text, row.app, row.detail].filter(Boolean).join(' ').toLowerCase();
+}
+
+function filterRows(rows, query) {
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return rows;
+  return rows.filter((row) => {
+    const haystack = rowSearchText(row);
+    return tokens.every((tok) => haystack.includes(tok));
+  });
+}
+
+function initHud(doc, win) {
+  const shell = doc.getElementById('shell');
+  const railEl = doc.getElementById('rail');
+  const paneEl = doc.getElementById('pane');
+  const paneTitleEl = doc.getElementById('pane-title');
+  const paneSearchEl = doc.getElementById('pane-search');
+  const paneHintEl = doc.getElementById('pane-hint');
+  const paneBodyEl = doc.getElementById('pane-body');
+
+  const state = {
+    rail: [],
+    panes: {},
+    switchMode: null,
+    searching: false,
+    activePane: null,
+    selected: -1,
+  };
+  const iconCache = {};
+
+  // Hover stays disarmed after render() until the pointer moves by a few
+  // pixels, so a panel appearing under a stationary cursor never flips or
+  // clears the pane on WebKit's synthetic enter/move events. In switchMode
+  // (⌘⇥ / ⌘`), hover is ignored altogether.
+  const HOVER_MOVE_PX = 4;
+  let hoverArmed = false;
+  let hoverOrigin = null;
+
+  doc.addEventListener(
+    'mousemove',
+    (e) => {
+      if (state.switchMode || hoverArmed) return;
+      if (!hoverOrigin) {
+        hoverOrigin = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      if (Math.hypot(e.clientX - hoverOrigin.x, e.clientY - hoverOrigin.y) >= HOVER_MOVE_PX) {
+        hoverArmed = true;
+      }
+    },
+    true,
+  );
+
+  shell.addEventListener('mousedown', (e) => {
+    if (state.searching && e.target !== paneSearchEl) {
+      e.preventDefault();
+    }
+  });
+
+  function send(message) {
+    win.webkit.messageHandlers.hud.postMessage(message);
+  }
+
+  function paneRows() {
+    const pane = state.panes[state.activePane];
+    if (pane?.kind !== 'list') return [];
+    return filterRows(pane.rows || [], paneSearchEl.value);
+  }
+
+  function firstEnabled(rows, preferred) {
+    if (rows.length === 0) return -1;
+    if (preferred >= 0 && preferred < rows.length && !rows[preferred].disabled) {
+      return preferred;
+    }
+    return rows.findIndex((r) => !r.disabled);
+  }
+
+  function selectRow(idx) {
+    const rows = paneRows();
+    if (rows.length === 0 || idx < 0 || idx >= rows.length || rows[idx].disabled) {
+      state.selected = -1;
+      return;
+    }
+    state.selected = idx;
+    const els = paneBodyEl.querySelectorAll('.row');
+    els.forEach((el, j) => {
+      el.classList.toggle('selected', j === state.selected);
+    });
+    if (els[state.selected]) {
+      els[state.selected].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function pickRow(idx) {
+    const row = paneRows()[idx];
+    if (row && !row.disabled) {
+      send({ action: 'pick', pane: state.activePane, id: row.id });
+    }
+  }
+
+  // ⌘ came up in a hold-to-switch: Lua is told what is selected, if
+  // anything, and decides what that brings forward.
+  function commit() {
+    const row = paneRows()[state.selected];
+    send({ action: 'commit', pane: state.activePane, id: row && !row.disabled ? row.id : null });
+  }
+
+  function moveSelection(delta) {
+    const rows = paneRows();
+    const enabledCount = rows.filter((r) => !r.disabled).length;
+    if (enabledCount === 0) return;
+    let idx = state.selected;
+    for (let step = 0; step < rows.length; step++) {
+      idx = (idx + delta + rows.length) % rows.length;
+      if (!rows[idx].disabled) {
+        selectRow(idx);
+        return;
+      }
+    }
+  }
+
+  function stopSearch() {
+    state.searching = false;
+    shell.classList.remove('searching');
+    paneSearchEl.value = '';
+    paneSearchEl.blur();
+  }
+
+  function renderHint() {
+    const pane = state.panes[state.activePane];
+    if (state.searching) {
+      paneHintEl.textContent = `${paneRows().length} / ${(pane.rows || []).length}`;
+    } else if (state.switchMode) {
+      paneHintEl.textContent = `${state.switchMode} · s search · release ⌘`;
+    } else {
+      paneHintEl.textContent = pane.hint || '';
+    }
+  }
+
+  function startSearch() {
+    state.switchMode = null;
+    shell.classList.remove('switching');
+    const pane = state.panes[state.activePane];
+    if (!pane) return;
+    if (pane.kind === 'list') {
+      state.searching = true;
+      shell.classList.add('searching');
+      paneSearchEl.placeholder = `Search ${pane.title || ''}…`;
+      paneSearchEl.focus();
+    }
+    renderHint();
+  }
+
+  function buildKeys(text) {
+    const wrap = doc.createElement('div');
+    wrap.className = 'sc-keys';
+    text.split(' / ').forEach((part, idx) => {
+      if (idx > 0) {
+        const sep = doc.createElement('span');
+        sep.className = 'sc-sep';
+        sep.textContent = '/';
+        wrap.append(sep);
+      }
+      const kbd = doc.createElement('kbd');
+      kbd.textContent = part;
+      wrap.append(kbd);
+    });
+    return wrap;
+  }
+
+  function clearPane() {
+    state.activePane = null;
+    state.selected = -1;
+    paneEl.classList.add('hidden');
+    railEl.querySelectorAll('.tile').forEach((el) => {
+      el.classList.remove('active');
+    });
+  }
+
+  function renderRows(preferred) {
+    const paneId = state.activePane;
+    const pane = state.panes[paneId];
+    const rows = paneRows();
+    if (rows.length === 0) {
+      state.selected = -1;
+      const empty = doc.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = paneSearchEl.value.trim() !== '' ? 'No matches' : pane.empty || 'Nothing here';
+      paneBodyEl.replaceChildren(empty);
+      return;
+    }
+
+    const showIcons = rows.some((r) => r.icon && iconCache[r.icon]);
+    const tagEls = [];
+    const nodes = rows.map((row, i) => {
+      const el = doc.createElement('div');
+      el.className = `row${row.disabled ? ' disabled' : ''}`;
+      if (showIcons) {
+        const src = row.icon && iconCache[row.icon];
+        if (src) {
+          const icon = doc.createElement('img');
+          icon.className = 'row-icon';
+          icon.src = src;
+          icon.alt = '';
+          icon.draggable = false;
+          el.append(icon);
+        } else {
+          const spacer = doc.createElement('span');
+          spacer.className = 'row-icon';
+          el.append(spacer);
+        }
+      }
+      if (row.tag) {
+        const tagEl = doc.createElement('span');
+        tagEl.className = `row-tag${row.tag.tone ? ` ${row.tag.tone}` : ''}`;
+        tagEl.textContent = row.tag.text;
+        tagEls.push(tagEl);
+        el.append(tagEl);
+      }
+      const main = doc.createElement('div');
+      main.className = 'row-main';
+      const title = doc.createElement('div');
+      title.className = 'row-title';
+      title.textContent = row.title;
+      main.append(title);
+      if (row.detail) {
+        const detail = doc.createElement('div');
+        detail.className = 'row-detail';
+        detail.textContent = row.detail;
+        main.append(detail);
+      }
+      el.append(main);
+      if (row.badge) {
+        const kbd = doc.createElement('kbd');
+        kbd.textContent = row.badge;
+        el.append(kbd);
+      } else if (i < 9 && !row.disabled) {
+        const num = doc.createElement('span');
+        num.className = 'row-num';
+        num.textContent = String(i + 1);
+        el.append(num);
+      }
+      if (!row.disabled) {
+        el.addEventListener('mousemove', () => {
+          if (state.switchMode || !hoverArmed) return;
+          if (i !== state.selected) selectRow(i);
+        });
+        el.addEventListener('click', () => {
+          send({ action: 'pick', pane: paneId, id: row.id });
+        });
+      }
+      return el;
+    });
+    paneBodyEl.replaceChildren(...nodes);
+    // Every tag takes the widest one's width, so the titles after them
+    // line up; a row with none starts its title at the icon.
+    const tagW = Math.max(0, ...tagEls.map((t) => t.getBoundingClientRect().width));
+    for (const t of tagEls) {
+      t.style.width = `${tagW}px`;
+    }
+    paneBodyEl.scrollTop = 0;
+    selectRow(firstEnabled(rows, preferred));
+  }
+
+  function renderPane(paneId) {
+    const pane = state.panes[paneId];
+    if (!pane) return;
+    state.activePane = paneId;
+    paneEl.classList.remove('hidden');
+    paneTitleEl.textContent = pane.title || '';
+    renderHint();
+
+    railEl.querySelectorAll('.tile').forEach((el) => {
+      el.classList.toggle('active', el.dataset.pane === paneId);
+    });
+
+    if (pane.kind === 'shortcuts') {
+      state.selected = -1;
+      const nodes = (pane.groups || []).map((group) => {
+        const section = doc.createElement('div');
+        section.className = 'sc-group';
+        const name = doc.createElement('div');
+        name.className = 'sc-group-name';
+        name.textContent = group.name;
+        section.append(name);
+        group.items.forEach((item) => {
+          const row = doc.createElement('div');
+          row.className = 'sc-row';
+          const desc = doc.createElement('div');
+          desc.className = 'sc-desc';
+          desc.textContent = item.desc;
+          row.append(buildKeys(item.keys), desc);
+          section.append(row);
+        });
+        return section;
+      });
+      paneBodyEl.replaceChildren(...nodes);
+      paneBodyEl.scrollTop = 0;
+      return;
+    }
+
+    renderRows(typeof pane.selected === 'number' ? pane.selected : 0);
+  }
+
+  function showPane(paneId) {
+    if (state.activePane !== paneId) renderPane(paneId);
+  }
+
+  function renderRail() {
+    const nodes = state.rail.map((tile) => {
+      const el = doc.createElement('div');
+      el.className = `tile${tile.tone ? ` tone-${tile.tone}` : ''}`;
+      if (tile.pane) {
+        el.dataset.pane = tile.pane;
+      }
+
+      const left = doc.createElement('div');
+      left.className = 'tile-left';
+      if (tile.dot) {
+        const dot = doc.createElement('span');
+        dot.className = `dot ${tile.dot}`;
+        left.append(dot);
+      }
+      const text = doc.createElement('div');
+      text.className = 'tile-text';
+      const title = doc.createElement('div');
+      title.className = 'tile-title';
+      title.textContent = tile.title;
+      text.append(title);
+      if (tile.sub || tile.quick) {
+        const sub = doc.createElement('div');
+        sub.className = 'tile-sub';
+        if (tile.quick) {
+          const kbd = doc.createElement('kbd');
+          kbd.className = 'key-hint inline-key';
+          kbd.textContent = tile.quick.key;
+          sub.append(kbd);
+        }
+        if (tile.sub) {
+          const span = doc.createElement('span');
+          span.className = 'tile-sub-text';
+          span.textContent = tile.sub;
+          sub.append(span);
+        }
+        text.append(sub);
+      }
+      left.append(text);
+      el.append(left);
+
+      if ((tile.badge !== undefined && tile.badge !== '') || tile.key) {
+        const right = doc.createElement('div');
+        right.className = 'tile-right';
+        if (tile.badge !== undefined && tile.badge !== '') {
+          const badge = doc.createElement('span');
+          badge.className = `badge${tile.badgeTone ? ` ${tile.badgeTone}` : ''}`;
+          badge.textContent = String(tile.badge);
+          right.append(badge);
+        }
+        if (tile.key) {
+          const hint = doc.createElement('kbd');
+          hint.className = 'key-hint';
+          hint.textContent = tile.key;
+          right.append(hint);
+        }
+        el.append(right);
+      }
+
+      el.addEventListener('mousemove', () => {
+        if (state.switchMode || state.searching || !hoverArmed) return;
+        if (tile.pane) {
+          showPane(tile.pane);
+        } else if (state.activePane !== null) {
+          clearPane();
+        }
+      });
+      el.addEventListener('click', () => {
+        if (tile.actionId) {
+          send({ action: 'run', id: tile.actionId });
+        } else if (tile.pane) {
+          if (state.searching) {
+            stopSearch();
+            renderPane(tile.pane);
+          } else {
+            showPane(tile.pane);
+          }
+        }
+      });
+      return el;
+    });
+    railEl.replaceChildren(...nodes);
+  }
+
+  function render(data) {
+    for (const [name, val] of Object.entries(data.colors)) {
+      doc.documentElement.style.setProperty(`--${name}`, val);
+    }
+    for (const [name, px] of Object.entries(data.sizes)) {
+      doc.documentElement.style.setProperty(`--${name}`, `${px}px`);
+    }
+    if (data.icons) {
+      Object.assign(iconCache, data.icons);
+    }
+    state.rail = data.rail || [];
+    state.panes = data.panes || {};
+    state.switchMode = data.switchMode || null;
+    stopSearch();
+    hoverArmed = false;
+    hoverOrigin = null;
+    shell.classList.toggle('switching', Boolean(state.switchMode));
+    renderRail();
+    renderPane(data.activePane);
+    return { rail: state.rail.length, pane: state.activePane };
+  }
+
+  function whenPainted(opening) {
+    win.requestAnimationFrame(() => win.requestAnimationFrame(() => send({ action: 'painted', opening })));
+  }
+
+  function cyclePane(delta) {
+    const paneIds = state.rail.filter((t) => t.pane).map((t) => t.pane);
+    if (paneIds.length === 0) return;
+    const cur = paneIds.indexOf(state.activePane);
+    const idx = cur === -1 ? (delta > 0 ? 0 : paneIds.length - 1) : (cur + delta + paneIds.length) % paneIds.length;
+    showPane(paneIds[idx]);
+  }
+
+  paneSearchEl.addEventListener('input', () => {
+    renderRows(0);
+    renderHint();
+  });
+
+  const moves = {
+    ArrowUp: -1,
+    ArrowDown: 1,
+    'ctrl+p': -1,
+    'ctrl+n': 1,
+    Tab: 1,
+    'shift+Tab': -1,
+  };
+
+  doc.addEventListener('keydown', (e) => {
+    const key = (e.ctrlKey ? 'ctrl+' : '') + (e.shiftKey ? 'shift+' : '') + e.key;
+    const move = moves[key] ?? moves[e.key];
+    const bare = !e.ctrlKey && !e.metaKey && !e.altKey;
+    const lower = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+    if (state.searching) {
+      if (move !== undefined) {
+        moveSelection(move);
+        e.preventDefault();
+      } else if (e.key === 'Enter') {
+        pickRow(state.selected);
+        e.preventDefault();
+      } else if (e.key === 'Escape') {
+        send({ action: 'cancel' });
+        e.preventDefault();
+      }
+      return;
+    }
+
+    if (move !== undefined || (bare && (lower === 'j' || lower === 'k'))) {
+      const delta = move !== undefined ? move : lower === 'j' ? 1 : -1;
+      const pane = state.panes[state.activePane];
+      if (pane && pane.kind === 'shortcuts') {
+        paneBodyEl.scrollBy({ top: delta * 40 });
+      } else {
+        moveSelection(delta);
+      }
+    } else if (e.key === 'ArrowLeft' || (bare && lower === 'h')) {
+      cyclePane(-1);
+    } else if (e.key === 'ArrowRight' || (bare && lower === 'l')) {
+      cyclePane(1);
+    } else if (e.key === 'Enter' || (bare && e.key === ' ')) {
+      pickRow(state.selected);
+    } else if (e.key === 'Escape' || (bare && lower === 'q')) {
+      send({ action: 'cancel' });
+    } else if (bare && lower === 's' && state.panes[state.activePane]?.kind === 'list') {
+      startSearch();
+    } else if (bare && lower >= '1' && lower <= '9') {
+      pickRow(Number(lower) - 1);
+    } else if (bare) {
+      const lookup = lower === '?' ? '/' : lower;
+      const quick = state.rail.find((t) => t.quick && t.quick.key === lookup);
+      const tile = state.rail.find((t) => t.key === lookup);
+      if (quick) {
+        send({ action: 'run', id: quick.quick.action });
+      } else if (!tile) {
+        return;
+      } else if (tile.pane) {
+        showPane(tile.pane);
+      } else if (tile.actionId) {
+        send({ action: 'run', id: tile.actionId });
+      }
+    } else {
+      return;
+    }
+    e.preventDefault();
+  });
+
+  return { render, whenPainted, moveSelection, commit, startSearch };
+}
+
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  Object.assign(window, initHud(document, window));
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { filterRows, initHud };
+}

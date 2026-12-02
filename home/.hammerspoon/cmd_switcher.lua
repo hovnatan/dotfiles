@@ -15,6 +15,8 @@
 --     else, or at once if the HUD is up already --> the HUD, on that row. Its
 --              page owns the selection from here: ⇥ ` ↓ step forward, ⇧ ↑ step
 --              back, and ⌘ up commits it, all passed on to it
+--   s --> the switch ends and the HUD opens (or stays open) in Search so ⌘ can
+--         be released to type
 --   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
 --
 -- The keys are swallowed in a tap, so AltTab's own panel stays closed while
@@ -39,6 +41,7 @@ local function keycode(name)
 end
 local LEFT_CMD = keycode("cmd")
 local ESC_KEY = keycode("escape")
+local SEARCH_KEY = keycode("s")
 -- The pane each switch key opens on, and what the HUD shows as held.
 local SWITCH_KEYS = {
   [keycode("tab")] = { pane = "all_windows", held = "⌘⇥" },
@@ -60,9 +63,11 @@ local cmdDownAt = nil
 -- The switch under way, else nil:
 --   key          SWITCH_KEYS' entry for the key that began it
 --   steps        rows to step from the window in front, until the list comes
---   released     ⌘ came up before the list did
+--   ending       commit or search, asked for before the list came
 --   shiftDown    ⇧ is held, so only its next going down is a step back
 --   list, index  the pane's windows and the one stepped to, once listed
+--   front        the app in front when list() ran
+--   allWindows   altTab.allWindows() from list()
 --   showTimer    shows the HUD after SHOW_DELAY
 --   shown        the HUD has it, and its page the selection
 local switch = nil
@@ -130,10 +135,20 @@ local function commit(sw)
   log("%s: window %d forward, no HUD", sw.key.held, target.id)
 end
 
-local function showHud(sw, front, allWindows)
+local function showHud(sw)
   sw.showTimer = nil
   sw.shown = true
-  hud.openSwitch(front, allWindows, sw.key.pane, sw.index, sw.key.held)
+  hud.openSwitch(sw.front, sw.allWindows, sw.key.pane, sw.index, sw.key.held)
+end
+
+-- s was pressed: the switch `sw`, over, leaves the HUD in Search, shown now
+-- if it was not yet.
+local function search(sw)
+  log("%s: search", sw.key.held)
+  if not sw.shown then
+    showHud(sw)
+  end
+  hud.startSearch()
 end
 
 local function list()
@@ -143,23 +158,25 @@ local function list()
   end
   local front = hud.appInFront()
   local allWindows = altTab.allWindows()
+  sw.front = front
+  sw.allWindows = allWindows
   sw.list = allWindows
   if sw.key.pane == "app_windows" then
     sw.list = front and alttabMod.ofApp(allWindows, front:bundleID()) or {}
   end
   sw.index = wrapIndex(1, sw.steps, #sw.list)
   log("%s: over %s, %d windows", sw.key.held, front and tostring(front:bundleID()) or "no app", #sw.list)
-  if sw.released then
-    switch = nil
-    commit(sw)
+  if sw.ending then
+    endSwitch()
+    sw.ending(sw)
     return
   end
   if hud.isOpen() then
-    showHud(sw, front, allWindows)
+    showHud(sw)
     return
   end
   sw.showTimer = hs.timer.doAfter(SHOW_DELAY, function()
-    switchStep(showHud, sw, front, allWindows)
+    switchStep(showHud, sw)
   end)
 end
 
@@ -184,6 +201,18 @@ local function cancel()
   end
 end
 
+-- The switch ends in `ending` (commit or search): now, or when the list
+-- comes. The first one asked for is the one it gets.
+local function finish(ending)
+  local sw = switch
+  if sw.list then
+    endSwitch()
+    defer(ending, sw)
+  else
+    sw.ending = sw.ending or ending
+  end
+end
+
 local function onKeyDown(event)
   cmdDownAt = nil
   local keyCode = event:getKeyCode()
@@ -193,12 +222,15 @@ local function onKeyDown(event)
       switchStep(cancel)
       return true
     end
+    local flags = event:getFlags()
+    local cmdOnly = flags.cmd and not flags.ctrl and not flags.alt
+    if keyCode == SEARCH_KEY and cmdOnly then
+      finish(search)
+      return true
+    end
     local delta = STEP_KEYS[keyCode]
-    if switchKey then
-      local flags = event:getFlags()
-      if flags.cmd and not flags.ctrl and not flags.alt then
-        delta = 1
-      end
+    if switchKey and cmdOnly then
+      delta = 1
     end
     if delta then
       switchStep(step, delta)
@@ -238,13 +270,7 @@ local function onFlagsChanged(event)
   local flags = event:getFlags()
   if switch and not flags.cmd then
     cmdDownAt = nil
-    local sw = switch
-    if sw.list then
-      endSwitch()
-      defer(commit, sw)
-    else
-      sw.released = true
-    end
+    finish(commit)
     return false
   end
   if switch then

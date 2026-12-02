@@ -221,6 +221,36 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#pane-search {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--fg);
+  caret-color: var(--mark);
+  font: 500 var(--font-heading) / 1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#pane-search::placeholder {
+  color: var(--sub);
+}
+#shell.searching .pane-header {
+  border-bottom-color: var(--mark);
+}
+#shell.searching .pane-title {
+  display: none;
+}
+#shell.searching #pane-search {
+  display: block;
+}
+#shell.searching .row-num {
+  display: none;
+}
 .pane-hint {
   font-size: var(--font-tag);
   color: var(--sub);
