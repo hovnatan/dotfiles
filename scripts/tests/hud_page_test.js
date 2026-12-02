@@ -310,6 +310,23 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   assert.deepEqual(messages.pop(), { action: 'cancel' });
 });
 
+test('Ctrl+M picks as Return does, in a list and in Search', () => {
+  const { hud, doc, messages } = makeEnv();
+  hud.render(samplePayload());
+  assert.equal(doc.dispatch('keydown', { key: 'm', ctrlKey: true }), true);
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '201' });
+
+  hud.render(samplePayload());
+  hud.startSearch();
+  assert.equal(doc.dispatch('keydown', { key: 'm', ctrlKey: true }), true);
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '201' });
+
+  // Bare m is the mic tile's key, not a pick.
+  hud.render(samplePayload());
+  doc.dispatch('keydown', { key: 'm' });
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
+});
+
 test('bare s starts Search in normal HUD mode on list panes only, and re-render resets Search', () => {
   const { hud, ids, doc } = makeEnv();
   hud.render(samplePayload({ activePane: 'shortcuts' }));

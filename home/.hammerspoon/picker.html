@@ -8,8 +8,8 @@
     this page  -- postMessage({action: "pick", id} | {action: "cancel"}
                   | {action: "painted", opening}) -> picker.lua
 
-  Keys: Up/Down (also Ctrl-P/Ctrl-N, Tab/Shift-Tab) move, Return picks,
-  Esc cancels. The mouse selects on hover and picks on click.
+  Keys: Up/Down (also Ctrl-P/Ctrl-N, Tab/Shift-Tab) move, Return (also
+  Ctrl-M) picks, Esc cancels. The mouse selects on hover and picks on click.
 
   Titles come from the terminal (a program sets its window's title), so
   they are only ever set as text (textContent), never parsed as HTML.
@@ -151,7 +151,7 @@
         const move = moves[key] ?? moves[e.key];
         if (move !== undefined) {
           select(selected + move);
-        } else if (e.key === "Enter" && rows.length > 0) {
+        } else if ((e.key === "Enter" || key === "ctrl+m") && rows.length > 0) {
           send({ action: "pick", id: rows[selected].id });
         } else if (e.key === "Escape") {
           send({ action: "cancel" });

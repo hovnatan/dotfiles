@@ -12,7 +12,7 @@
 --        Hammerspoon activated, shown fully transparent
 --   picker.html --"painted" (two animation frames on)--> made opaque;
 --        none within REVEAL_SECONDS --> hidden, the keyboard given back, alerted
---   picker.html --"pick" (Return, click)--> hidden, onPick(id), which
+--   picker.html --"pick" (Return, Ctrl-M, click)--> hidden, onPick(id), which
 --        brings forward what was picked; if it raises, the app in front
 --        before is activated again
 --   picker.html --"cancel" (Esc)--> hidden, the app in front before
@@ -55,7 +55,7 @@ function M.new(opts)
     onPick = assert(opts.onPick, "picker.new: onPick is required"),
     onCancel = opts.onCancel or function() end,
   }, Picker)
-  -- The page's messages: { action = "pick", id = "<id>" } (Return, click)
+  -- The page's messages: { action = "pick", id = "<id>" } (Return, Ctrl-M, click)
   -- or { action = "cancel" } (Esc).
   self.panel = panel.new({
     name = "picker",

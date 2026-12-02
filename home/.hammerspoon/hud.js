@@ -447,12 +447,14 @@ function initHud(doc, win) {
     const move = moves[key] ?? moves[e.key];
     const bare = !e.ctrlKey && !e.metaKey && !e.altKey;
     const lower = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // Ctrl-M as in a terminal, where it is Return.
+    const enter = e.key === 'Enter' || key === 'ctrl+m';
 
     if (state.searching) {
       if (move !== undefined) {
         moveSelection(move);
         e.preventDefault();
-      } else if (e.key === 'Enter') {
+      } else if (enter) {
         pickRow(state.selected);
         e.preventDefault();
       } else if (e.key === 'Escape') {
@@ -474,7 +476,7 @@ function initHud(doc, win) {
       cyclePane(-1);
     } else if (e.key === 'ArrowRight' || (bare && lower === 'l')) {
       cyclePane(1);
-    } else if (e.key === 'Enter' || (bare && e.key === ' ')) {
+    } else if (enter || (bare && e.key === ' ')) {
       pickRow(state.selected);
     } else if (e.key === 'Escape' || (bare && lower === 'q')) {
       send({ action: 'cancel' });
