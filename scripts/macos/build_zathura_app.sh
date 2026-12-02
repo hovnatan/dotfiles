@@ -11,10 +11,10 @@
 #        |          (on run, with no files: an empty zathura)
 #        |  Resources/open-viewer.sh <file>, per file: reads the store paths
 #        |  out of the Nix wrapper, then
-#        |  open -n -a Helpers/Zathura.app --env ... --args <file>
+#        |  open -n -a "Helpers/Zathura Viewer.app" --env ... --args <file>
 #        v
-#   Helpers/Zathura.app  -- MacOS/zathura: compiled launcher, execv() to
-#        |                  zathura's own binary wrapper (makeBinaryWrapper)
+#   Helpers/Zathura Viewer.app  -- MacOS/zathura: compiled launcher, execv()
+#        |                  to zathura's own binary wrapper (makeBinaryWrapper)
 #        v
 #   .zathura-wrapped     -- the viewer; still this bundle's process, so the
 #                           Dock shows its icon and name
@@ -52,7 +52,10 @@ set -euo pipefail
 }
 
 app="$HOME/Applications/Zathura.app"
-helper="$app/Contents/Helpers/Zathura.app"
+# Not Zathura.app: `open -a Zathura` finds an app by its file name, and the
+# first launch registers the helper, so a helper of that name is then the one
+# started, without the settings open-viewer.sh passes, and exits unseen.
+helper="$app/Contents/Helpers/Zathura Viewer.app"
 plist="$app/Contents/Info.plist"
 icons="$(cd "$(dirname "$0")" && pwd)/zathura_icon"
 buddy=/usr/libexec/PlistBuddy
@@ -121,7 +124,7 @@ trap 'rm -rf "$work"' EXIT
 # per process. Cmd-` between them: home/.hammerspoon/cmd_switcher.lua.
 cat >"$work/open-viewer.sh" <<'EOF'
 #!/bin/sh
-# Start one zathura viewer (Helpers/Zathura.app) for $1, or an empty one.
+# Start one zathura viewer (Helpers/Zathura Viewer.app) for $1, or an empty one.
 # Written by scripts/macos/build_zathura_app.sh in ~/.dotfiles.
 set -eu
 app=$(cd "$(dirname "$0")/../.." && pwd)
@@ -135,7 +138,7 @@ if [ ! -x "$inner" ] || [ ! -d "$filebin" ] || [ ! -d "$plugins" ]; then
   echo "cannot read the Nix zathura wrapper $outer (exec target '$inner', file '$filebin', plugins '$plugins'); its layout changed: update open-viewer.sh in ~/.dotfiles/scripts/macos/build_zathura_app.sh" >&2
   exit 1
 fi
-open -n -a "$app/Contents/Helpers/Zathura.app" \
+open -n -a "$app/Contents/Helpers/Zathura Viewer.app" \
   --env ZATHURA_APP_EXEC="$inner" \
   --env ZATHURA_PLUGINS_PATH="$plugins" \
   --env PATH="$filebin:/usr/bin:/bin:/usr/sbin:/sbin" \
@@ -256,6 +259,13 @@ quiet_resign codesign --force --sign - "$helper"
 quiet_resign codesign --force --sign - "$app"
 "$lsregister" -f "$app"
 "$lsregister" -f "$helper"
+named=$(osascript -l JavaScript -e 'ObjC.import("AppKit")
+var path = $.NSWorkspace.sharedWorkspace.fullPathForApplication("Zathura")
+path.isNil() ? "" : path.js')
+[ "$named" = "$app" ] || {
+  echo "build_zathura_app.sh: \`open -a Zathura\` would start '$named', not $app: remove or rename that other Zathura.app, then re-run" >&2
+  exit 1
+}
 
 # --- 6. default viewer --------------------------------------------------------
 

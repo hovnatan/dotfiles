@@ -8,7 +8,7 @@ local localCfg = require("local_config")
 
 local M = {}
 
--- The bundle id scripts/macos/build_zathura_app.sh gives Helpers/Zathura.app.
+-- The bundle id scripts/macos/build_zathura_app.sh gives the viewer helper.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
 
 -- Chrome and Ghostty tags share no tone, or All windows would show one colour
