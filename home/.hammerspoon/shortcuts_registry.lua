@@ -33,7 +33,7 @@ local MOD_GLYPH = {
   cmd = "⌘",
 }
 
-local KEY_LABEL = {
+local KEY_NAME = {
   escape = "Esc",
   ["return"] = "↩",
   tab = "⇥",
@@ -79,17 +79,17 @@ function M.formatCombo(mods, key)
   end
 
   local lower = key:lower()
-  local label = KEY_LABEL[lower]
-  if not label then
+  local shown = KEY_NAME[lower]
+  if not shown then
     if #key == 1 then
-      label = key:upper()
+      shown = key:upper()
     elseif lower:match("^f%d+$") then
-      label = lower:upper()
+      shown = lower:upper()
     else
-      label = key
+      shown = key
     end
   end
-  table.insert(out, label)
+  table.insert(out, shown)
   return table.concat(out)
 end
 

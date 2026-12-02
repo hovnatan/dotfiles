@@ -25,7 +25,7 @@ M.font = {
   toast = pt(16),
   title = pt(15.5),
   heading = pt(15),
-  label = pt(14.5),
+  tile = pt(14.5),
   body = pt(14),
   desc = pt(13.5),
   detail = pt(13),
@@ -82,7 +82,7 @@ M.edgeTab = {
   h = px(30),
   pad = 6,
   radius = 8,
-  text = M.font.label,
+  text = M.font.tile,
   idleText = M.font.sub,
   idleH = px(15),
 }

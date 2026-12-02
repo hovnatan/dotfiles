@@ -41,8 +41,8 @@ local LEFT_CMD = keycode("cmd")
 local ESC_KEY = keycode("escape")
 -- The pane each switch key opens on, and what the HUD shows as held.
 local SWITCH_KEYS = {
-  [keycode("tab")] = { pane = "all_windows", label = "⌘⇥" },
-  [keycode("`")] = { pane = "app_windows", label = "⌘`" },
+  [keycode("tab")] = { pane = "all_windows", held = "⌘⇥" },
+  [keycode("`")] = { pane = "app_windows", held = "⌘`" },
 }
 local STEP_KEYS = { [keycode("down")] = 1, [keycode("up")] = -1 }
 local CMD_MAX_HOLD = 0.30 -- seconds; longer holds do not count as a tap
@@ -127,13 +127,13 @@ local function commit(sw)
   else
     altTab.focus(target.id)
   end
-  log("%s: window %d forward, no HUD", sw.key.label, target.id)
+  log("%s: window %d forward, no HUD", sw.key.held, target.id)
 end
 
 local function showHud(sw, front, allWindows)
   sw.showTimer = nil
   sw.shown = true
-  hud.openSwitch(front, allWindows, sw.key.pane, sw.index, sw.key.label)
+  hud.openSwitch(front, allWindows, sw.key.pane, sw.index, sw.key.held)
 end
 
 local function list()
@@ -148,7 +148,7 @@ local function list()
     sw.list = front and alttabMod.ofApp(allWindows, front:bundleID()) or {}
   end
   sw.index = wrapIndex(1, sw.steps, #sw.list)
-  log("%s: over %s, %d windows", sw.key.label, front and tostring(front:bundleID()) or "no app", #sw.list)
+  log("%s: over %s, %d windows", sw.key.held, front and tostring(front:bundleID()) or "no app", #sw.list)
   if sw.released then
     switch = nil
     commit(sw)
@@ -178,7 +178,7 @@ end
 local function cancel()
   local sw = switch
   endSwitch()
-  log("%s: cancelled", sw.key.label)
+  log("%s: cancelled", sw.key.held)
   if sw.shown then
     hud.close("cmd-switch cancelled")
   end

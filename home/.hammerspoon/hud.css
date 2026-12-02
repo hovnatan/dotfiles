@@ -98,8 +98,8 @@ body {
   min-width: 0;
   flex: 1 1 auto;
 }
-.tile-label {
-  font-size: var(--font-label);
+.tile-title {
+  font-size: var(--font-tile);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;

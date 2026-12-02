@@ -167,17 +167,17 @@ end
 local function eyeBreakTile(st)
   local tile = { id = "eye_breaks", pane = "eye_breaks", key = "b" }
   if st.stopped then
-    tile.label, tile.sub, tile.dot, tile.tone = "Eye breaks stopped", "Reload Hammerspoon", "red", "red"
+    tile.title, tile.sub, tile.dot, tile.tone = "Eye breaks stopped", "Reload Hammerspoon", "red", "red"
   elseif st.due then
     local tone = st.due == "long" and "purple" or "red"
-    tile.label = st.due == "long" and "Long break due" or "Eye break due"
+    tile.title = st.due == "long" and "Long break due" or "Eye break due"
     tile.dot, tile.tone, tile.badge, tile.badgeTone = tone, tone, st.title, tone
     tile.actionId = "eye_break_due"
   elseif st.snoozed then
-    tile.label, tile.dot = "Break snoozed", "amber"
+    tile.title, tile.dot = "Break snoozed", "amber"
     tile.badge, tile.badgeTone = st.snoozed, "amber"
   else
-    tile.label, tile.dot, tile.badge = "Eye breaks", "green", st.title
+    tile.title, tile.dot, tile.badge = "Eye breaks", "green", st.title
   end
   if not st.stopped then
     tile.sub = "Start now"
@@ -242,7 +242,7 @@ local function buildPayload(targetApp, allWindows)
       id = "mic_mute",
       actionId = "mic_mute",
       key = "m",
-      label = mic.muted and "Mic: Muted" or "Mic: Live",
+      title = mic.muted and "Mic: Muted" or "Mic: Live",
       sub = mic.device,
       dot = mic.muted and "off" or "red",
       tone = not mic.muted and "red" or nil,
@@ -253,7 +253,7 @@ local function buildPayload(targetApp, allWindows)
       id = "app_windows",
       pane = "app_windows",
       key = "w",
-      label = targetName,
+      title = targetName,
       sub = "App windows",
       badge = #appWindows,
     },
@@ -261,7 +261,7 @@ local function buildPayload(targetApp, allWindows)
       id = "all_windows",
       pane = "all_windows",
       key = "a",
-      label = "All windows",
+      title = "All windows",
       sub = "Recent (AltTab)",
       badge = #allWindows,
     },
@@ -269,7 +269,7 @@ local function buildPayload(targetApp, allWindows)
       id = "apps",
       pane = "apps",
       key = "p",
-      label = "Apps",
+      title = "Apps",
       sub = "Pinned switcher",
       badge = appKeys,
     },
@@ -277,7 +277,7 @@ local function buildPayload(targetApp, allWindows)
       id = "clear_notifications",
       actionId = "clear_notifications",
       key = "c",
-      label = "Clear notifications",
+      title = "Clear notifications",
       sub = notifCount == 0 and "None on screen" or "Dismiss banners",
       dot = (notifCount and notifCount > 0) and "amber" or nil,
       badge = notifCount ~= nil and notifCount or "?",
@@ -287,7 +287,7 @@ local function buildPayload(targetApp, allWindows)
       id = "shortcuts",
       pane = "shortcuts",
       key = "/",
-      label = "Shortcuts",
+      title = "Shortcuts",
       sub = tostring(shortcutTotal) .. " active",
     },
   }
@@ -613,14 +613,14 @@ function M.onClose(fn)
 end
 
 -- Opens centered for a hold-to-switch: on `pane`, its row `index` (1-based)
--- selected, `label` the keys held; `allWindows` is altTab.allWindows(), which
+-- selected, `held` the keys held; `allWindows` is altTab.allWindows(), which
 -- the caller has. From here the page owns the selection: stepSwitch moves it
 -- and commitSwitch brings it forward (handlers.commit).
-function M.openSwitch(app, allWindows, pane, index, label)
+function M.openSwitch(app, allWindows, pane, index, held)
   local payload = buildPayload(app, allWindows)
   payload.activePane = pane
   payload.panes[pane].selected = math.max(0, index - 1)
-  payload.switchMode = label
+  payload.switchMode = held
   showPayload(payload, app)
 end
 

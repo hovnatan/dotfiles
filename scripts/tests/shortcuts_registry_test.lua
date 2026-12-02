@@ -102,7 +102,7 @@ test("list orders groups by first registration and appends unbound live hotkeys 
   eq(groups[5].items[1].keys, "⌃⌘L", "unregistered key 1")
   eq(groups[5].items[1].desc, "Local private hotkey", "prefix stripped from msg")
   eq(groups[5].items[2].keys, "⌥X", "unregistered key 2")
-  eq(groups[5].items[2].desc, "(unlabeled hotkey)", "fallback label")
+  eq(groups[5].items[2].desc, "(unlabeled hotkey)", "fallback description")
 end)
 
 if failures > 0 then

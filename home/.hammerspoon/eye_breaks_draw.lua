@@ -286,12 +286,12 @@ end
 local overlays, overlayLong, escKey = nil, nil, nil
 local COUNT = 4 -- index of the countdown element below
 
-local function button(id, label, x, y)
+local function button(id, caption, x, y)
   local w, h = 180, 40
   local box = fill({ white = 1, alpha = 0.15 }, 8, { x = x, y = y, w = w, h = h })
-  local text = centredText(label, 17, 0.9, { x = x, y = y + 9, w = w, h = h - 9 })
+  local text = centredText(caption, 17, 0.9, { x = x, y = y + 9, w = w, h = h - 9 })
   box.id, box.trackMouseDown = id, true
-  text.id, text.trackMouseDown = id .. "_label", true
+  text.id, text.trackMouseDown = id .. "_caption", true
   return box, text
 end
 
@@ -320,7 +320,7 @@ local function overlayFor(screen, long)
     canvas:appendElements(text(hint, 15, 0.55, mid + 170, 24))
   end
   canvas:appendElements(text("Locked, the break runs on, and its end is sent to the phone", 15, 0.55, mid + 196, 24))
-  -- A button is two elements, "skip" and "skip_label"; a click on either.
+  -- A button is two elements, "skip" and "skip_caption"; a click on either.
   canvas:mouseCallback(function(_, message, id)
     local name = message == "mouseDown" and tostring(id):match("^%a+")
     if name == "skip" then

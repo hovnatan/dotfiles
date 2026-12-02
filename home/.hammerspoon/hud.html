@@ -15,7 +15,7 @@
                   | {action: "commit", pane, id}  commit()'s answer
                   | {action: "cancel"}) -> hud.lua
 
-  Every label comes from window titles or system state and is set via
+  Every text shown comes from window titles or system state and is set via
   textContent, never parsed as HTML.
 -->
 <html>
@@ -301,10 +301,10 @@
           }
           const text = document.createElement("div");
           text.className = "tile-text";
-          const label = document.createElement("div");
-          label.className = "tile-label";
-          label.textContent = tile.label;
-          text.append(label);
+          const title = document.createElement("div");
+          title.className = "tile-title";
+          title.textContent = tile.title;
+          text.append(title);
           if (tile.sub || tile.quick) {
             const sub = document.createElement("div");
             sub.className = "tile-sub";

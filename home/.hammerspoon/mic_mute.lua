@@ -185,12 +185,12 @@ local function render()
     shownFace = face
   end
 
-  local stateLabel = face == "talking" and "Push to talk"
+  local stateName = face == "talking" and "Push to talk"
     or face == "muted" and "Muted"
     or face == "none" and "No input device"
     or "Live"
   menu:setTooltip(
-    string.format("Mic: %s (%s) — click to toggle, ⌥M tap/hold", stateLabel, dev and dev:name() or "none")
+    string.format("Mic: %s (%s) — click to toggle, ⌥M tap/hold", stateName, dev and dev:name() or "none")
   )
 end
 

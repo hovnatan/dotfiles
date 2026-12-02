@@ -243,7 +243,7 @@ test("rail actions close immediately, restore focus, and run target module", fun
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.rail[1].actionId, "eye_break_due", "overdue break tile is first and clickable")
-  eq(d.world.lastPayload.rail[2].label, "Mic: Muted", "live mic muted label is second")
+  eq(d.world.lastPayload.rail[2].title, "Mic: Muted", "live mic muted tile is second")
   eq(d.world.lastPayload.rail[2].dot, "off", "muted mic uses neutral dot, not red")
   eq(d.world.lastPayload.rail[2].tone, nil, "muted mic has no red border")
   eq(d.world.lastPayload.rail[6].badge, 2, "live notification count")
