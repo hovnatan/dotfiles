@@ -88,9 +88,9 @@ or an eye-break choice, or in a **Picker**.
 _Avoid_: Item, entry, option
 
 **Tag**:
-A colored word before the title in a window's **Row** saying where the window belongs when
-its app alone does not: a Chrome window's profile (`Work`, `Personal`) or a Ghostty window's
-**Machine name** (`mbp`).
+A word, usually colored, before the title in a window's **Row** saying where the window
+belongs when its app alone does not: a Chrome window's profile (`Work`, `Personal`) or a
+Ghostty window's **Machine name** (`mbp`).
 _Avoid_: Label, badge, pill, chip
 
 **Badge**:

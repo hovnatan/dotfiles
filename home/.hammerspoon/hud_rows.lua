@@ -1,7 +1,6 @@
 -- Window-row formatting for hud.lua's App windows and All windows panes:
 --   Chrome   strip " - Google Chrome - <profile>" and tag by role/profile
---   Ghostty  strip leading "(<machine>) " and tag by machine (local green,
---            remote deterministic across amber / purple / blue)
+--   Ghostty  strip leading "(<machine>) " and tag by machine
 --   Zathura  strip folder prefix down to the filename
 local chrome = require("chrome")
 local ghostty = require("ghostty")
@@ -12,15 +11,16 @@ local M = {}
 -- The bundle id scripts/macos/build_zathura_app.sh gives Helpers/Zathura.app.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
 
--- Chrome profiles tagged by role; any other shows under its own name.
+-- Chrome and Ghostty tags share no tone, or All windows would show one colour
+-- for a profile and a machine.
 local CHROME_ROLES = {
   { dir = localCfg.work_chrome_profile, text = "Work", tone = "amber" },
-  { dir = localCfg.default_chrome_profile, text = "Personal", tone = "green" },
+  { dir = localCfg.default_chrome_profile, text = "Personal", tone = "purple" },
 }
 
--- Tones reserved for remote Ghostty hosts: green stays local-only and red
+-- Remote Ghostty hosts hash across these. Green is this machine alone, and red
 -- stays for alerts/live mic/overdue breaks.
-local REMOTE_TONES = { "amber", "purple", "blue" }
+local REMOTE_TONES = { "blue", "teal" }
 
 local MACHINE_NAME_SCRIPT = os.getenv("HOME") .. "/.dotfiles/scripts/machine_name.sh"
 
@@ -44,7 +44,8 @@ function M.machineTone(machine, localMachine)
   return REMOTE_TONES[(h % #REMOTE_TONES) + 1]
 end
 
--- The tag { text, tone } for the profile suffix of a Chrome window's title.
+-- The tag for the profile suffix of a Chrome window's title: a role's text and
+-- tone, or any other profile's own name with no tone.
 local function chromeProfileTag(profile)
   for _, role in ipairs(CHROME_ROLES) do
     local name = chrome.profileName(role.dir)
@@ -52,7 +53,7 @@ local function chromeProfileTag(profile)
       return { text = role.text, tone = role.tone }
     end
   end
-  return { text = chrome.profileShortName(profile), tone = "purple" }
+  return { text = chrome.profileShortName(profile) }
 end
 
 function M.new(fail)

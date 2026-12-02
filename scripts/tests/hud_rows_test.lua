@@ -1,6 +1,6 @@
 -- Ghostty location tags and window-row formatting (ghostty.lua and
 -- hud_rows.lua, wired into hud.lua): leading "(<machine>) " stripped into a
--- tag, green for this machine and deterministic amber/purple/blue for remotes.
+-- tag, green for this machine and a deterministic remote tone for any other.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
@@ -8,7 +8,7 @@ local d = require("hud_doubles")
 local eq, uiTheme, loadMod, test = h.eq, h.uiTheme, h.loadMod, h.test
 local GHOSTTY_APP = d.GHOSTTY_APP
 
-local REMOTE_SET = { amber = true, purple = true, blue = true }
+local REMOTE_SET = { blue = true, teal = true }
 local BELL = "\240\159\148\148"
 
 test("ghostty.parseWindowTitle strips valid leading (<machine>) and leaves others alone", function()
@@ -55,7 +55,7 @@ test("machineTone gives local green and remotes deterministic non-green tones", 
   local seen = {}
   for _, host in ipairs({ "vm-1", "vm-2", "vm-3", "vm-4", "gpu-box", "build-01", "dev-node", "worker-a" }) do
     local tone = hudRows.machineTone(host, "mbp")
-    assert(REMOTE_SET[tone], "remote tone in amber/purple/blue for " .. host .. ": " .. tostring(tone))
+    assert(REMOTE_SET[tone], "remote tone in REMOTE_SET for " .. host .. ": " .. tostring(tone))
     seen[tone] = true
   end
   for tone in pairs(REMOTE_SET) do
@@ -125,6 +125,17 @@ test("every variable hud.css reads is a size or a colour of every palette", func
         end
       end
     end
+  end
+end)
+
+test("every tone a tag carries has a .row-tag rule in hud.css", function()
+  local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
+  local tones = { "green", "amber", "purple" }
+  for tone in pairs(REMOTE_SET) do
+    table.insert(tones, tone)
+  end
+  for _, tone in ipairs(tones) do
+    assert(css:find(".row-tag." .. tone .. " {", 1, true), "hud.css lacks .row-tag." .. tone)
   end
 end)
 
