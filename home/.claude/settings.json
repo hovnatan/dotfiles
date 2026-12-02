@@ -140,13 +140,14 @@
   "promptCacheTtl": "1h",
   "modelSettings": {
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
     },
     "claude-fable-5-2": {
-      "effortLevel": "high"
+      "effortLevel": "high",
+      "autoCompactWindow": "auto"
     }
   },
-  "autoCompactWindow": 300000,
   "dialogExpiry": "never",
   "tui": "fullscreen",
   "voice": {
