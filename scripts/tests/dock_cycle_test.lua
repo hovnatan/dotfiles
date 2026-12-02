@@ -1,331 +1,37 @@
--- dock_cycle.lua, through the real alttab.lua, against Hammerspoon doubles:
+-- dock_cycle.lua, through the real windowd.lua, against Hammerspoon doubles:
 --
 --   test --hover()--> doubled Dock observer --> update --> doubled tap
 --   test --click()--> doubled tap --> onLeftMouse --> doubled timer
 --                                                        |
---                              doubled AltTab CLI <-- altTab.focus
-local repo = assert(arg[1], "pass the repo path")
--- The module's own requires that are not stubbed (alttab.lua, failure.lua)
--- load as is.
-package.path = repo .. "/home/.hammerspoon/?.lua;" .. package.path
-local file = assert(io.open(assert(arg[2], "pass the event log path"), "a"))
-file:setvbuf("line")
-local scenario = "setup"
-local function note(fmt, ...)
-  local line = os.date("!%Y-%m-%dT%H:%M:%SZ") .. " [" .. scenario .. "] " .. string.format(fmt, ...)
-  file:write(line, "\n")
-  io.stdout:write(line, "\n")
-  io.stdout:flush()
-end
-
-local CHROME = "com.google.Chrome"
-local DOWN, UP = 1, 2
-
--- What the module did, for the asserts.
-local world
-
--- A Dock icon as accessibility gives it: of an app unless `subrole` says,
--- its top at `y`, else where the Dock being up puts it. The frames are this
--- Mac's, on its 1920 x 1080 screen (2026-11-18).
-local UP, HIDDEN = 994, 1085
-local function icon(path, x, y, subrole)
-  return {
-    AXSubrole = subrole or "AXApplicationDockItem",
-    AXURL = path and { filePath = path },
-    AXFrame = { x = x, y = y or UP, w = 65, h = 81 },
-  }
-end
-
-local CHROME_PATH = "/Applications/Google Chrome.app"
-local CHROME_ICON = icon(CHROME_PATH, 848)
-local CHROME_ICON_HIDDEN = icon(CHROME_PATH, 848, HIDDEN)
-local SLACK_ICON = icon("/Applications/Slack.app", 913)
-
--- Where the pointer is: on Chrome's icon, on Slack's, and in a window.
-local ON_CHROME = { x = 880, y = 1040 }
-local ON_SLACK = { x = 945, y = 1040 }
-local IN_WINDOW = { x = 880, y = 500 }
-
-local function app(bundle, path)
-  return {
-    bundleID = function()
-      return bundle
-    end,
-    path = function()
-      return path
-    end,
-    name = function()
-      return bundle
-    end,
-  }
-end
-
-local function stubHs()
-  -- The Dock's list of icons: what it has selected is read at each ask.
-  local list = setmetatable({}, {
-    __index = function(_, key)
-      if key == "AXRole" then
-        return "AXList"
-      elseif key == "AXOrientation" then
-        return world.orientation
-      elseif key == "AXSelectedChildren" then
-        world.axSelectedReads = (world.axSelectedReads or 0) + 1
-        return world.selected and { world.selected } or {}
-      end
-    end,
-  })
-  return {
-    host = {
-      interfaceStyle = function()
-        return "Dark"
-      end,
-    },
-    screen = {
-      mainScreen = function()
-        return "mainScreen"
-      end,
-    },
-    alert = {
-      show = function(msg)
-        table.insert(world.alerts, msg)
-        note("alert: %s", msg)
-      end,
-    },
-    axuielement = {
-      applicationElement = function()
-        return { AXChildren = world.noList and {} or { { AXRole = "AXMenuBar" }, list } }
-      end,
-      observer = {
-        new = function(pid)
-          local observer = { pid = pid, running = false, watched = {} }
-          function observer.callback(self, fn)
-            self.fn = fn
-          end
-          function observer.addWatcher(self, element, notification)
-            assert(element == list, "watching something other than the Dock's list")
-            self.watched[notification] = true
-          end
-          function observer.start(self)
-            self.running = true
-          end
-          function observer.stop(self)
-            self.running = false
-          end
-          table.insert(world.observers, observer)
-          return observer
-        end,
-      },
-    },
-    eventtap = {
-      event = { types = { leftMouseDown = DOWN, leftMouseUp = UP } },
-      new = function(_, fn)
-        local tap = { fn = fn, running = false }
-        function tap.start(self)
-          self.running = true
-        end
-        function tap.stop(self)
-          self.running = false
-        end
-        world.tap = tap
-        return tap
-      end,
-    },
-    application = {
-      applicationsForBundleID = function(bundle)
-        assert(bundle == "com.apple.dock", "asked for " .. bundle)
-        if not world.dockPid then
-          return {}
-        end
-        local pid = world.dockPid
-        return { {
-          pid = function()
-            return pid
-          end,
-        } }
-      end,
-      frontmostApplication = function()
-        return world.front
-      end,
-      watcher = {
-        activated = "activated",
-        new = function(fn)
-          world.onApp = fn
-          return { start = function() end }
-        end,
-      },
-    },
-    mouse = {
-      absolutePosition = function()
-        return world.pointer
-      end,
-      getCurrentScreen = function()
-        return {
-          fullFrame = function()
-            return { x = 0, y = 0, w = 1920, h = 1080 }
-          end,
-        }
-      end,
-    },
-    timer = {
-      doAfter = function(_, fn)
-        table.insert(world.timers, fn)
-        return {}
-      end,
-      secondsSinceEpoch = function()
-        return world.now
-      end,
-    },
-    -- AltTab's CLI: a command is noted, and answers as world says. Its reply
-    -- stands for the JSON, so decode hands the table back.
-    execute = function(command)
-      table.insert(world.commands, command)
-      local failing = command:find("--focus", 1, true) and world.focusError or world.listError
-      if failing then
-        return failing .. "\n", nil, "exit", 1
-      end
-      return "the list", true, "exit", 0
-    end,
-    json = {
-      decode = function(text)
-        if text ~= "the list" then
-          error("not JSON")
-        end
-        return { windows = world.windows }
-      end,
-    },
-  }
-end
-
--- A window as AltTab lists it, of Chrome unless `bundle` says.
-local function window(id, order, extra)
-  local w = { id = id, lastFocusOrder = order, appBundleId = CHROME, isMinimized = false }
-  for k, v in pairs(extra or {}) do
-    w[k] = v
-  end
-  return w
-end
-
--- Chrome in front with four windows, the pointer in a window, the Dock
--- having nothing selected.
-local function load(setup)
-  world = {
-    alerts = {},
-    logged = {},
-    commands = {},
-    timers = {},
-    observers = {},
-    dockPid = 77,
-    orientation = "AXHorizontalOrientation",
-    front = app(CHROME, CHROME_PATH),
-    pointer = IN_WINDOW,
-    now = 1000,
-    windows = { window(101, 0), window(102, 1), window(103, 4), window(104, 6) },
-  }
-  for k, v in pairs(setup or {}) do
-    world[k] = v
-  end
-  for _, name in ipairs({ "dock_cycle", "alttab", "app_watcher", "failure", "event_log" }) do
-    package.loaded[name] = nil
-  end
-  package.preload.event_log = function()
-    return {
-      new = function()
-        return function(fmt, ...)
-          local line = string.format(fmt, ...)
-          table.insert(world.logged, line)
-          note("module: %s", line)
-        end,
-          "/logs/dock_cycle"
-      end,
-    }
-  end
-  _G.hs = stubHs()
-  return require("dock_cycle")
-end
-
--- The Dock selects `selected` with the pointer at `pointer`, and says so to
--- the observer of the Dock running now, if that asked to be told.
-local function hover(selected, pointer)
-  world.selected, world.pointer = selected, pointer
-  local observer = world.observers[#world.observers]
-  if observer.running and observer.watched.AXSelectedChildrenChanged then
-    observer.fn()
-  end
-end
-
--- Loaded, the pointer on Chrome's icon.
-local function onChrome(setup)
-  load(setup)
-  hover(CHROME_ICON, ON_CHROME)
-end
-
-local function mouse(kind, flags)
-  return {
-    getType = function()
-      return kind
-    end,
-    getFlags = function()
-      return flags or {}
-    end,
-    location = function()
-      return world.pointer
-    end,
-  }
-end
-
--- Press and release, then run what was left for after the tap: what each of
--- the two returned, true meaning the event went no further.
-local function click(flags)
-  assert(world.tap.running, "a click with the tap stopped")
-  local down = world.tap.fn(mouse(DOWN, flags))
-  local up = world.tap.fn(mouse(UP, flags))
-  for _, fn in ipairs(world.timers) do
-    fn()
-  end
-  world.timers = {}
-  return down, up
-end
-
--- A click the module leaves to whatever is under the pointer.
-local function clickLeftAlone(what, flags)
-  local down, up = click(flags)
-  assert(down == false and up == false, what .. " was taken")
-end
-
--- The ids brought forward so far.
-local function focused()
-  local ids = {}
-  for _, command in ipairs(world.commands) do
-    table.insert(ids, command:match("%-%-focus=(%d+) "))
-  end
-  return table.concat(ids, " ")
-end
-
--- AltTab's order once 102 has come forward from 101.
-local function after102()
-  return { window(102, 0), window(101, 1), window(103, 4), window(104, 6) }
-end
-
-local function loggedLine(text)
-  for _, line in ipairs(world.logged) do
-    if line:find(text, 1, true) then
-      return true
-    end
-  end
-  return false
-end
-
-local failures = 0
-local function test(name, fn)
-  scenario = name
-  local ok, err = pcall(fn)
-  if ok then
-    note("PASS")
-  else
-    failures = failures + 1
-    note("FAIL: %s", tostring(err))
-  end
-end
+--                               doubled windowd <-- windowd.focus
+package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
+local d = require("dock_cycle_doubles")
+local MOUSE_DOWN, MOUSE_UP, UP, world, icon, CHROME_PATH, CHROME_ICON, CHROME_ICON_HIDDEN, SLACK_ICON, ON_CHROME, ON_SLACK, IN_WINDOW, app, window, load, hover, onChrome, mouse, click, clickLeftAlone, focused, after102, loggedLine, test, note =
+  d.MOUSE_DOWN,
+  d.MOUSE_UP,
+  d.UP,
+  d.world,
+  d.icon,
+  d.CHROME_PATH,
+  d.CHROME_ICON,
+  d.CHROME_ICON_HIDDEN,
+  d.SLACK_ICON,
+  d.ON_CHROME,
+  d.ON_SLACK,
+  d.IN_WINDOW,
+  d.app,
+  d.window,
+  d.load,
+  d.hover,
+  d.onChrome,
+  d.mouse,
+  d.click,
+  d.clickLeftAlone,
+  d.focused,
+  d.after102,
+  d.loggedLine,
+  d.test,
+  d.note
 
 test("the tap runs only while the pointer is on the front app's icon", function()
   load()
@@ -394,7 +100,7 @@ test("clicks walk the windows, the most recently used first, and go round", func
   assert(focused() == "102 103 104 101 102", focused())
 end)
 
--- Each window landed on becomes AltTab's most recent, so asking at every
+-- Each window landed on becomes windowd's most recent, so asking at every
 -- click would flip between the first two.
 test("the order is the one at the walk's first click", function()
   onChrome()
@@ -473,7 +179,7 @@ end)
 test("a click with a modifier held is the Dock's", function()
   onChrome()
   clickLeftAlone("a modified click", { ctrl = true })
-  assert(#world.commands == 0, "AltTab was asked")
+  assert(#world.commands == 0, "windowd was asked")
 end)
 
 test("an app with one window keeps the Dock's own click", function()
@@ -490,19 +196,44 @@ test("a minimized window is not walked to", function()
   assert(focused() == "103 101", focused())
 end)
 
-test("what AltTab says goes in the alert, and the click is the Dock's", function()
-  onChrome({ listError = "AltTab.app needs to be running for CLI commands to work" })
+test("what windowd says goes in the alert, and the click is the Dock's", function()
+  onChrome({ listError = "windowd has no Accessibility permission" })
   clickLeftAlone("a click with no list")
   assert(#world.alerts == 1, "alerted " .. #world.alerts .. " times")
   assert(
-    world.alerts[1]:find("dock_cycle: listing windows failed (exit 1): AltTab.app needs to be running", 1, true),
+    world.alerts[1]:find("dock_cycle: listing windows failed: windowd has no Accessibility permission", 1, true),
     world.alerts[1]
   )
 end)
 
+test("a click made while a window is coming forward, which then fails, is swallowed whole", function()
+  onChrome()
+  world.focusError = "window 102 has closed"
+  local nestedDown
+  world.duringFocus = function()
+    nestedDown = world.tap.fn(mouse(MOUSE_DOWN))
+  end
+  click()
+  assert(nestedDown == true, "the down that came during the focus was not swallowed")
+  local up = world.tap.fn(mouse(MOUSE_UP))
+  assert(up == true, "the up of a swallowed down reached the Dock")
+  assert(#world.alerts == 1, "alerted " .. #world.alerts .. " times: " .. tostring(world.alerts[2]))
+  assert(world.alerts[1]:find("bringing window 102 forward failed", 1, true), world.alerts[1])
+  world.focusError = nil
+  click()
+  assert(focused() == "102 102", "the click after starts a walk over: " .. focused())
+end)
+
+test("with no window current the first click goes to the app's most recent window", function()
+  onChrome({ noCurrent = true })
+  click()
+  click()
+  assert(focused() == "101 102", focused())
+end)
+
 test("a window that cannot come forward is alerted, and the next click starts over", function()
   onChrome()
-  world.focusError = "Couldn't execute command. Is it correct?"
+  world.focusError = "window 102 has closed"
   click()
   assert(#world.alerts == 1, "alerted " .. #world.alerts .. " times")
   assert(world.alerts[1]:find("bringing window 102 forward failed", 1, true), world.alerts[1])
@@ -574,5 +305,4 @@ test("app switches away from the Dock skip Dock AXSelectedChildren IPC", functio
   assert(world.axSelectedReads == 0, "read AXSelectedChildren " .. world.axSelectedReads .. " time(s)")
 end)
 
-note("%d failed", failures)
-os.exit(failures == 0 and 0 or 1)
+os.exit(d.finish() == 0 and 0 or 1)

@@ -20,7 +20,7 @@
 --   Other modified middle-clicks: pass through untouched.
 --
 -- The panel lifecycle is panel.lua's.
-local alttabMod = require("alttab")
+local windowdMod = require("windowd")
 local appHotkeys = require("app_hotkeys")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
@@ -73,7 +73,7 @@ end
 local log
 log, M.logDir = require("event_log").new("hud", { console = false })
 local fail, guarded = require("failure").new("hud", log)
-local altTab = alttabMod.new(fail)
+local windowd = windowdMod.new(fail, log)
 local hudRows = hudRowsMod.new(fail)
 
 local SYSTEM = hs.axuielement.systemWideElement()
@@ -153,12 +153,19 @@ local function notificationCount()
   return banners and #banners or 0
 end
 
--- What the page renders for `targetApp`, given altTab.allWindows().
+-- The row (0-based) a list of windows opens on: the one before the current
+-- window, which a pick most often wants; the first where there is no other,
+-- or no current window to be before.
+local function previousRow(windows)
+  return windowdMod.leadsWithCurrent(windows) and #windows >= 2 and 1 or 0
+end
+
+-- What the page renders for `targetApp`, given windowd.allWindows().
 local function buildPayload(targetApp, allWindows)
   local targetBundle = targetApp and targetApp:bundleID() or nil
   local targetName = targetApp and targetApp:name() or "Current app"
 
-  local appWindows = targetBundle and alttabMod.ofApp(allWindows, targetBundle) or {}
+  local appWindows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
 
   local mic = micMute.status()
   local notifCount = notificationCount()
@@ -203,7 +210,7 @@ local function buildPayload(targetApp, allWindows)
       pane = "all_windows",
       key = "a",
       title = "All windows",
-      sub = "Recent (AltTab)",
+      sub = "Recent",
       badge = #allWindows,
     },
     {
@@ -241,15 +248,15 @@ local function buildPayload(targetApp, allWindows)
       title = targetName .. " Windows",
       hint = tostring(#appWindows) .. (#appWindows == 1 and " window" or " windows"),
       empty = "No windows for " .. targetName,
-      selected = #appWindows >= 2 and 1 or 0,
+      selected = previousRow(appWindows),
       rows = hudRows.build(appWindows, appearance),
     },
     all_windows = {
       kind = "list",
       title = "All Windows",
-      hint = tostring(#allWindows) .. " recent",
-      empty = "No windows listed by AltTab",
-      selected = #allWindows >= 2 and 1 or 0,
+      hint = tostring(#allWindows) .. " recent" .. (allWindows.searching > 0 and ", still searching" or ""),
+      empty = "No windows listed by windowd",
+      selected = previousRow(allWindows),
       rows = hudRows.build(allWindows, appearance),
     },
     apps = {
@@ -302,10 +309,14 @@ end
 
 local view
 local closed = function() end
+-- How many times the HUD has been shown, for openAt to tell one shown while
+-- it waited.
+local shows = 0
 
 -- Shows `payload`, built for `app`, with its pre-selected row under `point`;
 -- with no point (opened by key), centered on the focused screen.
 local function showPayload(payload, app, point)
+  shows = shows + 1
   local screen = point and (panel.screenAt(point) or hs.screen.primaryScreen()) or panel.focusedScreen()
   -- fullFrame rather than frame: the HUD floats above the Dock (popUpMenu
   -- level) and frame() reserves the Dock strip even in full-screen Spaces.
@@ -339,7 +350,15 @@ end
 
 local function openAt(point, targetApp)
   local app = targetApp or view:appInFront()
-  showPayload(buildPayload(app, altTab.allWindows()), app, point)
+  local showsBefore, openBefore = shows, view.open
+  local allWindows = windowd.allWindows()
+  -- A key or a click may have shown the HUD or closed it while windowd was
+  -- asked: what that did stands.
+  if shows ~= showsBefore or view.open ~= openBefore then
+    log("open: dropped, the HUD was %s while windowd was asked", view.open and "shown" or "closed")
+    return
+  end
+  showPayload(buildPayload(app, allWindows), app, point)
 end
 
 -- Rail tiles that run something. Not picks, a break included: its screen
@@ -352,8 +371,8 @@ local RAIL_ACTIONS = {
 
 -- Panes whose rows bring something forward, by the row's id.
 local PANE_FOCUS = {
-  app_windows = altTab.focus,
-  all_windows = altTab.focus,
+  app_windows = windowd.focus,
+  all_windows = windowd.focus,
   apps = appHotkeys.focus,
 }
 
@@ -540,7 +559,7 @@ end
 -- Closes for the window `id`, which comes forward: a switch let go of before
 -- the page had it. Returns whether it came forward.
 function M.pickWindow(id)
-  return view:pick("cmd-switch " .. tostring(id), altTab.focus, id)
+  return view:pick("cmd-switch " .. tostring(id), windowd.focus, id)
 end
 
 -- The app a switch starts from: the one the HUD is up over, when it is up.
@@ -554,7 +573,7 @@ function M.onClose(fn)
 end
 
 -- Opens centered for a hold-to-switch: on `pane`, its row `index` (1-based)
--- selected, `held` the keys held; `allWindows` is altTab.allWindows(), which
+-- selected, `held` the keys held; `allWindows` is windowd.allWindows(), which
 -- the caller has. From here the page owns the selection: stepSwitch moves it
 -- and commitSwitch brings it forward (handlers.commit).
 function M.openSwitch(app, allWindows, pane, index, held)

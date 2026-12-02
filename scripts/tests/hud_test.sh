@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hud.lua and cmd_switcher.lua (through real panel.lua, alttab.lua and
+# hud.lua and cmd_switcher.lua (through real panel.lua, windowd.lua and
 # shortcuts_registry.lua) against Hammerspoon doubles, so no macOS UI or
 # Hammerspoon is needed and it runs in CI on Linux and macOS.
 set -euo pipefail
@@ -15,7 +15,7 @@ for cmd in lua node; do
     exit 1
   }
 done
-for test in hud_test hud_rows_test hud_switch_test hud_search_test; do
+for test in hud_test hud_rows_test hud_windows_test hud_switch_test hud_search_test; do
   lua "$REPO/scripts/tests/$test.lua" "$REPO" "$EVENT_LOG_FILE"
 done
 node "$REPO/scripts/tests/hud_page_test.js" "$REPO" "$EVENT_LOG_FILE"

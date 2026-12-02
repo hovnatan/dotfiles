@@ -1,4 +1,4 @@
--- hud.lua and cmd_switcher.lua (through real panel.lua, alttab.lua and
+-- hud.lua and cmd_switcher.lua (through real panel.lua, windowd.lua and
 -- shortcuts_registry.lua) against Hammerspoon doubles, from the keyboard:
 --
 --   Left Command tapped alone     --> HUD centered, or closed
@@ -102,7 +102,7 @@ test("Cmd+Tab held shows All windows after the delay; the page gets the steps an
 
   eq(press("tab"), true, "3rd Tab swallowed")
   eq(d.world.scripts[#d.world.scripts], "moveSelection(...[1])", "a step on goes to the page")
-  -- Pressing Shift alone while Cmd is held steps back (AltTab behavior).
+  -- Pressing Shift alone while Cmd is held steps back, as in macOS's own switcher.
   eq(d.world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.shift, { "cmd", "shift" })), false, "Shift down passes")
   eq(d.world.scripts[#d.world.scripts], "moveSelection(...[-1])", "Shift down steps back")
   eq(d.world.onCmd(makeKeyEvent(TYPES.flagsChanged, KEYCODES.shift, { "cmd" })), false, "Shift up passes")
@@ -116,7 +116,7 @@ test("Cmd+Tab held shows All windows after the delay; the page gets the steps an
 
   releaseOn("all_windows", "301")
   assert(not mod.isOpen(), "HUD closed on Cmd release")
-  assert(d.world.execs[#d.world.execs]:find("--focus=301", 1, true), "focused what the page had selected")
+  assert(d.world.asked[#d.world.asked] == "focus 301", "focused what the page had selected")
   eq(press("down", {}), false, "Down passes through once the switch is over")
 end)
 
@@ -136,7 +136,7 @@ test("Cmd+Tab with the HUD already up turns it to the switch at once", function(
   eq(d.world.lastPayload.activePane, "all_windows", "turned to all_windows")
   eq(d.world.lastPayload.switchMode, "⌘⇥", "as a switch")
   releaseOn("all_windows", "201")
-  assert(d.world.execs[#d.world.execs]:find("--focus=201", 1, true), "focused what the page had selected")
+  assert(d.world.asked[#d.world.asked] == "focus 201", "focused what the page had selected")
 end)
 
 test("Cmd+` with the HUD up is over the windows of the app it is up over, not Hammerspoon's", function()
@@ -158,7 +158,7 @@ test("Cmd+` with the HUD up is over the windows of the app it is up over, not Ha
   eq(#d.world.lastPayload.panes.app_windows.rows, 3, "its windows")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "on the one before")
   releaseOn("app_windows", "501")
-  assert(d.world.execs[#d.world.execs]:find("--focus=501", 1, true), "and brings that one forward")
+  assert(d.world.asked[#d.world.asked] == "focus 501", "and brings that one forward")
 end)
 
 test("Cmd+` after a break started from the HUD is over the app the HUD was up over, not Hammerspoon", function()
@@ -183,7 +183,7 @@ test("a Cmd+Tab flick focuses directly, with no HUD", function()
   eq(cmdUp(), false, "cmd up")
   d.world.listTimer.fire()
   eq(d.world.showTimer, nil, "no HUD scheduled")
-  assert(d.world.execs[#d.world.execs]:find("--focus=201", 1, true), "focused 2nd window (201) directly")
+  assert(d.world.asked[#d.world.asked] == "focus 201", "focused 2nd window (201) directly")
 
   -- Cmd up after the list, within the delay; two steps on.
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
@@ -194,7 +194,7 @@ test("a Cmd+Tab flick focuses directly, with no HUD", function()
   cmdUp()
   eq(d.world.showTimer.stopped, true, "the HUD is called off")
   d.world.listTimer.fire()
-  assert(d.world.execs[#d.world.execs]:find("--focus=102", 1, true), "focused 3rd window (102) directly")
+  assert(d.world.asked[#d.world.asked] == "focus 102", "focused 3rd window (102) directly")
   assert(not mod.isOpen(), "HUD never opened")
   eq(d.world.lastPayload, nil, "nothing was rendered")
 end)
@@ -204,7 +204,7 @@ test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cm
   holdSwitch()
   assert(mod.isOpen(), "HUD open")
 
-  local execsBefore = #d.world.execs
+  local askedBefore = #d.world.asked
   eq(press("escape"), true, "Esc swallowed")
   assert(not mod.isOpen(), "HUD closed on Esc")
   eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
@@ -212,7 +212,7 @@ test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cm
   d.world.listTimer = nil
   cmdUp()
   eq(d.world.listTimer, nil, "Cmd release after Esc does not commit")
-  eq(#d.world.execs, execsBefore, "AltTab --focus was not called")
+  eq(#d.world.asked, askedBefore, "windowd was not asked")
 
   -- Esc within the delay: no HUD comes.
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
@@ -222,6 +222,35 @@ test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cm
   eq(press("escape"), true, "Esc swallowed before the HUD shows")
   eq(d.world.showTimer.stopped, true, "the HUD is called off")
   eq(press("down", {}), false, "Down passes through after the cancel")
+end)
+
+test("Esc while the list is on its way ends the switch: no HUD comes", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  cmdDown()
+  eq(press("tab"), true, "Cmd+Tab swallowed")
+  d.world.duringAsk = function()
+    eq(press("escape"), true, "Esc swallowed while the list is asked for")
+  end
+  d.world.listTimer.fire()
+  eq(d.world.showTimer, nil, "no HUD scheduled for a switch that is over")
+  assert(not mod.isOpen(), "no HUD")
+  eq(press("down", {}), false, "Down passes through after the cancel")
+end)
+
+test("with no window current a flick goes to the first row, and back from it to the last", function()
+  loadMod({ frontApp = GHOSTTY_APP, underPid = 10, noCurrent = true })
+  cmdDown()
+  press("tab")
+  cmdUp()
+  d.world.listTimer.fire()
+  eq(d.world.asked[#d.world.asked], "focus 101", "the most recent window")
+
+  loadMod({ frontApp = GHOSTTY_APP, underPid = 10, noCurrent = true })
+  cmdDown()
+  press("tab", { "cmd", "shift" })
+  cmdUp()
+  d.world.listTimer.fire()
+  eq(d.world.asked[#d.world.asked], "focus 301", "the least recent window")
 end)
 
 test("a window list that fails ends the switch: later keys pass through", function()
@@ -245,7 +274,7 @@ test("Cmd+` opens App windows", function()
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "2nd Ghostty window (id 102) selected")
 
   releaseOn("app_windows", "102")
-  assert(d.world.execs[#d.world.execs]:find("--focus=102", 1, true), "focused 2nd Ghostty window")
+  assert(d.world.asked[#d.world.asked] == "focus 102", "focused 2nd Ghostty window")
 end)
 
 test("Cmd+` over a Zathura viewer switches among the viewers like any app's windows", function()
@@ -256,7 +285,7 @@ test("Cmd+` over a Zathura viewer switches among the viewers like any app's wind
   d.world.listTimer.fire()
   cmdUp()
   d.world.listTimer.fire()
-  assert(d.world.execs[#d.world.execs]:find("--focus=501", 1, true), "focused the viewer before this one")
+  assert(d.world.asked[#d.world.asked] == "focus 501", "focused the viewer before this one")
   assert(not mod.isOpen(), "no HUD on a flick")
 
   -- Held: the HUD, on the viewers.
@@ -272,7 +301,7 @@ test("Cmd+` over a Zathura viewer switches among the viewers like any app's wind
   eq(d.world.lastPayload.panes.all_windows.rows[2].title, "[vm/api]", "another app's title with a slash is left alone")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "on the viewer before this one")
   releaseOn("app_windows", "502")
-  assert(d.world.execs[#d.world.execs]:find("--focus=502", 1, true), "focused the viewer the page had selected")
+  assert(d.world.asked[#d.world.asked] == "focus 502", "focused the viewer the page had selected")
 end)
 
 test("a Zathura title that is no path is shown as it is", function()
@@ -296,11 +325,11 @@ test("Cmd release brings forward a window or an app, and nothing else", function
   -- No row selected (e.g. an empty pane): closed, focus given back.
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   holdSwitch()
-  local execsBefore = #d.world.execs
+  local askedBefore = #d.world.asked
   releaseOn(nil, nil)
   assert(not mod.isOpen(), "closed with nothing selected")
   eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
-  eq(#d.world.execs, execsBefore, "no --focus called")
+  eq(#d.world.asked, askedBefore, "windowd was not asked")
 
   -- An eye-break choice is not run by letting go of a key.
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
@@ -315,7 +344,7 @@ test("a pick by mouse ends the switch while Cmd is still down", function()
   holdSwitch()
   say({ action = "pick", pane = "all_windows", id = "301" })
   assert(not mod.isOpen(), "closed on the pick")
-  assert(d.world.execs[#d.world.execs]:find("--focus=301", 1, true), "focused the picked window")
+  assert(d.world.asked[#d.world.asked] == "focus 301", "focused the picked window")
 
   eq(press("down"), false, "Down passes through: the switch is over")
   local scripts = #d.world.scripts
@@ -335,7 +364,7 @@ test("Cmd release while render() is still in flight cancels the HUD and focuses 
   eq(press("tab"), true, "Tab during render swallowed")
   eq(cmdUp(), false, "cmd up")
   d.world.listTimer.fire()
-  assert(d.world.execs[#d.world.execs]:find("--focus=102", 1, true), "focused 3rd window (102) directly")
+  assert(d.world.asked[#d.world.asked] == "focus 102", "focused 3rd window (102) directly")
   assert(not mod.isOpen(), "HUD stays closed")
 
   -- When the in-flight render() callback finally arrives, it is dropped.

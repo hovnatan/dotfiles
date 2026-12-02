@@ -13,7 +13,7 @@ test("s while Switch HUD is open ends Switch, calls startSearch, and keeps HUD o
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   holdSwitch()
   assert(mod.isOpen(), "HUD open in Switch")
-  local execsBefore = #d.world.execs
+  local askedBefore = #d.world.asked
 
   eq(press("s"), true, "Cmd+S swallowed during Switch")
   d.world.listTimer.fire()
@@ -24,7 +24,7 @@ test("s while Switch HUD is open ends Switch, calls startSearch, and keeps HUD o
   eq(cmdUp(), false, "Cmd up passes")
   eq(d.world.listTimer, nil, "Cmd release does not commit after Search handoff")
   eq(#d.world.scripts, scriptsBefore, "commit() is not sent")
-  eq(#d.world.execs, execsBefore, "AltTab --focus is not called")
+  eq(#d.world.asked, askedBefore, "windowd is not asked")
   assert(mod.isOpen(), "HUD stays open in Search")
   eq(press("down", {}), false, "subsequent keys pass through to the webview")
 end)
@@ -43,14 +43,14 @@ test("s during SHOW_DELAY cancels the delay and opens the HUD, told to enter Sea
   assert(d.world.listTimer, "the search is deferred off the tap")
 
   -- Releasing Cmd before the search runs must not commit or focus.
-  local execsBefore = #d.world.execs
+  local askedBefore = #d.world.asked
   eq(cmdUp(), false, "Cmd up passes")
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened")
   eq(d.world.lastPayload.activePane, "all_windows", "opened on all_windows")
   eq(d.world.lastPayload.panes.all_windows.selected, 2, "kept the stepped row (3rd window)")
   eq(d.world.scripts[#d.world.scripts], "startSearch()", "page told to enter Search")
-  eq(#d.world.execs, execsBefore, "no window focused on Cmd release")
+  eq(#d.world.asked, askedBefore, "no window focused on Cmd release")
 end)
 
 test("s before the window list returns opens the HUD for Search, though Cmd comes up before the list", function()
@@ -79,7 +79,7 @@ test("Cmd let go before the window list returns commits, though s follows before
 
   d.world.listTimer.fire()
   assert(not mod.isOpen(), "no HUD: the window came forward")
-  assert(d.world.execs[#d.world.execs]:find("--focus=201", 1, true), "focused 2nd window (201) directly")
+  assert(d.world.asked[#d.world.asked] == "focus 201", "focused 2nd window (201) directly")
   eq(#d.world.scripts, 0, "the page is told nothing")
 end)
 
@@ -116,11 +116,11 @@ test("s while render() is still in flight queues startSearch and prevents Cmd re
   d.world.listTimer.fire()
   eq(d.world.scripts[#d.world.scripts], "startSearch()", "startSearch() queued after render()")
 
-  local execsBefore = #d.world.execs
+  local askedBefore = #d.world.asked
   d.world.listTimer = nil
   eq(cmdUp(), false, "Cmd up passes")
   eq(d.world.listTimer, nil, "Cmd release does not schedule commit")
-  eq(#d.world.execs, execsBefore, "no direct --focus")
+  eq(#d.world.asked, askedBefore, "windowd was not asked")
 
   d.world.finishRender()
   assert(mod.isOpen(), "HUD finishes opening into Search")

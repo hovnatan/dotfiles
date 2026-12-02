@@ -151,7 +151,7 @@ function samplePayload(extra = {}) {
         kind: 'list',
         title: 'All Windows',
         hint: '4 recent',
-        empty: 'No windows listed by AltTab',
+        empty: 'No windows listed by windowd',
         selected: 1,
         rows: [
           { id: '101', title: '[vm/api]', detail: 'current', tag: { text: 'mbp', tone: 'green' }, app: 'Ghostty' },

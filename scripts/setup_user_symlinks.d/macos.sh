@@ -31,6 +31,24 @@ if [ "$(uname)" = "Darwin" ]; then
   # ~/.ssh/local_config (private.sh). The link is git-ignored; init.lua simply requires "local_hammerspoon", since
   # Hammerspoon already searches ~/.hammerspoon/?.lua.
 
+  # windowd (https://github.com/hovnatan/windowd): the daemon the HUD, Cmd-Tab
+  # and the Dock walk ask for every app's windows
+  # (home/.hammerspoon/windowd.lua). Installed where it is not yet, and left
+  # alone where it is: its install.sh asks for a signing passphrase on the
+  # terminal, too much for every run of this script. A newer one is
+  # installed by hand, with the same arguments (--dwell 2: a window counts
+  # as used after 2 s of focus):
+  #   git -C ~/work/windowd pull && ~/work/windowd/install.sh --dwell 2 --log
+  windowd_dir=~/work/windowd
+  if [ ! -x ~/.local/bin/windowd ] || [ ! -f ~/Library/LaunchAgents/com.hovnatan.windowd.plist ]; then
+    if [ ! -d "$windowd_dir" ] && ! git clone https://github.com/hovnatan/windowd "$windowd_dir"; then
+      warn "windowd could not be cloned to $windowd_dir, so the HUD, Cmd-Tab and the Dock walk have no windows to show"
+    elif ! "$windowd_dir"/install.sh --dwell 2 --log; then
+      warn "windowd is not installed, so the HUD, Cmd-Tab and the Dock walk have no windows to show:
+       run $windowd_dir/install.sh --dwell 2 --log in a terminal window (it asks for a passphrase)"
+    fi
+  fi
+
   # Login key remaps (caps lock -> ctrl, PC menu key -> right option)
   mkdir -p ~/Library/LaunchAgents
   keyremap_label=com.hovnatan.keyremap

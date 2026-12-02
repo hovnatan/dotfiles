@@ -62,7 +62,7 @@ function M.new(fail)
 
   function R.build(windows, appearance)
     local rows = {}
-    for i, w in ipairs(windows) do
+    for _, w in ipairs(windows) do
       local title, tag = w.title, nil
       if w.appBundleId == chrome.BUNDLE_ID then
         local profile
@@ -79,7 +79,7 @@ function M.new(fail)
       end
       local displayTitle = title ~= "" and title or (w.appName or "(untitled)")
       local detail = ""
-      if i == 1 then
+      if w.isCurrent then
         detail = "current"
       elseif w.isMinimized then
         detail = "minimized"

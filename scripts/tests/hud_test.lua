@@ -1,4 +1,4 @@
--- hud.lua (through real panel.lua, alttab.lua and shortcuts_registry.lua)
+-- hud.lua (through real panel.lua, windowd.lua and shortcuts_registry.lua)
 -- against Hammerspoon doubles, by mouse:
 --
 --   plain middle-click (any app)  --> swallow down/drag/up, open HUD on up
@@ -281,13 +281,13 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(d.world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
 end)
 
-test("picking window focuses via AltTab and restores previous app if focus fails", function()
+test("picking window focuses via windowd and restores previous app if focus fails", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   say({ action = "pick", pane = "app_windows", id = "102" })
   assert(not mod.isOpen(), "closed after pick")
   eq(#d.world.activated, 0, "did not reactivate previous on success")
-  assert(d.world.execs[#d.world.execs]:find("--focus=102", 1, true), "AltTab focus called")
+  assert(d.world.asked[#d.world.asked] == "focus 102", "windowd asked to focus")
 
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, focusFail = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)

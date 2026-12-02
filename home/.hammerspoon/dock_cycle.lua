@@ -1,5 +1,5 @@
 -- A click on the Dock icon of the app in front walks that app's windows, the
--- most recently used first (AltTab's order, alttab.lua). macOS's own click
+-- most recently used first (windowd's order, windowd.lua). macOS's own click
 -- walks them in the order of their Spaces, which "Automatically rearrange
 -- Spaces" keeps shuffling, so with a few fullscreen windows the next one is
 -- anyone's guess.
@@ -16,10 +16,10 @@
 --
 --   left button, no modifiers held, the tap running
 --     down: pointer off the icon?  yes --> tap stopped, click unchanged
---           a walk under way, or AltTab lists two windows or more of the app?
+--           a walk under way, or windowd lists two windows or more of the app?
 --             no  --> unchanged: the Dock's own click
 --             yes --> swallowed, as its up will be
---     up:   the walk's next window comes forward (AltTab)
+--     up:   the walk's next window comes forward (windowd)
 --
 -- A walk is the order as it was at its first click, so that each click goes
 -- one window further back, where asking again would flip between two:
@@ -28,10 +28,8 @@
 --   click -> B    click -> C    click -> D    click -> A
 --
 -- It ends when the pointer leaves the icon, or after WALK_IDLE seconds
--- without a click. The next click then starts from AltTab's order of that
--- moment, in which every window landed on counts as used: after A -> B -> C
--- the order is C, B, A, D, and one click goes to B. That is the one history,
--- the same Cmd-` shows; none is kept here.
+-- without a click. The next click then starts from windowd's order of that
+-- moment, the same Cmd-` shows; none is kept here.
 --
 -- What the Dock no longer gets on the front app's icon, when that app has
 -- two windows or more: the plain click (macOS's own walk), and with it the
@@ -62,7 +60,8 @@ local log, logDir = require("event_log").new("dock_cycle", { console = false })
 -- the tap and the timers call (whose errors go to the Console only) and
 -- alerts what no fail() did (failure.lua).
 local fail, guarded = require("failure").new("dock_cycle", log)
-local altTab = require("alttab").new(fail)
+local windowdMod = require("windowd")
+local windowd = windowdMod.new(fail, log)
 
 -- S.observer, S.tap, S.watcher and S.focusTimer are kept so none is
 -- collected; S.list is the Dock's list of icons, S.dockPid whose it is.
@@ -180,17 +179,19 @@ local function update(frontApp)
   S.tap:start()
 end
 
--- The ids of the windows a walk of `bundle` goes through, the one in front
--- first. Not the minimized: a walk shows windows, it does not restore them,
--- and each has its own tile in the Dock.
+-- The ids of the windows a walk of `bundle` goes through, the most recently
+-- used first, and whether that first one is in front now (no window is,
+-- with the focus on the desktop). Not the minimized: a walk shows windows,
+-- it does not restore them, and each has its own tile in the Dock.
 local function idsToWalk(bundle)
+  local windows = windowd.windows(bundle)
   local ids = {}
-  for _, window in ipairs(altTab.windows(bundle)) do
+  for _, window in ipairs(windows) do
     if not window.isMinimized then
       table.insert(ids, window.id)
     end
   end
-  return ids
+  return ids, windowdMod.leadsWithCurrent(windows)
 end
 
 -- Whether to swallow the down: true once a walk is under way or begun.
@@ -232,12 +233,14 @@ local function onDown(event)
   end
 
   if not walk then
-    local ids = idsToWalk(bundle)
+    local ids, firstInFront = idsToWalk(bundle)
     if #ids < 2 then
       log("%d of %s's windows to walk, two needed: click left to the Dock", #ids, bundle)
       return false
     end
-    walk = { bundle = bundle, ids = ids, index = 1 }
+    -- The first click goes past the window in front; with none in front, to
+    -- the first.
+    walk = { bundle = bundle, ids = ids, index = firstInFront and 1 or 0 }
     log("walk: %d windows of %s", #ids, bundle)
   end
   walk.at, walk.frame = now, frame
@@ -247,15 +250,22 @@ end
 -- The up of a swallowed down: one window further, the last going round to
 -- the first.
 local function onUp()
+  -- The walk ended between this click's down and its up: the click before
+  -- was still bringing its window forward, which failed (windowd's call
+  -- lets the tap run meanwhile).
+  if not walk then
+    log("click: its walk ended while the window before came forward; nothing to step")
+    return
+  end
   walk.index = walk.index % #walk.ids + 1
   local id = walk.ids[walk.index]
   log("click: window %d of %d, id %d", walk.index, #walk.ids, id)
 
-  -- After the tap returns: the click is already swallowed, and AltTab's call
+  -- After the tap returns: the click is already swallowed, and windowd's call
   -- would hold the tap. A window closed since the first click fails here,
   -- and the next click starts over from what there is.
   S.focusTimer = hs.timer.doAfter(0, function()
-    if not guarded(altTab.focus, id) then
+    if not guarded(windowd.focus, id) then
       endWalk("a window could not be brought forward")
     end
   end)

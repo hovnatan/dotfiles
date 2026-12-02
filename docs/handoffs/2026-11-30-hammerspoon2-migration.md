@@ -50,7 +50,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `print_guard.lua` | Drop | v1 `hs.ipc` print-hook workaround; obsolete in v2 |
 | `scripts/appearance.sh`, `scripts/macos/night_shift.swift`, `scripts/prune_logs.sh` | Keep as-is | External scripts; unchanged |
 | `eye_breaks_core.lua`, `ghostty_rshot_core.lua` | Mechanical port | Pure logic; port directly to JS + `node --test` (or `bun test`) |
-| `event_log.lua`, `failure.lua`, `local_config.lua`, `app_watcher.lua`, `alttab.lua`, `chrome.lua`, `pushover.lua` | Small port | Shared glue; `failure.lua` moves alerts to `hs.ui` |
+| `event_log.lua`, `failure.lua`, `local_config.lua`, `app_watcher.lua`, `chrome.lua`, `pushover.lua` | Small port | Shared glue; `failure.lua` moves alerts to `hs.ui` |
 | `force_us_layout.lua`, `appearance.lua`, `mpv_night_shift.lua` | Easy port | `hs.keycodes`, `hs.distributednotifications`, `hs.caffeinate`, `hs.task` |
 | `display_wake.lua` | Easy port | Parser ports directly; verify v2 `hs.task` behavior on non-UTF-8 `pmset` bytes (MacRoman `0xa8` in USB mouse names broke v1 `hs.task`) |
 | `url_dispatcher.lua` | Port + verify | Verify `hs.urlevent` default HTTP handler and set `Hammerspoon 2.app` as default browser when cutting over |
@@ -61,7 +61,8 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `dock_cycle.lua` | Verify `hs.ax` first | Depends on `hs.ax.on(dockList, selectedChildrenChanged, ...)` and `hs.eventtap` on left click |
 | `clear_notifications.lua` | Verify `hs.ax` first | Depends on `element.actionNames()`, `element.performAction()`, and AX timeout |
 | `middle_menu.lua` + `.html` | Verify `hs.ax` first | `hs.ax.elementAtPosition()` with bounded timeout inside middle-click tap; panel as `panel.lua` |
-| `cmd_switcher.lua` | Port + verify | Verify an `hs.eventtap` on `keyDown` swallows `⌘⇥` ahead of AltTab and sees `flagsChanged` for the `⌘` release; shows the HUD through `middle_menu` |
+| `cmd_switcher.lua` | Port + verify | Verify an `hs.eventtap` on `keyDown` swallows `⌘⇥` ahead of macOS's own switcher and sees `flagsChanged` for the `⌘` release; shows the HUD through `middle_menu` |
+| `windowd.lua` | Redesign transport | v2 documents no client for a named message port (check 7) |
 | `app_hotkeys.lua` | Verify `hs.ax` first | Depends on walking Chrome's `"Profiles"` `AXMenuBarItem` via `hs.ax` |
 
 ## Open API checks when 1.0 ships
@@ -87,6 +88,13 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 6. **`hs.task` encoding:** check whether v2's `hs.task` handles invalid UTF-8 bytes in
    `pmset -g assertions` gracefully or still needs the `iconv -c -f UTF-8 -t UTF-8`
    wrapper.
+7. **A way to ask windowd:** `windowd.lua` sends on the daemon's message port with
+   v1's `hs.ipc.remotePort`. v2's documented `hs.ipc` is only the bridge for `hs2`
+   (`start`, `stop`, `installBinary`), with no client for another process's port
+   (docs read 2026-12-02; the source was not). Is there one undocumented? If not,
+   either windowd gains a Unix socket for `hs.socket`, whose API is callbacks, where
+   today's call hands the list back to its caller (v1 runs the run loop under it
+   meanwhile), or `hs.task` runs `windowd list --json` and `windowd focus <id>`.
 
 ## Suggested migration order
 
@@ -97,7 +105,7 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
    `menubar_pill`, `eye_breaks` + `eye_breaks_core` + `display_wake`, `mic_mute`,
    `ghostty_rshot`.
 3. **Wave 3 (`hs.ax` + default browser):** `app_hotkeys`, `clear_notifications`,
-   `middle_menu`, `cmd_switcher`, `dock_cycle`, `url_dispatcher`.
+   `middle_menu`, `windowd`, `cmd_switcher`, `dock_cycle`, `url_dispatcher`.
 4. **Wave 4 (cutover):** retire `home/.hammerspoon/`, switch `Brewfile` from
    `hammerspoon` to `hammerspoon2`, wire `~/.config/Hammerspoon2` in
    `scripts/setup_user_symlinks.sh`, and update `scripts/update.sh` (`hs2`).

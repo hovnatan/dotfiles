@@ -6,11 +6,11 @@
 --   ⌘⇥ / ⇧⌘⇥              hold-to-switch over every window
 --   ⌘` / ⇧⌘`              the same over the windows of the app in front.
 --                         Zathura's viewers, each a process of its own, are
---                         one app here: AltTab lists them by bundle id
+--                         one app here: windowd lists them by bundle id
 --
 -- A switch runs from the first ⌘⇥ to ⌘ coming up:
 --
---   ⌘⇥ --> AltTab's list is asked for, off the tap; the 2nd row is stepped to
+--   ⌘⇥ --> windowd's list is asked for, off the tap; the 2nd row is stepped to
 --     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
 --     else, or at once if the HUD is up already --> the HUD, on that row. Its
 --              page owns the selection from here: ⇥ ` ↓ step forward, ⇧ ↑ step
@@ -19,12 +19,11 @@
 --         be released to type
 --   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
 --
--- The keys are swallowed in a tap, so AltTab's own panel stays closed while
--- AltTab keeps running for the window order and the focus (alttab.lua).
--- Not an hs.hotkey: one on ⌘` won over AltTab's Carbon hotkey too, but an
--- AltTab started while it was registered had no working ⌘` in any app until
--- it was restarted (tested 2026-10-01).
-local alttabMod = require("alttab")
+-- The keys are swallowed in a tap, so macOS's own switcher stays closed. The
+-- window order and the focus are windowd's (windowd.lua).
+-- Not an hs.hotkey: ⌘ tapped alone and ⌘ coming up are seen by a tap only,
+-- and the switch's keys are read in the same one.
+local windowdMod = require("windowd")
 local hud = require("hud")
 local shortcuts = require("shortcuts_registry")
 
@@ -33,7 +32,7 @@ local M = {}
 local log
 log, M.logDir = require("event_log").new("cmd_switcher", { console = false })
 local fail, guarded = require("failure").new("cmd_switcher", log)
-local altTab = alttabMod.new(fail)
+local windowd = windowdMod.new(fail, log)
 
 local TYPES = hs.eventtap.event.types
 local function keycode(name)
@@ -67,7 +66,7 @@ local cmdDownAt = nil
 --   shiftDown    ⇧ is held, so only its next going down is a step back
 --   list, index  the pane's windows and the one stepped to, once listed
 --   front        the app in front when list() ran
---   allWindows   altTab.allWindows() from list()
+--   allWindows   windowd.allWindows() from list()
 --   showTimer    shows the HUD after SHOW_DELAY
 --   shown        the HUD has it, and its page the selection
 local switch = nil
@@ -76,7 +75,7 @@ local switch = nil
 local deferred = {}
 
 -- Runs fn(...) guarded once the tap's callback has returned, so that what it
--- does (AltTab's CLI, the panel) does not hold the event up.
+-- does (windowd's call, the panel) does not hold the event up.
 local function defer(fn, ...)
   local args = table.pack(...)
   local timer
@@ -130,7 +129,7 @@ local function commit(sw)
       return
     end
   else
-    altTab.focus(target.id)
+    windowd.focus(target.id)
   end
   log("%s: window %d forward, no HUD", sw.key.held, target.id)
 end
@@ -157,14 +156,20 @@ local function list()
     return
   end
   local front = hud.appInFront()
-  local allWindows = altTab.allWindows()
+  local allWindows = windowd.allWindows()
+  -- Esc or another ⌘⇥ may have come while the daemon was asked.
+  if switch ~= sw then
+    return
+  end
   sw.front = front
   sw.allWindows = allWindows
   sw.list = allWindows
   if sw.key.pane == "app_windows" then
-    sw.list = front and alttabMod.ofApp(allWindows, front:bundleID()) or {}
+    sw.list = front and windowdMod.ofApp(allWindows, front:bundleID()) or {}
   end
-  sw.index = wrapIndex(1, sw.steps, #sw.list)
+  -- A step back from before the first row is onto the last, as from the first.
+  local from = (windowdMod.leadsWithCurrent(sw.list) or sw.steps < 0) and 1 or 0
+  sw.index = wrapIndex(from, sw.steps, #sw.list)
   log("%s: over %s, %d windows", sw.key.held, front and tostring(front:bundleID()) or "no app", #sw.list)
   if sw.ending then
     endSwitch()

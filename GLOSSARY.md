@@ -108,6 +108,19 @@ Command-backtick (the windows of the app in front) until Command comes up, the *
 showing the list meanwhile if the hold lasts.
 _Avoid_: Switcher
 
+**windowd**:
+The daemon that lists every app's windows across all Spaces, in the order they were last
+used, and brings any one forward. The **HUD**, each **Switch** and the Dock-icon walk ask
+it through `home/.hammerspoon/windowd.lua`. It has a repo of its own,
+<https://github.com/hovnatan/windowd>.
+_Avoid_: AltTab (the app it replaced here), window server (that is macOS's)
+
+**Dwell**:
+How long a window must keep the focus before **windowd** counts it as used: 2 s here
+(the **Install** sets it, `scripts/setup_user_symlinks.d/macos.sh`), so a glance at one
+window on the way to another leaves the order as it was.
+_Avoid_: Delay, debounce, timeout
+
 **Picker**:
 A **Panel** holding a single list (no **Rail**) for picking one **Row** and returning
 focus, such as confirming a Ghostty remote image upload.

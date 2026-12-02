@@ -348,23 +348,51 @@ local function stubHs()
         end
         return "mbp\n", true, "exit", 0
       end
-      if cmd:find("--detailed-list", 1, true) then
-        if M.world.listFail then
-          return "AltTab is not running", false, "exit", 1
-        end
-        return "WINDOWS_JSON", true, "exit", 0
-      end
-      if cmd:find("--focus=", 1, true) then
-        if M.world.focusFail then
-          return "Couldn't execute command", false, "exit", 1
-        end
-        return "", true, "exit", 0
-      end
       error("unexpected hs.execute: " .. cmd)
     end,
+    -- windowd, the daemon: a message is noted in world.asked ("list",
+    -- "focus 301"), and answered as world says, the windows in the order of
+    -- their lastFocusOrder, the first the current one unless world.noCurrent.
+    -- The reply is the table itself, which decode hands back.
+    -- world.duringAsk, if set, runs once while the daemon is asked: the real
+    -- port runs taps and timers as it waits.
+    ipc = {
+      remotePort = function()
+        return {
+          isValid = function()
+            return true
+          end,
+          sendMessage = function(_, body, id)
+            table.insert(M.world.asked, id == 1 and "list" or "focus " .. body)
+            local during = M.world.duringAsk
+            if during then
+              M.world.duringAsk = nil
+              during(id)
+            end
+            if id == 1 and M.world.listFail then
+              return true, { ok = false, error = "windowd has no Accessibility permission" }
+            end
+            if id == 2 and M.world.focusFail then
+              return true, { ok = false, error = "window " .. body .. " has closed" }
+            end
+            local windows = { table.unpack(M.world.windows) }
+            table.sort(windows, function(a, b)
+              return a.lastFocusOrder < b.lastFocusOrder
+            end)
+            for i, window in ipairs(windows) do
+              window.isCurrent = i == 1 and not M.world.noCurrent
+            end
+            return true, { ok = true, windows = windows, searching = M.world.searching }
+          end,
+        }
+      end,
+    },
     json = {
-      decode = function()
-        return { windows = M.world.windows }
+      decode = function(reply)
+        if type(reply) ~= "table" then
+          error("not JSON: " .. tostring(reply))
+        end
+        return reply
       end,
       -- render()'s payload, else the arguments of a Panel:call().
       encode = function(data)
