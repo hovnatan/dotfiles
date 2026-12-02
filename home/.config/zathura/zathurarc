@@ -22,6 +22,11 @@ map <S-PageDown> navigate next
 map <S-PageUp> navigate previous
 map <C-D> toggle_page_mode
 map <C-n> toggle_statusbar
+# Fullscreen off the function row: F11, zathura's own key, is macOS's Show
+# Desktop. A mapping holds in one mode, so both get it, or the key would not
+# lead back out. Takes ctrl-f from page down, which space still does.
+map <C-f> toggle_fullscreen
+map [fullscreen] <C-f> toggle_fullscreen
 # Open moves from o to O. There is no `open` shortcut function (zathura warns
 # "Not a valid shortcut function: open"); the default o is this binding.
 unmap o
