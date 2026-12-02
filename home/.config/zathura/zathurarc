@@ -10,6 +10,9 @@ set selection-clipboard clipboard
 # Mouse wheel and trackpad distance, three times the default 40. zathura has
 # this one setting for the wheel, j/k and the arrows, so their step grows too.
 set scroll-step 120
+# Each page turn goes to the history, not only a close: a window that is
+# killed (a logout, a crash) then leaves its file and page there.
+set continuous-hist-save true
 
 map d scroll half-down
 map u scroll half-up
