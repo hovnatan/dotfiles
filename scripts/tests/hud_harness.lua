@@ -160,6 +160,9 @@ local function loadMod(opts)
   }
 
   _G.hs = stubHs()
+  if opts.configdir then
+    _G.hs.configdir = opts.configdir
+  end
   if opts.prevShutdown then
     _G.hs.shutdownCallback = opts.prevShutdown
   end

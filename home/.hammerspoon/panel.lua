@@ -141,6 +141,16 @@ function M.new(opts)
     css:close()
     return "<style>\n" .. text .. "</style>"
   end)
+  local stray = html:match("<link[^>]*>")
+  if stray then
+    fail(
+      string.format(
+        '%s has %s, which the webview cannot load: write it <link rel="stylesheet" href="<file>" />, the file beside the page',
+        page,
+        stray
+      )
+    )
+  end
 
   -- What the page sends (window.webkit.messageHandlers.<name>).
   local content = hs.webview.usercontent.new(self.name)

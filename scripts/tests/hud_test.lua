@@ -353,4 +353,23 @@ test("the page reaches the webview with hud.css put in place of its link", funct
   assert(page:find("<style>\n" .. css .. "</style>", 1, true), "hud.css is in the page whole, as a <style>")
 end)
 
+test("a stylesheet link written any other way raises, naming it", function()
+  local dir = os.tmpname()
+  os.remove(dir)
+  assert(os.execute("mkdir " .. dir))
+  local src = arg[1] .. "/home/.hammerspoon/"
+  local html = assert(io.open(src .. "hud.html")):read("a")
+  local other, n = html:gsub('<link rel="stylesheet" href="hud.css" />', '<link href="hud.css" rel="stylesheet">')
+  eq(n, 1, "hud.html links hud.css once, as panel.lua expects")
+  assert(io.open(dir .. "/hud.html", "w")):write(other):close()
+  assert(os.execute("cp " .. src .. "hud.css " .. dir))
+  local ok, err = pcall(loadMod, { configdir = dir })
+  os.execute("rm -r " .. dir)
+  eq(ok, false, "the page loads no stylesheet, so the load raises")
+  assert(
+    tostring(err):find('<link href="hud.css" rel="stylesheet">', 1, true),
+    "the error names the link: " .. tostring(err)
+  )
+end)
+
 h.finish()
