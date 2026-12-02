@@ -331,6 +331,12 @@ local function stubHs()
     },
     execute = function(cmd)
       table.insert(M.world.execs, cmd)
+      if cmd:find("machine_name.sh", 1, true) then
+        if M.world.machineNameFail then
+          return "machine_name.sh: bad name\n", false, "exit", 1
+        end
+        return "mbp\n", true, "exit", 0
+      end
       if cmd:find("--detailed-list", 1, true) then
         if M.world.listFail then
           return "AltTab is not running", false, "exit", 1

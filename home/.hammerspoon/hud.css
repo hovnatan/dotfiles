@@ -156,6 +156,11 @@ body {
   background: var(--amber-bg);
   color: var(--amber);
 }
+.badge.blue,
+.row-tag.blue {
+  background: var(--blue-bg);
+  color: var(--blue);
+}
 .tile-right {
   flex: 0 0 auto;
   display: flex;
@@ -266,7 +271,10 @@ body {
 }
 .row-tag {
   flex: 0 0 auto;
-  min-width: var(--tag-w);
+  box-sizing: border-box;
+  max-width: var(--tag-max-w);
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
   font-size: var(--font-tag);
   font-weight: 600;

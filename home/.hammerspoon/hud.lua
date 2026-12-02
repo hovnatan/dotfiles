@@ -22,10 +22,9 @@
 -- The panel lifecycle is panel.lua's.
 local alttabMod = require("alttab")
 local appHotkeys = require("app_hotkeys")
-local chrome = require("chrome")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
-local localCfg = require("local_config")
+local hudRowsMod = require("hud_rows")
 local micMute = require("mic_mute")
 local panel = require("panel")
 local shortcuts = require("shortcuts_registry")
@@ -71,19 +70,11 @@ local function appIcon(appearance, bundleId)
   return url
 end
 
--- The bundle id scripts/macos/build_zathura_app.sh gives Helpers/Zathura.app.
-local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
-
--- Chrome profiles tagged by role; any other shows under its own name.
-local CHROME_ROLES = {
-  { dir = localCfg.work_chrome_profile, label = "Work", tone = "amber" },
-  { dir = localCfg.default_chrome_profile, label = "Personal", tone = "green" },
-}
-
 local log
 log, M.logDir = require("event_log").new("hud", { console = false })
 local fail, guarded = require("failure").new("hud", log)
 local altTab = alttabMod.new(fail)
+local hudRows = hudRowsMod.new(fail)
 
 local SYSTEM = hs.axuielement.systemWideElement()
 
@@ -112,56 +103,6 @@ local function appAtPoint(pos)
   end
   local pid = element:pid()
   return pid and hs.application.applicationForPID(pid) or nil, nil
-end
-
--- The tag { text, tone } for the profile suffix of a Chrome window's title.
-local function chromeProfileTag(profile)
-  for _, role in ipairs(CHROME_ROLES) do
-    local name = chrome.profileName(role.dir)
-    if name and chrome.profileMatchesTitle(profile, name) then
-      return { text = role.label, tone = role.tone }
-    end
-  end
-  return { text = chrome.profileShortName(profile), tone = "purple" }
-end
-
-local function buildWindowRows(windows, iconAppearance)
-  local rows = {}
-  for i, w in ipairs(windows) do
-    local title, tag = w.title, nil
-    if w.appBundleId == chrome.BUNDLE_ID then
-      local profile
-      title, profile = chrome.parseWindowTitle(w.title)
-      tag = profile and chromeProfileTag(profile)
-    elseif w.appBundleId == ZATHURA_VIEWER then
-      -- Zathura titles a window with the document's whole path, of which a
-      -- row would show the folders and cut the file's name off.
-      title = title:match("^[/~].*/([^/]+)$") or title
-    end
-    local displayTitle = title ~= "" and title or (w.appName or "(untitled)")
-    local detail = ""
-    if i == 1 then
-      detail = "current"
-    elseif w.isMinimized then
-      detail = "minimized"
-    end
-    local rowTag = tag
-    if tag and iconAppearance then
-      rowTag = { text = tag.text, tone = tag.tone, trailing = true }
-    end
-    local icon = nil
-    if iconAppearance and w.appBundleId and w.appBundleId ~= "" then
-      icon = iconAppearance .. ":" .. w.appBundleId
-    end
-    table.insert(rows, {
-      id = string.format("%d", w.id),
-      title = displayTitle,
-      detail = detail,
-      tag = rowTag,
-      icon = icon,
-    })
-  end
-  return rows
 end
 
 local function eyeBreakTile(st)
@@ -301,7 +242,7 @@ local function buildPayload(targetApp, allWindows)
       hint = tostring(#appWindows) .. (#appWindows == 1 and " window" or " windows"),
       empty = "No windows for " .. targetName,
       selected = #appWindows >= 2 and 1 or 0,
-      rows = buildWindowRows(appWindows, nil),
+      rows = hudRows.build(appWindows, appearance),
     },
     all_windows = {
       kind = "list",
@@ -309,7 +250,7 @@ local function buildPayload(targetApp, allWindows)
       hint = tostring(#allWindows) .. " recent",
       empty = "No windows listed by AltTab",
       selected = #allWindows >= 2 and 1 or 0,
-      rows = buildWindowRows(allWindows, appearance),
+      rows = hudRows.build(allWindows, appearance),
     },
     apps = {
       kind = "list",

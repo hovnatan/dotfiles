@@ -210,6 +210,7 @@
         }
 
         const showIcons = rows.some((r) => r.icon && iconCache[r.icon]);
+        const tagEls = [];
         const nodes = rows.map((row, i) => {
           const el = document.createElement("div");
           el.className = "row" + (row.disabled ? " disabled" : "");
@@ -228,13 +229,11 @@
               el.append(spacer);
             }
           }
-          let tagEl = null;
           if (row.tag) {
-            tagEl = document.createElement("span");
+            const tagEl = document.createElement("span");
             tagEl.className = "row-tag" + (row.tag.tone ? " " + row.tag.tone : "");
             tagEl.textContent = row.tag.text;
-          }
-          if (tagEl && !row.tag.trailing) {
+            tagEls.push(tagEl);
             el.append(tagEl);
           }
           const main = document.createElement("div");
@@ -250,9 +249,6 @@
             main.append(detail);
           }
           el.append(main);
-          if (tagEl && row.tag.trailing) {
-            el.append(tagEl);
-          }
           if (row.badge) {
             const kbd = document.createElement("kbd");
             kbd.textContent = row.badge;
@@ -275,6 +271,12 @@
           return el;
         });
         paneBodyEl.replaceChildren(...nodes);
+        // Every tag takes the widest one's width, so the titles after them
+        // line up; a row with none starts its title at the icon.
+        const tagW = Math.max(0, ...tagEls.map((t) => t.getBoundingClientRect().width));
+        for (const t of tagEls) {
+          t.style.width = tagW + "px";
+        }
         paneBodyEl.scrollTop = 0;
         const preferred = typeof pane.selected === "number" ? pane.selected : 0;
         selectRow(firstEnabled(rows, preferred));

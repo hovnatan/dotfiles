@@ -4,6 +4,8 @@
 -- Change BASE_FONT here to scale fonts and layout proportions together across
 -- HUD, Picker, Toast, and Edge tab. Pure Lua at require time so unit tests
 -- stay stub-free.
+local ghostty = require("ghostty")
+
 local M = {}
 
 -- Primary row-title font size in px/pt. Everything else scales proportionally
@@ -49,7 +51,7 @@ M.hud = {
     row = px(48),
     ["pane-h"] = px(432),
     icon = px(26),
-    ["tag-w"] = px(78),
+    ["tag-max-w"] = px(172),
     ["sc-keys-w"] = px(128),
   },
 }
@@ -108,6 +110,8 @@ local PALETTES = {
       ["red-bg"] = "rgba(204, 36, 29, 0.26)",
       purple = "#b16286",
       ["purple-bg"] = "rgba(177, 98, 134, 0.26)",
+      blue = "#83a598",
+      ["blue-bg"] = "rgba(69, 133, 136, 0.26)",
       ["amber-bg"] = "rgba(215, 153, 33, 0.22)",
     },
     light = {
@@ -127,6 +131,8 @@ local PALETTES = {
       ["red-bg"] = "rgba(157, 0, 6, 0.16)",
       purple = "#8f3f71",
       ["purple-bg"] = "rgba(143, 63, 113, 0.16)",
+      blue = "#076678",
+      ["blue-bg"] = "rgba(7, 102, 120, 0.16)",
       ["amber-bg"] = "rgba(181, 118, 20, 0.16)",
     },
   },
@@ -148,6 +154,8 @@ local PALETTES = {
       ["red-bg"] = "rgba(255, 69, 58, 0.2)",
       purple = "#bf5af2",
       ["purple-bg"] = "rgba(191, 90, 242, 0.2)",
+      blue = "#0a84ff",
+      ["blue-bg"] = "rgba(10, 132, 255, 0.2)",
       ["amber-bg"] = "rgba(255, 159, 10, 0.2)",
     },
     light = {
@@ -167,6 +175,8 @@ local PALETTES = {
       ["red-bg"] = "rgba(217, 48, 37, 0.14)",
       purple = "#8430ce",
       ["purple-bg"] = "rgba(132, 48, 206, 0.14)",
+      blue = "#0066cc",
+      ["blue-bg"] = "rgba(0, 102, 204, 0.14)",
       ["amber-bg"] = "rgba(176, 96, 0, 0.14)",
     },
   },
@@ -175,7 +185,7 @@ local PALETTES = {
 -- The theme a surface takes over an app (bundle ID -> theme); neutral over any
 -- other.
 local APP_THEMES = {
-  ["com.mitchellh.ghostty"] = "gruvbox",
+  [ghostty.BUNDLE_ID] = "gruvbox",
 }
 
 function M.themeFor(bundleId)

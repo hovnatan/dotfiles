@@ -23,6 +23,11 @@
 # (machine_name.fish): its prompt asks at every line, in every pane. It
 # shows what it finds; this script is the one that checks it.
 #
+# The Mac's HUD asks once too, as Hammerspoon loads, and reads the name back
+# out of a Ghostty window's title to tag the window with its machine
+# (home/.hammerspoon/hud_rows.lua). ghostty.lua there matches the name by the
+# pattern below: change the two together.
+#
 # Every login shell asks as well (home/.profile.shared), for the name
 # Claude Code makes up for a session with none: "mbp-enumerated-harbor" in
 # Remote Control, where it would lead with the host name.

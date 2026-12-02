@@ -94,6 +94,12 @@ A selectable item inside a list **Pane** of the **HUD**, such as a window, a pin
 or an eye-break choice.
 _Avoid_: Item, entry, option
 
+**Tag**:
+A colored word before the title in a window's **Row** saying where the window belongs when
+its app alone does not: a Chrome window's profile (`Work`, `Personal`) or a Ghostty window's
+**Machine name** (`mbp`).
+_Avoid_: Label, badge, pill, chip
+
 **Shortcuts pane**:
 A read-only **Pane** in the **HUD** listing every active desktop shortcut and trigger.
 _Avoid_: Cheatsheet, keymap overlay, help menu

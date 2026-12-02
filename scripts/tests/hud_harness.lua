@@ -53,6 +53,7 @@ local function loadMod(opts)
     axError = opts.axError,
     focusFail = opts.focusFail or false,
     listFail = opts.listFail or false,
+    machineNameFail = opts.machineNameFail or false,
     micMuted = opts.micMuted or false,
     eyeStatus = opts.eyeStatus or {
       title = "12m",
@@ -69,6 +70,7 @@ local function loadMod(opts)
 
   for _, name in ipairs({
     "hud",
+    "hud_rows",
     "cmd_switcher",
     "panel",
     "alttab",

@@ -5,6 +5,7 @@
 -- needs the Accessibility permission (requested in init.lua); without it the
 -- hotkey still focuses Chrome, just not a specific profile.
 local chrome = require("chrome")
+local ghostty = require("ghostty")
 local cfg = require("local_config")
 local shortcuts = require("shortcuts_registry")
 
@@ -64,7 +65,7 @@ local M = {}
 local MOD = { "alt" }
 -- An app is focused by its bundle id, or Chrome by a profile directory.
 local APPS = {
-  { id = "ghostty", key = "1", title = "Ghostty", bundle = "com.mitchellh.ghostty" },
+  { id = "ghostty", key = "1", title = "Ghostty", bundle = ghostty.BUNDLE_ID },
   {
     id = "chrome_work",
     key = "2",

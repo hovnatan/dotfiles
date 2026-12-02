@@ -1,13 +1,14 @@
 -- Switch to the U.S. English keyboard whenever an app in FORCE_US_APPS
 -- becomes the active app.
 local appWatcher = require("app_watcher")
+local ghostty = require("ghostty")
 local M = {}
 
 local US_SOURCE_ID = "com.apple.keylayout.US"
 -- Keyed by bundle ID like the other modules: app names are localized and
 -- renamable (and WhatsApp shows why they cannot be trusted at all).
 local FORCE_US_APPS = {
-  ["com.mitchellh.ghostty"] = true,
+  [ghostty.BUNDLE_ID] = true,
   ["com.microsoft.VSCode"] = true,
   -- The viewer helper, not the com.hovnatan.zathura launcher: the windows
   -- belong to the helper (scripts/macos/build_zathura_app.sh).

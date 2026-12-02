@@ -13,6 +13,7 @@
 --         Send Ctrl+V       --> pass Ctrl+V through without uploading
 --         Esc / focus lost  --> cancel, return focus to Ghostty
 local appWatcher = require("app_watcher")
+local ghostty = require("ghostty")
 local core = require("ghostty_rshot_core")
 local picker = require("picker")
 local shortcuts = require("shortcuts_registry")
@@ -20,7 +21,6 @@ local toast = require("toast")
 
 local M = {}
 
-local GHOSTTY = "com.mitchellh.ghostty"
 local UPLOAD_TIMEOUT = 30
 local EXTRA_PATH = "$HOME/.nix-profile/bin:/opt/homebrew/bin:/usr/local/bin"
 
@@ -346,7 +346,7 @@ M.picker = picker.new({
 
 local function handleCtrlV()
   local front = hs.application.frontmostApplication()
-  if not front or front:bundleID() ~= GHOSTTY then
+  if not front or front:bundleID() ~= ghostty.BUNDLE_ID then
     return
   end
   if M.uploadTask then
@@ -431,7 +431,7 @@ M.tap = hs.eventtap.new({ TYPES.keyDown }, onKeyDown)
 shortcuts.register({ group = "Ghostty", keys = "⌃V", desc = "Upload clipboard image (over SSH)" })
 
 local function update(app)
-  if app and app:bundleID() == GHOSTTY then
+  if app and app:bundleID() == ghostty.BUNDLE_ID then
     M.tap:start()
   else
     M.tap:stop()

@@ -130,21 +130,22 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(allRows[1].detail, "current", "All windows drops app name, marks current row")
   eq(allRows[1].tag.text, "Work", "All windows carries work profile tag")
   eq(allRows[1].tag.tone, "amber", "All windows work tag is amber")
-  eq(allRows[1].tag.trailing, true, "All windows tag trails title so rows stay left-aligned")
   eq(allRows[2].detail, "", "All windows has no app-name footer on other rows")
   eq(allRows[2].tag.text, "GuestName", "All windows carries other profile tag")
   eq(allRows[2].tag.tone, "purple", "All windows other profile tag is purple")
-  eq(allRows[2].tag.trailing, true, "All windows other profile tag trails")
   eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
   eq(allRows[3].tag.text, "Personal", "All windows carries personal profile tag")
   eq(allRows[3].tag.tone, "green", "All windows personal tag is green")
-  eq(allRows[3].tag.trailing, true, "All windows personal tag trails")
 end)
 
-test("All windows carries app icons cached per appearance and sent only once", function()
+test("App and All windows carry app icons cached per appearance and sent only once", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.panes.app_windows.rows[1].icon, nil, "App windows rows have no app icon")
+  eq(
+    d.world.lastPayload.panes.app_windows.rows[1].icon,
+    "dark:com.mitchellh.ghostty",
+    "App windows rows reference dark icon key"
+  )
   eq(
     d.world.lastPayload.panes.all_windows.rows[1].icon,
     "dark:com.mitchellh.ghostty",
@@ -180,6 +181,7 @@ test("All windows carries app icons cached per appearance and sent only once", f
   -- Switching to light mode encodes and sends light variants once, then caches both.
   d.world.interfaceStyle = false
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(d.world.lastPayload.panes.app_windows.rows[1].icon, "light:com.mitchellh.ghostty", "App rows switch to light key")
   eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
   eq(#d.world.iconLookups, 6, "light variants encoded once per bundle")
   eq(
