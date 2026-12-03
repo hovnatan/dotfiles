@@ -1,12 +1,5 @@
-"""What a tmux server arrangement is, and how it is saved.
+"""What a tmux server arrangement is, and how it is saved."""
 
-The text file, the names of saved and snapshot arrangements, which
-snapshots are kept, and reading or snapshotting a server.
-tmux_server_arrangement.py's verbs stand on this; its docstring has the
-whole picture.
-"""
-
-# A module beside the scripts that import it, no license header, as in scripts/lib.
 # ruff: noqa: INP001, CPY001
 
 import os
@@ -19,29 +12,25 @@ from pathlib import Path
 from event_log import EventLog
 
 STATE = Path.home() / ".local/state/tmux_server_arrangements"
-TMUX_TIMEOUT = 10  # s for one tmux command; each takes milliseconds
-# Fields of a tmux format line: the unit separator, which no session name or
-# directory holds in practice; one that does is an error (read_server).
-SEP = "\x1f"
-NAME = re.compile(r"[A-Za-z0-9_.@+-]+")  # an arrangement name: a file name, no quoting
-# What tmux prints when no server listens on the socket.
+TMUX_TIMEOUT_S = 10
+FIELD_SEP = "\x1f"
+ARRANGEMENT_NAME = re.compile(r"[A-Za-z0-9_.@+-]+")
 NO_SERVER = re.compile(r"no server running|error connecting to")
-SNAPSHOT_PREFIX = "auto-"  # snapshot "auto-20261019_143000", a UTC time
-# The newest 2016 snapshots are kept: two weeks of them (14 x 144) were one
-# written every EVERY seconds, and more days than that in practice, as a
-# snapshot the same as the one before is not written.
-SNAPSHOT_KEEP = 14 * 144
+SNAPSHOT_PREFIX = "auto-"
+SNAPSHOT_EVERY_S = 600.0
+SNAPSHOT_KEEP_DAYS = 14
+SNAPSHOT_KEEP = int(SNAPSHOT_KEEP_DAYS * 24 * 3600 / SNAPSHOT_EVERY_S)
 
-# A saved arrangement: session -> its windows' directories, in window order.
-# Sessions keep the order they were saved in (dicts keep insertion order).
-Arrangement = dict[str, list[str]]
+SessionName = str
+WindowDirectory = str
+Arrangement = dict[SessionName, list[WindowDirectory]]
 
 
 class ArrangementError(Exception):
     """A save or restore that would leave the wrong thing; the message says what."""
 
 
-class ServerGone(Exception):  # noqa: N818 - an end, not an error
+class ServerGone(Exception):  # noqa: N818
     """No tmux server listens on the socket."""
 
 
@@ -62,11 +51,11 @@ class Server:
         "no server running" raises ServerGone; any other failure, with
         check, ArrangementError naming the command and what tmux said.
         """
-        r = subprocess.run(  # noqa: S603 - tmux, with arguments of our own
-            ["tmux", "-S", str(self.socket), *args],  # noqa: S607 - tmux from PATH, as everywhere here
+        r = subprocess.run(  # noqa: S603
+            ["tmux", "-S", str(self.socket), *args],  # noqa: S607
             capture_output=True,
             text=True,
-            timeout=TMUX_TIMEOUT,
+            timeout=TMUX_TIMEOUT_S,
             check=False,
         )
         if r.returncode != 0 and NO_SERVER.search(r.stderr):
@@ -76,9 +65,6 @@ class Server:
             msg = f"tmux {' '.join(args)} on {self.socket} failed: {r.stderr.strip()}"
             raise ArrangementError(msg)
         return r
-
-
-# --- the file ----------------------------------------------------------------------
 
 
 def render(arr: Arrangement, header: str) -> str:
@@ -128,13 +114,11 @@ def parse(text: str, where: str) -> Arrangement:
     return arr
 
 
-def body(text: str) -> str:
-    """Return an arrangement's text without its comment lines: what it holds."""
+def _body(text: str) -> str:
     return "\n".join(x for x in text.splitlines() if not x.startswith("#"))
 
 
-def write(path: Path, text: str) -> None:
-    """Write `text` to `path` whole or not at all: a temp file renamed into place."""
+def _write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     tmp.write_text(text, encoding="utf-8")
@@ -148,14 +132,13 @@ def names(directory: Path) -> list[str]:
 
 def check_name(name: str) -> str:
     """Return `name` if it can name a file here; else raise ArrangementError."""
-    if not NAME.fullmatch(name):
+    if not ARRANGEMENT_NAME.fullmatch(name):
         msg = f"arrangement name {name!r}: use letters, digits and _.@+- only"
         raise ArrangementError(msg)
     return name
 
 
-def snapshot_time(name: str) -> datetime | None:
-    """Return when snapshot `name` was taken, None for a name of another kind."""
+def _snapshot_time(name: str, file: Path | None = None) -> datetime | None:
     if not name.startswith(SNAPSHOT_PREFIX):
         return None
     stamp = name.removeprefix(SNAPSHOT_PREFIX)
@@ -164,7 +147,7 @@ def snapshot_time(name: str) -> datetime | None:
     except ValueError as e:
         msg = (
             f"arrangement {name!r} has the snapshot prefix but no"
-            " YYYYMMDD_HHMMSS time after it; rename or remove it"
+            f" YYYYMMDD_HHMMSS time after it; rename or remove {file or 'it'}"
         )
         raise ArrangementError(msg) from e
 
@@ -175,29 +158,12 @@ def snapshot_name(now: datetime) -> str:
 
 
 def stale_snapshots(names: list[str], directory: Path) -> list[str]:
-    """Return the snapshots among `names` past the newest SNAPSHOT_KEEP of them.
-
-    Kept by count, not age: days without snapshots (the machine off over a
-    weekend) must not cost the last ones from before them, the very ones a
-    restore wants. Ordered by the time in the name, not the file's mtime,
-    which a hand edit moves. A name of no other shape under the prefix is a
-    file this script did not write: an error, not something to delete or skip.
-    """
-    taken = []
-    for name in names:
-        if not name.startswith(SNAPSHOT_PREFIX):
-            continue
-        stamp = name.removeprefix(SNAPSHOT_PREFIX)
-        try:
-            when = datetime.strptime(stamp, "%Y%m%d_%H%M%S").replace(tzinfo=UTC)
-        except ValueError as e:
-            msg = (
-                f"arrangement {name!r} has the snapshot prefix but no"
-                f" YYYYMMDD_HHMMSS time after it;"
-                f" rename or remove {directory / name}.txt"
-            )
-            raise ArrangementError(msg) from e
-        taken.append((when, name))
+    """Return the snapshots among `names` past the newest SNAPSHOT_KEEP of them."""
+    taken = [
+        (when, name)
+        for name in names
+        if (when := _snapshot_time(name, directory / f"{name}.txt")) is not None
+    ]
     return [name for _, name in sorted(taken, reverse=True)[SNAPSHOT_KEEP:]]
 
 
@@ -205,8 +171,7 @@ def default_restore(saved: list[str], started: datetime | None) -> str:
     """Return the snapshot restore picks: the newest taken before `started`.
 
     The server's start, or None with no server running (then the newest of
-    all). After a reboot the snapshots taken since are of the new server,
-    so the old server's last one is the one wanted.
+    all).
 
         auto-..._0950, auto-..._1000 | server starts 10:05 | auto-..._1015
         -> auto-..._1000
@@ -214,7 +179,7 @@ def default_restore(saved: list[str], started: datetime | None) -> str:
     before = [
         (when, n)
         for n in saved
-        if (when := snapshot_time(n)) is not None
+        if (when := _snapshot_time(n)) is not None
         and (started is None or when < started)
     ]
     if not before:
@@ -231,21 +196,13 @@ def default_restore(saved: list[str], started: datetime | None) -> str:
     return max(before)[1]
 
 
-# --- the server --------------------------------------------------------------------
-
-
-def read_server(server: Server) -> Arrangement:
-    """Return what the server holds now.
-
-    list-windows -a -> "api<US>0<US>/home/me/src/api" per window
-    -> {"api": ["/home/me/src/api", ...], ...}, windows by index
-    """
-    fmt = SEP.join(["#{session_name}", "#{window_index}", "#{pane_current_path}"])
+def _read_server(server: Server) -> Arrangement:
+    fmt = FIELD_SEP.join(["#{session_name}", "#{window_index}", "#{pane_current_path}"])
     out = server.tmux("list-windows", "-a", "-F", fmt).stdout
     rows = []
     for line in out.splitlines():
-        fields = line.split(SEP)
-        if len(fields) != 3:  # noqa: PLR2004 - the three fields of fmt
+        fields = line.split(FIELD_SEP)
+        if len(fields) != 3:  # noqa: PLR2004
             msg = (
                 f"a window of {server.socket} reads {line!r}:"
                 " a name or directory holds a control character"
@@ -274,7 +231,7 @@ def take(server: Server, name: str, log: EventLog) -> Path | None:
     None for a snapshot not written: the server holds nothing to save, or
     the newest snapshot holds the same.
     """
-    arr = read_server(server)
+    arr = _read_server(server)
     snapshot = name.startswith(SNAPSHOT_PREFIX)
     windows = sum(len(w) for w in arr.values())
     if not arr:
@@ -292,11 +249,11 @@ def take(server: Server, name: str, log: EventLog) -> Path | None:
     if snapshot:
         newest = max((n for n in saved if n.startswith(SNAPSHOT_PREFIX)), default=None)
         last = server.state / f"{newest}.txt" if newest else None
-        if last and body(last.read_text(encoding="utf-8")) == body(text):
+        if last and _body(last.read_text(encoding="utf-8")) == _body(text):
             log.note(f"snapshot: unchanged since {newest}; none written")
             return None
     path = server.state / f"{name}.txt"
-    write(path, text)
+    _write_atomic(path, text)
     log.note(f"saved {path}: {len(arr)} sessions, {windows} windows")
     if snapshot:
         for stale in stale_snapshots([*saved, name], server.state):

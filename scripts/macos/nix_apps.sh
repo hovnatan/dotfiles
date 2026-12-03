@@ -1,26 +1,8 @@
 #!/usr/bin/env bash
 #
-# nix_apps.sh -- mirror the Nix profile's .app bundles (mpv.app, from
-# nix/flake.nix) into "~/Applications/Nix Apps" as real files, so Spotlight
-# lists them. In the profile a bundle is links into /nix, a volume mounted
-# nobrowse: Spotlight indexes nothing there and follows no link into it.
-#
-#   ~/.nix-profile/Applications/mpv.app      links into /nix/store
-#        |  rsync -L         a link becomes the file it names
-#        |        --checksum an unchanged file is left as it is
-#        |        --delete   an app dropped from the flake goes
-#   ~/Applications/Nix Apps/mpv.app
-#
-# A copy's launcher names store paths of the profile generation it was made
-# from, so this runs after every change of the set: `dotup` does it
-# (scripts/update.sh, nix_apply); after `nix profile upgrade` by hand, run
-# it yourself. Safe to re-run. The directory is this script's alone:
-# anything else put there is deleted.
-#
-# Logs each run to ~/.dotfiles/.logs/<UTC>_nix_apps/events.log
-# (scripts/lib/event_log.sh).
-#
-# Usage: scripts/macos/nix_apps.sh
+# Copies, not links: in the profile a bundle is links into /nix, a volume
+# mounted nobrowse, and Spotlight indexes nothing there and follows no link
+# into it.
 
 set -euo pipefail
 

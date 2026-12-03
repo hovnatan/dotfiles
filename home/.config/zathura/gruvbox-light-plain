@@ -1,4 +1,4 @@
 # zathura in the light appearance with recolouring off (the r key): what a
-# plain window has over gruvbox-light. Only `set` lines;
-# scripts/lib/zathura_window.sh says who sends them.
+# plain window has over gruvbox-light. Only `set` lines: zathura_send_plain
+# (scripts/lib/zathura_window.sh) sends them.
 set default-bg "#ffffff"

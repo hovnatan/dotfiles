@@ -1,26 +1,13 @@
 # shellcheck shell=bash
 #
-# zathura_window.sh -- a zathura window from outside: its colours sent over
-# D-Bus, and whether it is plain (recolouring off, the document in its own
-# colours). Sourced, not run, by scripts/appearance.sh and
-# scripts/zathura_recolor.sh, after scripts/lib/event_log.sh: its die is how
-# these end.
-#
-#                 pages                   margins (default-bg)
-#   recoloured    the theme's colours     the theme's page colour
-#   plain         the document's own      white; black in the dark theme
-#
-# The colours are in ~/.config/zathura: `theme`, the link appearance.sh
-# points at gruvbox-light or gruvbox-dark, and beside what it points at
-# <that>-plain, the settings a plain window has over the theme's.
-#
 # A window is on the session bus as org.pwmt.zathura.PID-<pid> and runs what
 # it is sent as if typed after ":". It cannot be asked for a setting, so a
-# window turned plain is noted:
-#
-#   ~/.cache/zathura_plain/<pid>    the start time of that process, so a
-#                                   later process with the same pid is not
-#                                   taken for the window
+# window turned plain is noted in ZATHURA_PLAIN_DIR.
+
+declare -F die >/dev/null || {
+  echo "zathura_window.sh: no die function: source scripts/lib/event_log.sh first" >&2
+  return 1
+}
 
 ZATHURA_BUS="${XDG_RUNTIME_DIR:-$HOME/.cache}/bus"
 ZATHURA_THEME="$HOME/.config/zathura/theme"
@@ -41,8 +28,7 @@ zathura_command() {
 
 # zathura_send_sets <bus name> <file>: the file's `set` lines, one by one.
 # Not zathura's SourceConfig: that reads all of zathurarc again and would
-# undo what was changed in the window since (zoom mode, a statusbar toggled
-# on).
+# undo what was changed in the window since.
 zathura_send_sets() {
   local line
   [ -f "$2" ] || die "$2 missing"

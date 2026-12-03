@@ -56,7 +56,7 @@ It is kept short on purpose - every line here is paid on every session.
   `scripts/macos/open_clean.sh -a <App>`, which gives it a Dock launch's environment.
   Plain `open` hands the app this shell's, an agent's included, and every window it opens
   inherits it: claude starts with transcripts off, and Ghostty tabs run the inherited
-  `SHELL` (Nix bash), losing Nix from PATH. History in the script's header.
+  `SHELL` (Nix bash), losing Nix from PATH.
 - `home/.codex/config.toml` is linked as `~/.codex/config.toml`, and Codex and
   the ChatGPT app write machine-local state into it (model, app paths, MCP
   servers, `notify`), so it often shows as modified. Never stage or commit it

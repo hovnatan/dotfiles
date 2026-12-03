@@ -97,8 +97,9 @@ from types import FrameType
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from event_log import EventLog
 from tmux_arrangement import (
-    SEP,
-    TMUX_TIMEOUT,
+    FIELD_SEP,
+    SNAPSHOT_EVERY_S,
+    TMUX_TIMEOUT_S,
     Arrangement,
     ArrangementError,
     Server,
@@ -112,7 +113,6 @@ from tmux_arrangement import (
     take,
 )
 
-EVERY = 600.0  # s between snapshots
 DEFAULT_SAVE = "all"
 # The shells idle() takes for one at its prompt.
 IDLE_SHELLS = frozenset({"bash", "fish", "sh", "zsh"})
@@ -230,7 +230,7 @@ def ps(pid: str, field: str) -> str:
         ["ps", "-o", f"{field}=", "-p", pid],  # noqa: S607 - ps from PATH
         capture_output=True,
         text=True,
-        timeout=TMUX_TIMEOUT,
+        timeout=TMUX_TIMEOUT_S,
         check=False,
     )
     if r.returncode != 0 or not r.stdout.strip():
@@ -271,9 +271,9 @@ def busy_panes(server: Server, sessions: list[str]) -> list[str]:
         "list-panes",
         "-a",
         "-F",
-        SEP.join(fields),
+        FIELD_SEP.join(fields),
     ).stdout.splitlines():
-        session, pane, pid = line.split(SEP)
+        session, pane, pid = line.split(FIELD_SEP)
         if session in sessions and not idle(command := foreground(pid)):
             busy.append(f"{session}:{pane} {command}")
     return busy
@@ -435,8 +435,8 @@ def main(argv: list[str]) -> int:
     r.add_argument(
         "--every",
         type=float,
-        default=EVERY,
-        help=f"seconds between snapshots (default {EVERY:g})",
+        default=SNAPSHOT_EVERY_S,
+        help=f"seconds between snapshots (default {SNAPSHOT_EVERY_S:g})",
     )
     args = p.parse_args(argv)
     server = Server(Path(args.path) if args.path else socket_dir() / args.name)

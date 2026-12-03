@@ -1,25 +1,16 @@
 """The event log of a Python program that runs on its own (a daemon, a job).
 
-The repo's rule for those (AGENTS.md), as scripts/lib/event_log.sh is for
-shell scripts and home/.hammerspoon/event_log.lua for Hammerspoon:
-
     log = EventLog.start("tmux_server_arrangement")
     log.note("restored api: 3 windows")
     -> ~/.dotfiles/.logs/20261109_174200_tmux_server_arrangement/events.log
        2026-11-09T17:42:00Z restored api: 3 windows
 
 One directory per run, named by its UTC start; a second run starting in the
-same second gets "_2" after the name, and so on, rather than share the file.
-The first log started on a UTC day also prunes the old ones
-(scripts/prune_logs.sh, which says what goes), as event_log.sh does, so
-nothing has to schedule it. Each line goes to
-the file and, unless the caller says otherwise, to stdout (the journal, under
-systemd), flushed as written, so both read mid-run. A program whose stdout
-someone else shows (a tmux run-shell job: tmux puts it on screen) passes
-echo=None.
+same second gets "_2" after the name, and so on. The first log started on a
+UTC day also prunes the old ones (scripts/prune_logs.sh). Each line goes to
+the file and, unless the caller passes echo=None, to stdout, flushed as written.
 """
 
-# A module beside the scripts that import it, no license header, as in scripts/lib.
 # ruff: noqa: INP001, CPY001
 
 import subprocess
@@ -59,10 +50,8 @@ class EventLog:
             except FileExistsError:
                 n += 1
                 directory = base.with_name(f"{base.name}_{n}")
-        # The day's mark checked here, as event_log.sh does, to spare the
-        # prune's process on every start after the first of the day.
         if _pruned_on(ROOT) != f"{now:%Y%m%d}":
-            subprocess.run([str(PRUNE)], check=True, stdout=subprocess.DEVNULL)  # noqa: S603 - our own script
+            subprocess.run([str(PRUNE)], check=True, stdout=subprocess.DEVNULL)  # noqa: S603
         file = (directory / "events.log").open("a", buffering=1, encoding="utf-8")
         return cls(file, echo)
 
@@ -76,6 +65,5 @@ class EventLog:
 
 
 def _pruned_on(root: Path) -> str:
-    """Return the UTC day (YYYYMMDD) prune_logs.sh last ran, "" if never."""
     marker = root / ".pruned"
     return marker.read_text(encoding="utf-8").strip() if marker.exists() else ""

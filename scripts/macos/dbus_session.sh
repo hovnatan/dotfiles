@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
 #
-# dbus_session.sh -- a D-Bus session bus for this login, which macOS does
-# not have. Run by launchd (home/Library/LaunchAgents/
-# com.hovnatan.dbus-session.plist), which starts it again if it crashes.
-#
-#   launchd --> dbus_session.sh --exec--> dbus-daemon, listening on ~/.cache/bus
-#                                              ^                   ^
-#                  zathura: registers as org.pwmt.zathura.PID-<pid>|
-#                  scripts/appearance.sh: dbus-send, "set recolor-..." to each
-#
 # Why ~/.cache/bus: GLib programs (zathura) look for the session bus in
 # DBUS_SESSION_BUS_ADDRESS, then at $XDG_RUNTIME_DIR/bus, and without an
 # XDG_RUNTIME_DIR, as on macOS, that directory is ~/.cache. A socket there
@@ -17,10 +8,6 @@
 # that the dbus package's own agent offers is only known to libdbus, which
 # GLib does not use; that agent also fails here, for want of
 # /etc/dbus-1/session.conf.
-#
-# Logs to ~/.dotfiles/.logs/<UTC>_dbus_session/events.log
-# (scripts/lib/event_log.sh): one line at the start, then whatever
-# dbus-daemon reports.
 
 set -euo pipefail
 
@@ -31,7 +18,6 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/event_log.sh
 . "$(dirname "$0")/../lib/event_log.sh"
-# No prune from here: the bus must not come up later for one, or not at all.
 event_log_start dbus_session --no-prune
 
 daemon="$HOME/.nix-profile/bin/dbus-daemon"

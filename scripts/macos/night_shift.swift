@@ -1,15 +1,4 @@
 #!/usr/bin/swift
-// Night Shift from the command line, for home/.hammerspoon/mpv_night_shift.lua:
-//
-//   night_shift.swift status   enabled=no mode=sun scheduled=yes
-//   night_shift.swift off      turn it off if it is on
-//   night_shift.swift resume   turn it on if its schedule has it on now
-//
-// Each prints one line saying what it found or did. `scheduled` is whether
-// the schedule in System Settings > Displays > Night Shift covers this
-// minute: sunset to sunrise, or the custom hours. With no schedule nothing
-// says when it should be on, so `resume` leaves it off.
-//
 // macOS has no public API or command for Night Shift. This talks to
 // corebrightnessd through CoreBrightness, the private framework System
 // Settings uses, so a macOS release can break it: every call it relies on
@@ -105,9 +94,9 @@ func mode(_ status: Status) -> Mode {
   return mode
 }
 
-// Whether a custom schedule from..<to, in minutes of the day, covers `now`.
-// 22:00 to 7:00 runs past midnight.
-func covers(from: Int, to: Int, now: Int) -> Bool {
+typealias MinuteOfDay = Int
+
+func covers(from: MinuteOfDay, to: MinuteOfDay, now: MinuteOfDay) -> Bool {
   from <= to ? (from <= now && now < to) : (now >= from || now < to)
 }
 
@@ -127,7 +116,6 @@ func isDaylight() -> Bool {
   return daylight
 }
 
-// The reason comes with the answer, for the line `resume` prints.
 func scheduled(_ status: Status) -> (on: Bool, why: String) {
   switch mode(status) {
   case .off:
@@ -153,7 +141,6 @@ guard CommandLine.arguments.count == 2 else {
   fail(usage)
 }
 let now = status()
-// A Mac whose display cannot do Night Shift has nothing to switch.
 guard now.available else {
   print("Night Shift is not available on this Mac: nothing done")
   exit(0)

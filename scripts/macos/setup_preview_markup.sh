@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
 
-# Preview.app markup ("AnnotationKit") defaults: magenta arrows/shapes,
-# magenta 24pt annotation text, and a solid black fill so text boxes get a
-# readable background over busy screenshots -- markup that stands out from
-# any UI for LLM review.
-#
 # Preview has no settings UI for these -- it just remembers the last-used
 # values in its prefs, so picking another color in the markup toolbar
 # overrides this. Re-run this script to reset to magenta.
@@ -27,8 +22,10 @@ python3 - <<'EOF'
 import plistlib
 import subprocess
 
-R, G, B = 1.0, 0.0, 1.0              # magenta: stroke + text
-FILL_R, FILL_G, FILL_B = 0.0, 0.0, 0.0  # black: text box / shape background
+MAGENTA = (1.0, 0.0, 1.0)
+BLACK = (0.0, 0.0, 0.0)
+STROKE_AND_TEXT = MAGENTA
+TEXT_BOX_FILL = BLACK
 
 
 # An NSKeyedArchiver-encoded CIColor, the same format Preview writes
@@ -54,9 +51,8 @@ rtf = (r"""{\rtf1\ansi\ansicpg1252\cocoartf2870
 {\*\expandedcolortbl;;\cssrgb\c%d\c%d\c%d;}
 \pard\pardirnatural\qc\partightenfactor0
 
-\f0\fs48 \cf2 a}""" % (round(R * 255), round(G * 255), round(B * 255),
-                       round(R * 100000), round(G * 100000),
-                       round(B * 100000))).encode('ascii')
+\f0\fs48 \cf2 a}""" % (*(round(c * 255) for c in STROKE_AND_TEXT),
+                       *(round(c * 100000) for c in STROKE_AND_TEXT))).encode('ascii')
 
 
 def write(key, data):
@@ -66,8 +62,8 @@ def write(key, data):
         check=True)
 
 
-write('strokeColor', cicolor(R, G, B))
-write('fillColor', cicolor(FILL_R, FILL_G, FILL_B))
+write('strokeColor', cicolor(*STROKE_AND_TEXT))
+write('fillColor', cicolor(*TEXT_BOX_FILL))
 write('textAttributes', rtf)
 print('Preview markup defaults set: '
       'magenta stroke + magenta 24pt text on solid black fill')
