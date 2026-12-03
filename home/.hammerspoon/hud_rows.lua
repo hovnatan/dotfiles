@@ -63,15 +63,22 @@ function M.new(fail)
   function R.build(windows, appearance)
     local rows = {}
     for _, w in ipairs(windows) do
-      local title, tag = w.title, nil
+      local title, tags = w.title, {}
       if w.appBundleId == chrome.BUNDLE_ID then
-        local profile
-        title, profile = chrome.parseWindowTitle(w.title)
-        tag = profile and chromeProfileTag(profile)
+        local profile, group
+        title, profile, group = chrome.parseWindowTitle(w.title)
+        if profile then
+          table.insert(tags, chromeProfileTag(profile))
+        end
+        if group then
+          table.insert(tags, { text = group })
+        end
       elseif w.appBundleId == ghostty.BUNDLE_ID then
         local machine
         title, machine = ghostty.parseWindowTitle(w.title)
-        tag = machine and { text = machine, tone = M.machineTone(machine, localMachine) }
+        if machine then
+          table.insert(tags, { text = machine, tone = M.machineTone(machine, localMachine) })
+        end
       elseif w.appBundleId == ZATHURA_VIEWER then
         -- Zathura titles a window with the document's whole path, of which a
         -- row would show the folders and cut the file's name off.
@@ -92,7 +99,7 @@ function M.new(fail)
         id = string.format("%d", w.id),
         title = displayTitle,
         detail = detail,
-        tag = tag,
+        tags = tags,
         app = w.appName,
         icon = icon,
       })

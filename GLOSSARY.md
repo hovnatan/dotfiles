@@ -90,7 +90,8 @@ _Avoid_: Item, entry, option
 **Tag**:
 A word, usually colored, before the title in a window's **Row** saying where the window
 belongs when its app alone does not: a Chrome window's profile (`Work`, `Personal`) or a
-Ghostty window's **Machine name** (`mbp`).
+Ghostty window's **Machine name** (`mbp`). A Chrome window whose tab in front is in a tab
+group also carries one for the group's name (`gsuite`).
 _Avoid_: Label, badge, pill, chip
 
 **Badge**:

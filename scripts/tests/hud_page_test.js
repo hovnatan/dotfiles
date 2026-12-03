@@ -143,7 +143,7 @@ function samplePayload(extra = {}) {
         empty: 'No windows for Ghostty',
         selected: 1,
         rows: [
-          { id: '101', title: '[vm/api]', detail: 'current', tag: { text: 'mbp', tone: 'green' }, app: 'Ghostty' },
+          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp', tone: 'green' }], app: 'Ghostty' },
           { id: '102', title: '~/.dotfiles', detail: '', app: 'Ghostty' },
         ],
       },
@@ -154,12 +154,12 @@ function samplePayload(extra = {}) {
         empty: 'No windows listed by windowd',
         selected: 1,
         rows: [
-          { id: '101', title: '[vm/api]', detail: 'current', tag: { text: 'mbp', tone: 'green' }, app: 'Ghostty' },
+          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp', tone: 'green' }], app: 'Ghostty' },
           {
             id: '201',
             title: 'Meet - standup',
             detail: '',
-            tag: { text: 'Work', tone: 'amber' },
+            tags: [{ text: 'Work', tone: 'amber' }, { text: 'gsuite' }],
             app: 'Google Chrome',
           },
           { id: '102', title: '~/.dotfiles', detail: 'minimized', app: 'Ghostty' },
@@ -231,7 +231,27 @@ test('filterRows matches multi-token case-insensitive substrings across title, t
     filterRows(rows, 'minimized').map((r) => r.id),
     ['102'],
   );
+  assert.deepEqual(
+    filterRows(rows, 'gsuite').map((r) => r.id),
+    ['201'],
+  );
   assert.deepEqual(filterRows(rows, 'ghostty chrome'), []);
+});
+
+test('a Row draws its tags in order, each as wide as the widest of its column', () => {
+  const { hud, ids } = makeEnv();
+  hud.render(samplePayload());
+  const rows = ids['pane-body'].querySelectorAll('.row');
+  const tags = rows.map((row) => row.querySelectorAll('.row-tag'));
+  assert.deepEqual(
+    tags.map((els) => els.map((el) => el.textContent)),
+    [['mbp'], ['Work', 'gsuite'], [], []],
+  );
+  assert.equal(tags[1][0].classList.contains('amber'), true);
+  assert.equal(tags[1][1].classList.contains('amber'), false);
+  assert.equal(tags[0][0].style.width, '32px', 'mbp is as wide as Work');
+  assert.equal(tags[1][0].style.width, '32px');
+  assert.equal(tags[1][1].style.width, '48px', 'the second column has a width of its own');
 });
 
 test('Switch header shows s search hint, and startSearch hands off while preserving selection', () => {

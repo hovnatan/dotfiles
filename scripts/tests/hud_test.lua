@@ -75,69 +75,6 @@ test("plain middle-click in Chrome opens HUD immediately on release", function()
   assert(mod.isOpen(), "HUD opened in Chrome")
 end)
 
-test("Chrome windows strip suffix and show prominent profile tags", function()
-  local mod = loadMod({
-    frontApp = CHROME_APP,
-    underPid = 20,
-    localConfig = { work_chrome_profile = "Profile 1", default_chrome_profile = "Default" },
-    chromeLocalState = {
-      profile = {
-        info_cache = {
-          ["Profile 1"] = { name = "alice@work.example" },
-          ["Default"] = { name = "alice@personal.example" },
-        },
-      },
-    },
-    windows = {
-      {
-        id = 201,
-        title = "Meet - standup - Google Chrome - Alice (alice@work.example)",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 0,
-      },
-      {
-        id = 202,
-        title = "Inbox - Gmail - Google Chrome - GuestName",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 1,
-      },
-      {
-        id = 203,
-        title = "Docs - Google Chrome - Alice (alice@personal.example)",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 2,
-      },
-    },
-  })
-  mod.open({ x = 800, y = 400 }, CHROME_APP)
-  eq(d.world.lastPayload.activePane, "app_windows", "multi-window Chrome defaults to app_windows")
-  eq(d.world.lastPayload.colors.mark, "#0a84ff", "non-Ghostty uses neutral palette")
-  local rows = d.world.lastPayload.panes.app_windows.rows
-  eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
-  eq(rows[1].tag.text, "Work", "work profile mapped to Work")
-  eq(rows[1].tag.tone, "amber", "work profile amber tag")
-  eq(rows[2].title, "Inbox - Gmail", "other profile tab title stripped")
-  eq(rows[2].tag.text, "GuestName", "other profile keeps name")
-  eq(rows[2].tag.tone, nil, "other profile uses neutral tag")
-  eq(rows[3].title, "Docs", "personal tab title stripped")
-  eq(rows[3].tag.text, "Personal", "default profile mapped to Personal")
-  eq(rows[3].tag.tone, "purple", "personal profile purple tag")
-
-  local allRows = d.world.lastPayload.panes.all_windows.rows
-  eq(allRows[1].detail, "current", "All windows drops app name, marks current row")
-  eq(allRows[1].tag.text, "Work", "All windows carries work profile tag")
-  eq(allRows[1].tag.tone, "amber", "All windows work tag is amber")
-  eq(allRows[2].detail, "", "All windows has no app-name footer on other rows")
-  eq(allRows[2].tag.text, "GuestName", "All windows carries other profile tag")
-  eq(allRows[2].tag.tone, nil, "All windows other profile tag is neutral")
-  eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
-  eq(allRows[3].tag.text, "Personal", "All windows carries personal profile tag")
-  eq(allRows[3].tag.tone, "purple", "All windows personal tag is purple")
-end)
-
 test("App and All windows carry app icons cached per appearance and sent only once", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)

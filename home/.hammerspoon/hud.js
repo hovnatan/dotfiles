@@ -1,7 +1,10 @@
 // Page script for hud.html (inlined into the webview by panel.lua).
 
 function rowSearchText(row) {
-  return [row.title, row.tag?.text, row.app, row.detail].filter(Boolean).join(' ').toLowerCase();
+  return [row.title, ...(row.tags || []).map((tag) => tag.text), row.app, row.detail]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
 }
 
 function filterRows(rows, query) {
@@ -195,7 +198,7 @@ function initHud(doc, win) {
     }
 
     const showIcons = rows.some((r) => r.icon && iconCache[r.icon]);
-    const tagEls = [];
+    const tagColumns = [];
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
       el.className = `row${row.disabled ? ' disabled' : ''}`;
@@ -214,13 +217,14 @@ function initHud(doc, win) {
           el.append(spacer);
         }
       }
-      if (row.tag) {
+      (row.tags || []).forEach((tag, column) => {
         const tagEl = doc.createElement('span');
-        tagEl.className = `row-tag${row.tag.tone ? ` ${row.tag.tone}` : ''}`;
-        tagEl.textContent = row.tag.text;
-        tagEls.push(tagEl);
+        tagEl.className = `row-tag${tag.tone ? ` ${tag.tone}` : ''}`;
+        tagEl.textContent = tag.text;
+        tagColumns[column] ||= [];
+        tagColumns[column].push(tagEl);
         el.append(tagEl);
-      }
+      });
       const main = doc.createElement('div');
       main.className = 'row-main';
       const title = doc.createElement('div');
@@ -256,12 +260,12 @@ function initHud(doc, win) {
       return el;
     });
     paneBodyEl.replaceChildren(...nodes);
-    // Every tag takes the widest one's width, so the titles after them
-    // line up; a row with none starts its title at the icon.
-    const tagW = Math.max(0, ...tagEls.map((t) => t.getBoundingClientRect().width));
-    for (const t of tagEls) {
-      t.style.width = `${tagW}px`;
-    }
+    const tagWidths = tagColumns.map((tagEls) => Math.max(0, ...tagEls.map((t) => t.getBoundingClientRect().width)));
+    tagColumns.forEach((tagEls, column) => {
+      for (const t of tagEls) {
+        t.style.width = `${tagWidths[column]}px`;
+      }
+    });
     paneBodyEl.scrollTop = 0;
     selectRow(firstEnabled(rows, preferred));
   }

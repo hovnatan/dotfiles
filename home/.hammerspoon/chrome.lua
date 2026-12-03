@@ -119,24 +119,46 @@ function M.profileName(profileDir)
   return profiles.names[profileDir]
 end
 
--- Split a Chrome window title into its tab title and raw profile suffix:
---   "Docs - Google Chrome - Alice (a@work.io)" -> "Docs", "Alice (a@work.io)"
---   "New Tab - Google Chrome (Incognito)"      -> "New Tab", "Incognito"
---   "New Tab - Google Chrome"                  -> "New Tab", nil
-function M.parseWindowTitle(title)
+-- Chrome's accessible title names the tab group of the tab in front, between
+-- the page's title and what it says of the tab's state:
+--   "Meet - Part of group gsuite - Audio playing" -> "Meet - Audio playing", "gsuite"
+--   "Meet"                                        -> "Meet", nil
+-- The last such marker is Chrome's: one in the page's own title comes before it.
+local function splitTabGroup(tab)
+  local before, after = tab:match("^(.*) %- Part of group (.*)$")
+  if not before then
+    return tab, nil
+  end
+  local cut = after:find(" - ", 1, true) or #after + 1
+  return before .. after:sub(cut), after:sub(1, cut - 1)
+end
+
+local function splitProfile(title)
   local tab, profile = title:match("^(.*) %- Google Chrome %- (.-)$")
   if tab then
     return tab, profile ~= "" and profile or nil
   end
-  local incog = title:match("^(.*) %- Google Chrome %(Incognito%)$")
-  if incog then
-    return incog, "Incognito"
+  tab = title:match("^(.*) %- Google Chrome %(Incognito%)$")
+  if tab then
+    return tab, "Incognito"
   end
-  local plain = title:match("^(.*) %- Google Chrome$")
-  if plain then
-    return plain, nil
+  return title:match("^(.*) %- Google Chrome$"), nil
+end
+
+-- Split a Chrome window title into its tab title, raw profile suffix and tab
+-- group:
+--   "Docs - Google Chrome - Alice (a@work.io)" -> "Docs", "Alice (a@work.io)", nil
+--   "New Tab - Google Chrome (Incognito)"      -> "New Tab", "Incognito", nil
+--   "New Tab - Google Chrome"                  -> "New Tab", nil, nil
+--   "Docs - Part of group ops - Google Chrome" -> "Docs", nil, "ops"
+function M.parseWindowTitle(title)
+  local tab, profile = splitProfile(title)
+  if not tab then
+    return title, nil, nil
   end
-  return title, nil
+  local group
+  tab, group = splitTabGroup(tab)
+  return tab, profile, group
 end
 
 return M
