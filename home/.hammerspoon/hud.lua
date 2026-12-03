@@ -108,11 +108,11 @@ end
 local function eyeBreakTile(st)
   local tile = { id = "eye_breaks", pane = "eye_breaks", key = "b" }
   if st.stopped then
-    tile.title, tile.sub, tile.dot, tile.tone = "Eye breaks stopped", "Reload Hammerspoon", "red", "red"
+    tile.title, tile.sub, tile.dot = "Eye breaks stopped", "Reload Hammerspoon", "red"
   elseif st.due then
     local tone = st.due == "long" and "purple" or "red"
     tile.title = st.due == "long" and "Long break due" or "Eye break due"
-    tile.dot, tile.tone, tile.badge, tile.badgeTone = tone, tone, st.title, tone
+    tile.dot, tile.badge, tile.badgeTone = tone, st.title, tone
     tile.actionId = "eye_break_due"
   elseif st.snoozed then
     tile.title, tile.dot = "Break snoozed", "amber"
@@ -160,6 +160,29 @@ local function previousRow(windows)
   return windowdMod.leadsWithCurrent(windows) and #windows >= 2 and 1 or 0
 end
 
+local function countBadge(n)
+  return n > 0 and n or nil
+end
+
+-- `count` is nil where the banners could not be read.
+local function notificationTile(count)
+  local tile = {
+    id = "clear_notifications",
+    actionId = "clear_notifications",
+    key = "c",
+    title = "Clear notifications",
+    sub = "Dismiss banners",
+  }
+  if count == nil then
+    tile.badge = "?"
+  elseif count == 0 then
+    tile.sub = "None on screen"
+  else
+    tile.dot, tile.badge, tile.badgeTone = "amber", count, "amber"
+  end
+  return tile
+end
+
 -- What the page renders for `targetApp`, given windowd.allWindows().
 local function buildPayload(targetApp, allWindows)
   local targetBundle = targetApp and targetApp:bundleID() or nil
@@ -168,7 +191,6 @@ local function buildPayload(targetApp, allWindows)
   local appWindows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
 
   local mic = micMute.status()
-  local notifCount = notificationCount()
   local eye = eyeBreaks.status()
 
   local apps = appHotkeys.list()
@@ -193,7 +215,6 @@ local function buildPayload(targetApp, allWindows)
       title = mic.muted and "Mic: Muted" or "Mic: Live",
       sub = mic.device,
       dot = mic.muted and "off" or "red",
-      tone = not mic.muted and "red" or nil,
       badge = mic.muted and "MUTE" or "LIVE",
       badgeTone = not mic.muted and "red" or nil,
     },
@@ -203,7 +224,7 @@ local function buildPayload(targetApp, allWindows)
       key = "w",
       title = targetName,
       sub = "App windows",
-      badge = #appWindows,
+      badge = countBadge(#appWindows),
     },
     {
       id = "all_windows",
@@ -211,7 +232,7 @@ local function buildPayload(targetApp, allWindows)
       key = "a",
       title = "All windows",
       sub = "Recent",
-      badge = #allWindows,
+      badge = countBadge(#allWindows),
     },
     {
       id = "apps",
@@ -221,16 +242,7 @@ local function buildPayload(targetApp, allWindows)
       sub = "Pinned apps",
       badge = appKeys,
     },
-    {
-      id = "clear_notifications",
-      actionId = "clear_notifications",
-      key = "c",
-      title = "Clear notifications",
-      sub = notifCount == 0 and "None on screen" or "Dismiss banners",
-      dot = (notifCount and notifCount > 0) and "amber" or nil,
-      badge = notifCount ~= nil and notifCount or "?",
-      badgeTone = (notifCount and notifCount > 0) and "amber" or nil,
-    },
+    notificationTile(notificationCount()),
     {
       id = "shortcuts",
       pane = "shortcuts",

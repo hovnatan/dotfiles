@@ -317,7 +317,7 @@ function initHud(doc, win) {
   function renderRail() {
     const nodes = state.rail.map((tile) => {
       const el = doc.createElement('div');
-      el.className = `tile${tile.tone ? ` tone-${tile.tone}` : ''}`;
+      el.className = 'tile';
       if (tile.pane) {
         el.dataset.pane = tile.pane;
       }

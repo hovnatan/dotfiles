@@ -28,7 +28,7 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
   assert(mod.isOpen(), "HUD open")
   eq(d.world.alpha, 0, "transparent until painted")
   eq(d.world.lastPayload.activePane, "app_windows", "default pane for Ghostty")
-  eq(d.world.lastPayload.colors.mark, "#d79921", "Ghostty uses gruvbox palette")
+  eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "the neutral palette over Ghostty too")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "2nd window pre-selected (0-based)")
   eq(#d.world.lastPayload.panes.app_windows.rows, 2, "only Ghostty windows")
   -- Pointer lands 40 px inside the pane (past the shell, the rail and the gap)
@@ -64,7 +64,6 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = oneGhostty })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.activePane, "all_windows", "Ghostty with one window opens on all_windows too")
-  eq(d.world.lastPayload.colors.mark, "#d79921", "and keeps its theme")
 end)
 
 test("plain middle-click in Chrome opens HUD immediately on release", function()
@@ -184,7 +183,6 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(d.world.lastPayload.rail[1].actionId, "eye_break_due", "overdue break tile is first and clickable")
   eq(d.world.lastPayload.rail[2].title, "Mic: Muted", "live mic muted tile is second")
   eq(d.world.lastPayload.rail[2].dot, "off", "muted mic uses neutral dot, not red")
-  eq(d.world.lastPayload.rail[2].tone, nil, "muted mic has no red border")
   eq(d.world.lastPayload.rail[6].badge, 2, "live notification count")
   local seenKeys = {}
   for _, tile in ipairs(d.world.lastPayload.rail) do
@@ -216,6 +214,14 @@ test("rail actions close immediately, restore focus, and run target module", fun
   assert(not mod.isOpen(), "closed after eye_break_due")
   eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored under the break screen")
   eq(d.world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
+end)
+
+test("a Tile with nothing to count carries no Badge", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, banners = {}, windows = {} })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(d.world.lastPayload.rail[6].badge, nil, "no banners: no count on the Tile")
+  eq(d.world.lastPayload.rail[6].sub, "None on screen", "its second line says so")
+  eq(d.world.lastPayload.rail[3].badge, nil, "no windows of the app: no count either")
 end)
 
 test("picking window focuses via windowd and restores previous app if focus fails", function()
@@ -265,20 +271,22 @@ test("middle-click while open closes HUD and restores focus; focus loss does not
   eq(#d.world.activated, 0, "no reactivation on focus loss")
 end)
 
-test("a toast takes the HUD palette of the app in front and the appearance; its tone is the border", function()
+test("a toast takes the HUD palette for the appearance; its tone is the border", function()
   loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   local toast = require("toast")
 
   toast.show("over Ghostty", { tone = "accent" })
   eq(d.world.alertStyle.textSize, uiTheme.font.toast, "the type scale's toast font")
-  eq(d.world.alertStyle.fillColor.hex, "#1d2021", "gruvbox dark fill over Ghostty")
-  eq(d.world.alertStyle.strokeColor.hex, "#d79921", "gruvbox dark accent border")
+  local dark = uiTheme.palette("neutral", "dark")
+  eq(d.world.alertStyle.fillColor.hex, dark["shell-bg"], "neutral dark fill over Ghostty")
+  eq(d.world.alertStyle.strokeColor.hex, dark.mark, "neutral dark accent border")
 
   d.world.frontApp = CHROME_APP
   d.world.interfaceStyle = false
   toast.show("over Chrome", { tone = "red" })
-  eq(d.world.alertStyle.fillColor.hex, "#e8e8ed", "neutral light fill over Chrome")
-  eq(d.world.alertStyle.strokeColor.hex, "#d93025", "neutral light red border")
+  local light = uiTheme.palette("neutral", "light")
+  eq(d.world.alertStyle.fillColor.hex, light["shell-bg"], "neutral light fill over Chrome")
+  eq(d.world.alertStyle.strokeColor.hex, light.red, "neutral light red border")
 
   eq(pcall(toast.show, "bogus theme", { theme = "bogus" }), false, "unknown theme raises loudly")
   eq(pcall(toast.show, "bogus tone", { tone = "bogus" }), false, "unknown tone raises loudly")

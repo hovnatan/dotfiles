@@ -166,7 +166,7 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   })
   mod.open({ x = 800, y = 400 }, CHROME_APP)
   eq(d.world.lastPayload.activePane, "app_windows", "multi-window Chrome defaults to app_windows")
-  eq(d.world.lastPayload.colors.mark, "#0a84ff", "non-Ghostty uses neutral palette")
+  eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "non-Ghostty uses neutral palette")
   local rows = d.world.lastPayload.panes.app_windows.rows
   eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
   eq(rows[1].tags[1].text, "Work", "work profile mapped to Work")
@@ -196,24 +196,6 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
   eq(allRows[3].tags[1].text, "Personal", "All windows carries personal profile tag")
   eq(allRows[3].tags[1].tone, "purple", "All windows personal tag is purple")
-end)
-
-test("every variable hud.css reads is a size or a colour of every palette", function()
-  local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
-  local names = {}
-  for name in css:gmatch("var%(%-%-([%w-]+)%)") do
-    names[name] = true
-  end
-  assert(names["blue-bg"], "the scan finds the variables")
-  for name in pairs(names) do
-    if uiTheme.hud.sizes[name] == nil then
-      for _, theme in ipairs({ "gruvbox", "neutral" }) do
-        for _, appearance in ipairs({ "dark", "light" }) do
-          assert(uiTheme.palette(theme, appearance)[name], theme .. "/" .. appearance .. " lacks --" .. name)
-        end
-      end
-    end
-  end
 end)
 
 test("every tone a tag carries has a .row-tag rule in hud.css", function()

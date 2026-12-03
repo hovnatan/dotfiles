@@ -18,9 +18,11 @@ local core = require("ghostty_rshot_core")
 local picker = require("picker")
 local shortcuts = require("shortcuts_registry")
 local toast = require("toast")
+local uiTheme = require("ui_theme")
 
 local M = {}
 
+local THEME = uiTheme.themeFor(ghostty.BUNDLE_ID)
 local UPLOAD_TIMEOUT = 30
 local EXTRA_PATH = "$HOME/.nix-profile/bin:/opt/homebrew/bin:/usr/local/bin"
 
@@ -211,7 +213,7 @@ local function startUpload(pending)
   end
 
   local toastId = toast.show("Uploading image to " .. pending.target.displayHost .. "...", {
-    theme = "gruvbox",
+    theme = THEME,
     tone = "accent",
     screen = pending.screen,
     seconds = UPLOAD_TIMEOUT + 5,
@@ -273,7 +275,7 @@ local function startUpload(pending)
 
       log("uploaded -> %s:%s", pending.target.displayHost, remotePath)
       toast.show("Pasted " .. pending.target.displayHost .. ":~/screenshots/" .. filename, {
-        theme = "gruvbox",
+        theme = THEME,
         tone = "green",
         screen = pending.screen,
         seconds = 2,
@@ -350,7 +352,7 @@ local function handleCtrlV()
     return
   end
   if M.uploadTask then
-    toast.show("ghostty_rshot: upload already in progress", { theme = "gruvbox", tone = "accent", seconds = 2 })
+    toast.show("ghostty_rshot: upload already in progress", { theme = THEME, tone = "accent", seconds = 2 })
     return
   end
 
