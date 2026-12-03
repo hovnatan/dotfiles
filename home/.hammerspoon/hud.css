@@ -243,7 +243,7 @@ body {
 #shell.searching #pane-search {
   display: block;
 }
-#shell.searching .row-num {
+#shell:is(.searching, .switching) :is(.row-num, .key-hint) {
   display: none;
 }
 .pane-hint {
