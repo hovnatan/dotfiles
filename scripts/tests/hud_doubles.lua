@@ -413,6 +413,9 @@ local function stubHs()
             setCallback = function(_, fn)
               M.world.onMessage = fn
             end,
+            injectScript = function(_, script)
+              M.world.injected = script
+            end,
           }
         end,
       },

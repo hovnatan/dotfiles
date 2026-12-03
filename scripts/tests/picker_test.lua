@@ -112,6 +112,9 @@ local function stubHs()
             setCallback = function(_, fn)
               world.onMessage = fn
             end,
+            injectScript = function(_, script)
+              world.injected = script
+            end,
           }
         end,
       },
@@ -328,6 +331,15 @@ test("a message the module does not know is alerted", function()
   open(p)
   say({ action = "repaint" })
   assert(world.alerts[1]:find("does not know", 1, true), tostring(world.alerts[1]))
+end)
+
+test("a right-click in the page is kept from WebKit's own menu", function()
+  load()
+  assert(world.injected.injectionTime == "documentStart", "not in place before the page can be clicked")
+  assert(
+    world.injected.source:find("addEventListener('contextmenu', (e) => e.preventDefault()", 1, true),
+    world.injected.source
+  )
 end)
 
 -- `-->` in the page's header comment ended it there, and the rest became text

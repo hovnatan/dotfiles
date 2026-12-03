@@ -163,6 +163,11 @@ function M.new(opts)
   content:setCallback(wrap(function(message)
     self:received(message.body)
   end))
+  content:injectScript({
+    source = "document.addEventListener('contextmenu', (e) => e.preventDefault(), true);",
+    mainFrame = true,
+    injectionTime = "documentStart",
+  })
 
   -- Above other windows and on the Space in front, a full-screen app's
   -- included (as hs.chooser is); borderless, its corners and shadow drawn
