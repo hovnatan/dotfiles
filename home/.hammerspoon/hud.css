@@ -45,25 +45,20 @@ body {
   padding: 8px 12px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--tile);
   color: var(--fg);
   cursor: pointer;
   transition: background 80ms ease, border-color 80ms ease;
 }
-#shell:not(.switching) .tile:hover {
-  background: var(--surface);
+#shell:not(.switching) .tile:hover,
+.tile.active {
+  background: var(--bg);
 }
 .tile.active {
-  background: var(--selected);
   border-color: var(--mark);
 }
 .tile.tone-red {
   border-color: var(--red);
-  background: var(--bg);
-}
-#shell:not(.switching) .tile.tone-red:hover,
-.tile.tone-red.active {
-  background: var(--surface);
 }
 .tile.tone-purple {
   border-color: var(--purple);
