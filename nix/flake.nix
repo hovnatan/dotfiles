@@ -41,7 +41,11 @@
 {
   description = "dotfiles: curated CLI packages for Linux and macOS, pinned by flake.lock";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  # nixpkgs-<release>, not nixos-<release>: it advances on package builds for
+  # Linux and macOS, where nixos-* waits on NixOS tests alone. A release stops
+  # getting backports a month after the next one, and `nix flake update` never
+  # crosses releases: change the name here by hand (27.05 is next).
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
 
   outputs = { self, nixpkgs }:
     let
