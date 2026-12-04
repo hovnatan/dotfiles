@@ -66,9 +66,6 @@ body {
   border-radius: 50%;
   background: var(--sub);
 }
-.dot.green {
-  background: var(--green);
-}
 .dot.red {
   background: var(--red);
 }

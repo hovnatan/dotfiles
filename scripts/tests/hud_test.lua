@@ -216,6 +216,16 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(d.world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
 end)
 
+test("an eye break that is not due gives its Tile the neutral dot, as a muted mic does", function()
+  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = true })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local rail = d.world.lastPayload.rail
+  eq(rail[1].title, "Eye breaks", "no break due")
+  eq(rail[1].dot, "off", "neutral dot")
+  eq(rail[1].dot, rail[2].dot, "the same dot as the muted mic")
+  eq(rail[1].badgeTone, nil, "and a neutral Badge")
+end)
+
 test("a Tile with nothing to count carries no Badge", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, banners = {}, windows = {} })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)

@@ -118,7 +118,7 @@ local function eyeBreakTile(st)
     tile.title, tile.dot = "Break snoozed", "amber"
     tile.badge, tile.badgeTone = st.snoozed, "amber"
   else
-    tile.title, tile.dot, tile.badge = "Eye breaks", "green", st.title
+    tile.title, tile.dot, tile.badge = "Eye breaks", "off", st.title
   end
   if not st.stopped then
     tile.sub = "Start now"
