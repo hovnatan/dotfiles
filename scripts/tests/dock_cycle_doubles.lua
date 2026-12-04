@@ -203,7 +203,7 @@ local function stubHs()
             for i, w in ipairs(windows) do
               w.isCurrent = i == 1 and not world.noCurrent
             end
-            return true, { ok = true, windows = windows, searching = 0 }
+            return true, { ok = true, windows = windows, searching = false }
           end,
         }
       end,

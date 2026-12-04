@@ -266,7 +266,7 @@ local function buildPayload(targetApp, allWindows)
     all_windows = {
       kind = "list",
       title = "All Windows",
-      hint = tostring(#allWindows) .. " recent" .. (allWindows.searching > 0 and ", still searching" or ""),
+      hint = tostring(#allWindows) .. " recent" .. (allWindows.searching and ", still searching" or ""),
       empty = "No windows listed by windowd",
       selected = previousRow(allWindows),
       rows = hudRows.build(allWindows, appearance),

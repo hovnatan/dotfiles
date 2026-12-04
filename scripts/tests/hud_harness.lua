@@ -55,7 +55,7 @@ local function loadMod(opts)
     focusFail = opts.focusFail or false,
     listFail = opts.listFail or false,
     noCurrent = opts.noCurrent or false,
-    searching = opts.searching or 0,
+    searching = opts.searching or false,
     machineNameFail = opts.machineNameFail or false,
     micMuted = opts.micMuted or false,
     eyeStatus = opts.eyeStatus or {

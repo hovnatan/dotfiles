@@ -112,25 +112,20 @@ function M.new(fail, log)
   -- Every window the daemon knows about, the most recently used first, e.g.
   -- { { id = 19321, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty",
   -- appName = "Ghostty", isMinimized = false, isFullscreen = true,
-  -- isCurrent = true }, ..., searching = 0 }. `searching` is how many apps
-  -- the daemon is still searching for windows: above 0, the list may yet
+  -- isCurrent = true }, ..., searching = false }. `searching` is true while
+  -- the daemon is still finding the windows there are: the list may yet
   -- grow (the seconds after the daemon starts).
   function A.allWindows()
     local reply, ms = ask(LIST, "", "listing windows", LIST_WAIT)
-    if type(reply.windows) ~= "table" or type(reply.searching) ~= "number" then
+    if type(reply.windows) ~= "table" or type(reply.searching) ~= "boolean" then
       fail(
-        "listing windows failed: windowd's reply lacks its windows or its searching count. "
+        "listing windows failed: windowd's reply lacks its windows or its searching flag. "
           .. "An older windowd runs: update its clone and run its install.sh"
       )
     end
     local windows = reply.windows
     windows.searching = reply.searching
-    log(
-      "windowd: %d windows in %.1f ms%s",
-      #windows,
-      ms,
-      windows.searching > 0 and string.format(", %d apps still searched", windows.searching) or ""
-    )
+    log("windowd: %d windows in %.1f ms%s", #windows, ms, windows.searching and ", more still being found" or "")
     return windows
   end
 

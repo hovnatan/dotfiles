@@ -119,7 +119,7 @@ test("allWindows sends a list and returns the windows in the daemon's order", fu
     { id = 3, title = "a", appBundleId = "com.example.a", appName = "A", isMinimized = true },
   }
   world.answer = function()
-    return true, json({ ok = true, windows = windows, searching = 0 })
+    return true, json({ ok = true, windows = windows, searching = false })
   end
   local got = client.allWindows()
   eq(#world.sent, 1, "messages sent")
@@ -128,17 +128,17 @@ test("allWindows sends a list and returns the windows in the daemon's order", fu
   eq(world.sent[1].timeout, 2, "timeout")
   eq(got, windows, "the windows as sent")
   eq(got[1].id, 7, "first window")
-  eq(got.searching, 0, "apps still searched")
+  eq(got.searching, false, "still finding windows")
   eq(world.logged[1], "windowd: 2 windows in 4.0 ms", "the request in the caller's log")
 end)
 
 test("a list from a daemon still searching says so", function()
   local client = load()
   world.answer = function()
-    return true, json({ ok = true, windows = { { id = 7 } }, searching = 3 })
+    return true, json({ ok = true, windows = { { id = 7 } }, searching = true })
   end
-  eq(client.allWindows().searching, 3, "apps still searched")
-  eq(world.logged[1], "windowd: 1 windows in 4.0 ms, 3 apps still searched", "the log line")
+  eq(client.allWindows().searching, true, "still finding windows")
+  eq(world.logged[1], "windowd: 1 windows in 4.0 ms, more still being found", "the log line")
 end)
 
 test("a list leads with the current window only when the daemon marks one", function()
@@ -159,7 +159,7 @@ test("windows(bundle) keeps that app's, in order", function()
           { id = 2, appBundleId = "com.example.b" },
           { id = 3, appBundleId = "com.example.a" },
         },
-        searching = 0,
+        searching = false,
       })
   end
   local got = client.windows("com.example.a")

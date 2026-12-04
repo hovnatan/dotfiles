@@ -23,7 +23,7 @@ test("a list from a daemon still searching says so in the pane's hint", function
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.panes.all_windows.hint, "4 recent", "a list that is whole")
 
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, searching = 3 })
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, searching = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.panes.all_windows.hint, "4 recent, still searching", "a list that may grow")
 end)
