@@ -9,11 +9,12 @@ local M = {}
 -- Set by M.init.
 local log, fail, cfg, on
 
--- opts = { log, fail, cfg, click, snooze, skip, lock }: eye_breaks.lua's log
--- and fail (failure.lua), the core's settings, and what a click on the edge tab,
--- a right click on it, and the break screen's two buttons do.
+-- opts = { log, fail, cfg, click, snooze, cancel, close, lock }:
+-- eye_breaks.lua's log and fail (failure.lua), the core's settings, and what
+-- a click on the edge tab, a right click on it, and the break screen's three
+-- buttons do.
 function M.init(opts)
-  for _, key in ipairs({ "log", "fail", "cfg", "click", "snooze", "skip", "lock" }) do
+  for _, key in ipairs({ "log", "fail", "cfg", "click", "snooze", "cancel", "close", "lock" }) do
     if opts[key] == nil then
       error("eye_breaks_draw.init: no " .. key .. " in its options")
     end
@@ -268,7 +269,7 @@ end
 
 -- --- the break screen ---------------------------------------------------------
 
--- One canvas per screen while a break is up, and Esc bound to skip. The
+-- One canvas per screen while a break is up, and Esc bound to Close. The
 -- canvases take clicks (they have a mouse callback), so the apps under them
 -- get none; the keyboard stays with the focused app.
 --
@@ -312,21 +313,25 @@ local function breakScreenFor(screen, long)
     text(long and "Get up and walk off" or "Rest your eyes on something far off", 22, 0.75, mid - 60, 32)
   )
   canvas:appendElements(text("", 48, 1, mid, 64)) -- COUNT
-  -- Two buttons, 180 wide and 20 apart, about the middle.
-  canvas:appendElements(button("skip", "Skip (Esc)", f.w / 2 - 190, mid + 110))
-  canvas:appendElements(button("lock", "Lock screen", f.w / 2 + 10, mid + 110))
+  -- Three buttons, 180 wide and 20 apart, about the middle.
+  canvas:appendElements(button("cancel", "Cancel this break", f.w / 2 - 290, mid + 110))
+  canvas:appendElements(button("close", "Close (Esc)", f.w / 2 - 90, mid + 110))
+  canvas:appendElements(button("lock", "Lock screen", f.w / 2 + 110, mid + 110))
+  local hints = { "Cancelled, the next break is due a whole interval on; closed, this one stays due" }
   if long then
-    local hint = string.format("Skipped after %s, it still counts as a short break", view.span(cfg.breakLength))
-    canvas:appendElements(text(hint, 15, 0.55, mid + 170, 24))
+    local hint = "Up for %s, it counts as a short break when cancelled or closed"
+    table.insert(hints, string.format(hint, view.span(cfg.breakLength)))
   end
-  canvas:appendElements(text("Locked, the break runs on, and its end is sent to the phone", 15, 0.55, mid + 196, 24))
-  -- A button is two elements, "skip" and "skip_caption"; a click on either.
+  table.insert(hints, "Locked, the break runs on, and its end is sent to the phone")
+  for i, hint in ipairs(hints) do
+    canvas:appendElements(text(hint, 15, 0.55, mid + 170 + 26 * (i - 1), 24))
+  end
+  -- A button is two elements, "close" and "close_caption"; a click on either.
+  local buttons = { cancel = on.cancel, close = on.close, lock = on.lock }
   canvas:mouseCallback(function(_, message, id)
-    local name = message == "mouseDown" and tostring(id):match("^%a+")
-    if name == "skip" then
-      on.skip()
-    elseif name == "lock" then
-      on.lock()
+    local pressed = message == "mouseDown" and buttons[tostring(id):match("^%a+")]
+    if pressed then
+      pressed()
     end
   end)
   return canvas
@@ -356,7 +361,7 @@ function M.drawBreakScreen(o)
   end
   if not breakScreens then
     escKey = hs.hotkey.bind({}, "escape", function()
-      on.skip()
+      on.close()
     end)
     breakScreens, breakScreenLong = {}, o.long
     for _, screen in ipairs(hs.screen.allScreens()) do

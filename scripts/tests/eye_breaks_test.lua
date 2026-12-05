@@ -1,5 +1,6 @@
 -- The eye-break timing (eye_breaks_core.lua) on a made-up clock: breaks asked
--- for, time away, the lock, sleep, the long break, skip, and the one number
+-- for, time away, the lock, sleep, the long break, its screen closed, and the
+-- one number
 -- the menu bar and edge tab show (eye_breaks_view.lua).
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("eye_breaks_harness")
@@ -171,16 +172,16 @@ eq(core.dueBreakNow(s, at(77)), true, "its click brings the long break")
 v = view.at(s, at(77, 10))
 eq(v.breakScreen.long, true, "a long break is up: long")
 eq(v.breakScreen.remaining, 590, "seconds left at 10 s in")
--- Skipped 10 s in: no rest at all.
-eq(core.skip(s, at(77, 10)), false, "skip at 10 s is rest")
+-- Closed 10 s in: no rest at all.
+eq(core.closeBreak(s, at(77, 10)), false, "closed at 10 s is rest")
 eq(view.at(s, at(77, 10)).since, 2800, "the clock runs on: since")
--- Again, skipped 25 s in: still none. And at 40 s: that was a short break's
+-- Again, closed 25 s in: still none. And at 40 s: that was a short break's
 -- rest, and not a long one's.
 core.dueBreakNow(s, at(77, 20))
-eq(core.skip(s, at(77, 45)), false, "skip at 25 s is rest")
+eq(core.closeBreak(s, at(77, 45)), false, "closed at 25 s is rest")
 core.dueBreakNow(s, at(78))
 expect(work(s, at(78), at(78, 40)), "")
-eq(core.skip(s, at(78, 40)), true, "skip at 40 s is a short rest")
+eq(core.closeBreak(s, at(78, 40)), true, "closed at 40 s is a short rest")
 v = view.at(s, at(78, 40))
 eq(v.since, 0, "the rest clock restarts: since")
 eq(v.sinceLong, 4720, "the long clock runs on: since a long rest")
@@ -203,13 +204,13 @@ eq(v.title, "15m", "the title counts down to the short break")
 eq(v.shortWhen, "due in 15m", "the menu's line for the short break")
 eq(v.longWhen, "due in 1h15m", "the menu's line for the long break")
 eq(core.dueBreakNow(s, at(105)), false, "the due break is a long one again")
-core.skip(s, at(105, 5))
+core.closeBreak(s, at(105, 5))
 -- The menu's long break, when none is due.
 core.longBreakNow(s, at(110))
 v = view.at(s, at(110))
 eq(v.breakScreen.long, true, "the menu's long break, with none due: long")
 eq(v.breakScreen.remaining, 600, "its seconds left")
-eq(core.skip(s, at(110, 5)), false, "skipped 5 s in is rest")
+eq(core.closeBreak(s, at(110, 5)), false, "closed 5 s in is rest")
 
 -- --- time away: a long rest once it lasts a long break's length --------------
 s = start("away and the long clock")
@@ -260,13 +261,13 @@ events = work(s, at(6, 35), at(15, 5))
 expect(events, "break_done@900")
 eq(events[1].long, true, "and runs out as a long rest: long")
 
--- --- skip: the screen goes, the clock and the edge tab stay -----------------------
-s = start("skip")
+-- --- the screen closed: it goes, the clock and the edge tab stay ----------------
+s = start("the break screen closed")
 work(s, at(0), at(20))
 core.breakNow(s, at(20))
-eq(core.skip(s, at(20, 5)), false, "a short break skipped is rest")
+eq(core.closeBreak(s, at(20, 5)), false, "a short break closed is rest")
 v = view.at(s, at(20, 5))
-eq(v.breakScreen, nil, "skip takes the screen down")
+eq(v.breakScreen, nil, "closing takes the screen down")
 eq(v.since, 1205, "and keeps the clock: since")
 eq(edgeTabLine(v), "+5m short", "the edge tab still asks for the break")
 

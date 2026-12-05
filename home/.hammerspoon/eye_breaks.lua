@@ -30,10 +30,12 @@
 --   display awake? then idle is not away,      |
 --   and the edge tab stays down)                  |
 --                                              |
---   edge-tab click, menu clicks, the break -------+--> core.dueBreakNow / skip /
---   screen's Skip button, Esc; a right         |    snooze / setEdgeTab / ...
---   click on the edge tab                         |
---   (its Lock button locks the screen)         |
+--   edge-tab click, menu clicks, the break -------+--> core.dueBreakNow / closeBreak /
+--   screen's Close button, Esc, and its        |    cancel / snooze /
+--   Cancel button; a right click on the        |    setEdgeTab / ...
+--   edge tab                                   |
+--   (the break screen's Lock button locks      |
+--   the screen)                                |
 --                                              |
 --                                              v
 --                    view.at    --> menu-bar title, edge tab, break screen
@@ -44,8 +46,8 @@
 -- eye_breaks_saved.lua has what is saved). Option-9 anywhere is the edge
 -- tab's click from the keyboard, with a break due or not. From a shell:
 --   hs -q -c 'require("eye_breaks").breakNow()'
--- also longBreakNow(), dueBreakNow() (the edge tab's click), skip(), lock(),
--- snooze() (a right click on the edge tab), longSnooze(), cancel().
+-- also longBreakNow(), dueBreakNow() (the edge tab's click), closeBreak(),
+-- lock(), snooze() (a right click on the edge tab), longSnooze(), cancel().
 -- Keep the -q: without it Hammerspoon echoes every console line to the
 -- connected `hs`. One that was killed used to make print() raise in whatever
 -- module logged next (2026-11-17, here: the timer stopped); print_guard.lua
@@ -103,8 +105,11 @@ draw.init({
   snooze = function()
     M.snooze()
   end,
-  skip = function()
-    M.skip()
+  close = function()
+    M.closeBreak()
+  end,
+  cancel = function()
+    M.cancel()
   end,
   lock = function()
     M.lock()
@@ -323,7 +328,7 @@ end
 -- A function that applies `change(now)` to the state, steps and logs it:
 -- `what`, and after it the string `change` returns, if any, for what shows
 -- only once it is done. A step, not only a redraw: whether the edge tab shows
--- hangs on what a tick sees (a video playing), and a break skipped under a
+-- hangs on what a tick sees (a video playing), and a break closed under a
 -- video would put it up until the next one. Step before log: the screen
 -- should follow a click even if the log line cannot be written. With the
 -- timer stopped nothing would end a break or move the clock, so an action
@@ -367,9 +372,11 @@ M.hotkey = shortcuts.bind(
   end
 ) or fail("could not bind Option-9 for the due break: something else holds that shortcut")
 
--- A long break up for a short one's length is a short rest, the core says.
-M.skip = action("break skipped", function(now)
-  return core.skip(state, now) and ", a long break up long enough for a short rest: clock restarted"
+-- A long break up for a short one's length is a short rest, the core says,
+-- whether its screen is closed or the break cancelled from it.
+local SHORT_REST = ", a long break up long enough for a short rest: clock restarted"
+M.closeBreak = action("break screen closed", function(now)
+  return core.closeBreak(state, now) and SHORT_REST
 end)
 
 -- The due break snoozed, with no screen, for the core's two lengths:
@@ -385,9 +392,10 @@ end
 M.snooze = snoozing(false)
 M.longSnooze = snoozing(true)
 
+-- The menu's and the break screen's Cancel.
 M.cancel = action("due break cancelled", function(now)
-  local which = core.cancel(state, now)
-  return which and string.format(": the %s one", which) or ": none was due, nothing changed"
+  local which, rested = core.cancel(state, now)
+  return (which and string.format(": the %s one", which) or ": none was due") .. (rested and SHORT_REST or "")
 end)
 
 -- The break screen's Lock button: the lock watcher ticks when it has locked.

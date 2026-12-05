@@ -3,7 +3,7 @@
 -- repo path and the event log's as its arguments (eye_breaks_test.sh):
 --
 --   test --work()/tick()--> core.tick --> events (break_done, returned, ...)
---   test --core.skip() etc--> state   --> view.at: title, edge tab, break screen
+--   test --core.closeBreak() etc--> state   --> view.at: title, edge tab, break screen
 --
 -- Every scenario starts at T0, and names times as minutes after it.
 local repo = assert(arg[1], "pass the repo path")

@@ -6,8 +6,8 @@
 --
 --   lastRestAt      the last moment the eyes really rested. Only a break
 --                   that ran to its end, or time away, moves it, so the
---                   "+29m" overdue in the menu bar is honest: skipping a
---                   break does not reset it.
+--                   "+29m" overdue in the menu bar is honest: closing a
+--                   break's screen does not reset it.
 --   lastLongRestAt  the same for a rest of a long break's length (10 min): a
 --                   long break that ran to its end, or that long away. A
 --                   short break does not restart it.
@@ -26,9 +26,9 @@
 --   22m            45m                  short, 30 s
 --   22m            1h17m                long, 10 min (longBreakAfter is 75 min)
 --
--- A long break skipped after a short one's length was a short rest: 40 s
--- into the second row's break, skip leaves 0m and 1h18m, and the next break
--- is long again.
+-- A long break's screen closed after a short one's length was a short rest:
+-- 40 s into the second row's break, closing it leaves 0m and 1h18m, and the
+-- next break is long again.
 --
 -- A due break can also be snoozed, without its screen ever coming up, for
 -- one of two lengths (by request; this is not the snooze of the breaks
@@ -46,8 +46,9 @@
 --   25:00   "10m"   plain: nothing is due before 35:00
 --   35:00   "+15m"  red again: 15 min overdue, not 0
 --
--- Or cancelled (the menu, by request): the due break is given up, and the
--- next is due a whole interval on, overdue from there. No rest either: the
+-- Or cancelled (the menu and the break screen's Cancel button, by request):
+-- the due break is given up, and the next is due a whole interval on,
+-- overdue from there. No rest either: the
 -- rest clocks, which the menu's "last rest" reads, stay as they are, and
 -- only the due times count from the cancel. A long break cancelled takes
 -- the short one with it, as a long rest would.
@@ -63,7 +64,7 @@
 --     | working |                                          | on break |
 --     +---------+ <--------------------------------------- +----------+
 --       |     ^     ran to its end -> rest (the clocks restart)
---       |     |     skip           -> no rest
+--       |     |     closed, cancelled -> no rest
 --  away |     | input again ("returned")
 --       v     |
 --     +---------+
@@ -355,7 +356,7 @@ function M.tick(s, obs)
 end
 
 -- The user's actions. None of them is rest, so the clocks stay; but see
--- M.skip for the long break taken down part-way.
+-- M.closeBreak for the long break taken down part-way.
 
 -- A break now: short, long, or the due one (the edge tab's click; returns
 -- whether that was the long one).
@@ -375,10 +376,11 @@ end
 
 -- Take the break screen down before its end. That is no rest, with one
 -- exception: a break that was up for a short one's length has been a short
--- rest (skip at 0:40 of 10:00 -> the rest clock restarts, the long one runs
--- on). That is a long break: a short one has run out by then. Returns
--- whether that was so.
-function M.skip(s, now)
+-- rest (closed at 0:40 of 10:00 -> the rest clock restarts, the long one
+-- runs on). That is a long break: a short one has run out by then. Returns
+-- whether that was so. The break stays as due as it was: M.cancel is what
+-- gives it up.
+function M.closeBreak(s, now)
   local b = s.onBreak
   local rested = b ~= nil and now - b.from >= s.cfg.breakLength
   if rested then
@@ -402,21 +404,24 @@ function M.snooze(s, now, long)
 end
 
 -- Cancel the due break: its due time counts from `now`, and with the long
--- one the short one's too. Returns which it was, "short" or "long"; nil
--- with none due, when nothing changes. As in a snooze the edge tab counts as
--- not shown since (s.edgeTabUpAt): a long break that comes due soon after a
--- short one's cancel is to show at once, video or not.
+-- one the short one's too. A break screen that is up goes first, as
+-- M.closeBreak takes it: under one dueAt says none is due. Returns which
+-- break it was, "short" or "long", nil with none due, when nothing else
+-- changes; and what M.closeBreak returns. As in a snooze the edge tab counts
+-- as not shown since (s.edgeTabUpAt): a long break that comes due soon after
+-- a short one's cancel is to show at once, video or not.
 function M.cancel(s, now)
+  local rested = M.closeBreak(s, now)
   local due = dueAt(s, now)
   if due == nil then
-    return nil
+    return nil, rested
   end
   s.cancelledAt = now
   if due == "long" then
     s.longCancelledAt = now
   end
   s.edgeTabUpAt = nil
-  return due
+  return due, rested
 end
 
 function M.setEdgeTab(s, on)

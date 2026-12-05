@@ -75,12 +75,12 @@ asked = 0
 expect(work(s, at(22, 5), at(23), { watching = chrome }), "")
 eq(asked, 0, "not asked with the edge tab switched off: times asked")
 -- A break asked for under the video: its screen comes up, the edge tab is not
--- wanted, and it comes back hidden once the break was skipped.
+-- wanted, and it comes back hidden once the break screen was closed.
 core.setEdgeTab(s, true)
 work(s, at(23), at(23, 5), { watching = chrome })
 core.dueBreakNow(s, at(23, 5))
 expect(work(s, at(23, 5), at(23, 10), { watching = chrome }), "edge_tab_unhidden@1390")
-core.skip(s, at(23, 10))
+core.closeBreak(s, at(23, 10))
 expect(work(s, at(23, 10), at(23, 15), { watching = chrome }), "edge_tab_hidden@1395")
 
 -- --- under a video the edge tab comes up for 5 s every 15 min --------------------
@@ -116,12 +116,12 @@ eq(edgeTabLine(view.at(s, at(50, 30))), "+35m short", "and is still up half a mi
 -- Another film at once: the edge tab was just up (50:02), so 15 min pass first.
 expect(work(s, at(50, 2), at(64, 57), { watching = chrome }), "edge_tab_hidden@3007")
 expect(tick(s, at(65, 2), { watching = chrome }), "edge_tab_glimpse@3902")
--- A click on the edge tab in its glimpse brings the break; skipped, the edge tab
+-- A click on the edge tab in its glimpse brings the break; closed, the edge tab
 -- is down again, and not due up for another 15 min.
 core.dueBreakNow(s, at(65, 3))
 expect(tick(s, at(65, 4), { watching = chrome }), "edge_tab_unhidden@3904")
 eq(view.at(s, at(65, 4)).glimpse, nil, "no glimpse under a break screen")
-core.skip(s, at(65, 5))
+core.closeBreak(s, at(65, 5))
 expect(work(s, at(65, 5), at(80), { watching = chrome }), "edge_tab_hidden@3910")
 eq(edgeTabLine(view.at(s, at(80))), "hidden", "14 min 58 s after the last glimpse began: the edge tab")
 -- By now the long break is due (75 min), and the glimpse is in its colour.
@@ -263,6 +263,32 @@ eq(view.at(s, at(70)).title, "5m", "the long break is due when it was: title")
 -- Under a film, 5 min after the edge tab was last up: no glimpse would be due yet.
 expect(work(s, at(70), at(75), { watching = chrome }), "edge_tab_hidden@4500 edge_tab_glimpse@4500")
 eq(edgeTabLine(view.at(s, at(75))), "+0m long", "and shows the moment it comes due")
+
+-- Cancelled under its screen: the screen goes first, and the break with it.
+s = start("a break cancelled under its screen")
+work(s, at(0), at(20))
+core.dueBreakNow(s, at(20))
+local which, rested = core.cancel(s, at(20, 5))
+eq(which, "short", "the break on screen is the one cancelled")
+eq(rested, false, "5 s up is rest")
+v = view.at(s, at(20, 5))
+eq(v.breakScreen, nil, "the screen is down")
+eq(v.due, nil, "and no break is due")
+-- A long break up for a short one's length: a short rest, and cancelled.
+work(s, at(21), at(100))
+core.dueBreakNow(s, at(100))
+which, rested = core.cancel(s, at(100, 40))
+eq(which, "long", "the long break is cancelled")
+eq(rested, true, "40 s up is a short rest")
+v = view.at(s, at(100, 40))
+eq(v.since, 0, "the rest clock restarts: since")
+eq(v.longWhen, "due in 1h15m", "the long one is due a whole interval on")
+-- With none due (the menu's break, asked for early) only the screen goes.
+core.breakNow(s, at(105))
+which, rested = core.cancel(s, at(105, 5))
+eq(which, nil, "none was due: nothing is cancelled")
+eq(rested, false, "5 s up is rest")
+eq(view.at(s, at(105, 5)).breakScreen, nil, "and the screen is down")
 
 s = start("a snoozed break is not cancelled")
 work(s, at(0), at(20))
