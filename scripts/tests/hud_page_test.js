@@ -143,7 +143,7 @@ function samplePayload(extra = {}) {
         empty: 'No windows for Ghostty',
         selected: 1,
         rows: [
-          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp', tone: 'green' }], app: 'Ghostty' },
+          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp' }], app: 'Ghostty' },
           { id: '102', title: '~/.dotfiles', detail: '', app: 'Ghostty' },
         ],
       },
@@ -154,12 +154,12 @@ function samplePayload(extra = {}) {
         empty: 'No windows listed by windowd',
         selected: 1,
         rows: [
-          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp', tone: 'green' }], app: 'Ghostty' },
+          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp' }], app: 'Ghostty' },
           {
             id: '201',
             title: 'Meet - standup',
             detail: '',
-            tags: [{ text: 'Work', tone: 'amber' }, { text: 'gsuite' }],
+            tags: [{ text: 'work', tone: 'amber' }, { text: 'gsuite' }],
             app: 'Google Chrome',
           },
           { id: '102', title: '~/.dotfiles', detail: 'minimized', app: 'Ghostty' },
@@ -245,7 +245,7 @@ test('a Row draws its tags in order, each as wide as the widest of its column', 
   const tags = rows.map((row) => row.querySelectorAll('.row-tag'));
   assert.deepEqual(
     tags.map((els) => els.map((el) => el.textContent)),
-    [['mbp'], ['Work', 'gsuite'], [], []],
+    [['mbp'], ['work', 'gsuite'], [], []],
   );
   assert.equal(tags[1][0].classList.contains('amber'), true);
   assert.equal(tags[1][1].classList.contains('amber'), false);

@@ -1,7 +1,7 @@
 -- Window-row formatting (ghostty.lua, chrome.lua and hud_rows.lua, wired into
--- hud.lua): a Ghostty title's leading "(<machine>) " stripped into a tag,
--- green for this machine and a deterministic remote tone for any other; a
--- Chrome title's profile suffix and tab group stripped into tags.
+-- hud.lua): a Ghostty title's leading "(<machine>) " stripped into a tag; a
+-- Chrome title's profile suffix and tab group stripped into tags, the work
+-- and personal profiles' alone with a tone.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
@@ -9,7 +9,6 @@ local d = require("hud_doubles")
 local eq, uiTheme, loadMod, test = h.eq, h.uiTheme, h.loadMod, h.test
 local GHOSTTY_APP, CHROME_APP = d.GHOSTTY_APP, d.CHROME_APP
 
-local REMOTE_SET = { blue = true, teal = true }
 local BELL = "\240\159\148\148"
 
 test("ghostty.parseWindowTitle strips valid leading (<machine>) and leaves others alone", function()
@@ -48,22 +47,6 @@ test("ghostty.parseWindowTitle strips valid leading (<machine>) and leaves other
   end
 end)
 
-test("machineTone gives local green and remotes deterministic non-green tones", function()
-  loadMod()
-  local hudRows = require("hud_rows")
-
-  eq(hudRows.machineTone("mbp", "mbp"), "green", "local machine is green")
-  local seen = {}
-  for _, host in ipairs({ "vm-1", "vm-2", "vm-3", "vm-4", "gpu-box", "build-01", "dev-node", "worker-a" }) do
-    local tone = hudRows.machineTone(host, "mbp")
-    assert(REMOTE_SET[tone], "remote tone in REMOTE_SET for " .. host .. ": " .. tostring(tone))
-    seen[tone] = true
-  end
-  for tone in pairs(REMOTE_SET) do
-    assert(seen[tone], "remote tone reachable: " .. tone)
-  end
-end)
-
 test("Ghostty windows strip machine prefix and carry location tags in App and All panes", function()
   local mod = loadMod({
     frontApp = GHOSTTY_APP,
@@ -92,20 +75,17 @@ test("Ghostty windows strip machine prefix and carry location tags in App and Al
       },
     },
   })
-  local hudRows = require("hud_rows")
-  local expectedRemoteTone = hudRows.machineTone("vm-8cpu", "mbp")
-
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   for _, paneName in ipairs({ "app_windows", "all_windows" }) do
     local rows = d.world.lastPayload.panes[paneName].rows
     eq(rows[1].title, "[eye-breaks]", paneName .. " strips local machine prefix")
     eq(rows[1].tags[1].text, "mbp", paneName .. " local machine tag text")
-    eq(rows[1].tags[1].tone, "green", paneName .. " local machine tag is green")
+    eq(rows[1].tags[1].tone, nil, paneName .. " local machine tag is neutral")
     eq(rows[1].app, "Ghostty", paneName .. " carries appName for Search")
 
     eq(rows[2].title, BELL .. " [backend]", paneName .. " strips remote machine prefix and keeps bell")
     eq(rows[2].tags[1].text, "vm-8cpu", paneName .. " remote machine tag text")
-    eq(rows[2].tags[1].tone, expectedRemoteTone, paneName .. " remote machine tag tone")
+    eq(rows[2].tags[1].tone, nil, paneName .. " remote machine tag is neutral")
 
     eq(rows[3].title, "~/.dotfiles", paneName .. " leaves plain Ghostty title alone")
     eq(#rows[3].tags, 0, paneName .. " plain Ghostty window has no tag")
@@ -169,17 +149,17 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "non-Ghostty uses neutral palette")
   local rows = d.world.lastPayload.panes.app_windows.rows
   eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
-  eq(rows[1].tags[1].text, "Work", "work profile mapped to Work")
+  eq(rows[1].tags[1].text, "work", "work profile mapped to work")
   eq(rows[1].tags[1].tone, "amber", "work profile amber tag")
   eq(rows[2].title, "Inbox - Gmail", "other profile tab title stripped")
   eq(rows[2].tags[1].text, "GuestName", "other profile keeps name")
   eq(rows[2].tags[1].tone, nil, "other profile uses neutral tag")
   eq(rows[3].title, "Docs", "personal tab title stripped")
-  eq(rows[3].tags[1].text, "Personal", "default profile mapped to Personal")
-  eq(rows[3].tags[1].tone, "purple", "personal profile purple tag")
+  eq(rows[3].tags[1].text, "personal", "default profile mapped to personal")
+  eq(rows[3].tags[1].tone, "teal", "personal profile teal tag")
   eq(#rows[1].tags, 1, "a tab in no group carries the profile tag alone")
   eq(rows[4].title, "Meet - OKRs - Camera and microphone recording", "the tab group is lifted out of the title")
-  eq(rows[4].tags[1].text, "Work", "the profile tag comes first")
+  eq(rows[4].tags[1].text, "work", "the profile tag comes first")
   eq(rows[4].tags[2].text, "gsuite", "then the tab group of the tab in front")
   eq(rows[4].tags[2].tone, nil, "the tab group tag is neutral")
   eq(rows[5].title, "How tabs work - Part of group docs - Chrome Help", "a page title naming a group keeps it")
@@ -188,32 +168,21 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
 
   local allRows = d.world.lastPayload.panes.all_windows.rows
   eq(allRows[1].detail, "current", "All windows drops app name, marks current row")
-  eq(allRows[1].tags[1].text, "Work", "All windows carries work profile tag")
+  eq(allRows[1].tags[1].text, "work", "All windows carries work profile tag")
   eq(allRows[1].tags[1].tone, "amber", "All windows work tag is amber")
   eq(allRows[2].detail, "", "All windows has no app-name footer on other rows")
   eq(allRows[2].tags[1].text, "GuestName", "All windows carries other profile tag")
   eq(allRows[2].tags[1].tone, nil, "All windows other profile tag is neutral")
   eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
-  eq(allRows[3].tags[1].text, "Personal", "All windows carries personal profile tag")
-  eq(allRows[3].tags[1].tone, "purple", "All windows personal tag is purple")
+  eq(allRows[3].tags[1].text, "personal", "All windows carries personal profile tag")
+  eq(allRows[3].tags[1].tone, "teal", "All windows personal tag is teal")
 end)
 
 test("every tone a tag carries has a .row-tag rule in hud.css", function()
   local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
-  local tones = { "green", "amber", "purple" }
-  for tone in pairs(REMOTE_SET) do
-    table.insert(tones, tone)
-  end
-  for _, tone in ipairs(tones) do
+  for _, tone in ipairs({ "amber", "teal" }) do
     assert(css:find(".row-tag." .. tone .. " {", 1, true), "hud.css lacks .row-tag." .. tone)
   end
-end)
-
-test("failing machine_name.sh alerts and raises on HUD load", function()
-  local ok, err = pcall(loadMod, { machineNameFail = true })
-  eq(ok, false, "load raises when machine_name.sh fails")
-  assert(tostring(err):find("reading machine name failed", 1, true), "error explains failure: " .. tostring(err))
-  assert(#d.world.alerts >= 1, "failure alerted")
 end)
 
 h.finish()

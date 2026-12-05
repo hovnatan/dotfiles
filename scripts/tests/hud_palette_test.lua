@@ -34,7 +34,7 @@ test("every variable hud.css reads is a size or a colour of every palette", func
   for name in css:gmatch("var%(%-%-([%w-]+)%)") do
     names[name] = true
   end
-  assert(names["blue-bg"], "the scan finds the variables")
+  assert(names["amber-bg"], "the scan finds the variables")
   for name in pairs(names) do
     if uiTheme.hud.sizes[name] == nil then
       eachPalette(function(p, which)

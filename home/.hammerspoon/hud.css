@@ -121,12 +121,7 @@ body {
   background: var(--red-bg);
   color: var(--red);
 }
-.row-tag.green {
-  background: var(--green-bg);
-  color: var(--green);
-}
-.badge.purple,
-.row-tag.purple {
+.badge.purple {
   background: var(--purple-bg);
   color: var(--purple);
 }
@@ -134,10 +129,6 @@ body {
 .row-tag.amber {
   background: var(--amber-bg);
   color: var(--amber);
-}
-.row-tag.blue {
-  background: var(--blue-bg);
-  color: var(--blue);
 }
 .row-tag.teal {
   background: var(--teal-bg);

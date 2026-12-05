@@ -88,10 +88,11 @@ or an eye-break choice, or in a **Picker**.
 _Avoid_: Item, entry, option
 
 **Tag**:
-A word, usually colored, before the title in a window's **Row** saying where the window
-belongs when its app alone does not: a Chrome window's profile (`Work`, `Personal`) or a
+A word before the title in a window's **Row** saying where the window
+belongs when its app alone does not: a Chrome window's profile (`work`, `personal`) or a
 Ghostty window's **Machine name** (`mbp`). A Chrome window whose tab in front is in a tab
-group also carries one for the group's name (`gsuite`).
+group also carries one for the group's name (`gsuite`). Only `work` and `personal` are
+colored.
 _Avoid_: Label, badge, pill, chip
 
 **Badge**:

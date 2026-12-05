@@ -24,7 +24,7 @@ local windowdMod = require("windowd")
 local appHotkeys = require("app_hotkeys")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
-local hudRowsMod = require("hud_rows")
+local hudRows = require("hud_rows")
 local micMute = require("mic_mute")
 local panel = require("panel")
 local shortcuts = require("shortcuts_registry")
@@ -74,7 +74,6 @@ local log
 log, M.logDir = require("event_log").new("hud", { console = false })
 local fail, guarded = require("failure").new("hud", log)
 local windowd = windowdMod.new(fail, log)
-local hudRows = hudRowsMod.new(fail)
 
 local SYSTEM = hs.axuielement.systemWideElement()
 

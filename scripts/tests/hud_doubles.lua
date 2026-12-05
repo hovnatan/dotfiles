@@ -342,12 +342,6 @@ local function stubHs()
     },
     execute = function(cmd)
       table.insert(M.world.execs, cmd)
-      if cmd:find("machine_name.sh", 1, true) then
-        if M.world.machineNameFail then
-          return "machine_name.sh: bad name\n", false, "exit", 1
-        end
-        return "mbp\n", true, "exit", 0
-      end
       error("unexpected hs.execute: " .. cmd)
     end,
     -- windowd, the daemon: a message is noted in world.asked ("list",
