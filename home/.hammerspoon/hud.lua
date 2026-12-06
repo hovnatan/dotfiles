@@ -221,8 +221,8 @@ local function buildPayload(targetApp, allWindows)
       id = "app_windows",
       pane = "app_windows",
       key = "w",
-      title = targetName,
-      sub = "App windows",
+      title = "App windows",
+      sub = targetName,
       badge = countBadge(#appWindows),
     },
     {

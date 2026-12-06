@@ -129,7 +129,7 @@ function samplePayload(extra = {}) {
     colors: { fg: '#fff', mark: '#fc0' },
     sizes: { row: 48 },
     rail: [
-      { id: 'app_windows', pane: 'app_windows', key: 'w', title: 'Ghostty' },
+      { id: 'app_windows', pane: 'app_windows', key: 'w', title: 'App windows', sub: 'Ghostty' },
       { id: 'all_windows', pane: 'all_windows', key: 'a', title: 'All windows' },
       { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye breaks' },
       { id: 'mic_mute', actionId: 'mic_mute', key: 'm', title: 'Mic: Live' },

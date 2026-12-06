@@ -154,7 +154,8 @@ test("Cmd+` with the HUD up is over the windows of the app it is up over, not Ha
   eq(press("`"), true, "Cmd+` swallowed")
   d.world.listTimer.fire()
   eq(d.world.lastPayload.switchMode, "⌘`", "the HUD turns to the switch")
-  eq(d.world.lastPayload.rail[3].title, "Zathura", "over the app the HUD is up over")
+  eq(d.world.lastPayload.rail[3].title, "App windows", "App windows tile title")
+  eq(d.world.lastPayload.rail[3].sub, "Zathura", "over the app the HUD is up over")
   eq(#d.world.lastPayload.panes.app_windows.rows, 3, "its windows")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "on the one before")
   releaseOn("app_windows", "501")
@@ -170,7 +171,7 @@ test("Cmd+` after a break started from the HUD is over the app the HUD was up ov
     mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
     say(start)
     holdSwitch("`")
-    eq(d.world.lastPayload.rail[3].title, "Ghostty", "over the app the HUD was up over")
+    eq(d.world.lastPayload.rail[3].sub, "Ghostty", "over the app the HUD was up over")
     eq(#d.world.lastPayload.panes.app_windows.rows, 2, "its windows")
   end
 end)
