@@ -65,7 +65,6 @@ cask "hammerspoon"
 cask "homerow"
 cask "keepassxc"
 cask "libreoffice"
-cask "lm-studio"
 cask "microsoft-teams"
 cask "postico"
 cask "protonvpn"
@@ -75,6 +74,8 @@ cask "temurin"
 cask "tor-browser"
 # transmit -- Panic's SFTP/S3/WebDAV file transfer client (2026-10-19)
 cask "transmit"
+# unsloth -- Unsloth Desktop, local LLM fine-tuning GUI for Unsloth Studio (2026-12-06)
+cask "unsloth"
 # virtualbox -- local VMs; pkg installer, so install needs sudo (2026-10-05)
 cask "virtualbox"
 cask "visual-studio-code"
