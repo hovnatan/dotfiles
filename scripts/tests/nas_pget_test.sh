@@ -2,7 +2,7 @@
 #
 # nas_pget_test.sh -- checks for scripts/nas_pget.sh, which pulls a file from
 # the NAS block by block. No NAS and no network: an lftp of the test's own is
-# first on PATH. It answers `cls` with the size of a local source file and, for
+# first on PATH. It answers `find -l` with the size of a local source file and, for
 # `pget`, copies from it the pieces the status file lists, as lftp does; told
 # to (STOP_AT), it stops half-way through a call, the status file rewritten to
 # the pieces left, as a killed lftp leaves it.
@@ -60,12 +60,13 @@ import os, re, sys
 command, src, calls = sys.argv[2], os.environ["SRC"], os.environ["CALLS"]
 with open(calls + ".url", "w") as f:
     f.write(sys.argv[3] + "\n")
-path = re.search(r"(?:cls|pget) [^']*'([^']*)'", command).group(1)
+quoted = re.search(r'(?:find -l|pget -n \d+ -c) "((?:[^"\\]|\\.)*)"', command).group(1)
+path = re.sub(r"\\(.)", r"\1", quoted)
 name = os.path.basename(path)
 if os.path.basename(src) != name or not os.path.exists(src):
     sys.exit(f"Access failed: No such file ({path})")
-if " cls " in command:
-    print(f"  {os.path.getsize(src)} {path}")
+if " find -l " in command:
+    print(f"-rw-r--r--  u/users {os.path.getsize(src)} 2026-01-01 00:00:00 {path}")
     sys.exit(0)
 
 status = name + ".lftp-pget-status"
