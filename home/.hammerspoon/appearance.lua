@@ -30,6 +30,7 @@ local TIMEOUT = 30 -- seconds; the script takes about 0.1, 0.5 with zathura open
 local log
 log, M.logDir = require("event_log").new("appearance")
 local fail, guarded = require("failure").new("appearance", log)
+local runTask = require("task_runner").new(fail, guarded)
 
 M.applied = nil -- "light" | "dark": what the script last set; nil until it has
 M.why = nil -- what asked for the pass under way, for the log
@@ -42,7 +43,7 @@ end
 local function apply()
   -- One script at a time: a pass asked for while one runs waits its turn,
   -- then sees for itself whether anything is left to do.
-  if M.task then
+  if M.job and M.job.running then
     M.timer:start()
     return
   end
@@ -53,41 +54,19 @@ local function apply()
   end
   log("%s -> %s (%s)", tostring(M.applied), wanted, M.why)
 
-  local task, timer
-  local function done(code, out, err)
-    -- The end of a script that was killed for taking too long: reported then.
-    if M.task ~= task then
-      return
-    end
-    M.task = nil
-    timer:stop()
-    if code ~= 0 then
-      fail(string.format("appearance.sh %s failed (exit %d): %s%s", wanted, code, out, err))
-    end
-    M.applied = wanted
-    log("appearance.sh %s: done", wanted)
-  end
-  task = hs.task.new(SCRIPT, function(...)
-    guarded(done, ...)
-  end, { wanted })
-  if not task then
-    fail("could not create task for " .. SCRIPT .. " " .. wanted)
-  end
-  timer = hs.timer.doAfter(TIMEOUT, function()
-    guarded(function()
-      if M.task == task then
-        M.task = nil
-        task:terminate()
-        fail("appearance.sh " .. wanted .. " took over " .. TIMEOUT .. "s")
+  M.job = runTask({
+    path = SCRIPT,
+    args = { wanted },
+    label = "appearance.sh " .. wanted,
+    timeout = TIMEOUT,
+    done = function(code, out, err)
+      if code ~= 0 then
+        fail(string.format("appearance.sh %s failed (exit %d): %s%s", wanted, code, out, err))
       end
-    end)
-  end)
-  M.task, M.taskTimer = task, timer
-  if not task:start() then
-    M.task = nil
-    timer:stop()
-    fail("could not start " .. SCRIPT .. " " .. wanted)
-  end
+      M.applied = wanted
+      log("appearance.sh %s: done", wanted)
+    end,
+  })
 end
 
 M.timer = hs.timer.delayed.new(SETTLE, function()

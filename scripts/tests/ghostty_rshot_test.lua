@@ -199,20 +199,7 @@ local function stubHs()
       end
       return "", true, "exit", 0
     end,
-    task = {
-      new = function(exe, doneFn, args)
-        local task = { exe = exe, done = doneFn, args = args, started = false, terminated = false }
-        function task:start()
-          self.started = true
-          return true
-        end
-        function task:terminate()
-          self.terminated = true
-        end
-        table.insert(world.tasks, task)
-        return task
-      end,
-    },
+    task = require("hs_task_double").new(world),
   }
 end
 
@@ -242,7 +229,7 @@ local function loadModule(opts)
     tasks = {},
     pickerShows = {},
   }
-  for _, name in ipairs({ "ghostty_rshot", "app_watcher", "picker", "failure", "event_log" }) do
+  for _, name in ipairs({ "ghostty_rshot", "app_watcher", "picker", "failure", "event_log", "task_runner" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -350,7 +337,7 @@ test("direct SSH session asks first, uploads on confirm, and pastes remote path"
   local uploadAlert = world.alerts[1]
   assert(uploadAlert.msg:find("Uploading image to devbox", 1, true), uploadAlert.msg)
 
-  task.done(0, "/home/me/screenshots/20261130_170000.png\n", "")
+  task.callback(0, "/home/me/screenshots/20261130_170000.png\n", "")
   eq(uploadAlert.closed, true, "uploading alert closed")
   eq(fileExists(tmpPath), false, "temp PNG deleted")
   eq(#world.pastedTexts, 1, "remote path pasted into Ghostty")
@@ -408,7 +395,7 @@ test("ssh failure alerts loudly, cleans temp file, and pastes nothing", function
   local tmpPath = task.args[3]
   local uploadAlert = world.alerts[1]
 
-  task.done(255, "", "ssh: Could not resolve hostname devbox\n")
+  task.callback(255, "", "ssh: Could not resolve hostname devbox\n")
   eq(uploadAlert.closed, true, "uploading alert closed")
   eq(fileExists(tmpPath), false, "temp PNG removed")
   eq(#world.pastedTexts, 0, "nothing pasted")
@@ -440,7 +427,7 @@ test("upload timeout terminates ssh, cleans temp file, and alerts loudly", funct
   timeoutTimer.fn()
   eq(task.terminated, true, "ssh terminated")
   eq(fileExists(tmpPath), false, "temp PNG deleted on timeout")
-  assert(world.alerts[#world.alerts].msg:find("timed out", 1, true), world.alerts[#world.alerts].msg)
+  assert(world.alerts[#world.alerts].msg:find("took over 30s", 1, true), world.alerts[#world.alerts].msg)
 end)
 
 test("Ghostty AppleScript failure alerts loudly instead of silently dropping Ctrl+V", function()

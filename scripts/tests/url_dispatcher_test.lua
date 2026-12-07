@@ -11,7 +11,7 @@
 -- Nothing opens: Chrome is reached through a double either way, so this runs
 -- in CI on Linux and macOS without Chrome or Hammerspoon.
 local repo = assert(arg[1], "pass the repo path")
-package.path = repo .. "/home/.hammerspoon/?.lua;" .. package.path
+package.path = repo .. "/home/.hammerspoon/?.lua;" .. repo .. "/scripts/tests/?.lua;" .. package.path
 local file = assert(io.open(assert(arg[2], "pass the event log path"), "a"))
 file:setvbuf("line")
 local scenario = "setup"
@@ -71,23 +71,7 @@ local function stubHs(frontmost)
     urlevent = {
       setDefaultHandler = function() end,
     },
-    task = {
-      -- Records the command line at start, and the environment the task
-      -- was given: nil when none was set (it would inherit Hammerspoon's).
-      new = function(path, _, args)
-        local task = {}
-        function task:setEnvironment(env)
-          self.env = env
-          return self
-        end
-        function task:start()
-          table.insert(world.tasks, path .. " " .. table.concat(args, " "))
-          table.insert(world.taskEnvs, self.env)
-          return self
-        end
-        return task
-      end,
-    },
+    task = require("hs_task_double").new(world),
     application = {
       frontmostApplication = function()
         return frontmost and app(frontmost)
@@ -130,7 +114,7 @@ end
 
 -- The real chrome.lua, with hs.task recording the command line it builds.
 local function loadChrome()
-  world = { alerts = {}, opened = {}, tasks = {}, taskEnvs = {} }
+  world = { alerts = {}, opened = {}, tasks = {} }
   _G.hs = stubHs(nil)
   return assert(loadfile(repo .. "/home/.hammerspoon/chrome.lua"))()
 end
@@ -277,18 +261,22 @@ end)
 test("chrome.open: the command line it hands to open", function()
   local chrome = loadChrome()
   local OPEN = "/usr/bin/open -nb com.google.Chrome --args"
+  local function argv(n)
+    local task = world.tasks[n]
+    return task.path .. " " .. table.concat(task.args, " ")
+  end
   chrome.open({ profile = "Profile 1" })
-  eq(world.tasks[1], OPEN .. " --profile-directory=Profile 1", "profile alone")
+  eq(argv(1), OPEN .. " --profile-directory=Profile 1", "profile alone")
   chrome.open({ profile = "Profile 1", url = "https://x/" })
-  eq(world.tasks[2], OPEN .. " --profile-directory=Profile 1 https://x/", "profile and URL")
+  eq(argv(2), OPEN .. " --profile-directory=Profile 1 https://x/", "profile and URL")
   chrome.open({ url = "https://x/" })
-  eq(world.tasks[3], OPEN .. " https://x/", "no profile")
+  eq(argv(3), OPEN .. " https://x/", "no profile")
 end)
 
 test("chrome.open: open runs with an empty environment", function()
   local chrome = loadChrome()
   chrome.open({ profile = "Profile 1", url = "https://x/" })
-  local env = world.taskEnvs[1]
+  local env = world.tasks[1].env
   eq(type(env), "table", "environment set on the task")
   eq(next(env), nil, "first variable in it")
 end)

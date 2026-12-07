@@ -103,42 +103,32 @@ end
 -- iconv while keeping pmset's exit status.
 local ASYNC_CMD = "out=$(/usr/bin/pmset -g assertions) || exit $?; "
   .. 'printf "%s\\n" "$out" | /usr/bin/iconv -c -f UTF-8 -t UTF-8'
+local ASYNC_TIMEOUT = 10 -- seconds; pmset answers in about 0.05
 
--- Asynchronous version for Hammerspoon timers: runs pmset via hs.task
--- without blocking the UI/eventtap thread, calling done(true, holder) or
--- done(false, errMsg). Returns the started task so callers can retain it.
-function M.watchingAsync(done)
-  local task = hs.task.new("/bin/sh", function(code, out, err)
-    if code ~= 0 then
-      done(
-        false,
-        string.format(
-          "display_wake: pmset -g assertions failed (exit %s): %s%s",
-          tostring(code),
-          tostring(out),
-          tostring(err)
-        )
-      )
-      return
-    end
-    if type(out) ~= "string" then
-      done(false, "display_wake: pmset -g assertions returned non-UTF-8 or nil output")
-      return
-    end
-    local ok, result = pcall(function()
-      return M.first(M.parse(out))
-    end)
-    if not ok then
-      done(false, tostring(result))
-      return
-    end
-    done(true, result)
-  end, { "-c", ASYNC_CMD })
-  if not task or not task:start() then
-    done(false, "display_wake: could not start /usr/bin/pmset -g assertions")
-    return nil
-  end
-  return task
+-- The same, asked off Hammerspoon's thread through the caller's
+-- task_runner so pmset never blocks the UI/eventtap thread: done(holder) once
+-- pmset answers. A pmset that fails, or answers what parse cannot read, goes
+-- to fail(); one that cannot start, hangs or writes what is not UTF-8, to the
+-- runner's. Returns the job.
+function M.watchingAsync(runTask, fail, done)
+  return runTask({
+    path = "/bin/sh",
+    args = { "-c", ASYNC_CMD },
+    label = "pmset -g assertions",
+    timeout = ASYNC_TIMEOUT,
+    done = function(code, out, err)
+      if code ~= 0 then
+        fail(string.format("pmset -g assertions failed (exit %d): %s%s", code, out, err))
+      end
+      local ok, holder = pcall(function()
+        return M.first(M.parse(out))
+      end)
+      if not ok then
+        fail(tostring(holder))
+      end
+      done(holder)
+    end,
+  })
 end
 
 return M

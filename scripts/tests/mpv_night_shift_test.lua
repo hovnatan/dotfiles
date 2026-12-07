@@ -8,7 +8,7 @@
 -- night_shift.swift itself is not run: it needs macOS and switches the
 -- screen's tint, so it is checked by hand on a Mac.
 local repo = assert(arg[1], "pass the repo path")
-package.path = repo .. "/home/.hammerspoon/?.lua;" .. package.path
+package.path = repo .. "/home/.hammerspoon/?.lua;" .. repo .. "/scripts/tests/?.lua;" .. package.path
 local file = assert(io.open(assert(arg[2], "pass the event log path"), "a"))
 file:setvbuf("line")
 local scenario = "setup"
@@ -21,8 +21,8 @@ end
 
 local MPV, CHROME = "io.mpv", "com.google.Chrome"
 
--- world.tasks: every task started, in order, each { verb, path, callback,
--- timer, terminated }. world.alerts and world.logged: what the module said.
+-- world.tasks: every task made, in order (hs_task_double.lua), each with the
+-- timer of its timeout. world.alerts and world.logged: what the module said.
 -- world.startFails makes the next task's start() return false.
 local world
 local mod -- the module, as the last load() returned it
@@ -56,31 +56,16 @@ local function stubHs()
         note("alert: %s", msg)
       end,
     },
-    task = {
-      new = function(path, callback, args)
-        local task = { path = path, callback = callback, verb = args[1], terminated = false }
-        function task.start(self)
-          if world.startFails then
-            world.startFails = false
-            return false
-          end
-          self.timer = world.lastTimer
-          table.insert(world.tasks, self)
-          return self
-        end
-        function task.terminate(self)
-          self.terminated = true
-        end
-        return task
-      end,
-    },
+    task = require("hs_task_double").new(world),
     timer = {
       doAfter = function(seconds, fn)
         local timer = { seconds = seconds, fire = fn, stopped = false }
         function timer.stop(self)
           self.stopped = true
         end
-        world.lastTimer = timer
+        if seconds == 30 then
+          world.tasks[#world.tasks].timer = timer
+        end
         return timer
       end,
     },
@@ -112,7 +97,7 @@ end
 
 local function load(mpvOpen)
   world = { tasks = {}, alerts = {}, logged = {}, open = mpvOpen and { 1 } or {} }
-  for _, name in ipairs({ "mpv_night_shift", "app_watcher", "event_log", "failure" }) do
+  for _, name in ipairs({ "mpv_night_shift", "app_watcher", "event_log", "failure", "task_runner" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -175,7 +160,9 @@ end
 local function verbs()
   local list = {}
   for _, task in ipairs(world.tasks) do
-    table.insert(list, task.verb)
+    if task.started then
+      table.insert(list, task.args[1])
+    end
   end
   return table.concat(list, " ")
 end

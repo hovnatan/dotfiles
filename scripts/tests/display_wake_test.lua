@@ -80,32 +80,41 @@ raises(
   "x\nListed by owning process:\n   pid 9 Chrome NoDisplaySleepAssertion Video Wake Lock\n"
 )
 
--- watchingAsync: sanitizes UTF-8 via iconv and reports nil/non-zero cleanly.
+-- watchingAsync, through the real task_runner: pmset's stdout through iconv,
+-- the holder handed on, and a failed or undecodable answer failed.
 begin("display_wake: watchingAsync")
-local captured
+local world = { tasks = {} }
 _G.hs = {
-  task = {
-    new = function(exe, cb, args)
-      captured = { exe = exe, cb = cb, args = args }
-      return {
-        start = function()
-          return true
-        end,
-      }
+  task = require("hs_task_double").new(world),
+  timer = {
+    doAfter = function(seconds)
+      return { seconds = seconds, stop = function() end }
     end,
   },
 }
-local asyncOk, asyncRes
-wake.watchingAsync(function(ok, res)
-  asyncOk, asyncRes = ok, res
+local failed, holder
+local function fail(msg)
+  failed = msg
+  error(msg, 0)
+end
+local runTask = require("task_runner").new(fail, function(fn, ...)
+  return pcall(fn, ...)
 end)
-check(captured.exe == "/bin/sh" and captured.args[2]:find("iconv", 1, true) ~= nil, "sanitizes stdout via iconv")
-captured.cb(0, PMSET, "")
-check(asyncOk == true and asyncRes.app == "Google Chrome", "async callback parses holder")
-captured.cb(0, nil, "")
-check(asyncOk == false and asyncRes:find("non-UTF-8 or nil", 1, true) ~= nil, "nil stdout reports clear error")
-captured.cb(1, "", "permission denied")
-check(asyncOk == false and asyncRes:find("exit 1", 1, true) ~= nil, "non-zero exit reports error")
+local function ask(code, out, err)
+  failed, holder = nil, nil
+  wake.watchingAsync(runTask, fail, function(result)
+    holder = result
+  end)
+  world.tasks[#world.tasks].callback(code, out, err)
+end
+ask(0, PMSET, "")
+local task = world.tasks[1]
+check(task.path == "/bin/sh" and task.args[2]:find("iconv", 1, true) ~= nil, "sanitizes stdout via iconv")
+check(holder and holder.app == "Google Chrome" and failed == nil, "the holder handed on")
+ask(1, "", "permission denied")
+check(holder == nil and failed and failed:find("exit 1", 1, true) ~= nil, "a non-zero exit failed")
+ask(0, nil, "")
+check(holder == nil and failed and failed:find("not UTF-8", 1, true) ~= nil, "undecodable stdout failed")
 _G.hs = nil
 
 h.finish()

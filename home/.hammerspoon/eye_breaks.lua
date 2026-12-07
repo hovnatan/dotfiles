@@ -154,6 +154,12 @@ local function haltAfterError()
   log("timer stopped after the error above; reload Hammerspoon once it is fixed")
 end
 
+local function failAndHalt(msg)
+  haltAfterError()
+  fail(msg)
+end
+local runTask = require("task_runner").new(failAndHalt, guarded)
+
 -- One step, from the timer or the lock watcher. A step that raises would
 -- raise again at every tick: stop, take down a break screen nothing would
 -- now end, and say so in the menu bar, where the frozen clock would
@@ -256,19 +262,13 @@ end
 -- runs asynchronously at most once in TICK seconds so it never blocks
 -- Hammerspoon's UI/eventtap thread. When the holder changes, tick() runs
 -- immediately so the edge tab updates within ~10 ms instead of waiting a tick.
-local watch = { at = nil, holder = nil, task = nil }
+local watch = { at = nil, holder = nil, job = nil }
 local function refreshWatching()
-  if watch.task then
+  if watch.job and watch.job.running then
     return
   end
-  watch.task = displayWake.watchingAsync(function(ok, result)
-    watch.task = nil
+  watch.job = displayWake.watchingAsync(runTask, failAndHalt, function(result)
     if stopped then
-      return
-    end
-    if not ok then
-      guarded(fail, result)
-      haltAfterError()
       return
     end
     local prevApp = watch.holder and watch.holder.app

@@ -33,6 +33,7 @@ local V_KEYCODE = assert(hs.keycodes.map.v, "ghostty_rshot: hs.keycodes.map.v is
 local log
 log, M.logDir = require("event_log").new("ghostty_rshot", { console = false })
 local fail, guarded = require("failure").new("ghostty_rshot", log)
+local runTask = require("task_runner").new(fail, guarded)
 
 local tempSeq = 0
 
@@ -220,7 +221,6 @@ local function startUpload(pending)
   })
   log("uploading %s to %s as ~/screenshots/%s", core.formatBytes(pending.size), pending.target.displayHost, filename)
 
-  local task, timer
   local function cleanup()
     if toastId then
       toast.close(toastId)
@@ -229,18 +229,14 @@ local function startUpload(pending)
     removeTemp(pending.tmpPath)
   end
 
-  task = hs.task.new("/bin/sh", function(code, stdout, stderr)
-    guarded(function()
-      if M.uploadTask ~= task then
-        return
-      end
-      M.uploadTask = nil
-      if timer then
-        timer:stop()
-      end
-      M.uploadTimer = nil
+  M.upload = runTask({
+    path = "/bin/sh",
+    args = shArgs,
+    label = "upload to " .. pending.target.displayHost,
+    timeout = UPLOAD_TIMEOUT,
+    aborted = cleanup,
+    done = function(code, stdout, stderr)
       cleanup()
-
       if code ~= 0 then
         local detail = trim(stderr)
         if detail == "" then
@@ -280,36 +276,8 @@ local function startUpload(pending)
         screen = pending.screen,
         seconds = 2,
       })
-    end)
-  end, shArgs)
-
-  if not task then
-    cleanup()
-    fail("could not create upload task")
-  end
-
-  timer = hs.timer.doAfter(UPLOAD_TIMEOUT, function()
-    guarded(function()
-      if M.uploadTask ~= task then
-        return
-      end
-      M.uploadTask = nil
-      M.uploadTimer = nil
-      task:terminate()
-      cleanup()
-      fail(string.format("upload to %s timed out after %ds", pending.target.displayHost, UPLOAD_TIMEOUT))
-    end)
-  end)
-
-  M.uploadTask = task
-  M.uploadTimer = timer
-  if not task:start() then
-    M.uploadTask = nil
-    M.uploadTimer = nil
-    timer:stop()
-    cleanup()
-    fail("could not start ssh upload to " .. pending.target.displayHost)
-  end
+    end,
+  })
 end
 
 local function clearPending()
@@ -351,7 +319,7 @@ local function handleCtrlV()
   if not front or front:bundleID() ~= ghostty.BUNDLE_ID then
     return
   end
-  if M.uploadTask then
+  if M.upload and M.upload.running then
     toast.show("ghostty_rshot: upload already in progress", { theme = THEME, tone = "accent", seconds = 2 })
     return
   end
@@ -443,11 +411,8 @@ end
 local previousShutdown = hs.shutdownCallback
 hs.shutdownCallback = function()
   clearPending()
-  if M.uploadTimer then
-    M.uploadTimer:stop()
-  end
-  if M.uploadTask then
-    M.uploadTask:terminate()
+  if M.upload then
+    M.upload.cancel()
   end
   if previousShutdown then
     previousShutdown()

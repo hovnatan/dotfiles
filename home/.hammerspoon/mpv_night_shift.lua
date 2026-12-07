@@ -36,6 +36,7 @@ local CHECK = 2 -- seconds
 local log
 log, M.logDir = require("event_log").new("mpv_night_shift")
 local fail, guarded = require("failure").new("mpv_night_shift", log)
+local runTask = require("task_runner").new(fail, guarded)
 
 M.pending = nil -- { verb, why }: the run asked for while another was under way
 
@@ -43,49 +44,26 @@ local function run()
   -- One script at a time, so a quit right after a launch cannot have its
   -- `resume` finish before the launch's `off`. Only the latest one asked
   -- for waits: each verb sets the state whatever it was.
-  if M.task or not M.pending then
+  if (M.job and M.job.running) or not M.pending then
     return
   end
   local verb, why = table.unpack(M.pending)
   M.pending = nil
 
-  local task, timer
-  local function done(code, out, err)
-    -- The end of a script that was killed for taking too long: reported then.
-    if M.task ~= task then
-      return
-    end
-    M.task = nil
-    timer:stop()
-    if code ~= 0 then
-      fail(string.format("night_shift.swift %s failed (exit %d): %s%s", verb, code, out, err))
-    end
-    log("%s (%s): %s", verb, why, (out:gsub("%s+$", "")))
-    run()
-  end
-  task = hs.task.new(SCRIPT, function(...)
-    guarded(done, ...)
-  end, { verb })
-  if not task then
-    fail("could not create task for " .. SCRIPT .. " " .. verb)
-  end
-  timer = hs.timer.doAfter(TIMEOUT, function()
-    guarded(function()
-      if M.task == task then
-        M.task = nil
-        task:terminate()
-        -- Drain any newer verb queued while this one was hung before raising.
-        run()
-        fail("night_shift.swift " .. verb .. " took over " .. TIMEOUT .. "s")
+  M.job = runTask({
+    path = SCRIPT,
+    args = { verb },
+    label = "night_shift.swift " .. verb,
+    timeout = TIMEOUT,
+    aborted = run,
+    done = function(code, out, err)
+      if code ~= 0 then
+        fail(string.format("night_shift.swift %s failed (exit %d): %s%s", verb, code, out, err))
       end
-    end)
-  end)
-  M.task, M.taskTimer = task, timer
-  if not task:start() then
-    M.task = nil
-    timer:stop()
-    fail("could not start " .. SCRIPT .. " " .. verb)
-  end
+      log("%s (%s): %s", verb, why, (out:gsub("%s+$", "")))
+      run()
+    end,
+  })
 end
 
 local function ask(verb, why)
