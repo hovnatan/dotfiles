@@ -12,7 +12,11 @@ test("with no window current no row is marked so, and each list opens on its fir
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   local panes = d.world.lastPayload.panes
   for _, row in ipairs(panes.all_windows.rows) do
-    eq(row.detail, "", "no row of All windows is the current one")
+    eq(row.current, nil, "no row of All windows is marked current")
+    eq(row.detail, "", "no row of All windows carries detail")
+    for _, tag in ipairs(row.tags) do
+      assert(tag.text ~= "current", "no row of All windows carries a current tag")
+    end
   end
   eq(panes.all_windows.selected, 0, "All windows opens on its first row")
   eq(panes.ghostty_windows.selected, 0, "Ghostty windows too")

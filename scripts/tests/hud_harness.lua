@@ -77,7 +77,7 @@ local function loadMod(opts)
   for _, name in ipairs({
     "hud",
     "hud_rows",
-    "hud_tinted_icons",
+    "hud_icons",
     "cmd_switcher",
     "panel",
     "windowd",

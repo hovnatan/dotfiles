@@ -215,7 +215,7 @@ function initHud(doc, win) {
     const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.tintedIcon));
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
-      el.className = `row${row.disabled ? ' disabled' : ''}${row.detail === 'current' ? ' current' : ''}`;
+      el.className = `row${row.disabled ? ' disabled' : ''}${row.current ? ' current' : ''}`;
       if (showIcons) {
         const color = iconSrc(row.icon);
         const tinted = iconSrc(row.tintedIcon);

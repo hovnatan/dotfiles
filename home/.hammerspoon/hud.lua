@@ -51,23 +51,7 @@ local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
 local ICON_PX = SIZES.icon
 
-local iconCache = {}
 local pageHolds = {}
-
-local function appIcon(appearance, bundleId)
-  if not bundleId or bundleId == "" then
-    return nil
-  end
-  local key = appearance .. ":" .. bundleId
-  local cached = iconCache[key]
-  if cached ~= nil then
-    return cached or nil
-  end
-  local img = hs.image.imageFromAppBundle(bundleId)
-  local url = img and img:setSize({ w = ICON_PX, h = ICON_PX }):encodeAsURLString(false, "PNG") or nil
-  iconCache[key] = url or false
-  return url
-end
 
 local log
 log, M.logDir = require("event_log").new("hud", { console = false })
@@ -75,22 +59,19 @@ local fail, guarded = require("failure").new("hud", log)
 local windowd = windowdMod.new(fail, log)
 
 local function markSent(icons)
-  for key in pairs(icons) do
-    pageHolds[key] = true
+  for key, url in pairs(icons) do
+    pageHolds[key] = url
   end
 end
 
 local view
-local tinted = require("hud_tinted_icons").new(ICON_PX, fail, guarded, log, function(urls)
+local hudIcons = require("hud_icons")
+local appIcons = hudIcons.new(ICON_PX, fail, guarded, log, function(urls)
   if not view.open then
     return
   end
-  local icons = {}
-  for bundle, url in pairs(urls) do
-    icons["tinted:" .. bundle] = url
-  end
-  view:call("setIcons", icons)
-  markSent(icons)
+  view:call("setIcons", urls)
+  markSent(urls)
 end)
 
 local SYSTEM = hs.axuielement.systemWideElement()
@@ -339,15 +320,16 @@ local function buildPayload(targetApp, allWindows, forceFrontPane)
 
   local newIcons = {}
   local function offer(key, url)
-    if url and not pageHolds[key] then
+    if url and pageHolds[key] ~= url then
       newIcons[key] = url
     end
   end
   for _, w in ipairs(allWindows) do
     local bundle = w.appBundleId
     if bundle and bundle ~= "" then
-      offer(appearance .. ":" .. bundle, appIcon(appearance, bundle))
-      offer("tinted:" .. bundle, tinted.icon(bundle))
+      for _, variant in ipairs({ appearance, "tinted" }) do
+        offer(hudIcons.key(variant, bundle), appIcons.icon(variant, bundle))
+      end
     end
   end
 
@@ -397,7 +379,7 @@ local function showPayload(payload, app, point)
     end
     return string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
   end)
-  tinted.flush()
+  appIcons.flush()
 end
 
 local function openAt(point, targetApp)

@@ -61,7 +61,14 @@ function samplePayload(extra = {}) {
         empty: 'No windows for Ghostty',
         selected: 1,
         rows: [
-          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp' }], app: 'Ghostty' },
+          {
+            id: '101',
+            title: '[vm/api]',
+            detail: '',
+            current: true,
+            tags: [{ text: 'mbp' }, { text: 'current' }],
+            app: 'Ghostty',
+          },
           { id: '102', title: '~/.dotfiles', detail: '', app: 'Ghostty' },
         ],
       },
@@ -72,7 +79,14 @@ function samplePayload(extra = {}) {
         empty: 'No windows listed by windowd',
         selected: 1,
         rows: [
-          { id: '101', title: '[vm/api]', detail: 'current', tags: [{ text: 'mbp' }], app: 'Ghostty' },
+          {
+            id: '101',
+            title: '[vm/api]',
+            detail: '',
+            current: true,
+            tags: [{ text: 'mbp' }, { text: 'current' }],
+            app: 'Ghostty',
+          },
           {
             id: '201',
             title: 'Meet - standup',
@@ -80,7 +94,7 @@ function samplePayload(extra = {}) {
             tags: [{ text: 'gsuite' }, { text: 'work', tone: 'amber' }],
             app: 'Google Chrome',
           },
-          { id: '102', title: '~/.dotfiles', detail: 'minimized', app: 'Ghostty' },
+          { id: '102', title: '~/.dotfiles', detail: 'minimized', tags: [{ text: 'mbp' }], app: 'Ghostty' },
           { id: '301', title: 'general', detail: '', app: 'Slack' },
         ],
       },
@@ -173,7 +187,7 @@ test('a Row stacks tags and detail in .row-meta without stretching tags, and mar
     const meta = row.querySelectorAll('.row-meta')[0];
     return meta ? meta.children.map((el) => el.textContent) : [];
   });
-  assert.deepEqual(metaItems, [['mbp', '·', 'current'], ['gsuite', 'work'], ['minimized'], []]);
+  assert.deepEqual(metaItems, [['mbp', 'current'], ['gsuite', 'work'], ['mbp', '·', 'minimized'], []]);
 
   const tags = rows.map((row) => row.querySelectorAll('.row-tag'));
   assert.equal(tags[1][0].classList.contains('amber'), false);

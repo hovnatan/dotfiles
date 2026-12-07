@@ -109,7 +109,7 @@ test("plain middle-click in Chrome opens HUD immediately on release", function()
   assert(mod.isOpen(), "HUD opened in Chrome")
 end)
 
-test("Window panes carry app icons cached per appearance and sent only once", function()
+test("Window panes carry app icons keyed per appearance, each encoded and sent once", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
@@ -154,7 +154,8 @@ test("Window panes carry app icons cached per appearance and sent only once", fu
   eq(#d.world.iconLookups, 3, "no new icon lookups on second open")
   eq(d.world.lastPayload.icons, nil, "already-sent icons are not resent")
 
-  -- Switching to light mode encodes and sends light variants once, then caches both.
+  -- Switching appearance before app_icons.swift finishes reuses the fallback
+  -- without re-encoding, and sends it under the new appearance key once.
   d.world.interfaceStyle = false
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
@@ -163,21 +164,21 @@ test("Window panes carry app icons cached per appearance and sent only once", fu
     "Ghostty rows switch to light key"
   )
   eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
-  eq(#d.world.iconLookups, 6, "light variants encoded once per bundle")
+  eq(#d.world.iconLookups, 3, "fallback icon is encoded once per bundle")
   eq(
     d.world.lastPayload.icons["light:com.google.Chrome"],
-    "data:image/png;base64,light:com.google.Chrome:" .. ICON_DIMS,
-    "Chrome light icon sent"
+    "data:image/png;base64,dark:com.google.Chrome:" .. ICON_DIMS,
+    "Chrome fallback icon sent under light key"
   )
   d.world.interfaceStyle = "Dark"
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(#d.world.iconLookups, 6, "switching back to dark uses cached icons")
+  eq(#d.world.iconLookups, 3, "switching back to dark uses cached icons")
   eq(d.world.lastPayload.icons, nil, "dark icons stay cached on the page")
 
   -- A new app appears: only its icon is encoded and sent.
   d.world.windows = VIEWER_WINDOWS
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(#d.world.iconLookups, 7, "only the newly seen bundle is encoded")
+  eq(#d.world.iconLookups, 4, "only the newly seen bundle is encoded")
   eq(
     d.world.lastPayload.icons["dark:com.hovnatan.zathura.viewer"],
     "data:image/png;base64,dark:com.hovnatan.zathura.viewer:" .. ICON_DIMS,
