@@ -244,20 +244,24 @@ test('filterRows matches multi-token case-insensitive substrings across title, t
   assert.deepEqual(filterRows(rows, 'ghostty chrome'), []);
 });
 
-test('a Row draws its tags in order, each as wide as the widest of its column', () => {
+test('a Row stacks tags and detail in .row-meta without stretching tags, and marks current rows', () => {
   const { hud, ids } = makeEnv();
   hud.render(samplePayload());
   const rows = ids['pane-body'].querySelectorAll('.row');
+  assert.equal(rows[0].classList.contains('current'), true, 'current row gets .current');
+  assert.equal(rows[1].classList.contains('current'), false);
+
+  const metaItems = rows.map((row) => {
+    const meta = row.querySelectorAll('.row-meta')[0];
+    return meta ? meta.children.map((el) => el.textContent) : [];
+  });
+  assert.deepEqual(metaItems, [['mbp', '·', 'current'], ['work', 'gsuite'], ['minimized'], []]);
+
   const tags = rows.map((row) => row.querySelectorAll('.row-tag'));
-  assert.deepEqual(
-    tags.map((els) => els.map((el) => el.textContent)),
-    [['mbp'], ['work', 'gsuite'], [], []],
-  );
   assert.equal(tags[1][0].classList.contains('amber'), true);
   assert.equal(tags[1][1].classList.contains('amber'), false);
-  assert.equal(tags[0][0].style.width, '32px', 'mbp is as wide as Work');
-  assert.equal(tags[1][0].style.width, '32px');
-  assert.equal(tags[1][1].style.width, '48px', 'the second column has a width of its own');
+  assert.equal(tags[0][0].style.width, undefined, 'tags size to their own text');
+  assert.equal(tags[1][0].style.width, undefined);
 });
 
 test('Switch header shows s search hint, and startSearch hands off while preserving selection', () => {

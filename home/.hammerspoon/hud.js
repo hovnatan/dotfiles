@@ -204,10 +204,9 @@ function initHud(doc, win) {
     }
 
     const showIcons = rows.some((r) => r.icon && iconCache[r.icon]);
-    const tagColumns = [];
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
-      el.className = `row${row.disabled ? ' disabled' : ''}`;
+      el.className = `row${row.disabled ? ' disabled' : ''}${row.detail === 'current' ? ' current' : ''}`;
       if (showIcons) {
         const src = row.icon && iconCache[row.icon];
         if (src) {
@@ -223,25 +222,36 @@ function initHud(doc, win) {
           el.append(spacer);
         }
       }
-      (row.tags || []).forEach((tag, column) => {
-        const tagEl = doc.createElement('span');
-        tagEl.className = `row-tag${tag.tone ? ` ${tag.tone}` : ''}`;
-        tagEl.textContent = tag.text;
-        tagColumns[column] ||= [];
-        tagColumns[column].push(tagEl);
-        el.append(tagEl);
-      });
       const main = doc.createElement('div');
       main.className = 'row-main';
       const title = doc.createElement('div');
       title.className = 'row-title';
       title.textContent = row.title;
       main.append(title);
-      if (row.detail) {
-        const detail = doc.createElement('div');
-        detail.className = 'row-detail';
-        detail.textContent = row.detail;
-        main.append(detail);
+
+      const rowTags = row.tags || [];
+      if (rowTags.length > 0 || row.detail) {
+        const meta = doc.createElement('div');
+        meta.className = 'row-meta';
+        rowTags.forEach((tag) => {
+          const tagEl = doc.createElement('span');
+          tagEl.className = `row-tag${tag.tone ? ` ${tag.tone}` : ''}`;
+          tagEl.textContent = tag.text;
+          meta.append(tagEl);
+        });
+        if (row.detail) {
+          if (rowTags.length > 0) {
+            const sep = doc.createElement('span');
+            sep.className = 'row-sep';
+            sep.textContent = '·';
+            meta.append(sep);
+          }
+          const detail = doc.createElement('span');
+          detail.className = 'row-detail';
+          detail.textContent = row.detail;
+          meta.append(detail);
+        }
+        main.append(meta);
       }
       el.append(main);
       if (row.badge) {
@@ -266,12 +276,6 @@ function initHud(doc, win) {
       return el;
     });
     paneBodyEl.replaceChildren(...nodes);
-    const tagWidths = tagColumns.map((tagEls) => Math.max(0, ...tagEls.map((t) => t.getBoundingClientRect().width)));
-    tagColumns.forEach((tagEls, column) => {
-      for (const t of tagEls) {
-        t.style.width = `${tagWidths[column]}px`;
-      }
-    });
     paneBodyEl.scrollTop = 0;
     selectRow(firstEnabled(rows, preferred));
   }

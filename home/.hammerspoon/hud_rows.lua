@@ -1,6 +1,7 @@
 -- Window-row formatting for hud.lua's App windows and All windows panes:
 --   Chrome   strip " - Google Chrome - <profile>" and tag by role/profile
---   Ghostty  strip leading "(<machine>) " and tag by machine
+--   Ghostty  strip leading "(<machine>) " and tmux "[<session>]" into tags
+--   Slack    strip trailing " - Slack"
 --   Zathura  strip folder prefix down to the filename
 local chrome = require("chrome")
 local ghostty = require("ghostty")
@@ -10,6 +11,7 @@ local M = {}
 
 -- The bundle id scripts/macos/build_zathura_app.sh gives the viewer helper.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
+local SLACK_BUNDLE = "com.tinyspeck.slackmacgap"
 
 -- These two alone have a tone; every other tag is neutral.
 local CHROME_ROLES = {
@@ -43,11 +45,16 @@ function M.build(windows, appearance)
         table.insert(tags, { text = group })
       end
     elseif w.appBundleId == ghostty.BUNDLE_ID then
-      local machine
-      title, machine = ghostty.parseWindowTitle(w.title)
+      local machine, isTmux
+      title, machine, isTmux = ghostty.parseWindowTitle(w.title)
       if machine then
         table.insert(tags, { text = machine })
       end
+      if isTmux then
+        table.insert(tags, { text = "tmux" })
+      end
+    elseif w.appBundleId == SLACK_BUNDLE then
+      title = title:match("^(.+) %- Slack$") or title
     elseif w.appBundleId == ZATHURA_VIEWER then
       -- Zathura titles a window with the document's whole path, of which a
       -- row would show the folders and cut the file's name off.

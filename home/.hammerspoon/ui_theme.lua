@@ -39,7 +39,7 @@ M.font = {
 
 -- HUD layout and typography CSS variables (px).
 M.hud = {
-  paneW = px(460),
+  paneW = px(540),
   sizes = {
     ["shell-border"] = 2,
     ["shell-pad"] = 10,
@@ -48,9 +48,9 @@ M.hud = {
     ["pane-border"] = 1,
     header = px(40),
     ["body-pad"] = 6,
-    row = px(48),
-    ["pane-h"] = px(432),
-    icon = px(26),
+    row = px(56),
+    ["pane-h"] = px(502),
+    icon = px(32),
     ["tag-max-w"] = px(172),
     ["sc-keys-w"] = px(128),
   },

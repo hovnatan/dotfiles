@@ -11,43 +11,60 @@ local GHOSTTY_APP, CHROME_APP = d.GHOSTTY_APP, d.CHROME_APP
 
 local BELL = "\240\159\148\148"
 
-test("ghostty.parseWindowTitle strips valid leading (<machine>) and leaves others alone", function()
+test("ghostty.parseWindowTitle strips leading (<machine>) and tmux brackets, leaving others alone", function()
   local ghostty = require("ghostty")
 
-  local title, machine = ghostty.parseWindowTitle("(mbp) [eye-breaks]")
-  eq(title, "[eye-breaks]", "tmux session body")
+  local title, machine, isTmux = ghostty.parseWindowTitle("(mbp) [eye-breaks]")
+  eq(title, "eye-breaks", "tmux session body")
   eq(machine, "mbp", "tmux session machine")
+  eq(isTmux, true, "tmux session detected")
 
-  title, machine = ghostty.parseWindowTitle("(vm-8cpu) fish: ~/work")
+  title, machine, isTmux = ghostty.parseWindowTitle("(vm-8cpu) fish: ~/work")
   eq(title, "fish: ~/work", "fish idle body")
   eq(machine, "vm-8cpu", "hyphenated machine")
+  eq(isTmux, false, "non-tmux shell")
 
-  title, machine = ghostty.parseWindowTitle("(box_1.dev) * agy: Review PR")
+  title, machine, isTmux = ghostty.parseWindowTitle("(box_1.dev) * agy: Review PR")
   eq(title, "* agy: Review PR", "agy body with status marker")
   eq(machine, "box_1.dev", "underscore and dot in machine")
+  eq(isTmux, false, "non-tmux agy title")
 
-  title, machine = ghostty.parseWindowTitle(BELL .. " (vm-8cpu) [bench]")
-  eq(title, BELL .. " [bench]", "bell prefix preserved on stripped title")
+  title, machine, isTmux = ghostty.parseWindowTitle(BELL .. " (vm-8cpu) [bench]")
+  eq(title, BELL .. " bench", "bell prefix preserved on stripped tmux title")
   eq(machine, "vm-8cpu", "machine parsed after bell prefix")
+  eq(isTmux, true, "tmux session detected after bell")
+
+  title, machine, isTmux = ghostty.parseWindowTitle("[vm/api]")
+  eq(title, "vm/api", "bare tmux title stripped")
+  eq(machine, nil, "no machine for bare tmux title")
+  eq(isTmux, true, "bare tmux session detected")
+
+  title, machine, isTmux = ghostty.parseWindowTitle(BELL .. " [bench]")
+  eq(title, BELL .. " bench", "bell preserved on bare tmux title")
+  eq(machine, nil, "no machine for bare bell tmux title")
+  eq(isTmux, true, "bare bell tmux session detected")
 
   for _, raw in ipairs({
-    "[vm/api]",
     "~/.dotfiles",
     "(mbp)",
     "(mbp)   ",
     "() [main]",
     "(two words) [main]",
+    "[]",
+    "[   ]",
+    "[a] [b]",
     BELL .. " ~/.dotfiles",
     BELL .. " (mbp)",
     "",
   }) do
-    local t, m = ghostty.parseWindowTitle(raw)
+    local t, m, tx = ghostty.parseWindowTitle(raw)
     eq(t, raw, "unchanged title for " .. string.format("%q", raw))
     eq(m, nil, "no machine for " .. string.format("%q", raw))
+    eq(tx, false, "not tmux for " .. string.format("%q", raw))
   end
 end)
 
-test("Ghostty windows strip machine prefix and carry location tags in App and All panes", function()
+test("Ghostty windows strip machine prefix and tmux brackets into tags in App and All panes", function()
   local mod = loadMod({
     frontApp = GHOSTTY_APP,
     underPid = 10,
@@ -78,14 +95,18 @@ test("Ghostty windows strip machine prefix and carry location tags in App and Al
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   for _, paneName in ipairs({ "app_windows", "all_windows" }) do
     local rows = d.world.lastPayload.panes[paneName].rows
-    eq(rows[1].title, "[eye-breaks]", paneName .. " strips local machine prefix")
-    eq(rows[1].tags[1].text, "mbp", paneName .. " local machine tag text")
+    eq(rows[1].title, "eye-breaks", paneName .. " strips local machine prefix and tmux brackets")
+    eq(#rows[1].tags, 2, paneName .. " carries machine and tmux tags")
+    eq(rows[1].tags[1].text, "mbp", paneName .. " local machine tag comes first")
     eq(rows[1].tags[1].tone, nil, paneName .. " local machine tag is neutral")
+    eq(rows[1].tags[2].text, "tmux", paneName .. " tmux tag goes at the back")
+    eq(rows[1].tags[2].tone, nil, paneName .. " tmux tag is neutral")
     eq(rows[1].app, "Ghostty", paneName .. " carries appName for Search")
 
-    eq(rows[2].title, BELL .. " [backend]", paneName .. " strips remote machine prefix and keeps bell")
+    eq(rows[2].title, BELL .. " backend", paneName .. " strips remote machine prefix and tmux brackets, keeps bell")
     eq(rows[2].tags[1].text, "vm-8cpu", paneName .. " remote machine tag text")
     eq(rows[2].tags[1].tone, nil, paneName .. " remote machine tag is neutral")
+    eq(rows[2].tags[2].text, "tmux", paneName .. " tmux tag goes at the back")
 
     eq(rows[3].title, "~/.dotfiles", paneName .. " leaves plain Ghostty title alone")
     eq(#rows[3].tags, 0, paneName .. " plain Ghostty window has no tag")
@@ -176,6 +197,33 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
   eq(allRows[3].tags[1].text, "personal", "All windows carries personal profile tag")
   eq(allRows[3].tags[1].tone, "teal", "All windows personal tag is teal")
+end)
+
+test("Slack windows strip trailing ' - Slack' while leaving bare 'Slack' alone", function()
+  local mod = loadMod({
+    frontApp = d.SLACK_APP,
+    underPid = 30,
+    windows = {
+      {
+        id = 301,
+        title = "Activity - Acme Org - Slack",
+        appBundleId = "com.tinyspeck.slackmacgap",
+        appName = "Slack",
+        lastFocusOrder = 0,
+      },
+      {
+        id = 302,
+        title = "Slack",
+        appBundleId = "com.tinyspeck.slackmacgap",
+        appName = "Slack",
+        lastFocusOrder = 1,
+      },
+    },
+  })
+  mod.open({ x = 800, y = 400 }, d.SLACK_APP)
+  local rows = d.world.lastPayload.panes.all_windows.rows
+  eq(rows[1].title, "Activity - Acme Org", "trailing ' - Slack' stripped")
+  eq(rows[2].title, "Slack", "bare 'Slack' left alone")
 end)
 
 test("every tone a tag carries has a .row-tag rule in hud.css", function()

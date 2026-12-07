@@ -299,7 +299,7 @@ test("Cmd+` over a Zathura viewer switches among the viewers like any app's wind
   eq(rows[1].id .. " " .. rows[2].id .. " " .. rows[3].id, "503 501 502", "the most recent first")
   eq(rows[1].title, "paper 503.pdf", "a viewer's row is the file's name, not the path that would hide it")
   eq(d.world.lastPayload.panes.all_windows.rows[1].title, "paper 503.pdf", "in All windows too")
-  eq(d.world.lastPayload.panes.all_windows.rows[2].title, "[vm/api]", "another app's title with a slash is left alone")
+  eq(d.world.lastPayload.panes.all_windows.rows[2].title, "vm/api", "another app's title with a slash is left alone")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "on the viewer before this one")
   releaseOn("app_windows", "502")
   assert(d.world.asked[#d.world.asked] == "focus 502", "focused the viewer the page had selected")
