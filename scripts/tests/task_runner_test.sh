@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# task_runner.lua, the one way the Hammerspoon modules run a command, against
-# an hs.task double, so no Hammerspoon is needed and it runs in CI on Linux
-# and macOS: streamed output handed to done, and a command that hangs, cannot
-# start, writes what is not UTF-8 or is cancelled.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 . "$REPO/scripts/lib/event_log.sh"

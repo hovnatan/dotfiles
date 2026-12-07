@@ -1,6 +1,3 @@
--- task_runner.lua against an hs.task double (hs_task_double.lua) and a timer
--- double: what reaches done, and what is given up instead, aborted() run and
--- fail() called. Runs under plain Lua from task_runner_test.sh.
 local repo = assert(arg[1], "pass the repo path")
 package.path = repo .. "/home/.hammerspoon/?.lua;" .. repo .. "/scripts/tests/?.lua;" .. package.path
 local file = assert(io.open(assert(arg[2], "pass the event log path"), "a"))
@@ -17,8 +14,6 @@ local function eq(got, want, what)
   assert(got == want, string.format("%s: got %s, want %s", what, tostring(got), tostring(want)))
 end
 
--- world.tasks: hs_task_double's; world.timer: the last timer made;
--- world.events: what the runner called, in order.
 local world
 local function start(opts)
   world = { tasks = {}, events = {}, startFails = opts and opts.startFails }

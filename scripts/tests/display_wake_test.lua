@@ -80,8 +80,6 @@ raises(
   "x\nListed by owning process:\n   pid 9 Chrome NoDisplaySleepAssertion Video Wake Lock\n"
 )
 
--- watchingAsync, through the real task_runner: pmset's stdout through iconv,
--- the holder handed on, and a failed or undecodable answer failed.
 begin("display_wake: watchingAsync")
 local world = { tasks = {} }
 _G.hs = {

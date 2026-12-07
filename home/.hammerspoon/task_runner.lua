@@ -12,8 +12,9 @@
 --
 -- A command that cannot start, runs past `timeout` seconds (and is then
 -- terminated), or writes what is not UTF-8 is given up: aborted() runs, then
--- fail() names it; done never runs. Keep the job while it runs: it holds the task and its timer, which
--- Hammerspoon collects, unfinished, once nothing references them.
+-- fail() names it; done never runs. Keep the job while it runs: it holds the
+-- task and its timer, which Hammerspoon collects, unfinished, once nothing
+-- references them.
 local M = {}
 
 function M.new(fail, guarded)

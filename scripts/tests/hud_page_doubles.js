@@ -1,5 +1,3 @@
-// A DOM double, enough of one to drive hud.js's initHud() end to end in
-// hud_page_test.js under Node.
 const assert = require('node:assert/strict');
 
 class FakeClassList {

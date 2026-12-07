@@ -1,7 +1,3 @@
--- hud_tinted_icons.lua, wired into hud.lua, against Hammerspoon doubles: one
--- helper run per batch of new bundles, its icons pushed to the open page once,
--- a failed or hung run alerted and retried on the next open.
--- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
 local d = require("hud_doubles")

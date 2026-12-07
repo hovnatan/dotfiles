@@ -21,8 +21,6 @@ end
 
 local MPV, CHROME = "io.mpv", "com.google.Chrome"
 
--- world.tasks: every task made, in order (hs_task_double.lua), each with the
--- timer of its timeout. world.alerts and world.logged: what the module said.
 -- world.startFails makes the next task's start() return false.
 local world
 local mod -- the module, as the last load() returned it

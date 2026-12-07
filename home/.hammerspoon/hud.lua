@@ -50,11 +50,8 @@ local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
 local ICON_PX = SIZES.icon
 
--- Encoded app icon data URLs keyed by "<appearance>:<bundleId>" (false when
--- unavailable), and which icon keys ("tinted:<bundleId>" too) the loaded page
--- already holds in its own cache.
 local iconCache = {}
-local sentIcons = {}
+local pageHolds = {}
 
 local function appIcon(appearance, bundleId)
   if not bundleId or bundleId == "" then
@@ -78,7 +75,7 @@ local windowd = windowdMod.new(fail, log)
 
 local function markSent(icons)
   for key in pairs(icons) do
-    sentIcons[key] = true
+    pageHolds[key] = true
   end
 end
 
@@ -323,7 +320,7 @@ local function buildPayload(targetApp, allWindows)
 
   local newIcons = {}
   local function offer(key, url)
-    if url and not sentIcons[key] then
+    if url and not pageHolds[key] then
       newIcons[key] = url
     end
   end

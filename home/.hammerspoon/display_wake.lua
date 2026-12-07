@@ -103,7 +103,7 @@ end
 -- iconv while keeping pmset's exit status.
 local ASYNC_CMD = "out=$(/usr/bin/pmset -g assertions) || exit $?; "
   .. 'printf "%s\\n" "$out" | /usr/bin/iconv -c -f UTF-8 -t UTF-8'
-local ASYNC_TIMEOUT = 10 -- seconds; pmset answers in about 0.05
+local ASYNC_TIMEOUT = 10
 
 -- The same, asked off Hammerspoon's thread through the caller's
 -- task_runner so pmset never blocks the UI/eventtap thread: done(holder) once

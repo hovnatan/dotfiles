@@ -61,6 +61,8 @@ typealias SetIntFn = @convention(c) (AnyObject, Selector, Int) -> Void
 typealias SetObjFn = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
 
 let allocSel = NSSelectorFromString("alloc")
+let lightAppearance = 0
+let tintedVariant = 2
 
 func makeWarmStoneTint() -> NSObject {
   let alloc = colorCls.perform(allocSel).takeUnretainedValue() as! NSObject
@@ -84,10 +86,8 @@ func makeDescriptor() -> NSObject {
   let (setApp, appSel) = method(desc, "setAppearance:", as: SetIntFn.self)
   let (setVar, varSel) = method(desc, "setAppearanceVariant:", as: SetIntFn.self)
   let (setTint, tintSel) = method(desc, "setTintColor:", as: SetObjFn.self)
-  // appearance=0 (Light) + appearanceVariant=2 (Tinted) gives consistent
-  // midtone Warm Stone icons with crisp light symbols in both Light and Dark HUD.
-  setApp(desc, appSel, 0)
-  setVar(desc, varSel, 2)
+  setApp(desc, appSel, lightAppearance)
+  setVar(desc, varSel, tintedVariant)
   setTint(desc, tintSel, tint)
   return desc
 }

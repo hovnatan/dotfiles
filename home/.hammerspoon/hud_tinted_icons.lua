@@ -7,13 +7,12 @@
 local M = {}
 
 local SCRIPT = os.getenv("HOME") .. "/.dotfiles/scripts/macos/tinted_icons.swift"
-local TIMEOUT = 20 -- seconds; about 0.5 for a dozen apps, longer when swift recompiles it
-local PENDING = {}
+local TIMEOUT = 20
 
 function M.new(px, fail, guarded, log, onReady)
   local runTask = require("task_runner").new(fail, guarded)
-  -- bundleId -> data URL, false (the helper has none for it) or PENDING.
-  local cache = {}
+  local rendered = {}
+  local pending = {}
   local queued = {}
   local job = nil
   local flush
@@ -26,7 +25,7 @@ function M.new(px, fail, guarded, log, onReady)
     local startedAt = hs.timer.secondsSinceEpoch()
     local function forget()
       for _, bundle in ipairs(batch) do
-        cache[bundle] = nil
+        pending[bundle] = nil
       end
       flush()
     end
@@ -47,7 +46,8 @@ function M.new(px, fail, guarded, log, onReady)
         end
         local ready, loaded = {}, 0
         for _, bundle in ipairs(batch) do
-          cache[bundle] = decoded[bundle] or false
+          pending[bundle] = nil
+          rendered[bundle] = decoded[bundle] or false
           if decoded[bundle] then
             ready[bundle] = decoded[bundle]
             loaded = loaded + 1
@@ -72,12 +72,11 @@ function M.new(px, fail, guarded, log, onReady)
   end
 
   local function icon(bundle)
-    local cached = cache[bundle]
-    if cached == nil then
-      cache[bundle] = PENDING
+    if rendered[bundle] == nil and not pending[bundle] then
+      pending[bundle] = true
       table.insert(queued, bundle)
     end
-    return type(cached) == "string" and cached or nil
+    return rendered[bundle] or nil
   end
 
   return { icon = icon, flush = flush }
