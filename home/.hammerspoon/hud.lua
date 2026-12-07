@@ -112,7 +112,6 @@ local function eyeBreakTile(st)
     local tone = st.due == "long" and "purple" or "red"
     tile.title = st.due == "long" and "Long break due" or "Eye break due"
     tile.dot, tile.badge, tile.badgeTone = tone, st.title, tone
-    tile.actionId = "eye_break_due"
   elseif st.snoozed then
     tile.title, tile.dot = "Break snoozed", "amber"
     tile.badge, tile.badgeTone = st.snoozed, "amber"

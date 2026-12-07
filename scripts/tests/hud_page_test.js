@@ -190,6 +190,11 @@ function samplePayload(extra = {}) {
   };
 }
 
+// Indexes of the highlighted rail tiles.
+function lit(ids) {
+  return ids.rail.querySelectorAll('.tile').flatMap((t, i) => (t.classList.contains('active') ? [i] : []));
+}
+
 let failures = 0;
 function test(name, fn) {
   scenario = name;
@@ -401,11 +406,12 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   rows[3].dispatch('click');
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '301' });
 
-  // Clicking a rail tile switches pane and exits Search.
+  // Clicking a rail tile exits Search and picks that pane's own selected row, unfiltered.
   tiles[0].dispatch('click');
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.equal(ids['pane-title'].textContent, 'Ghostty Windows');
   assert.equal(ids['pane-hint'].textContent, '2 windows');
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'app_windows', id: '102' });
 });
 
 test('one rail tile is highlighted at most, whatever the pointer rests on', () => {
@@ -416,26 +422,77 @@ test('one rail tile is highlighted at most, whatever the pointer rests on', () =
 
   hud.render(samplePayload({ activePane: 'shortcuts' }));
   const tiles = ids.rail.querySelectorAll('.tile');
-  const lit = () => tiles.filter((t) => t.classList.contains('active')).map((t) => t.dataset.pane ?? 'action');
   tiles[2].dispatch('mousemove');
-  assert.deepEqual(lit(), ['shortcuts'], 'unarmed hover changes nothing');
+  assert.deepEqual(lit(ids), [4], 'unarmed hover changes nothing');
 
   doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
   doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
   tiles[2].dispatch('mousemove');
-  assert.deepEqual(lit(), ['eye_breaks']);
-  doc.dispatch('keydown', { key: 'ArrowRight' });
-  assert.deepEqual(lit(), ['shortcuts'], 'a keyboard pane change moves the highlight off the hovered tile');
-
-  tiles[3].dispatch('mousemove');
-  assert.deepEqual(lit(), ['action'], 'an action tile lights while hovered');
+  assert.deepEqual(lit(ids), [2]);
+  doc.dispatch('keydown', { key: 'ArrowLeft' });
+  assert.deepEqual(lit(ids), [3], 'a keyboard change moves the highlight off the hovered tile; ← goes down as h does');
   assert.equal(ids.pane.classList.contains('hidden'), true);
-  tiles[3].dispatch('mouseleave');
-  assert.deepEqual(lit(), []);
-
-  tiles[3].dispatch('mousemove');
   doc.dispatch('keydown', { key: 'ArrowRight' });
-  assert.deepEqual(lit(), ['app_windows']);
+  assert.deepEqual(lit(ids), [2], '→ goes up as l does');
+  doc.dispatch('keydown', { key: 'ArrowLeft' });
+
+  tiles[0].dispatch('mousemove');
+  assert.deepEqual(lit(ids), [0]);
+  tiles[3].dispatch('mousemove');
+  assert.deepEqual(lit(ids), [3], 'an action tile is selected by hover too');
+});
+
+test('h steps down and l up through every tile; Enter/Space pick the pane row, or run an action-only tile', () => {
+  const { hud, doc, ids, messages } = makeEnv();
+  const payload = samplePayload({ activePane: 'eye_breaks' });
+  payload.rail.push({ id: 'clear', actionId: 'clear_notifications', key: 'c', title: 'Clear notifications' });
+  hud.render(payload);
+  const press = (key) => doc.dispatch('keydown', { key });
+
+  press('Enter');
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'eye_breaks', id: 'short' }, 'a pane tile picks its row');
+  press('h');
+  assert.deepEqual(lit(ids), [3]);
+  press(' ');
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
+  press('h');
+  press('h');
+  assert.deepEqual(lit(ids), [5]);
+  press('Enter');
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'clear_notifications' });
+  press('h');
+  assert.deepEqual(lit(ids), [0], 'wraps to the first tile');
+  press('l');
+  assert.deepEqual(lit(ids), [5], 'wraps to the last tile');
+  press('l');
+  press('Enter');
+  assert.equal(messages.length, 0, 'the Shortcuts pane has no row to pick');
+});
+
+test('a click on a tile does what Enter does there; a tile key opens it', () => {
+  const { hud, doc, ids, messages } = makeEnv();
+  hud.render(samplePayload());
+  const tiles = ids.rail.querySelectorAll('.tile');
+
+  doc.dispatch('keydown', { key: 'b' });
+  assert.deepEqual([lit(ids), ids['pane-title'].textContent, messages.length], [[2], 'Eye Breaks', 0]);
+  tiles[0].dispatch('click');
+  assert.deepEqual(lit(ids), [0]);
+  assert.deepEqual(messages.pop(), { action: 'pick', pane: 'app_windows', id: '102' }, 'the selected row');
+
+  tiles[3].dispatch('click');
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
+  doc.dispatch('keydown', { key: 'm' });
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
+  tiles[4].dispatch('click');
+  assert.deepEqual([lit(ids), messages.length], [[4], 0], 'Shortcuts has nothing to run');
+});
+
+test('a tile naming a pane the payload lacks fails render', () => {
+  const { hud } = makeEnv();
+  const payload = samplePayload();
+  delete payload.panes.all_windows;
+  assert.throws(() => hud.render(payload), /"all_windows"/);
 });
 
 scenario = 'summary';

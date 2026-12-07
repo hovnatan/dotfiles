@@ -31,10 +31,11 @@ function initHud(doc, win) {
     panes: {},
     switchMode: null,
     searching: false,
-    activePane: null,
+    tile: -1,
     selected: -1,
   };
   const iconCache = {};
+  let tileEls = [];
 
   // Hover stays disarmed after render() until the pointer moves by a few
   // pixels, so a panel appearing under a stationary cursor never flips or
@@ -69,8 +70,12 @@ function initHud(doc, win) {
     win.webkit.messageHandlers.hud.postMessage(message);
   }
 
+  function activePane() {
+    return state.rail[state.tile]?.pane ?? null;
+  }
+
   function paneRows() {
-    const pane = state.panes[state.activePane];
+    const pane = state.panes[activePane()];
     if (pane?.kind !== 'list') return [];
     return filterRows(pane.rows || [], paneSearchEl.value);
   }
@@ -102,7 +107,16 @@ function initHud(doc, win) {
   function pickRow(idx) {
     const row = paneRows()[idx];
     if (row && !row.disabled) {
-      send({ action: 'pick', pane: state.activePane, id: row.id });
+      send({ action: 'pick', pane: activePane(), id: row.id });
+    }
+  }
+
+  function activate() {
+    const tile = state.rail[state.tile];
+    if (tile?.pane) {
+      pickRow(state.selected);
+    } else if (tile?.actionId) {
+      send({ action: 'run', id: tile.actionId });
     }
   }
 
@@ -110,7 +124,7 @@ function initHud(doc, win) {
   // anything, and decides what that brings forward.
   function commit() {
     const row = paneRows()[state.selected];
-    send({ action: 'commit', pane: state.activePane, id: row && !row.disabled ? row.id : null });
+    send({ action: 'commit', pane: activePane(), id: row && !row.disabled ? row.id : null });
   }
 
   function moveSelection(delta) {
@@ -135,7 +149,7 @@ function initHud(doc, win) {
   }
 
   function renderHint() {
-    const pane = state.panes[state.activePane];
+    const pane = state.panes[activePane()];
     if (state.searching) {
       paneHintEl.textContent = `${paneRows().length} / ${(pane.rows || []).length}`;
     } else if (state.switchMode) {
@@ -148,7 +162,7 @@ function initHud(doc, win) {
   function startSearch() {
     state.switchMode = null;
     shell.classList.remove('switching');
-    const pane = state.panes[state.activePane];
+    const pane = state.panes[activePane()];
     if (!pane) return;
     if (pane.kind === 'list') {
       state.searching = true;
@@ -176,17 +190,8 @@ function initHud(doc, win) {
     return wrap;
   }
 
-  function clearPane() {
-    state.activePane = null;
-    state.selected = -1;
-    paneEl.classList.add('hidden');
-    railEl.querySelectorAll('.tile').forEach((el) => {
-      el.classList.remove('active');
-    });
-  }
-
   function renderRows(preferred) {
-    const paneId = state.activePane;
+    const paneId = activePane();
     const pane = state.panes[paneId];
     const rows = paneRows();
     if (rows.length === 0) {
@@ -272,18 +277,18 @@ function initHud(doc, win) {
   }
 
   function renderPane(paneId) {
+    if (paneId === null) {
+      state.selected = -1;
+      paneEl.classList.add('hidden');
+      return;
+    }
     const pane = state.panes[paneId];
-    if (!pane) return;
-    state.activePane = paneId;
+    if (!pane) throw new Error(`rail tile names pane "${paneId}", which the payload does not carry`);
     paneEl.classList.remove('hidden');
     paneTitleEl.textContent = pane.title || '';
     paneFooterEl.textContent = pane.footer || '';
     paneFooterEl.classList.toggle('hidden', !pane.footer);
     renderHint();
-
-    railEl.querySelectorAll('.tile').forEach((el) => {
-      el.classList.toggle('active', el.dataset.pane === paneId);
-    });
 
     if (pane.kind === 'shortcuts') {
       state.selected = -1;
@@ -313,17 +318,18 @@ function initHud(doc, win) {
     renderRows(typeof pane.selected === 'number' ? pane.selected : 0);
   }
 
-  function showPane(paneId) {
-    if (state.activePane !== paneId) renderPane(paneId);
+  function selectTile(i, force = false) {
+    if (i === state.tile && !force) return;
+    tileEls[state.tile]?.classList.remove('active');
+    tileEls[i]?.classList.add('active');
+    state.tile = i;
+    renderPane(activePane());
   }
 
   function renderRail() {
-    const nodes = state.rail.map((tile) => {
+    tileEls = state.rail.map((tile, i) => {
       const el = doc.createElement('div');
       el.className = 'tile';
-      if (tile.pane) {
-        el.dataset.pane = tile.pane;
-      }
 
       const left = doc.createElement('div');
       left.className = 'tile-left';
@@ -378,33 +384,17 @@ function initHud(doc, win) {
 
       el.addEventListener('mousemove', () => {
         if (state.switchMode || state.searching || !hoverArmed) return;
-        if (tile.pane) {
-          showPane(tile.pane);
-        } else {
-          if (state.activePane !== null) clearPane();
-          el.classList.add('active');
-        }
+        selectTile(i);
       });
-      if (!tile.pane) {
-        el.addEventListener('mouseleave', () => {
-          el.classList.remove('active');
-        });
-      }
       el.addEventListener('click', () => {
-        if (tile.actionId) {
-          send({ action: 'run', id: tile.actionId });
-        } else if (tile.pane) {
-          if (state.searching) {
-            stopSearch();
-            renderPane(tile.pane);
-          } else {
-            showPane(tile.pane);
-          }
-        }
+        const searching = state.searching;
+        if (searching) stopSearch();
+        selectTile(i, searching);
+        activate();
       });
       return el;
     });
-    railEl.replaceChildren(...nodes);
+    railEl.replaceChildren(...tileEls);
   }
 
   function render(data) {
@@ -425,20 +415,19 @@ function initHud(doc, win) {
     hoverOrigin = null;
     shell.classList.toggle('switching', Boolean(state.switchMode));
     renderRail();
-    renderPane(data.activePane);
-    return { rail: state.rail.length, pane: state.activePane };
+    const first = state.rail.findIndex((t) => t.pane === data.activePane);
+    selectTile(first, true);
+    return { rail: state.rail.length, pane: activePane() };
   }
 
   function whenPainted(opening) {
     win.requestAnimationFrame(() => win.requestAnimationFrame(() => send({ action: 'painted', opening })));
   }
 
-  function cyclePane(delta) {
-    const paneIds = state.rail.filter((t) => t.pane).map((t) => t.pane);
-    if (paneIds.length === 0) return;
-    const cur = paneIds.indexOf(state.activePane);
-    const idx = cur === -1 ? (delta > 0 ? 0 : paneIds.length - 1) : (cur + delta + paneIds.length) % paneIds.length;
-    showPane(paneIds[idx]);
+  function cycleTile(delta) {
+    const n = state.rail.length;
+    if (n === 0) return;
+    selectTile(state.tile === -1 ? (delta > 0 ? 0 : n - 1) : (state.tile + delta + n) % n);
   }
 
   paneSearchEl.addEventListener('input', () => {
@@ -479,36 +468,35 @@ function initHud(doc, win) {
 
     if (move !== undefined || (bare && (lower === 'j' || lower === 'k'))) {
       const delta = move !== undefined ? move : lower === 'j' ? 1 : -1;
-      const pane = state.panes[state.activePane];
+      const pane = state.panes[activePane()];
       if (pane && pane.kind === 'shortcuts') {
         paneBodyEl.scrollBy({ top: delta * 40 });
       } else {
         moveSelection(delta);
       }
-    } else if (e.key === 'ArrowLeft' || (bare && lower === 'h')) {
-      cyclePane(-1);
     } else if (e.key === 'ArrowRight' || (bare && lower === 'l')) {
-      cyclePane(1);
+      cycleTile(-1);
+    } else if (e.key === 'ArrowLeft' || (bare && lower === 'h')) {
+      cycleTile(1);
     } else if (enter || (bare && e.key === ' ')) {
-      pickRow(state.selected);
+      activate();
     } else if (e.key === 'Escape' || (bare && lower === 'q')) {
       send({ action: 'cancel' });
-    } else if (bare && lower === 's' && state.panes[state.activePane]?.kind === 'list') {
+    } else if (bare && lower === 's' && state.panes[activePane()]?.kind === 'list') {
       startSearch();
     } else if (bare && lower >= '1' && lower <= '9') {
       pickRow(Number(lower) - 1);
     } else if (bare) {
       const lookup = lower === '?' ? '/' : lower;
       const quick = state.rail.find((t) => t.quick && t.quick.key === lookup);
-      const tile = state.rail.find((t) => t.key === lookup);
+      const i = state.rail.findIndex((t) => t.key === lookup);
       if (quick) {
         send({ action: 'run', id: quick.quick.action });
-      } else if (!tile) {
+      } else if (i === -1) {
         return;
-      } else if (tile.pane) {
-        showPane(tile.pane);
-      } else if (tile.actionId) {
-        send({ action: 'run', id: tile.actionId });
+      } else {
+        selectTile(i);
+        if (!state.rail[i].pane) activate();
       }
     } else {
       return;

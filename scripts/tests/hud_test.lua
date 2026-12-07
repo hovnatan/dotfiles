@@ -180,7 +180,9 @@ test("rail actions close immediately, restore focus, and run target module", fun
     },
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.rail[1].actionId, "eye_break_due", "overdue break tile is first and clickable")
+  eq(d.world.lastPayload.rail[1].pane, "eye_breaks", "overdue break tile is first")
+  local eyePane = d.world.lastPayload.panes.eye_breaks
+  eq(eyePane.rows[eyePane.selected + 1].id, "due", "clicking the tile starts the due break: its row is selected")
   eq(d.world.lastPayload.rail[2].title, "Mic: Muted", "live mic muted tile is second")
   eq(d.world.lastPayload.rail[2].dot, "off", "muted mic uses neutral dot, not red")
   eq(d.world.lastPayload.rail[6].badge, 2, "live notification count")
