@@ -7,18 +7,18 @@
 #
 #   check      what                                            CI workflow
 #   shell      shellcheck -S warning and shfmt -d (style in    shellcheck.yml
-#              .editorconfig) on every tracked .sh and git
-#              hook, and no bare GNU `timeout`
-#   lua        stylua --check on every tracked .lua            lua.yml
+#              .editorconfig) on every .sh and git hook,
+#              and no bare GNU `timeout`
+#   lua        stylua --check on every .lua                    lua.yml
 #   python     ruff check and ruff format --check on every     python.yml
-#              tracked .py, rules in home/.config/ruff
+#              .py, rules in home/.config/ruff
 #   typescript biome check (lint and format; rules and the     typescript.yml
 #              files, .ts and .js, in biome.jsonc)
 #   configs    scripts/check_configs.sh: fish parse and        configs.yml
 #              layout, JSON, nvim startup
-#   markdown   markdownlint-cli2 on every tracked .md          markdown.yml
+#   markdown   markdownlint-cli2 on every .md                  markdown.yml
 #   yaml       yamlfmt -lint and yamllint --strict on every    yaml.yml
-#              tracked .yml/.yaml, actionlint on workflows
+#              .yml/.yaml, actionlint on workflows
 #   size       scripts/check_file_size.sh: no tracked file     file_size.yml
 #              over 5,000 tokens (bytes/4) unless listed in
 #              scripts/file_size_limits.txt; the pre-commit
@@ -41,6 +41,10 @@
 # is skipped on another, which is logged:
 #   # check.sh runs-on: Linux
 #
+# The lint checks read the working tree: tracked files and untracked ones
+# git does not ignore (scripts/lib/lint_files.sh). The size check reads the
+# index.
+#
 # Output: a UTC-stamped line as each check starts and ends, and a failing
 # check's whole output. Exit 0 = every selected check passed.
 
@@ -48,6 +52,8 @@ set -uo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO" || exit 1
+# shellcheck source=scripts/lib/lint_files.sh
+. scripts/lib/lint_files.sh
 
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 usage() {
@@ -69,10 +75,10 @@ need() {
 
 # --- the checks ---------------------------------------------------------------
 
-# shell_files: every tracked shell script, NUL-separated. The git hooks
+# shell_files: every shell script, NUL-separated. The git hooks
 # have no .sh, as git runs them by their bare names.
 shell_files() {
-  git ls-files -z '*.sh' 'scripts/git-hooks/*'
+  lint_files '*.sh' 'scripts/git-hooks/*'
 }
 
 # Fix a shfmt failure with:  scripts/check.sh's shell_files | xargs -0 shfmt -w
@@ -97,15 +103,15 @@ check_shell() {
   fi
 }
 
-# Fix a failure with:  git ls-files -z '*.lua' | xargs -0 stylua
+# Fix a failure with:  scripts/check.sh's lint_files '*.lua' | xargs -0 stylua
 check_lua() {
   need stylua || return 1
-  git ls-files -z '*.lua' | xargs -0 stylua --check
+  lint_files '*.lua' | xargs -0 stylua --check
 }
 
-# python_files: every tracked .py, NUL-separated.
+# python_files: every .py, NUL-separated.
 python_files() {
-  git ls-files -z '*.py'
+  lint_files '*.py'
 }
 
 # The config is named, not found: ruff would otherwise read ~/.config/ruff,
@@ -137,10 +143,10 @@ check_markdown() {
   markdownlint-cli2
 }
 
-# yaml_files: every tracked YAML file, NUL-separated.
-yaml_files() { git ls-files -z '*.yml' '*.yaml'; }
+# yaml_files: every YAML file, NUL-separated.
+yaml_files() { lint_files '*.yml' '*.yaml'; }
 
-# Fix a yamlfmt failure with:  git ls-files -z '*.yml' '*.yaml' | xargs -0 yamlfmt
+# Fix a yamlfmt failure with:  scripts/check.sh's yaml_files | xargs -0 yamlfmt
 # yamlfmt owns the layout (.yamlfmt.yaml), yamllint the rest (.yamllint.yaml):
 # duplicate keys, line length. actionlint reads .github/workflows/ itself and
 # runs shellcheck on each `run:` block, skipping them silently when shellcheck

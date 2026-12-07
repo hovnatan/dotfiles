@@ -6,10 +6,10 @@
 # straight into every machine, where a syntax error breaks the shell, Claude
 # Code or nvim.
 #
-#   1. fish   fish -n on every tracked .fish file, and fish_indent --check:
-#             the layout fish's own `funced` and `funcsave` write. Fix a
-#             failure with:  git ls-files -z '*.fish' | xargs -0 fish_indent -w
-#   2. json   every tracked .json parses; .devcontainer/ is exempt, as the
+#   1. fish   fish -n on every .fish file, and fish_indent --check: the
+#             layout fish's own `funced` and `funcsave` write. Fix a failure
+#             with:  fish_indent -w <file>
+#   2. json   every .json parses; .devcontainer/ is exempt, as the
 #             devcontainer format is JSONC and its comments are deliberate
 #   3. nvim   home/.config/nvim starts clean from an empty data dir, as on a
 #             new machine: vim.pack installs the locked plugins, no error
@@ -17,6 +17,8 @@
 #             (a rewrite means the plugin specs and the lockfile disagree).
 #             It starts in a throwaway HOME whose ~/.dotfiles is this
 #             checkout, and outside tmux (see the section for why)
+#
+# Files are read as scripts/lib/lint_files.sh picks them.
 #
 # Usage: scripts/check_configs.sh      (exit 0 = all passed)
 # Needs fish (with fish_indent), nvim, git and python3 on PATH (all in
@@ -26,6 +28,8 @@ set -uo pipefail
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO" || exit 1
+# shellcheck source=scripts/lib/lint_files.sh
+. scripts/lib/lint_files.sh
 
 for tool in fish fish_indent nvim git python3; do
   command -v "$tool" >/dev/null \
@@ -51,7 +55,7 @@ while IFS= read -r -d '' f; do
   n=$((n + 1))
   fish -n "$f" 2>"$tmp/err" || fail "fish: $f: $(head -n 3 "$tmp/err")"
   fish_indent --check "$f" 2>/dev/null || fail "fish: $f is not fish_indent's layout (fish_indent -w $f)"
-done < <(git ls-files -z '*.fish')
+done < <(lint_files '*.fish')
 log "fish: $n files parsed and formatted"
 
 # --- 2. json ------------------------------------------------------------------
@@ -61,7 +65,7 @@ while IFS= read -r -d '' f; do
   case "$f" in .devcontainer/*) continue ;; esac
   n=$((n + 1))
   python3 -m json.tool "$f" >/dev/null 2>"$tmp/err" || fail "json: $f: $(tail -n 1 "$tmp/err")"
-done < <(git ls-files -z '*.json')
+done < <(lint_files '*.json')
 log "json: $n files parsed"
 
 # --- 3. nvim ------------------------------------------------------------------

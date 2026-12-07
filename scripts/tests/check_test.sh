@@ -8,7 +8,11 @@
 #     named / none       -> just those / every check
 #     lint               -> the eight lint checks, no nix, no test
 #
-#   hook         a throwaway clone whose scripts/check.sh is a stub that
+#   files        scripts/lib/lint_files.sh in a throwaway repo
+#     working tree  tracked and untracked-unignored files, each once; not
+#                   an ignored one, nor a tracked one deleted unstaged
+#
+#   hook        a throwaway clone whose scripts/check.sh is a stub that
 #                logs its arguments and fails when the pushed commit holds
 #                a file named FAIL; pushes go to a throwaway bare remote
 #     pass        the push lands; the stub was asked for lint, no more
@@ -53,6 +57,27 @@ all_tests=${all_tests% }
 picks "lua $all_tests" lua tests
 picks "$lint" lint
 picks "$lint nix $all_tests"
+
+# --- files --------------------------------------------------------------------
+
+FILES="$WORK/files"
+mkdir -p "$FILES"
+git -C "$FILES" init -q
+printf 'ignored.lua\n' >"$FILES/.gitignore"
+touch "$FILES/kept.lua" "$FILES/gone.lua" "$FILES/ignored.lua" "$FILES/new.lua" "$FILES/other.txt"
+git -C "$FILES" add kept.lua gone.lua other.txt .gitignore
+rm "$FILES/gone.lua"
+got=$(
+  cd "$FILES" || exit 1
+  # shellcheck source=scripts/lib/lint_files.sh
+  . "$REPO/scripts/lib/lint_files.sh"
+  lint_files '*.lua' | tr '\0' '\n' | sort | tr '\n' ' '
+)
+if [ "$got" = "kept.lua new.lua " ]; then
+  pass "files: working tree: tracked and untracked-unignored, less ignored and deleted"
+else
+  fail "files: want 'kept.lua new.lua ', got '$got'"
+fi
 
 # --- hook ---------------------------------------------------------------------
 
