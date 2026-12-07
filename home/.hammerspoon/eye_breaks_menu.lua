@@ -34,6 +34,23 @@ function M.choices(v, cfg, act)
   }
 end
 
+-- The last time without input of a minute or more, for the menu and hud.lua's
+-- eye-break pane: the click or key that opened either ended the idle time, so
+-- "now" would read 0m; this is the stretch it ended, or an earlier one, and its
+-- times say which. As the last tick saw it, 30 s old at most.
+--   "Last idle: 7m (12:05-12:12)"
+function M.lastIdleLine(v)
+  local idle = v.lastIdle
+  return idle
+      and string.format(
+        "Last idle: %s (%s-%s)",
+        core.fmt(idle.to - idle.from),
+        os.date("%H:%M", idle.from),
+        os.date("%H:%M", idle.to)
+      )
+    or "Last idle: none of a minute yet"
+end
+
 -- Every line of the menu, its last the edge tab's switch, which runs
 -- `toggleEdgeTab`.
 function M.items(v, cfg, act, toggleEdgeTab)
@@ -55,21 +72,7 @@ function M.items(v, cfg, act, toggleEdgeTab)
       disabled = true,
     },
   }
-  -- The last time without input of a minute or more (by request), always
-  -- there: the click that opened this menu ended the idle time, so "now"
-  -- would read 0m; this is the stretch it ended, or an earlier one, and
-  -- its times say which. It is as the last tick saw it, 30 s old at most.
-  --   "Last idle: 7m (12:05-12:12)"
-  local idle = v.lastIdle
-  table.insert(items, {
-    title = idle and string.format(
-      "Last idle: %s (%s-%s)",
-      core.fmt(idle.to - idle.from),
-      os.date("%H:%M", idle.from),
-      os.date("%H:%M", idle.to)
-    ) or "Last idle: none of a minute yet",
-    disabled = true,
-  })
+  table.insert(items, { title = M.lastIdleLine(v), disabled = true })
   -- Says where the edge tab is, while a break is due and it is not on screen.
   -- "Edge tab hidden: Google Chrome keeps the display awake (up 5s every 15m)"
   if v.hiddenBy then

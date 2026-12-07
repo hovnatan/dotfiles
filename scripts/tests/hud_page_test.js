@@ -104,7 +104,7 @@ class FakeElement {
 
 function makeEnv() {
   const ids = Object.fromEntries(
-    ['shell', 'rail', 'pane', 'pane-title', 'pane-search', 'pane-hint', 'pane-body'].map((id) => [
+    ['shell', 'rail', 'pane', 'pane-title', 'pane-search', 'pane-hint', 'pane-body', 'pane-footer'].map((id) => [
       id,
       new FakeElement(),
     ]),
@@ -170,6 +170,7 @@ function samplePayload(extra = {}) {
         kind: 'list',
         title: 'Eye Breaks',
         hint: '12m',
+        footer: 'Last idle: 7m (12:05-12:12)',
         selected: 0,
         rows: [
           { id: 'short', title: 'Take a 30s break now', detail: 'Short: 12m' },
@@ -355,6 +356,8 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
 
   hud.render(samplePayload({ activePane: 'eye_breaks' }));
   assert.equal(ids['pane-hint'].textContent, '12m', 'normal header stays clean');
+  assert.equal(ids['pane-footer'].textContent, 'Last idle: 7m (12:05-12:12)', 'eye_breaks footer shown');
+  assert.equal(ids['pane-footer'].classList.contains('hidden'), false);
   assert.equal(doc.dispatch('keydown', { key: 's' }), true, 's prevented so it is not typed');
   assert.equal(ids.shell.classList.contains('searching'), true);
   assert.equal(ids['pane-search'].placeholder, 'Search Eye Breaks…');
@@ -368,6 +371,8 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.equal(ids['pane-search'].value, '');
   assert.equal(ids['pane-hint'].textContent, '4 recent');
+  assert.equal(ids['pane-footer'].textContent, '', 'pane without footer clears it');
+  assert.equal(ids['pane-footer'].classList.contains('hidden'), true);
 });
 
 test('mouse behavior in Search: rail hover ignored, rail click exits Search, row hover/click works', () => {

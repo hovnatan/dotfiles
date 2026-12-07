@@ -240,6 +240,19 @@ body {
   overflow-y: auto;
   padding: var(--body-pad);
 }
+.pane-footer {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  font-size: var(--font-detail);
+  color: var(--sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane-footer.hidden {
+  display: none;
+}
 .row {
   display: flex;
   align-items: center;

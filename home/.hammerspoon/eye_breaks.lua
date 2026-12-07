@@ -429,6 +429,7 @@ function M.status()
   local v = view.at(state, clock())
   v.stopped = stopped
   v.actions = menuLines.choices(v, cfg, M)
+  v.lastIdleLine = menuLines.lastIdleLine(v)
   return v
 end
 

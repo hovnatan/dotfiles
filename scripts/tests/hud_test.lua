@@ -224,6 +224,11 @@ test("an eye break that is not due gives its Tile the neutral dot, as a muted mi
   eq(rail[1].dot, "off", "neutral dot")
   eq(rail[1].dot, rail[2].dot, "the same dot as the muted mic")
   eq(rail[1].badgeTone, nil, "and a neutral Badge")
+  eq(
+    d.world.lastPayload.panes.eye_breaks.footer,
+    "Last idle: 7m (12:05-12:12)",
+    "eye_breaks pane carries the last idle line as its footer"
+  )
 end)
 
 test("a Tile with nothing to count carries no Badge", function()

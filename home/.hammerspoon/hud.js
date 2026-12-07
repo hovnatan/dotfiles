@@ -24,6 +24,7 @@ function initHud(doc, win) {
   const paneSearchEl = doc.getElementById('pane-search');
   const paneHintEl = doc.getElementById('pane-hint');
   const paneBodyEl = doc.getElementById('pane-body');
+  const paneFooterEl = doc.getElementById('pane-footer');
 
   const state = {
     rail: [],
@@ -276,6 +277,8 @@ function initHud(doc, win) {
     state.activePane = paneId;
     paneEl.classList.remove('hidden');
     paneTitleEl.textContent = pane.title || '';
+    paneFooterEl.textContent = pane.footer || '';
+    paneFooterEl.classList.toggle('hidden', !pane.footer);
     renderHint();
 
     railEl.querySelectorAll('.tile').forEach((el) => {

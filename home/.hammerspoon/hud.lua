@@ -140,7 +140,14 @@ local function eyeBreakPane(st)
   for _, a in ipairs(st.actions) do
     table.insert(rows, { id = a.id, title = a.title, detail = details[a.id], disabled = a.disabled })
   end
-  return { kind = "list", title = "Eye Breaks", hint = st.title, selected = 0, rows = rows }
+  return {
+    kind = "list",
+    title = "Eye Breaks",
+    hint = st.title,
+    footer = st.lastIdleLine,
+    selected = 0,
+    rows = rows,
+  }
 end
 
 local function notificationCount()

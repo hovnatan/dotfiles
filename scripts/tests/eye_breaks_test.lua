@@ -4,6 +4,7 @@
 -- the menu bar and edge tab show (eye_breaks_view.lua).
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("eye_breaks_harness")
+local menuLines = require("eye_breaks_menu")
 local core, view, T0, at, eq, start, tick, work, expect, edgeTabLine =
   h.core, h.view, h.T0, h.at, h.eq, h.start, h.tick, h.work, h.expect, h.edgeTabLine
 
@@ -55,6 +56,7 @@ work(s, at(0), at(20))
 v = view.at(s, at(20))
 eq(v.idle, nil, "typing is no idle time: idle")
 eq(v.lastIdle, nil, "and there has been none for the menu: lastIdle")
+eq(menuLines.lastIdleLine(v), "Last idle: none of a minute yet", "formatted when no idle yet")
 -- No input from 20:00.
 work(s, at(20), at(20, 55), { idleSince = at(20) })
 v = view.at(s, at(20, 55))
@@ -73,6 +75,9 @@ v = view.at(s, at(25, 5))
 eq(v.idle, nil, "input ends it")
 -- The menu's stretch stays, as the click that opens the menu is input.
 eq(v.lastIdle.from .. "-" .. v.lastIdle.to, at(20) .. "-" .. at(25), "the menu still has the stretch: lastIdle")
+local expectedIdle = string.format("Last idle: 5m (%s-%s)", os.date("%H:%M", at(20)), os.date("%H:%M", at(25)))
+eq(menuLines.lastIdleLine(v), expectedIdle, "formatted last idle stretch")
+eq(menuLines.items(v, s.cfg, {}, function() end)[3].title, expectedIdle, "menu uses the same last idle line")
 work(s, at(25, 5), at(30))
 work(s, at(30), at(31, 30), { idleSince = at(30) })
 v = view.at(s, at(40))
