@@ -11,95 +11,13 @@ assert(repo, 'pass the repo path');
 assert(logPath, 'pass the event log path');
 
 const { filterRows, initHud } = require(path.join(repo, 'home/.hammerspoon/hud.js'));
+const { FakeElement } = require('./hud_page_doubles.js');
 
 let scenario = 'setup';
 function note(msg) {
   const line = `${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')} [${scenario}] ${msg}\n`;
   fs.appendFileSync(logPath, line);
   process.stdout.write(line);
-}
-
-// Minimal DOM double sufficient to drive initHud() end to end.
-class FakeClassList {
-  set = new Set();
-  add(name) {
-    this.set.add(name);
-  }
-  remove(name) {
-    this.set.delete(name);
-  }
-  toggle(name, force) {
-    assert.notEqual(force, undefined, 'the double takes toggle() with force only');
-    if (force) this.set.add(name);
-    else this.set.delete(name);
-  }
-  contains(name) {
-    return this.set.has(name);
-  }
-}
-
-class FakeElement {
-  children = [];
-  dataset = {};
-  style = { setProperty() {} };
-  classList = new FakeClassList();
-  listeners = new Map();
-  textContent = '';
-  value = '';
-  placeholder = '';
-  scrollTop = 0;
-  focused = false;
-
-  set className(val) {
-    this.classList.set = new Set(val.split(/\s+/).filter(Boolean));
-  }
-  append(...nodes) {
-    this.children.push(...nodes);
-  }
-  replaceChildren(...nodes) {
-    this.children = nodes;
-  }
-  addEventListener(type, fn) {
-    if (!this.listeners.has(type)) this.listeners.set(type, []);
-    this.listeners.get(type).push(fn);
-  }
-  dispatch(type, event = {}) {
-    let prevented = false;
-    const ev = {
-      ...event,
-      target: event.target || this,
-      preventDefault() {
-        prevented = true;
-      },
-    };
-    for (const fn of this.listeners.get(type) || []) {
-      fn(ev);
-    }
-    return prevented;
-  }
-  querySelectorAll(selector) {
-    assert(selector.startsWith('.'), `unsupported selector: ${selector}`);
-    const cls = selector.slice(1);
-    const out = [];
-    const walk = (el) => {
-      for (const child of el.children) {
-        if (child.classList.contains(cls)) out.push(child);
-        walk(child);
-      }
-    };
-    walk(this);
-    return out;
-  }
-  getBoundingClientRect() {
-    return { width: this.textContent.length * 8 };
-  }
-  scrollIntoView() {}
-  focus() {
-    this.focused = true;
-  }
-  blur() {
-    this.focused = false;
-  }
 }
 
 function makeEnv() {
@@ -490,6 +408,24 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
   assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
   tiles[4].dispatch('click');
   assert.deepEqual([lit(ids), messages.length], [[4], 0], 'Shortcuts has nothing to run');
+});
+
+test('setIcons swaps the tinted icon in for the greyed color one, keeping selection and scroll', () => {
+  const { hud, ids } = makeEnv();
+  const body = ids['pane-body'];
+  const payload = samplePayload({ icons: { 'light:gh': 'color' } });
+  Object.assign(payload.panes.all_windows.rows[0], { icon: 'light:gh', tintedIcon: 'tinted:gh' });
+  hud.render(payload);
+  body.scrollTop = 42;
+  hud.moveSelection(1);
+  const row = (i) => body.querySelectorAll('.row')[i];
+  const icons = () => row(0).querySelectorAll('.row-icon');
+  const shape = () => icons().map((i) => `${[...i.classList.set].slice(1).join(' ')}=${i.src}`);
+  assert.deepEqual(shape(), ['icon-tinted icon-fallback=color', 'icon-color=color'], 'before');
+  hud.setIcons({ 'tinted:gh': 'tinted' });
+  assert.deepEqual(shape(), ['icon-tinted=tinted', 'icon-color=color'], 'after');
+  assert.equal(body.scrollTop, 42, 'scroll kept');
+  assert(row(2).classList.contains('selected'), 'selection kept');
 });
 
 test('a tile naming a pane the payload lacks fails render', () => {

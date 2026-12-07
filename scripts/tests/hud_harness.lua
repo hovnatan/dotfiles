@@ -45,6 +45,7 @@ local function loadMod(opts)
     asked = {},
     actions = {},
     iconLookups = {},
+    tasks = {},
     missingIcons = opts.missingIcons,
     interfaceStyle = opts.interfaceStyle == nil and "Dark" or opts.interfaceStyle,
     windows = opts.windows or DEFAULT_WINDOWS,
@@ -74,6 +75,8 @@ local function loadMod(opts)
   for _, name in ipairs({
     "hud",
     "hud_rows",
+    "hud_tinted_icons",
+    "task_runner",
     "cmd_switcher",
     "panel",
     "windowd",

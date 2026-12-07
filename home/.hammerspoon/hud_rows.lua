@@ -67,9 +67,10 @@ function M.build(windows, appearance)
     elseif w.isMinimized then
       detail = "minimized"
     end
-    local icon = nil
+    local icon, tintedIcon = nil, nil
     if w.appBundleId and w.appBundleId ~= "" then
       icon = appearance .. ":" .. w.appBundleId
+      tintedIcon = "tinted:" .. w.appBundleId
     end
     table.insert(rows, {
       id = string.format("%d", w.id),
@@ -78,6 +79,7 @@ function M.build(windows, appearance)
       tags = tags,
       app = w.appName,
       icon = icon,
+      tintedIcon = tintedIcon,
     })
   end
   return rows

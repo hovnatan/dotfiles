@@ -51,7 +51,8 @@ local AX_SECONDS = 0.2
 local ICON_PX = SIZES.icon
 
 -- Encoded app icon data URLs keyed by "<appearance>:<bundleId>" (false when
--- unavailable), and which ones the loaded page already holds in its own cache.
+-- unavailable), and which icon keys ("tinted:<bundleId>" too) the loaded page
+-- already holds in its own cache.
 local iconCache = {}
 local sentIcons = {}
 
@@ -74,6 +75,25 @@ local log
 log, M.logDir = require("event_log").new("hud", { console = false })
 local fail, guarded = require("failure").new("hud", log)
 local windowd = windowdMod.new(fail, log)
+
+local function markSent(icons)
+  for key in pairs(icons) do
+    sentIcons[key] = true
+  end
+end
+
+local view
+local tinted = require("hud_tinted_icons").new(ICON_PX, fail, guarded, log, function(urls)
+  if not view.open then
+    return
+  end
+  local icons = {}
+  for bundle, url in pairs(urls) do
+    icons["tinted:" .. bundle] = url
+  end
+  view:call("setIcons", icons)
+  markSent(icons)
+end)
 
 local SYSTEM = hs.axuielement.systemWideElement()
 
@@ -302,16 +322,16 @@ local function buildPayload(targetApp, allWindows)
   end
 
   local newIcons = {}
+  local function offer(key, url)
+    if url and not sentIcons[key] then
+      newIcons[key] = url
+    end
+  end
   for _, w in ipairs(allWindows) do
     local bundle = w.appBundleId
     if bundle and bundle ~= "" then
-      local key = appearance .. ":" .. bundle
-      if not sentIcons[key] and not newIcons[key] then
-        local url = appIcon(appearance, bundle)
-        if url then
-          newIcons[key] = url
-        end
-      end
+      offer(appearance .. ":" .. bundle, appIcon(appearance, bundle))
+      offer("tinted:" .. bundle, tinted.icon(bundle))
     end
   end
 
@@ -324,7 +344,6 @@ local function buildPayload(targetApp, allWindows)
   }
 end
 
-local view
 local closed = function() end
 -- How many times the HUD has been shown, for openAt to tell one shown while
 -- it waited.
@@ -357,12 +376,11 @@ local function showPayload(payload, app, point)
       fail("unexpected render result: " .. hs.inspect(result))
     end
     if payload.icons then
-      for bundle in pairs(payload.icons) do
-        sentIcons[bundle] = true
-      end
+      markSent(payload.icons)
     end
     return string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
   end)
+  tinted.flush()
 end
 
 local function openAt(point, targetApp)

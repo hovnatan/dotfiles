@@ -6,6 +6,7 @@
 
     hud.lua   -- render({rail, panes, activePane, colors, sizes,
                          switchMode, icons}) -> this page
+    hud.lua   -- setIcons(icons) -> this page, async tinted icons ready
     hud.lua   -- whenPainted(opening) -> this page, panel up, transparent
     hud.lua   -- moveSelection(delta) | commit() | startSearch() -> this page,
                  the steps, end, and search handoff of a Switch (cmd_switcher.lua)
@@ -24,25 +25,6 @@
     <link rel="stylesheet" href="hud.css" />
   </head>
   <body>
-    <svg class="svg-defs" aria-hidden="true">
-      <filter id="icon-mono" color-interpolation-filters="sRGB">
-        <feColorMatrix type="saturate" values="0" />
-        <feComponentTransfer>
-          <feFuncR
-            type="discrete"
-            tableValues="0 0.067 0.133 0.2 0.267 0.333 0.4 0.467 0.533 0.6 0.667 0.733 0.8 0.867 0.933 1"
-          />
-          <feFuncG
-            type="discrete"
-            tableValues="0 0.067 0.133 0.2 0.267 0.333 0.4 0.467 0.533 0.6 0.667 0.733 0.8 0.867 0.933 1"
-          />
-          <feFuncB
-            type="discrete"
-            tableValues="0 0.067 0.133 0.2 0.267 0.333 0.4 0.467 0.533 0.6 0.667 0.733 0.8 0.867 0.933 1"
-          />
-        </feComponentTransfer>
-      </filter>
-    </svg>
     <div id="shell">
       <div id="rail"></div>
       <div id="pane">

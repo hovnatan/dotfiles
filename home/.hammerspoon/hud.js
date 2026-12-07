@@ -203,19 +203,27 @@ function initHud(doc, win) {
       return;
     }
 
-    const showIcons = rows.some((r) => r.icon && iconCache[r.icon]);
+    const iconSrc = (key) => key && iconCache[key];
+    const iconImg = (className, src) => {
+      const img = doc.createElement('img');
+      img.className = className;
+      img.src = src;
+      img.alt = '';
+      img.draggable = false;
+      return img;
+    };
+    const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.tintedIcon));
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
       el.className = `row${row.disabled ? ' disabled' : ''}${row.detail === 'current' ? ' current' : ''}`;
       if (showIcons) {
-        const src = row.icon && iconCache[row.icon];
-        if (src) {
-          const icon = doc.createElement('img');
-          icon.className = 'row-icon';
-          icon.src = src;
-          icon.alt = '';
-          icon.draggable = false;
-          el.append(icon);
+        const color = iconSrc(row.icon);
+        const tinted = iconSrc(row.tintedIcon);
+        if (color || tinted) {
+          el.append(
+            iconImg(`row-icon icon-tinted${tinted ? '' : ' icon-fallback'}`, tinted || color),
+            iconImg('row-icon icon-color', color || tinted),
+          );
         } else {
           const spacer = doc.createElement('span');
           spacer.className = 'row-icon';
@@ -424,6 +432,16 @@ function initHud(doc, win) {
     return { rail: state.rail.length, pane: activePane() };
   }
 
+  function setIcons(icons) {
+    Object.assign(iconCache, icons);
+    const pane = state.panes[activePane()];
+    if (pane?.kind === 'list') {
+      const scroll = paneBodyEl.scrollTop;
+      renderRows(state.selected);
+      paneBodyEl.scrollTop = scroll;
+    }
+  }
+
   function whenPainted(opening) {
     win.requestAnimationFrame(() => win.requestAnimationFrame(() => send({ action: 'painted', opening })));
   }
@@ -508,7 +526,7 @@ function initHud(doc, win) {
     e.preventDefault();
   });
 
-  return { render, whenPainted, moveSelection, commit, startSearch };
+  return { render, setIcons, whenPainted, moveSelection, commit, startSearch };
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {

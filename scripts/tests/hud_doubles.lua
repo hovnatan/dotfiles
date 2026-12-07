@@ -383,10 +383,13 @@ local function stubHs()
     },
     json = {
       decode = function(reply)
-        if type(reply) ~= "table" then
-          error("not JSON: " .. tostring(reply))
+        if type(reply) == "table" then
+          return reply
         end
-        return reply
+        if type(reply) == "string" and M.world.jsonDecodeMap and M.world.jsonDecodeMap[reply] then
+          return M.world.jsonDecodeMap[reply]
+        end
+        error("not JSON: " .. tostring(reply))
       end,
       -- render()'s payload, else the arguments of a Panel:call().
       encode = function(data)
@@ -394,7 +397,12 @@ local function stubHs()
           M.world.lastPayload = data
           return "{}"
         end
-        return "[" .. table.concat(data, ",") .. "]"
+        M.world.lastCallArgs = data
+        local parts = {}
+        for i, v in ipairs(data) do
+          parts[i] = type(v) == "table" and "{}" or v
+        end
+        return "[" .. table.concat(parts, ",") .. "]"
       end,
       read = function()
         return M.world.chromeLocalState
@@ -457,6 +465,7 @@ local function stubHs()
       table.insert(M.world.calls, "focus")
       M.world.frontApp = HAMMERSPOON_APP
     end,
+    task = require("hs_task_double").new(M.world),
     timer = {
       secondsSinceEpoch = function()
         return M.world.now
@@ -472,6 +481,8 @@ local function stubHs()
           M.world.revealTimer = t
         elseif seconds == 0.1 then
           M.world.showTimer = t
+        elseif seconds == 20 then
+          M.world.tintedTimer = t
         else
           error("a timer of " .. tostring(seconds) .. " s: none is expected")
         end

@@ -15,12 +15,6 @@ body {
   -webkit-user-select: none;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
 }
-.svg-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
 #shell {
   display: flex;
   align-items: flex-start;
@@ -312,12 +306,14 @@ body {
   object-fit: contain;
   display: block;
   pointer-events: none;
-  filter: url(#icon-mono) sepia(0.15);
-  opacity: 0.75;
 }
-.row.selected .row-icon {
-  filter: none;
-  opacity: 1;
+.row:not(.selected) .icon-color,
+.row.selected .icon-tinted {
+  display: none;
+}
+.icon-fallback {
+  filter: grayscale(1) sepia(0.15);
+  opacity: 0.72;
 }
 .row-title {
   font-size: var(--font-title);
