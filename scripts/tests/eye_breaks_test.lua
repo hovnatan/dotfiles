@@ -208,6 +208,8 @@ eq(v.due, nil, "and nothing is due")
 eq(v.title, "15m", "the title counts down to the short break")
 eq(v.shortWhen, "due in 15m", "the menu's line for the short break")
 eq(v.longWhen, "due in 1h15m", "the menu's line for the long break")
+eq(v.shortLength, "30s", "formatted short break length")
+eq(v.longLength, "10m", "formatted long break length")
 eq(core.dueBreakNow(s, at(105)), false, "the due break is a long one again")
 core.closeBreak(s, at(105, 5))
 -- The menu's long break, when none is due.

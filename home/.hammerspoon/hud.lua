@@ -145,17 +145,26 @@ end
 
 local function eyeBreakPane(st)
   local rows = {}
+  local details = {
+    short = st.shortLength .. " · " .. st.shortWhen,
+    long = st.longLength .. " · " .. st.longWhen,
+  }
   if st.due then
     table.insert(rows, {
       id = "due",
-      title = st.due == "long" and "Start due long break" or "Start due break",
-      detail = st.due == "long" and st.longWhen or st.shortWhen,
+      title = "Start due " .. st.due .. " break",
+      detail = details[st.due],
       badge = shortcuts.keysFor("eye_break_due"),
     })
   end
-  local details = { short = "Short: " .. st.shortWhen, long = "Long: " .. st.longWhen }
+  local titles = { short = "Take a short break now", long = "Take a long break now" }
   for _, a in ipairs(st.actions) do
-    table.insert(rows, { id = a.id, title = a.title, detail = details[a.id], disabled = a.disabled })
+    table.insert(rows, {
+      id = a.id,
+      title = titles[a.id] or a.title,
+      detail = details[a.id],
+      disabled = a.disabled,
+    })
   end
   return {
     kind = "list",

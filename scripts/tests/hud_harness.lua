@@ -64,6 +64,8 @@ local function loadMod(opts)
       snoozed = nil,
       shortWhen = "due in 12m",
       longWhen = "due in 50m",
+      shortLength = "30s",
+      longLength = "10m",
       lastIdleLine = "Last idle: 7m (12:05-12:12)",
       stopped = false,
     },

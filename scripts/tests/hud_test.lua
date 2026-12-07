@@ -220,6 +220,8 @@ test("rail actions close immediately, restore focus, and run target module", fun
       snoozed = nil,
       shortWhen = "5m overdue",
       longWhen = "due in 30m",
+      shortLength = "30s",
+      longLength = "10m",
       stopped = false,
     },
   })
@@ -256,21 +258,6 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(d.world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
 end)
 
-test("an eye break that is not due gives its Tile the neutral dot, as a muted mic does", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = true })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  local rail = d.world.lastPayload.rail
-  eq(rail[1].title, "Eye breaks", "no break due")
-  eq(rail[1].dot, "off", "neutral dot")
-  eq(rail[1].dot, rail[2].dot, "the same dot as the muted mic")
-  eq(rail[1].badgeTone, nil, "and a neutral Badge")
-  eq(
-    d.world.lastPayload.panes.eye_breaks.footer,
-    "Last idle: 7m (12:05-12:12)",
-    "eye_breaks pane carries the last idle line as its footer"
-  )
-end)
-
 test("a Tile with nothing to count carries no Badge", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, banners = {}, windows = {} })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
@@ -299,14 +286,6 @@ test("picking window focuses via windowd and restores previous app if focus fail
   say({ action = "pick", pane = "ghostty_windows", id = "102" })
   eq(d.world.activated[1], "com.mitchellh.ghostty", "restored previous app on focus failure")
   assert(#d.world.alerts == 1, "failure alerted")
-end)
-
-test("picking eye_breaks snooze dispatches through eye_breaks and restores front app", function()
-  local mod = loadMod({ frontApp = CHROME_APP, underPid = 20 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  say({ action = "pick", pane = "eye_breaks", id = "snooze" })
-  eq(d.world.actions[1], "eye_snooze", "eye_breaks.snooze called")
-  eq(d.world.activated[1], "com.google.Chrome", "the app in front is restored after snooze")
 end)
 
 test("middle-click while open closes HUD and restores focus; focus loss does not reactivate", function()

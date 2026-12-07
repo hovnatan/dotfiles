@@ -36,9 +36,12 @@ end
 -- What to show at `now`:
 --   since        s since the last rest
 --   sinceLong    s since the last rest of a long break's length
---   shortWhen    the short break against its due time, for the menu:
+--   shortWhen    the short break against its due time, for the menu and
+--                hud.lua's pane:
 --                "due in 3m" or "29m overdue"
 --   longWhen     the same for the long break
+--   shortLength  the short break's length ("30s")
+--   longLength   the long break's length ("10m")
 --   title        the menu-bar clock, and the edge tab's text: the time until
 --                the next break is due ("3m"), then how long the due one
 --                has been ("+29m"); "break" while one is on screen
@@ -83,6 +86,8 @@ function M.at(s, now)
     sinceLong = now - s.lastLongRestAt,
     shortWhen = when(shortIn),
     longWhen = when(longIn),
+    shortLength = M.span(s.cfg.breakLength),
+    longLength = M.span(s.cfg.longBreakLength),
     edgeTabOn = s.edgeTab,
     snoozed = snoozedFor and countdown(snoozedFor),
     idle = core.wholeMinutes(s.idleFor) >= 1 and core.fmt(s.idleFor) or nil,

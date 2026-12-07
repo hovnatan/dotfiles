@@ -8,11 +8,12 @@ local span = view.span
 
 local M = {}
 
--- The break choices, in the menu and hud.lua's pane (by id).
+-- The break choices, in the menu and hud.lua's pane (by id). The pane retitles
+-- short and long, putting their length in its detail line instead.
 function M.choices(v, cfg, act)
   return {
-    { id = "short", title = "Take a " .. span(cfg.breakLength) .. " break now", fn = act.breakNow },
-    { id = "long", title = "Take a " .. span(cfg.longBreakLength) .. " break now", fn = act.longBreakNow },
+    { id = "short", title = "Take a " .. v.shortLength .. " break now", fn = act.breakNow },
+    { id = "long", title = "Take a " .. v.longLength .. " break now", fn = act.longBreakNow },
     -- Always there, so the menu keeps its shape, and greyed out while no
     -- break is due (by request): "Snooze this break for 10m" and "... for
     -- 30m". With a snooze running the first says why the edge tab is down,
@@ -58,15 +59,15 @@ function M.items(v, cfg, act, toggleEdgeTab)
     -- "30s break: 29m overdue (last rest 44m ago)"
     -- "10m break: due in 10m (last 10m rest 1h05m ago)"
     {
-      title = string.format("%s break: %s (last rest %s ago)", span(cfg.breakLength), v.shortWhen, core.fmt(v.since)),
+      title = string.format("%s break: %s (last rest %s ago)", v.shortLength, v.shortWhen, core.fmt(v.since)),
       disabled = true,
     },
     {
       title = string.format(
         "%s break: %s (last %s rest %s ago)",
-        span(cfg.longBreakLength),
+        v.longLength,
         v.longWhen,
-        span(cfg.longBreakLength),
+        v.longLength,
         core.fmt(v.sinceLong)
       ),
       disabled = true,

@@ -91,9 +91,9 @@ function samplePayload(extra = {}) {
         footer: 'Last idle: 7m (12:05-12:12)',
         selected: 0,
         rows: [
-          { id: 'short', title: 'Take a 30s break now', detail: 'Short: 12m' },
+          { id: 'short', title: 'Take a short break now', detail: '30s · due in 12m' },
           { id: 'snooze', title: 'Snooze 10m', detail: '', disabled: true },
-          { id: 'long', title: 'Take a 10m break now', detail: 'Long: 50m' },
+          { id: 'long', title: 'Take a long break now', detail: '10m · due in 50m' },
         ],
       },
       shortcuts: {
