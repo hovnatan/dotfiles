@@ -60,21 +60,17 @@ local function focusChromeProfile(profileDir)
   end
 end
 
-local M = {}
-
 local MOD = { "alt" }
 -- An app is focused by its bundle id, or Chrome by a profile directory.
 local APPS = {
-  { id = "ghostty", key = "1", title = "Ghostty", bundle = ghostty.BUNDLE_ID },
+  { key = "1", title = "Ghostty", bundle = ghostty.BUNDLE_ID },
   {
-    id = "chrome_work",
     key = "2",
     title = cfg.work_chrome_profile and "Chrome (work)" or "Chrome",
     chromeProfile = cfg.work_chrome_profile,
   },
-  { id = "slack", key = "3", title = "Slack", bundle = "com.tinyspeck.slackmacgap" },
+  { key = "3", title = "Slack", bundle = "com.tinyspeck.slackmacgap" },
   {
-    id = "chrome_personal",
     key = "4",
     title = cfg.default_chrome_profile and "Chrome (personal)" or "Chrome",
     chromeProfile = cfg.default_chrome_profile,
@@ -89,32 +85,8 @@ local function focus(app)
   end
 end
 
-local byId = {}
 for _, app in ipairs(APPS) do
-  byId[app.id] = app
   shortcuts.bind(MOD, app.key, { group = "Apps", desc = app.title }, function()
     focus(app)
   end)
 end
-
-function M.list()
-  local out = {}
-  for _, app in ipairs(APPS) do
-    table.insert(out, {
-      id = app.id,
-      title = app.title,
-      shortcut = shortcuts.formatCombo(MOD, app.key),
-    })
-  end
-  return out
-end
-
-function M.focus(id)
-  local app = byId[id]
-  if not app then
-    error("app_hotkeys.focus: unknown app id " .. tostring(id))
-  end
-  focus(app)
-end
-
-return M

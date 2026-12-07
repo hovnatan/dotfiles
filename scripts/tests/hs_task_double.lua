@@ -2,20 +2,17 @@
 --
 --   hs = { task = require("hs_task_double").new(world), ... }
 --
--- new(), in either of hs.task.new's forms ((path, callback, args) or (path,
--- callback, stream, args)), appends the task to world.tasks; start() marks it
+-- new(path, callback, args) appends the task to world.tasks; start() marks it
 -- started, or returns false once when world.startFails is set. A test ends a
--- task by calling its callback(code, out, err), and feeds output through
--- stream(task, out, err) when it has one.
+-- task by calling its callback(code, out, err). A module that runs commands
+-- through task_runner.lua is tested over task_runner_double.lua instead.
 local M = {}
 
 function M.new(world)
   return {
-    new = function(path, callback, stream, args)
-      if args == nil and type(stream) ~= "function" then
-        stream, args = nil, stream
-      end
-      local task = { path = path, callback = callback, stream = stream, args = args, started = false }
+    new = function(path, callback, args)
+      assert(type(args) ~= "function", "hs_task_double: the stream form of hs.task.new is not modelled")
+      local task = { path = path, callback = callback, args = args, started = false }
       function task:setEnvironment(env)
         self.env = env
         return true

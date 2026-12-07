@@ -35,8 +35,6 @@ log, M.logDir = require("event_log").new("ghostty_rshot", { console = false })
 local fail, guarded = require("failure").new("ghostty_rshot", log)
 local runTask = require("task_runner").new(fail, guarded)
 
-local tempSeq = 0
-
 local function trim(s)
   return type(s) == "string" and (s:match("^%s*(.-)%s*$") or "") or ""
 end
@@ -154,19 +152,10 @@ local function detectSshTarget(tty)
   return core.findForegroundSsh(psOnTty(paneTty))
 end
 
-local function makeTempPngPath()
-  tempSeq = tempSeq + 1
-  local dir = os.getenv("TMPDIR") or "/tmp"
-  if dir:sub(-1) ~= "/" then
-    dir = dir .. "/"
-  end
-  return string.format("%sghostty_rshot_%d_%d.png", dir, os.time(), tempSeq)
-end
-
 -- Writes the clipboard image to a temporary PNG file and returns
 -- { path, size, w, h }, or nil if no image is available anymore.
 local function saveClipboardPng()
-  local path = makeTempPngPath()
+  local path = os.tmpname()
   local raw = hs.pasteboard.readDataForUTI("public.png")
   if type(raw) == "string" and #raw > 0 then
     local w, h = core.pngDimensions(raw)
@@ -183,6 +172,7 @@ local function saveClipboardPng()
 
   local img = hs.pasteboard.readImage()
   if not img then
+    removeTemp(path)
     return nil
   end
   if not img:saveToFile(path, false, "PNG") then

@@ -199,7 +199,6 @@ local function stubHs()
       end
       return "", true, "exit", 0
     end,
-    task = require("hs_task_double").new(world),
   }
 end
 
@@ -229,9 +228,10 @@ local function loadModule(opts)
     tasks = {},
     pickerShows = {},
   }
-  for _, name in ipairs({ "ghostty_rshot", "app_watcher", "picker", "failure", "event_log", "task_runner" }) do
+  for _, name in ipairs({ "ghostty_rshot", "app_watcher", "picker", "failure", "event_log" }) do
     package.loaded[name] = nil
   end
+  package.loaded.task_runner = require("task_runner_double").new(world)
   package.preload.event_log = function()
     return {
       new = function()
@@ -337,7 +337,7 @@ test("direct SSH session asks first, uploads on confirm, and pastes remote path"
   local uploadAlert = world.alerts[1]
   assert(uploadAlert.msg:find("Uploading image to devbox", 1, true), uploadAlert.msg)
 
-  task.callback(0, "/home/me/screenshots/20261130_170000.png\n", "")
+  task.finish(0, "/home/me/screenshots/20261130_170000.png\n", "")
   eq(uploadAlert.closed, true, "uploading alert closed")
   eq(fileExists(tmpPath), false, "temp PNG deleted")
   eq(#world.pastedTexts, 1, "remote path pasted into Ghostty")
@@ -395,7 +395,7 @@ test("ssh failure alerts loudly, cleans temp file, and pastes nothing", function
   local tmpPath = task.args[3]
   local uploadAlert = world.alerts[1]
 
-  task.callback(255, "", "ssh: Could not resolve hostname devbox\n")
+  task.finish(255, "", "ssh: Could not resolve hostname devbox\n")
   eq(uploadAlert.closed, true, "uploading alert closed")
   eq(fileExists(tmpPath), false, "temp PNG removed")
   eq(#world.pastedTexts, 0, "nothing pasted")
@@ -415,8 +415,6 @@ test("upload timeout terminates ssh, cleans temp file, and alerts loudly", funct
   world.picker.onPick("upload")
   local task = world.tasks[1]
   local tmpPath = task.args[3]
-  local timeoutTimer = world.timers[#world.timers]
-  eq(timeoutTimer.seconds, 30, "30s timeout")
 
   -- Concurrent Ctrl+V while uploading is blocked with a toast
   pressCtrlV()
@@ -424,7 +422,7 @@ test("upload timeout terminates ssh, cleans temp file, and alerts loudly", funct
   eq(#world.pickerShows, 1, "no second picker while upload runs")
   assert(world.alerts[#world.alerts].msg:find("already in progress", 1, true), world.alerts[#world.alerts].msg)
 
-  timeoutTimer.fn()
+  task.timeOut()
   eq(task.terminated, true, "ssh terminated")
   eq(fileExists(tmpPath), false, "temp PNG deleted on timeout")
   assert(world.alerts[#world.alerts].msg:find("took over 30s", 1, true), world.alerts[#world.alerts].msg)

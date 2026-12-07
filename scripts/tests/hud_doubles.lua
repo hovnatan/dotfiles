@@ -465,7 +465,6 @@ local function stubHs()
       table.insert(M.world.calls, "focus")
       M.world.frontApp = HAMMERSPOON_APP
     end,
-    task = require("hs_task_double").new(M.world),
     timer = {
       secondsSinceEpoch = function()
         return M.world.now
@@ -481,8 +480,6 @@ local function stubHs()
           M.world.revealTimer = t
         elseif seconds == 0.1 then
           M.world.showTimer = t
-        elseif seconds == 20 then
-          M.world.tintedTimer = t
         else
           error("a timer of " .. tostring(seconds) .. " s: none is expected")
         end

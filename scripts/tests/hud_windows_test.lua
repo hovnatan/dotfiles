@@ -15,7 +15,8 @@ test("with no window current no row is marked so, and each list opens on its fir
     eq(row.detail, "", "no row of All windows is the current one")
   end
   eq(panes.all_windows.selected, 0, "All windows opens on its first row")
-  eq(panes.app_windows.selected, 0, "the app's windows too")
+  eq(panes.ghostty_windows.selected, 0, "Ghostty windows too")
+  eq(panes.chrome_windows.selected, 0, "Chrome windows too")
 end)
 
 test("a list from a daemon still searching says so in the pane's hint", function()

@@ -16,7 +16,18 @@ local eq, uiTheme, SIZES, SHELL_INSET, PANEL_H, ICON_DIMS, loadMod, say, test =
 local TYPES, makeMouseEvent, GHOSTTY_APP, CHROME_APP, SLACK_APP, VIEWER_WINDOWS =
   d.TYPES, d.makeMouseEvent, d.GHOSTTY_APP, d.CHROME_APP, d.SLACK_APP, d.VIEWER_WINDOWS
 
-test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows anchored at gap", function()
+local function assertRailKeysUnique(rail)
+  local seen = {}
+  for _, tile in ipairs(rail) do
+    assert(type(tile.key) == "string" and #tile.key == 1, "rail tile has single-char key: " .. tile.id)
+    assert(not seen[tile.key], "duplicate rail key: " .. tile.key)
+    seen[tile.key] = true
+  end
+  local quick = rail[1].quick
+  assert(not seen[quick.key], "quick key " .. quick.key .. " does not collide with rail keys")
+end
+
+test("plain middle-click on Ghostty swallows down/drag/up and opens ghostty_windows anchored at gap", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   assert(d.world.tapRunning, "tap started")
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseDown, { x = 800, y = 400 })), true, "down swallowed")
@@ -27,10 +38,13 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens app_windows 
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD open")
   eq(d.world.alpha, 0, "transparent until painted")
-  eq(d.world.lastPayload.activePane, "app_windows", "default pane for Ghostty")
+  eq(d.world.lastPayload.activePane, "ghostty_windows", "default pane for Ghostty")
   eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "the neutral palette over Ghostty too")
-  eq(d.world.lastPayload.panes.app_windows.selected, 1, "2nd window pre-selected (0-based)")
-  eq(#d.world.lastPayload.panes.app_windows.rows, 2, "only Ghostty windows")
+  eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window pre-selected (0-based)")
+  eq(#d.world.lastPayload.panes.ghostty_windows.rows, 2, "only Ghostty windows")
+  eq(d.world.lastPayload.panes.chrome_windows.selected, 0, "non-front Chrome opens on its most recent window")
+  eq(#d.world.lastPayload.panes.chrome_windows.rows, 1, "only Chrome windows")
+  eq(d.world.lastPayload.panes.app_windows, nil, "no contextual app_windows pane over Ghostty")
   -- Pointer lands 40 px inside the pane (past the shell, the rail and the gap)
   -- and vertically centered on row 2 (under the pane's border, header and
   -- padding), with both columns top-aligned inside the outer HUD frame.
@@ -54,7 +68,7 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   mod.open({ x = 800, y = 400 }, SLACK_APP)
   eq(d.world.lastPayload.activePane, "all_windows", "single-window app falls back to all_windows")
   eq(d.world.lastPayload.panes.all_windows.selected, 1, "2nd overall window selected")
-  eq(#d.world.lastPayload.panes.app_windows.rows, 1, "app_windows still holds Slack's 1 window")
+  eq(d.world.lastPayload.panes.app_windows, nil, "single-window 3rd app adds no contextual tile")
 
   -- Ghostty is no exception.
   local oneGhostty = {
@@ -64,6 +78,27 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = oneGhostty })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.activePane, "all_windows", "Ghostty with one window opens on all_windows too")
+  eq(#d.world.lastPayload.panes.ghostty_windows.rows, 1, "ghostty_windows still holds its 1 window")
+
+  -- No windows at all: falls back to all_windows (empty list).
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = {} })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(d.world.lastPayload.activePane, "all_windows", "empty window list opens on all_windows")
+end)
+
+test("multi-window 3rd app adds a contextual tile below Chrome and opens on it", function()
+  local mod = loadMod({ frontApp = d.ZATHURA_APP, underPid = 40, windows = VIEWER_WINDOWS })
+  mod.open({ x = 800, y = 400 }, d.ZATHURA_APP)
+  local rail = d.world.lastPayload.rail
+  eq(d.world.lastPayload.activePane, "app_windows", "defaults to contextual app_windows")
+  eq(rail[3].id, "ghostty_windows", "Ghostty stays at slot 3")
+  eq(rail[4].id, "chrome_windows", "Chrome stays at slot 4")
+  eq(rail[5].id, "app_windows", "contextual tile sits below Chrome")
+  eq(rail[5].title, "Zathura", "contextual tile is titled after the app")
+  eq(rail[5].key, "w", "contextual tile takes w")
+  eq(rail[5].badge, 3, "contextual tile counts the app's windows")
+  eq(rail[6].id, "all_windows", "All windows follows")
+  assertRailKeysUnique(rail)
 end)
 
 test("plain middle-click in Chrome opens HUD immediately on release", function()
@@ -74,13 +109,18 @@ test("plain middle-click in Chrome opens HUD immediately on release", function()
   assert(mod.isOpen(), "HUD opened in Chrome")
 end)
 
-test("App and All windows carry app icons cached per appearance and sent only once", function()
+test("Window panes carry app icons cached per appearance and sent only once", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
-    d.world.lastPayload.panes.app_windows.rows[1].icon,
+    d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
     "dark:com.mitchellh.ghostty",
-    "App windows rows reference dark icon key"
+    "Ghostty windows rows reference dark icon key"
+  )
+  eq(
+    d.world.lastPayload.panes.chrome_windows.rows[1].icon,
+    "dark:com.google.Chrome",
+    "Chrome windows rows reference dark icon key"
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[1].icon,
@@ -117,7 +157,11 @@ test("App and All windows carry app icons cached per appearance and sent only on
   -- Switching to light mode encodes and sends light variants once, then caches both.
   d.world.interfaceStyle = false
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.panes.app_windows.rows[1].icon, "light:com.mitchellh.ghostty", "App rows switch to light key")
+  eq(
+    d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
+    "light:com.mitchellh.ghostty",
+    "Ghostty rows switch to light key"
+  )
   eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
   eq(#d.world.iconLookups, 6, "light variants encoded once per bundle")
   eq(
@@ -186,15 +230,9 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(d.world.lastPayload.rail[2].title, "Mic: Muted", "live mic muted tile is second")
   eq(d.world.lastPayload.rail[2].dot, "off", "muted mic uses neutral dot, not red")
   eq(d.world.lastPayload.rail[6].badge, 2, "live notification count")
-  local seenKeys = {}
-  for _, tile in ipairs(d.world.lastPayload.rail) do
-    assert(type(tile.key) == "string" and #tile.key == 1, "rail tile has single-char key: " .. tile.id)
-    assert(not seenKeys[tile.key], "duplicate rail key: " .. tile.key)
-    seenKeys[tile.key] = true
-  end
-  local quick = d.world.lastPayload.rail[1].quick
-  eq(quick.action, "eye_break_due", "the eye-break tile's quick key starts the break")
-  assert(not seenKeys[quick.key], "quick key " .. quick.key .. " does not collide with rail keys")
+  eq(d.world.lastPayload.rail[6].key, "n", "Clear notifications uses n (freeing c for Chrome)")
+  eq(d.world.lastPayload.rail[1].quick.action, "eye_break_due", "the eye-break tile's quick key starts the break")
+  assertRailKeysUnique(d.world.lastPayload.rail)
 
   say({ action = "run", id = "mic_mute" })
   assert(not mod.isOpen(), "closed immediately after mic toggle")
@@ -238,34 +276,33 @@ test("a Tile with nothing to count carries no Badge", function()
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.rail[6].badge, nil, "no banners: no count on the Tile")
   eq(d.world.lastPayload.rail[6].sub, "None on screen", "its second line says so")
-  eq(d.world.lastPayload.rail[3].badge, nil, "no windows of the app: no count either")
+  eq(d.world.lastPayload.rail[3].badge, nil, "no Ghostty windows: no count")
+  eq(d.world.lastPayload.rail[4].badge, nil, "no Chrome windows: no count")
+  eq(d.world.lastPayload.rail[5].badge, nil, "no windows at all: no count")
 end)
 
 test("picking window focuses via windowd and restores previous app if focus fails", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  say({ action = "pick", pane = "app_windows", id = "102" })
+  say({ action = "pick", pane = "ghostty_windows", id = "102" })
   assert(not mod.isOpen(), "closed after pick")
   eq(#d.world.activated, 0, "did not reactivate previous on success")
   assert(d.world.asked[#d.world.asked] == "focus 102", "windowd asked to focus")
 
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  say({ action = "pick", pane = "chrome_windows", id = "201" })
+  assert(not mod.isOpen(), "closed after Chrome pick")
+  assert(d.world.asked[#d.world.asked] == "focus 201", "windowd asked to focus Chrome window")
+
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, focusFail = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  say({ action = "pick", pane = "app_windows", id = "102" })
+  say({ action = "pick", pane = "ghostty_windows", id = "102" })
   eq(d.world.activated[1], "com.mitchellh.ghostty", "restored previous app on focus failure")
   assert(#d.world.alerts == 1, "failure alerted")
 end)
 
-test("picking app and eye_breaks snooze dispatch through module APIs", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  say({ action = "pick", pane = "apps", id = "chrome_personal" })
-  eq(d.world.actions[1], "app:chrome_personal", "app_hotkeys.focus called")
-
-  -- The pick brought Chrome forward.
-  d.world.frontApp = CHROME_APP
-  d.world.activated = {}
-  d.world.actions = {}
+test("picking eye_breaks snooze dispatches through eye_breaks and restores front app", function()
+  local mod = loadMod({ frontApp = CHROME_APP, underPid = 20 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   say({ action = "pick", pane = "eye_breaks", id = "snooze" })
   eq(d.world.actions[1], "eye_snooze", "eye_breaks.snooze called")

@@ -76,7 +76,6 @@ local function loadMod(opts)
     "hud",
     "hud_rows",
     "hud_tinted_icons",
-    "task_runner",
     "cmd_switcher",
     "panel",
     "windowd",
@@ -88,11 +87,11 @@ local function loadMod(opts)
     "mic_mute",
     "eye_breaks",
     "clear_notifications",
-    "app_hotkeys",
   }) do
     package.loaded[name] = nil
   end
   package.loaded.local_config = opts.localConfig or {}
+  package.loaded.task_runner = require("task_runner_double").new(d.world)
 
   package.preload.event_log = function()
     return {
@@ -153,17 +152,6 @@ local function loadMod(opts)
     end,
     clearAll = function()
       table.insert(d.world.actions, "clear_notif")
-    end,
-  }
-  package.loaded.app_hotkeys = {
-    list = function()
-      return {
-        { id = "chrome_personal", title = "Chrome (personal)", shortcut = "⌥1" },
-        { id = "ghostty", title = "Ghostty", shortcut = "⌥5" },
-      }
-    end,
-    focus = function(id)
-      table.insert(d.world.actions, "app:" .. id)
     end,
   }
 

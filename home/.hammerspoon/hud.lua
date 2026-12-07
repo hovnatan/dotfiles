@@ -6,9 +6,9 @@
 --
 --   [ Break in 12m     ]   [ Ghostty Windows        3 windows ]
 --   [ Mic: Live        ]   [   current window                 ]
---   [ App windows    3 ]   [ > * previous window (click here) ]
---   [ All windows   14 ]   [   older window                   ]
---   [ Apps        ⌥1-4 ]   [                                  ]
+--   [ Ghostty        3 ]   [ > * previous window (click here) ]
+--   [ Chrome         5 ]   [   older window                   ]
+--   [ All windows   14 ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts        ]   [                                  ]
 --
@@ -21,9 +21,10 @@
 --
 -- The panel lifecycle is panel.lua's.
 local windowdMod = require("windowd")
-local appHotkeys = require("app_hotkeys")
+local chrome = require("chrome")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
+local ghostty = require("ghostty")
 local hudRows = require("hud_rows")
 local micMute = require("mic_mute")
 local panel = require("panel")
@@ -191,7 +192,7 @@ local function notificationTile(count)
   local tile = {
     id = "clear_notifications",
     actionId = "clear_notifications",
-    key = "c",
+    key = "n",
     title = "Clear notifications",
     sub = "Dismiss banners",
   }
@@ -205,22 +206,58 @@ local function notificationTile(count)
   return tile
 end
 
--- What the page renders for `targetApp`, given windowd.allWindows().
-local function buildPayload(targetApp, allWindows)
+-- Apps whose windows have a Tile and Pane of their own whatever app is in
+-- front. Any other app in front gets "app_windows", keyed w.
+local PINNED = {
+  { pane = "ghostty_windows", bundle = ghostty.BUNDLE_ID, key = "g", name = "Ghostty" },
+  { pane = "chrome_windows", bundle = chrome.BUNDLE_ID, key = "c", name = "Chrome" },
+}
+
+-- Panes whose rows bring a window forward, by the row's id.
+local WINDOW_PANES = { app_windows = true, all_windows = true }
+for _, p in ipairs(PINNED) do
+  WINDOW_PANES[p.pane] = true
+end
+
+local function windowPane(name, windows, appearance)
+  return {
+    kind = "list",
+    title = name .. " Windows",
+    hint = tostring(#windows) .. (#windows == 1 and " window" or " windows"),
+    empty = "No " .. name .. " windows",
+    selected = previousRow(windows),
+    rows = hudRows.build(windows, appearance),
+  }
+end
+
+-- What the page renders for `targetApp`, given windowd.allWindows(), and the
+-- pane of the target app's windows. An unpinned target app gets its own pane
+-- when it has two or more windows, or always under `forceFrontPane`.
+local function buildPayload(targetApp, allWindows, forceFrontPane)
   local targetBundle = targetApp and targetApp:bundleID() or nil
   local targetName = targetApp and targetApp:name() or "Current app"
 
-  local appWindows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
+  local frontPane = "app_windows"
+  local windowLists = {}
+  for _, p in ipairs(PINNED) do
+    local windows = windowdMod.ofApp(allWindows, p.bundle)
+    table.insert(windowLists, { pane = p.pane, key = p.key, name = p.name, sub = "Windows", windows = windows })
+    if p.bundle == targetBundle then
+      frontPane = p.pane
+    end
+  end
+  if frontPane == "app_windows" then
+    local windows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
+    if #windows >= 2 or forceFrontPane then
+      table.insert(
+        windowLists,
+        { pane = frontPane, key = "w", name = targetName, sub = "App windows", windows = windows }
+      )
+    end
+  end
 
   local mic = micMute.status()
   local eye = eyeBreaks.status()
-
-  local apps = appHotkeys.list()
-  local pinnedApps = {}
-  for _, a in ipairs(apps) do
-    table.insert(pinnedApps, { id = a.id, title = a.title, badge = a.shortcut })
-  end
-  local appKeys = apps[1].shortcut .. "–" .. apps[#apps].shortcut
 
   local shortcutGroups = shortcuts.list()
   local shortcutTotal = 0
@@ -240,51 +277,33 @@ local function buildPayload(targetApp, allWindows)
       badge = mic.muted and "MUTE" or "LIVE",
       badgeTone = not mic.muted and "red" or nil,
     },
-    {
-      id = "app_windows",
-      pane = "app_windows",
-      key = "w",
-      title = "App windows",
-      sub = targetName,
-      badge = countBadge(#appWindows),
-    },
-    {
-      id = "all_windows",
-      pane = "all_windows",
-      key = "a",
-      title = "All windows",
-      sub = "Recent",
-      badge = countBadge(#allWindows),
-    },
-    {
-      id = "apps",
-      pane = "apps",
-      key = "p",
-      title = "Apps",
-      sub = "Pinned apps",
-      badge = appKeys,
-    },
-    notificationTile(notificationCount()),
-    {
-      id = "shortcuts",
-      pane = "shortcuts",
-      key = "/",
-      title = "Shortcuts",
-      sub = tostring(shortcutTotal) .. " active",
-    },
   }
+  for _, l in ipairs(windowLists) do
+    table.insert(
+      rail,
+      { id = l.pane, pane = l.pane, key = l.key, title = l.name, sub = l.sub, badge = countBadge(#l.windows) }
+    )
+  end
+  table.insert(rail, {
+    id = "all_windows",
+    pane = "all_windows",
+    key = "a",
+    title = "All windows",
+    sub = "Recent",
+    badge = countBadge(#allWindows),
+  })
+  table.insert(rail, notificationTile(notificationCount()))
+  table.insert(rail, {
+    id = "shortcuts",
+    pane = "shortcuts",
+    key = "/",
+    title = "Shortcuts",
+    sub = tostring(shortcutTotal) .. " active",
+  })
 
   local appearance = uiTheme.appearance()
 
   local panes = {
-    app_windows = {
-      kind = "list",
-      title = targetName .. " Windows",
-      hint = tostring(#appWindows) .. (#appWindows == 1 and " window" or " windows"),
-      empty = "No windows for " .. targetName,
-      selected = previousRow(appWindows),
-      rows = hudRows.build(appWindows, appearance),
-    },
     all_windows = {
       kind = "list",
       title = "All Windows",
@@ -292,13 +311,6 @@ local function buildPayload(targetApp, allWindows)
       empty = "No windows listed by windowd",
       selected = previousRow(allWindows),
       rows = hudRows.build(allWindows, appearance),
-    },
-    apps = {
-      kind = "list",
-      title = "Pinned Apps",
-      hint = appKeys,
-      selected = 0,
-      rows = pinnedApps,
     },
     eye_breaks = eyeBreakPane(eye),
     shortcuts = {
@@ -308,14 +320,12 @@ local function buildPayload(targetApp, allWindows)
       groups = shortcutGroups,
     },
   }
-
-  local activePane
-  if #appWindows >= 2 then
-    activePane = "app_windows"
-  elseif #allWindows >= 1 then
-    activePane = "all_windows"
-  else
-    activePane = "apps"
+  local activePane = "all_windows"
+  for _, l in ipairs(windowLists) do
+    panes[l.pane] = windowPane(l.name, l.windows, appearance)
+    if l.pane == frontPane and #l.windows >= 2 then
+      activePane = frontPane
+    end
   end
 
   local newIcons = {}
@@ -338,7 +348,8 @@ local function buildPayload(targetApp, allWindows)
     activePane = activePane,
     icons = next(newIcons) and newIcons or nil,
     colors = uiTheme.palette(uiTheme.themeFor(targetBundle), appearance),
-  }
+  },
+    frontPane
 end
 
 local closed = function() end
@@ -401,13 +412,6 @@ local RAIL_ACTIONS = {
   eye_break_due = eyeBreaks.dueBreakNow,
 }
 
--- Panes whose rows bring something forward, by the row's id.
-local PANE_FOCUS = {
-  app_windows = windowd.focus,
-  all_windows = windowd.focus,
-  apps = appHotkeys.focus,
-}
-
 local function runAction(id)
   local action = RAIL_ACTIONS[id]
   if not action then
@@ -418,8 +422,8 @@ local function runAction(id)
 end
 
 local function pickRow(pane, id)
-  if PANE_FOCUS[pane] then
-    view:pick("picked " .. pane .. ":" .. tostring(id), PANE_FOCUS[pane], id)
+  if WINDOW_PANES[pane] then
+    view:pick("picked " .. pane .. ":" .. tostring(id), windowd.focus, id)
     return
   end
   if pane ~= "eye_breaks" then
@@ -539,13 +543,11 @@ view = panel.new({
     pick = function(body)
       pickRow(body.pane, body.id)
     end,
-    -- The page's answer to commitSwitch(): a window or an app comes forward;
-    -- a row of any other pane (an eye-break choice) is not run by letting go
-    -- of a key.
+    -- The page's answer to commitSwitch(): a window comes forward; a row of
+    -- any other pane (an eye-break choice) is not run by letting go of a key.
     commit = function(body)
-      local focus = PANE_FOCUS[body.pane]
-      if focus and body.id then
-        view:pick("cmd-switch " .. tostring(body.id), focus, body.id)
+      if WINDOW_PANES[body.pane] and body.id then
+        view:pick("cmd-switch " .. tostring(body.id), windowd.focus, body.id)
       else
         view:close(string.format("cmd-switch empty (pane=%s, id=%s)", tostring(body.pane), tostring(body.id)))
       end
@@ -604,12 +606,17 @@ function M.onClose(fn)
   closed = fn
 end
 
--- Opens centered for a hold-to-switch: on `pane`, its row `index` (1-based)
--- selected, `held` the keys held; `allWindows` is windowd.allWindows(), which
--- the caller has. From here the page owns the selection: stepSwitch moves it
--- and commitSwitch brings it forward (handlers.commit).
-function M.openSwitch(app, allWindows, pane, index, held)
-  local payload = buildPayload(app, allWindows)
+-- Opens centered for a hold-to-switch: on the pane of `scope`'s windows ("all",
+-- or "app" for `app`'s, pinned or not), its row `index` (1-based) selected,
+-- `held` the keys held; `allWindows` is windowd.allWindows(), which the caller
+-- has. From here the page owns the selection: stepSwitch moves it and
+-- commitSwitch brings it forward (handlers.commit).
+function M.openSwitch(app, allWindows, scope, index, held)
+  if scope ~= "all" and scope ~= "app" then
+    fail("openSwitch: unknown scope " .. tostring(scope))
+  end
+  local payload, frontPane = buildPayload(app, allWindows, scope == "app")
+  local pane = scope == "app" and frontPane or "all_windows"
   payload.activePane = pane
   payload.panes[pane].selected = math.max(0, index - 1)
   payload.switchMode = held

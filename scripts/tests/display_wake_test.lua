@@ -1,5 +1,5 @@
 -- display_wake.lua's parse and first on saved `pmset -g assertions` output,
--- and its watchingAsync on a stand-in hs.task.
+-- and its watchingAsync on a stand-in task_runner.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("eye_breaks_harness")
 local at, check, eq, raises, begin, start = h.at, h.check, h.eq, h.raises, h.begin, h.start
@@ -82,20 +82,12 @@ raises(
 
 begin("display_wake: watchingAsync")
 local world = { tasks = {} }
-_G.hs = {
-  task = require("hs_task_double").new(world),
-  timer = {
-    doAfter = function(seconds)
-      return { seconds = seconds, stop = function() end }
-    end,
-  },
-}
 local failed, holder
 local function fail(msg)
   failed = msg
   error(msg, 0)
 end
-local runTask = require("task_runner").new(fail, function(fn, ...)
+local runTask = require("task_runner_double").new(world).new(fail, function(fn, ...)
   return pcall(fn, ...)
 end)
 local function ask(code, out, err)
@@ -103,7 +95,7 @@ local function ask(code, out, err)
   wake.watchingAsync(runTask, fail, function(result)
     holder = result
   end)
-  world.tasks[#world.tasks].callback(code, out, err)
+  world.tasks[#world.tasks].finish(code, out, err)
 end
 ask(0, PMSET, "")
 local task = world.tasks[1]
@@ -111,8 +103,5 @@ check(task.path == "/bin/sh" and task.args[2]:find("iconv", 1, true) ~= nil, "sa
 check(holder and holder.app == "Google Chrome" and failed == nil, "the holder handed on")
 ask(1, "", "permission denied")
 check(holder == nil and failed and failed:find("exit 1", 1, true) ~= nil, "a non-zero exit failed")
-ask(0, nil, "")
-check(holder == nil and failed and failed:find("not UTF-8", 1, true) ~= nil, "undecodable stdout failed")
-_G.hs = nil
 
 h.finish()

@@ -83,7 +83,7 @@ test("Cmd let go before the window list returns commits, though s follows before
   eq(#d.world.scripts, 0, "the page is told nothing")
 end)
 
-test("Cmd+` then s opens Search on app_windows, and Shift+Cmd+S is accepted", function()
+test("Cmd+` then s opens Search on ghostty_windows, and Shift+Cmd+S is accepted", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   cmdDown()
   eq(press("`", { "cmd", "shift" }), true, "Shift+Cmd+` swallowed")
@@ -91,7 +91,7 @@ test("Cmd+` then s opens Search on app_windows, and Shift+Cmd+S is accepted", fu
   eq(press("s", { "cmd", "shift" }), true, "Shift+Cmd+S swallowed")
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened")
-  eq(d.world.lastPayload.activePane, "app_windows", "opened on app_windows")
+  eq(d.world.lastPayload.activePane, "ghostty_windows", "opened on ghostty_windows")
   eq(d.world.scripts[#d.world.scripts], "startSearch()", "page told to enter Search")
 end)
 

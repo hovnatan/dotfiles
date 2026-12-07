@@ -1,4 +1,4 @@
--- Window-row formatting for hud.lua's App windows and All windows panes:
+-- Window-row formatting for hud.lua's window panes:
 --   Chrome   strip " - Google Chrome - <profile>" and tag by role/profile
 --   Ghostty  strip leading "(<machine>) " and tmux "[<session>]" into tags
 --   Slack    strip trailing " - Slack"

@@ -63,8 +63,8 @@ closes when it loses it. The **HUD** is one, and so is each **Picker**.
 _Avoid_: Overlay, popup, dialog
 
 **HUD**:
-The **Panel** of two parts, a **Rail** and a **Pane**, used to switch windows or apps and
-trigger quick system actions.
+The **Panel** of two parts, a **Rail** and a **Pane**, used to switch windows and trigger
+quick system actions.
 _Avoid_: Middle menu, overlay, switcher, popup
 
 **Rail**:
@@ -83,8 +83,8 @@ of **Row**s or a read-only view like the **Shortcuts pane**), hidden when an act
 _Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 
 **Row**:
-A selectable item in a list: in a **Pane** of the **HUD**, such as a window, a pinned app,
-or an eye-break choice, or in a **Picker**.
+A selectable item in a list: in a **Pane** of the **HUD**, such as a window or an
+eye-break choice, or in a **Picker**.
 _Avoid_: Item, entry, option
 
 **Tag**:

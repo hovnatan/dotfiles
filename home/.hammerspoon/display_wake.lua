@@ -97,10 +97,9 @@ function M.watching()
   return M.first(M.parse(out))
 end
 
--- hs.task decodes stdout strictly as UTF-8 and hands Lua nil if any single
--- byte is invalid; pmset can emit non-UTF-8 USB device names (e.g. MacRoman
--- 0xa8 in a mouse product string, seen 2026-11-30). Drop invalid bytes with
--- iconv while keeping pmset's exit status.
+-- task_runner gives up on output that is not UTF-8, and pmset can emit
+-- non-UTF-8 USB device names (MacRoman 0xa8 in a mouse product string). Drop
+-- invalid bytes with iconv while keeping pmset's exit status.
 local ASYNC_CMD = "out=$(/usr/bin/pmset -g assertions) || exit $?; "
   .. 'printf "%s\\n" "$out" | /usr/bin/iconv -c -f UTF-8 -t UTF-8'
 local ASYNC_TIMEOUT = 10

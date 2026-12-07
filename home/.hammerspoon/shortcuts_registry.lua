@@ -56,17 +56,17 @@ local function requireNonEmpty(val, field, caller)
   return val
 end
 
-function M.formatCombo(mods, key)
+local function formatCombo(mods, key)
   if type(mods) ~= "table" then
-    error("shortcuts_registry.formatCombo: mods must be a table")
+    error("shortcuts_registry.bind: mods must be a table")
   end
-  requireNonEmpty(key, "key", "formatCombo")
+  requireNonEmpty(key, "key", "bind")
 
   local present = {}
   for _, m in ipairs(mods) do
     local canon = type(m) == "string" and MOD_ALIAS[m:lower()]
     if not canon then
-      error("shortcuts_registry.formatCombo: unknown modifier " .. tostring(m))
+      error("shortcuts_registry.bind: unknown modifier " .. tostring(m))
     end
     present[canon] = true
   end
@@ -133,7 +133,7 @@ function M.bind(mods, key, info, pressedFn, releasedFn, repeatFn)
   end
   local group = requireNonEmpty(info.group, "group", "bind")
   local desc = requireNonEmpty(info.desc, "desc", "bind")
-  local keys = M.formatCombo(mods, key)
+  local keys = formatCombo(mods, key)
 
   local hk = hs.hotkey.bind(mods, key, pressedFn, releasedFn, repeatFn)
   if not hk then

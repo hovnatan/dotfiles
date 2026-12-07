@@ -1,9 +1,9 @@
 -- mpv_night_shift.lua against Hammerspoon doubles:
 --
 --   test --event(kind, bundle)--> watcher callback --> the check's timer
---   test --tick()---------------> the check          --> doubled hs.task
---   test --finish(code, out)----> the task's callback    (records the verb)
---   test --the timeout firing---> the doubled timer's function
+--   test --tick()---------------> the check          --> doubled task_runner
+--   test --finish(code, out)----> the job's done         (records the verb)
+--   test --job.timeOut()--------> the job given up
 --
 -- night_shift.swift itself is not run: it needs macOS and switches the
 -- screen's tint, so it is checked by hand on a Mac.
@@ -21,7 +21,7 @@ end
 
 local MPV, CHROME = "io.mpv", "com.google.Chrome"
 
--- world.startFails makes the next task's start() return false.
+-- world.startFails makes the next job fail to start.
 local world
 local mod -- the module, as the last load() returned it
 
@@ -54,17 +54,9 @@ local function stubHs()
         note("alert: %s", msg)
       end,
     },
-    task = require("hs_task_double").new(world),
     timer = {
       doAfter = function(seconds, fn)
-        local timer = { seconds = seconds, fire = fn, stopped = false }
-        function timer.stop(self)
-          self.stopped = true
-        end
-        if seconds == 30 then
-          world.tasks[#world.tasks].timer = timer
-        end
-        return timer
+        return { seconds = seconds, fire = fn, stop = function() end }
       end,
     },
     application = {
@@ -95,9 +87,10 @@ end
 
 local function load(mpvOpen)
   world = { tasks = {}, alerts = {}, logged = {}, open = mpvOpen and { 1 } or {} }
-  for _, name in ipairs({ "mpv_night_shift", "app_watcher", "event_log", "failure", "task_runner" }) do
+  for _, name in ipairs({ "mpv_night_shift", "app_watcher", "event_log", "failure" }) do
     package.loaded[name] = nil
   end
+  package.loaded.task_runner = require("task_runner_double").new(world)
   package.preload.event_log = function()
     return {
       new = function()
@@ -152,7 +145,7 @@ end
 
 -- The script of task `n` ending.
 local function finish(n, code, out, err)
-  world.tasks[n].callback(code, out or "", err or "")
+  world.tasks[n].finish(code, out or "", err or "")
 end
 
 local function verbs()
@@ -193,7 +186,6 @@ test("mpv open at load: off at once, and the checks run", function()
   eq(world.tasks[1].path, os.getenv("HOME") .. "/.dotfiles/scripts/macos/night_shift.swift", "script")
   finish(1, 0, "already off\n")
   eq(world.logged[1], "off (mpv open at load): already off", "log")
-  assert(world.tasks[1].timer.stopped, "the timeout was left running")
   tick()
   eq(verbs(), "off", "a check with it still open")
   gone()
@@ -338,7 +330,7 @@ test("a script that hangs is killed and alerted, and its late end ignored", func
   load(false)
   event("launched", MPV)
   tick()
-  world.tasks[1].timer.fire()
+  world.tasks[1].timeOut()
   assert(world.tasks[1].terminated, "the task was not terminated")
   eq(#world.alerts, 1, "alerts")
   assert(world.alerts[1]:find("took over", 1, true), "the alert: " .. world.alerts[1])
@@ -369,7 +361,7 @@ test("a resume queued while off hangs runs when off times out", function()
   gone()
   tick()
   eq(verbs(), "off", "resume queued behind hung off")
-  world.tasks[1].timer.fire()
+  world.tasks[1].timeOut()
   assert(world.tasks[1].terminated, "hung off terminated")
   eq(verbs(), "off resume", "queued resume started after off timed out")
   eq(#world.alerts, 1, "timeout still alerted")

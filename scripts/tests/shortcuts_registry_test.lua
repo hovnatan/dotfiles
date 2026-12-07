@@ -1,6 +1,6 @@
 -- shortcuts_registry.lua against a double of hs.hotkey:
 --
---   formatCombo / bind / register / keysFor / list --> grouping + live fallback
+--   bind / register / keysFor / list --> key text, grouping + live fallback
 --
 -- Runs under plain Lua in CI on Linux and macOS.
 local repo = assert(arg[1], "pass the repo path")
@@ -50,13 +50,18 @@ local function test(name, fn)
   end
 end
 
-test("formatCombo normalizes modifiers in macOS order and key casing", function()
+test("bind writes keys with modifiers in macOS order and key casing", function()
   local reg = load()
-  eq(reg.formatCombo({ "alt" }, "m"), "⌥M", "alt+m")
-  eq(reg.formatCombo({ "alt" }, "/"), "⌥/", "alt+/")
-  eq(reg.formatCombo({ "cmd", "shift", "ctrl", "alt" }, "escape"), "⌃⌥⇧⌘Esc", "all mods + escape")
-  eq(reg.formatCombo({ "command", "option" }, "f5"), "⌥⌘F5", "aliases + f-key")
-  local ok = pcall(reg.formatCombo, { "hyper" }, "a")
+  local function keys(mods, key)
+    local id = table.concat(mods, "+") .. "+" .. key
+    reg.bind(mods, key, { id = id, group = "G", desc = "d" }, function() end)
+    return reg.keysFor(id)
+  end
+  eq(keys({ "alt" }, "m"), "⌥M", "alt+m")
+  eq(keys({ "alt" }, "/"), "⌥/", "alt+/")
+  eq(keys({ "cmd", "shift", "ctrl", "alt" }, "escape"), "⌃⌥⇧⌘Esc", "all mods + escape")
+  eq(keys({ "command", "option" }, "f5"), "⌥⌘F5", "aliases + f-key")
+  local ok = pcall(reg.bind, { "hyper" }, "a", { group = "G", desc = "d" }, function() end)
   assert(not ok, "unknown modifier must fail loudly")
 end)
 

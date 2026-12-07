@@ -17,43 +17,61 @@
 -- references them.
 local M = {}
 
+-- Capture stdout and stderr to private temp files instead of hs.task's pipe:
+--   - without a stream callback, hs.task deadlocks past the 64 KB pipe buffer;
+--   - with a stream callback, hs.task's readabilityHandler and terminationHandler
+--     race onto the main queue, delivering empty or out-of-order output.
+-- `exec` replaces /bin/sh so job.task:terminate() signals the target directly.
+M.WRAPPER = 'out=$1; err=$2; shift 2; exec "$@" >"$out" 2>"$err"'
+
+local function readAndRemove(path)
+  local f = assert(io.open(path, "rb"))
+  local data = f:read("a")
+  f:close()
+  os.remove(path)
+  return data
+end
+
 function M.new(fail, guarded)
   return function(opts)
     local job = { running = true }
-    local out, err, undecodable = {}, {}, false
-    -- Read as it comes: an hs.task with no stream callback never exits once
-    -- the command fills the 64 KB pipe buffer. hs.task hands nil for output
-    -- that is not UTF-8 (a stream with nothing new hands "").
-    local function collect(_, o, e)
-      if o == nil or e == nil then
-        undecodable = true
-      else
-        table.insert(out, o)
-        table.insert(err, e)
-      end
-      return true
+    local outPath, errPath = os.tmpname(), os.tmpname()
+    local function cleanup()
+      os.remove(outPath)
+      os.remove(errPath)
     end
     local function giveUp(why)
       job.running = false
+      cleanup()
       if opts.aborted then
         opts.aborted()
       end
       fail(opts.label .. " " .. why)
     end
 
-    job.task = hs.task.new(opts.path, function(code, o, e)
+    local argv = { "-c", M.WRAPPER, "sh", outPath, errPath, opts.path }
+    for _, arg in ipairs(opts.args or {}) do
+      table.insert(argv, arg)
+    end
+
+    -- The wrapper's stdout is always empty; its stderr holds only the shell's
+    -- own complaint when a redirect fails, which done should still see.
+    job.task = hs.task.new("/bin/sh", function(code, _, shellErr)
       if not job.running then
+        cleanup()
         return
       end
       job.timer:stop()
-      collect(nil, o, e)
-      if undecodable then
+      local out = readAndRemove(outPath)
+      local err = readAndRemove(errPath)
+      if shellErr == nil or not utf8.len(out) or not utf8.len(err) then
         guarded(giveUp, string.format("wrote output that is not UTF-8 (exit %d)", code))
         return
       end
+      err = err .. shellErr
       job.running = false
-      guarded(opts.done, code, table.concat(out), table.concat(err))
-    end, collect, opts.args)
+      guarded(opts.done, code, out, err)
+    end, argv)
     if not job.task or not job.task:start() then
       giveUp("could not start (" .. opts.path .. ")")
     end
@@ -70,6 +88,7 @@ function M.new(fail, guarded)
         job.running = false
         job.timer:stop()
         job.task:terminate()
+        cleanup()
       end
     end
     return job

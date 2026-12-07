@@ -41,10 +41,11 @@ end
 local LEFT_CMD = keycode("cmd")
 local ESC_KEY = keycode("escape")
 local SEARCH_KEY = keycode("s")
--- The pane each switch key opens on, and what the HUD shows as held.
+-- The windows each switch key steps through, all or the front app's, and
+-- what the HUD shows as held.
 local SWITCH_KEYS = {
-  [keycode("tab")] = { pane = "all_windows", held = "⌘⇥" },
-  [keycode("`")] = { pane = "app_windows", held = "⌘`" },
+  [keycode("tab")] = { scope = "all", held = "⌘⇥" },
+  [keycode("`")] = { scope = "app", held = "⌘`" },
 }
 local STEP_KEYS = { [keycode("down")] = 1, [keycode("up")] = -1 }
 local CMD_MAX_HOLD = 0.30 -- seconds; longer holds do not count as a tap
@@ -137,7 +138,7 @@ end
 local function showHud(sw)
   sw.showTimer = nil
   sw.shown = true
-  hud.openSwitch(sw.front, sw.allWindows, sw.key.pane, sw.index, sw.key.held)
+  hud.openSwitch(sw.front, sw.allWindows, sw.key.scope, sw.index, sw.key.held)
 end
 
 -- s was pressed: the switch `sw`, over, leaves the HUD in Search, shown now
@@ -164,7 +165,7 @@ local function list()
   sw.front = front
   sw.allWindows = allWindows
   sw.list = allWindows
-  if sw.key.pane == "app_windows" then
+  if sw.key.scope == "app" then
     sw.list = front and windowdMod.ofApp(allWindows, front:bundleID()) or {}
   end
   -- A step back from before the first row is onto the last, as from the first.

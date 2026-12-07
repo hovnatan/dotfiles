@@ -64,7 +64,7 @@ test("ghostty.parseWindowTitle strips leading (<machine>) and tmux brackets, lea
   end
 end)
 
-test("Ghostty windows strip machine prefix and tmux brackets into tags in App and All panes", function()
+test("Ghostty windows strip machine prefix and tmux brackets into tags in Ghostty and All panes", function()
   local mod = loadMod({
     frontApp = GHOSTTY_APP,
     underPid = 10,
@@ -93,7 +93,7 @@ test("Ghostty windows strip machine prefix and tmux brackets into tags in App an
     },
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  for _, paneName in ipairs({ "app_windows", "all_windows" }) do
+  for _, paneName in ipairs({ "ghostty_windows", "all_windows" }) do
     local rows = d.world.lastPayload.panes[paneName].rows
     eq(rows[1].title, "eye-breaks", paneName .. " strips local machine prefix and tmux brackets")
     eq(#rows[1].tags, 2, paneName .. " carries machine and tmux tags")
@@ -166,9 +166,9 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
     },
   })
   mod.open({ x = 800, y = 400 }, CHROME_APP)
-  eq(d.world.lastPayload.activePane, "app_windows", "multi-window Chrome defaults to app_windows")
+  eq(d.world.lastPayload.activePane, "chrome_windows", "multi-window Chrome defaults to chrome_windows")
   eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "non-Ghostty uses neutral palette")
-  local rows = d.world.lastPayload.panes.app_windows.rows
+  local rows = d.world.lastPayload.panes.chrome_windows.rows
   eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
   eq(rows[1].tags[1].text, "work", "work profile mapped to work")
   eq(rows[1].tags[1].tone, "amber", "work profile amber tag")

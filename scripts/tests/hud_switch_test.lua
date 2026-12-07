@@ -154,8 +154,8 @@ test("Cmd+` with the HUD up is over the windows of the app it is up over, not Ha
   eq(press("`"), true, "Cmd+` swallowed")
   d.world.listTimer.fire()
   eq(d.world.lastPayload.switchMode, "⌘`", "the HUD turns to the switch")
-  eq(d.world.lastPayload.rail[3].title, "App windows", "App windows tile title")
-  eq(d.world.lastPayload.rail[3].sub, "Zathura", "over the app the HUD is up over")
+  eq(d.world.lastPayload.rail[5].title, "Zathura", "contextual tile is titled after the app the HUD is up over")
+  eq(d.world.lastPayload.rail[5].sub, "App windows", "contextual tile sub")
   eq(#d.world.lastPayload.panes.app_windows.rows, 3, "its windows")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "on the one before")
   releaseOn("app_windows", "501")
@@ -171,8 +171,8 @@ test("Cmd+` after a break started from the HUD is over the app the HUD was up ov
     mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
     say(start)
     holdSwitch("`")
-    eq(d.world.lastPayload.rail[3].sub, "Ghostty", "over the app the HUD was up over")
-    eq(#d.world.lastPayload.panes.app_windows.rows, 2, "its windows")
+    eq(d.world.lastPayload.activePane, "ghostty_windows", "over the app the HUD was up over")
+    eq(#d.world.lastPayload.panes.ghostty_windows.rows, 2, "its windows")
   end
 end)
 
@@ -266,16 +266,35 @@ test("a window list that fails ends the switch: later keys pass through", functi
   eq(press("escape", {}), false, "Esc passes through too")
 end)
 
-test("Cmd+` opens App windows", function()
+test("Cmd+` opens Ghostty, Chrome, or contextual app_windows over a 1-window 3rd app", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   holdSwitch("`")
   assert(mod.isOpen(), "HUD open")
-  eq(d.world.lastPayload.activePane, "app_windows", "Cmd+` opens app_windows")
+  eq(d.world.lastPayload.activePane, "ghostty_windows", "Cmd+` over Ghostty opens ghostty_windows")
   eq(d.world.lastPayload.switchMode, "⌘`", "Cmd+` sets switchMode indicator")
-  eq(d.world.lastPayload.panes.app_windows.selected, 1, "2nd Ghostty window (id 102) selected")
-
-  releaseOn("app_windows", "102")
+  eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window (id 102) selected")
+  releaseOn("ghostty_windows", "102")
   assert(d.world.asked[#d.world.asked] == "focus 102", "focused 2nd Ghostty window")
+
+  local twoChromes = {
+    { id = 201, title = "Docs", appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = 0 },
+    { id = 202, title = "Mail", appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = 1 },
+  }
+  mod = loadMod({ frontApp = d.CHROME_APP, underPid = 20, windows = twoChromes })
+  holdSwitch("`")
+  eq(d.world.lastPayload.activePane, "chrome_windows", "Cmd+` over Chrome opens chrome_windows")
+  eq(d.world.lastPayload.panes.chrome_windows.selected, 1, "2nd Chrome window (id 202) selected")
+  releaseOn("chrome_windows", "202")
+  assert(d.world.asked[#d.world.asked] == "focus 202", "focused 2nd Chrome window")
+
+  -- Holding Cmd+` over a single-window 3rd app forces the contextual app_windows pane.
+  mod = loadMod({ frontApp = SLACK_APP, underPid = 30 })
+  holdSwitch("`")
+  assert(mod.isOpen(), "HUD open over 1-window Slack")
+  eq(d.world.lastPayload.activePane, "app_windows", "opens contextual app_windows")
+  eq(#d.world.lastPayload.panes.app_windows.rows, 1, "holds Slack's 1 window")
+  releaseOn("app_windows", "301")
+  assert(d.world.asked[#d.world.asked] == "focus 301", "focused Slack window")
 end)
 
 test("Cmd+` over a Zathura viewer switches among the viewers like any app's windows", function()
@@ -316,12 +335,12 @@ test("a Zathura title that is no path is shown as it is", function()
   eq(rows[2].title, "paper 501.pdf", "a path from the home directory")
 end)
 
-test("Cmd release brings forward a window or an app, and nothing else", function()
+test("Cmd release brings forward a window, and nothing else", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   holdSwitch()
-  releaseOn("apps", "ghostty")
-  assert(not mod.isOpen(), "closed on an app row")
-  eq(d.world.actions[1], "app:ghostty", "the app comes forward")
+  releaseOn("chrome_windows", "201")
+  assert(not mod.isOpen(), "closed on a Chrome window row")
+  assert(d.world.asked[#d.world.asked] == "focus 201", "the Chrome window comes forward")
 
   -- No row selected (e.g. an empty pane): closed, focus given back.
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
