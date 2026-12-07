@@ -77,7 +77,7 @@ function samplePayload(extra = {}) {
             id: '201',
             title: 'Meet - standup',
             detail: '',
-            tags: [{ text: 'work', tone: 'amber' }, { text: 'gsuite' }],
+            tags: [{ text: 'gsuite' }, { text: 'work', tone: 'amber' }],
             app: 'Google Chrome',
           },
           { id: '102', title: '~/.dotfiles', detail: 'minimized', app: 'Ghostty' },
@@ -173,11 +173,11 @@ test('a Row stacks tags and detail in .row-meta without stretching tags, and mar
     const meta = row.querySelectorAll('.row-meta')[0];
     return meta ? meta.children.map((el) => el.textContent) : [];
   });
-  assert.deepEqual(metaItems, [['mbp', '·', 'current'], ['work', 'gsuite'], ['minimized'], []]);
+  assert.deepEqual(metaItems, [['mbp', '·', 'current'], ['gsuite', 'work'], ['minimized'], []]);
 
   const tags = rows.map((row) => row.querySelectorAll('.row-tag'));
-  assert.equal(tags[1][0].classList.contains('amber'), true);
-  assert.equal(tags[1][1].classList.contains('amber'), false);
+  assert.equal(tags[1][0].classList.contains('amber'), false);
+  assert.equal(tags[1][1].classList.contains('amber'), true);
   assert.equal(tags[0][0].style.width, undefined, 'tags size to their own text');
   assert.equal(tags[1][0].style.width, undefined);
 });

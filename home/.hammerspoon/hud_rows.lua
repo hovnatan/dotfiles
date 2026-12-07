@@ -38,11 +38,11 @@ function M.build(windows, appearance)
     if w.appBundleId == chrome.BUNDLE_ID then
       local profile, group
       title, profile, group = chrome.parseWindowTitle(w.title)
-      if profile then
-        table.insert(tags, chromeProfileTag(profile))
-      end
       if group then
         table.insert(tags, { text = group })
+      end
+      if profile then
+        table.insert(tags, chromeProfileTag(profile))
       end
     elseif w.appBundleId == ghostty.BUNDLE_ID then
       local machine, isTmux

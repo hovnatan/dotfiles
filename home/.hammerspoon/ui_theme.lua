@@ -113,6 +113,7 @@ local PALETTES = {
       teal = "#8ec07c",
       ["teal-bg"] = "#374438",
       ["amber-bg"] = "#4f4126",
+      ["tag-bg"] = "#3c3836",
     },
     light = {
       ["shell-bg"] = "#d5c4a1",
@@ -134,6 +135,7 @@ local PALETTES = {
       teal = "#427b58",
       ["teal-bg"] = "#d0cca4",
       ["amber-bg"] = "#e2cb99",
+      ["tag-bg"] = "#d5c4a1",
     },
   },
   neutral = {
@@ -157,6 +159,7 @@ local PALETTES = {
       teal = "#5bc0be",
       ["teal-bg"] = "#253e3d",
       ["amber-bg"] = "#4a361a",
+      ["tag-bg"] = "#302c28",
     },
     light = {
       ["shell-bg"] = "#e3ddd3",
@@ -178,6 +181,7 @@ local PALETTES = {
       teal = "#176b6d",
       ["teal-bg"] = "#d8e5e1",
       ["amber-bg"] = "#efe0c8",
+      ["tag-bg"] = "#e3ddd3",
     },
   },
 }

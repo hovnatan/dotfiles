@@ -128,12 +128,10 @@ body {
 .row-tag.amber {
   background: var(--amber-bg);
   color: var(--amber);
-  border-color: transparent;
 }
 .row-tag.teal {
   background: var(--teal-bg);
   color: var(--teal);
-  border-color: transparent;
 }
 .tile-right {
   flex: 0 0 auto;
@@ -359,10 +357,9 @@ body {
   font-size: var(--font-micro);
   font-weight: 500;
   line-height: 1.2;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--tag-bg);
   color: var(--sub);
   white-space: nowrap;
 }

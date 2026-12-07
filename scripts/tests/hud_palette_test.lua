@@ -59,4 +59,13 @@ test("a Tile's second line and count read at 4.5:1 or better, selected or not, i
   end)
 end)
 
+test("a neutral Tag's fill stands out from both unselected and selected Rows, in every palette", function()
+  eachPalette(function(p, which)
+    for _, under in ipairs({ "bg", "selected" }) do
+      local ratio = contrast(p["tag-bg"], p[under])
+      assert(ratio >= 1.15, ("%s: tag-bg on %s is %.2f:1"):format(which, under, ratio))
+    end
+  end)
+end)
+
 h.finish()
