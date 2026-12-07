@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The eye-break timing (when a break is due, what counts as rest, what the
 # menu bar and edge tab show, what a reload keeps) on a made-up clock, and
-# display_wake.lua's reading of saved `pmset -g assertions` output. None of
+# display_wake.lua's reading of saved hs.caffeinate.currentAssertions() answers. None of
 # it makes a Hammerspoon call there, so this needs no macOS UI and runs in CI
 # on Linux and macOS. eye_breaks.lua and the canvases it draws
 # (eye_breaks_draw.lua) are checked by hand on a Mac.

@@ -251,11 +251,10 @@ function M.tick(s, obs)
   local gap = now - s.lastTickAt
   s.lastTickAt = now
 
-  -- The app keeping the display awake, if any. obs.watching() costs a
-  -- process, so it is asked only when the answer is used: idle is long
-  -- enough to be away, which a video makes it not; or the edge tab would be
-  -- up, which a video keeps down. And not under a lock or after sleep,
-  -- which are away whatever plays.
+  -- The app keeping the display awake, if any, asked only when the answer is
+  -- used: idle is long enough to be away, which a video makes it not; or the
+  -- edge tab would be up, which a video keeps down. And not under a lock or
+  -- after sleep, which are away whatever plays.
   local asleep = gap >= cfg.asleepAfter
   local idleLong = obs.idle >= cfg.awayAfter
   local edgeTabWanted = s.edgeTab and dueAt(s, now) ~= nil

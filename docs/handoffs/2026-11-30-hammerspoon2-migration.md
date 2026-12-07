@@ -14,7 +14,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 - **Coexists cleanly with v1:** `Hammerspoon 2.app` (`net.tenshu.Hammerspoon-2`) uses
   its own config path, so modules can be migrated one by one while v1 runs the rest.
 - **Codebase is well-shaped for a port:** pure-logic cores (`eye_breaks_core.lua`,
-  `ghostty_rshot_core.lua`, `display_wake.lua` parser), shared wrappers
+  `ghostty_rshot_core.lua`, `display_wake.lua` holder filter), shared wrappers
   (`app_watcher.lua`, `menubar_pill.lua`, `event_log.lua`, `failure.lua`, `chrome.lua`,
   `local_config.lua`), and external scripts (`scripts/appearance.sh`,
   `scripts/macos/night_shift.swift`, `scripts/prune_logs.sh`) isolate most `hs.*`
@@ -52,7 +52,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `eye_breaks_core.lua`, `ghostty_rshot_core.lua` | Mechanical port | Pure logic; port directly to JS + `node --test` (or `bun test`) |
 | `event_log.lua`, `failure.lua`, `local_config.lua`, `app_watcher.lua`, `chrome.lua`, `pushover.lua` | Small port | Shared glue; `failure.lua` moves alerts to `hs.ui` |
 | `force_us_layout.lua`, `appearance.lua`, `mpv_night_shift.lua` | Easy port | `hs.keycodes`, `hs.distributednotifications`, `hs.caffeinate`, `hs.task` |
-| `display_wake.lua` | Easy port | Parser ports directly; verify v2 `hs.task` behavior on non-UTF-8 `pmset` bytes (MacRoman `0xa8` in USB mouse names broke v1 `hs.task`) |
+| `display_wake.lua` | Port + verify | Holder filter ports directly; needs v2's `hs.caffeinate.currentAssertions` (check 6) |
 | `url_dispatcher.lua` | Port + verify | Verify `hs.urlevent` default HTTP handler and set `Hammerspoon 2.app` as default browser when cutting over |
 | `mic_mute.lua` | Port + verify | Verify `hs.audiodevice` per-device mute/volume watchers and hotplug callbacks; port pill to `hs.ui` or `hs.canvas` |
 | `ghostty_rshot.lua` | Port + verify | Verify `hs.eventtap`, `hs.osascript`, and `hs.pasteboard` UTI filtering; reuses new `picker` |
@@ -85,9 +85,9 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 5. **System hooks:** verify `hs.caffeinate.sessionProperties` (lock state at reload),
    `hs.keycodes.currentSourceID`, `hs.distributednotifications`, `hs.osascript`, and
    `hs.pasteboard` UTI inspection.
-6. **`hs.task` encoding:** check whether v2's `hs.task` handles invalid UTF-8 bytes in
-   `pmset -g assertions` gracefully or still needs the `iconv -c -f UTF-8 -t UTF-8`
-   wrapper.
+6. **Power assertions:** check whether v2 has `hs.caffeinate.currentAssertions`;
+   without it a port would have to read `pmset -g assertions`, whose USB device names
+   can hold bytes that are not UTF-8 (v1 needed `iconv -c` for them).
 7. **A way to ask windowd:** `windowd.lua` sends on the daemon's message port with
    v1's `hs.ipc.remotePort`. v2's documented `hs.ipc` is only the bridge for `hs2`
    (`start`, `stop`, `installBinary`), with no client for another process's port

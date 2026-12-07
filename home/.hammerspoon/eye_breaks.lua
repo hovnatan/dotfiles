@@ -154,12 +154,6 @@ local function haltAfterError()
   log("timer stopped after the error above; reload Hammerspoon once it is fixed")
 end
 
-local function failAndHalt(msg)
-  haltAfterError()
-  fail(msg)
-end
-local runTask = require("task_runner").new(failAndHalt, guarded)
-
 -- One step, from the timer or the lock watcher. A step that raises would
 -- raise again at every tick: stop, take down a break screen nothing would
 -- now end, and say so in the menu bar, where the frozen clock would
@@ -257,38 +251,14 @@ local function tellPhone(long)
   end)
 end
 
--- The app keeping the display awake, for the core, which asks at every
--- tick of an idle stretch, and at every tick with the edge tab wanted: pmset
--- runs asynchronously at most once in TICK seconds so it never blocks
--- Hammerspoon's UI/eventtap thread. When the holder changes, tick() runs
--- immediately so the edge tab updates within ~10 ms instead of waiting a tick.
-local watch = { at = nil, holder = nil, job = nil }
-local function refreshWatching()
-  if watch.job and watch.job.running then
-    return
-  end
-  watch.job = displayWake.watchingAsync(runTask, failAndHalt, function(result)
-    if stopped then
-      return
-    end
-    local prevApp = watch.holder and watch.holder.app
-    watch.at, watch.holder = clock(), result
-    local nextApp = result and result.app
-    if nextApp ~= prevApp then
-      tick()
-    end
-  end)
-end
-
-local function watching()
-  local now = clock()
-  if not watch.at or now - watch.at >= TICK then
-    refreshWatching()
-  end
-  return watch.holder and watch.holder.app
-end
-
 function step()
+  -- The core asks who keeps the display awake when it needs to; it reports
+  -- a holder only in a tick that asked, so the log lines below can name it.
+  local holder
+  local function watching()
+    holder = displayWake.watching()
+    return holder and holder.app
+  end
   local events = core.tick(state, { now = clock(), idle = hs.host.idleTime(), locked = locked, watching = watching })
   -- "both clocks": the long one too, after a rest of a long break's length.
   local function restarted(long)
@@ -306,14 +276,13 @@ function step()
         playReturnSound()
       end
     elseif event.kind == "edge_tab_hidden" then
-      -- watch.holder is the answer the core just got, here and below.
-      log('edge tab hidden: %s keeps the display awake (%s "%s")', event.app, watch.holder.kind, watch.holder.name)
+      log('edge tab hidden: %s keeps the display awake (%s "%s")', event.app, holder.kind, holder.name)
     elseif event.kind == "edge_tab_glimpse" then
       log("edge tab up for %s over %s: not shown for %s", span(cfg.glimpseLength), event.app, span(cfg.glimpseEvery))
     elseif event.kind == "edge_tab_unhidden" then
       log("edge tab no longer hidden: %s let the display go, or no break is due", event.app)
     elseif event.kind == "watching" then
-      log('idle but not away: %s keeps the display awake (%s "%s")', event.app, watch.holder.kind, watch.holder.name)
+      log('idle but not away: %s keeps the display awake (%s "%s")', event.app, holder.kind, holder.name)
     elseif event.kind == "watching_ended" then
       log("%s no longer holds the clock (input, lock, or it let the display go)", event.app)
     else
