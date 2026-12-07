@@ -48,7 +48,6 @@ body {
   cursor: pointer;
   transition: background 80ms ease;
 }
-#shell:not(.switching) .tile:hover,
 .tile.active {
   background: var(--tile-selected);
 }

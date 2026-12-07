@@ -380,10 +380,16 @@ function initHud(doc, win) {
         if (state.switchMode || state.searching || !hoverArmed) return;
         if (tile.pane) {
           showPane(tile.pane);
-        } else if (state.activePane !== null) {
-          clearPane();
+        } else {
+          if (state.activePane !== null) clearPane();
+          el.classList.add('active');
         }
       });
+      if (!tile.pane) {
+        el.addEventListener('mouseleave', () => {
+          el.classList.remove('active');
+        });
+      }
       el.addEventListener('click', () => {
         if (tile.actionId) {
           send({ action: 'run', id: tile.actionId });

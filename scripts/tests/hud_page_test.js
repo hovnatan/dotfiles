@@ -408,6 +408,36 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   assert.equal(ids['pane-hint'].textContent, '2 windows');
 });
 
+test('one rail tile is highlighted at most, whatever the pointer rests on', () => {
+  const { hud, ids, doc } = makeEnv();
+  // CSS :hover would light the tile under the pointer behind the page's back.
+  const css = fs.readFileSync(path.join(repo, 'home/.hammerspoon/hud.css'), 'utf8');
+  assert.doesNotMatch(css, /\.tile:hover/);
+
+  hud.render(samplePayload({ activePane: 'shortcuts' }));
+  const tiles = ids.rail.querySelectorAll('.tile');
+  const lit = () => tiles.filter((t) => t.classList.contains('active')).map((t) => t.dataset.pane ?? 'action');
+  tiles[2].dispatch('mousemove');
+  assert.deepEqual(lit(), ['shortcuts'], 'unarmed hover changes nothing');
+
+  doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
+  doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
+  tiles[2].dispatch('mousemove');
+  assert.deepEqual(lit(), ['eye_breaks']);
+  doc.dispatch('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(lit(), ['shortcuts'], 'a keyboard pane change moves the highlight off the hovered tile');
+
+  tiles[3].dispatch('mousemove');
+  assert.deepEqual(lit(), ['action'], 'an action tile lights while hovered');
+  assert.equal(ids.pane.classList.contains('hidden'), true);
+  tiles[3].dispatch('mouseleave');
+  assert.deepEqual(lit(), []);
+
+  tiles[3].dispatch('mousemove');
+  doc.dispatch('keydown', { key: 'ArrowRight' });
+  assert.deepEqual(lit(), ['app_windows']);
+});
+
 scenario = 'summary';
 if (failures > 0) {
   note(`FAILED: ${failures} scenario(s)`);
