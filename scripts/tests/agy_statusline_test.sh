@@ -46,16 +46,24 @@ expect_eq() { # <what> <json> <wanted>
 }
 
 expect_eq "clean git repo, Gemini 4 Neon (High), low ctx, auto mode" \
-  "{\"workspace\":{\"current_dir\":\"$H/cleanrepo\"},\"model\":{\"display_name\":\"Gemini 4 Neon (High)\",\"effort\":\"high\"},\"context_window\":{\"used_percentage\":14.24},\"cycle_mode\":\"auto\"}" \
+  "{\"workspace\":{\"current_dir\":\"$H/cleanrepo\"},\"model\":{\"display_name\":\"Gemini 4 Neon (High)\",\"effort\":\"high\"},\"context_window\":{\"used_percentage\":14.24,\"context_window_size\":1048576},\"cycle_mode\":\"auto\"}" \
   "${BLUE}~/cleanrepo${RST} ${GREEN}(main)${RST}   ${CYAN}Ge4 Neon${RST} ${BOLD}hi${RST}   Ctx14%${RST}   auto"
 
 expect_eq "dirty git repo, yellow ctx, plan mode" \
-  "{\"workspace\":{\"current_dir\":\"$H/dirtyrepo\"},\"model\":{\"display_name\":\"Gemini 3.8 Flash (Medium)\",\"effort\":\"medium\"},\"context_window\":{\"used_percentage\":45.6},\"cycle_mode\":\"plan\"}" \
-  "${BLUE}~/dirtyrepo${RST} ${GREEN}(main*)${RST}   ${CYAN}Ge3.8 Flash${RST} md${RST}   ${YELLOW}Ctx46%${RST}   plan"
+  "{\"workspace\":{\"current_dir\":\"$H/dirtyrepo\"},\"model\":{\"display_name\":\"Gemini 3.8 Flash (Medium)\",\"effort\":\"medium\"},\"context_window\":{\"used_percentage\":25.4,\"context_window_size\":1048576},\"cycle_mode\":\"plan\"}" \
+  "${BLUE}~/dirtyrepo${RST} ${GREEN}(main*)${RST}   ${CYAN}Ge3.8 Flash${RST} md${RST}   ${YELLOW}Ctx25%${RST}   plan"
 
 expect_eq "abbreviated hidden parent dirs, red ctx, xhigh effort, agent" \
-  "{\"workspace\":{\"current_dir\":\"$H/.dotfiles/home/.config/fish\"},\"model\":{\"display_name\":\"Gemini 4 Hydrogen (XHigh)\",\"effort\":\"xhigh\"},\"context_window\":{\"used_percentage\":82.1},\"agent\":{\"name\":\"reviewer\"}}" \
+  "{\"workspace\":{\"current_dir\":\"$H/.dotfiles/home/.config/fish\"},\"model\":{\"display_name\":\"Gemini 4 Hydrogen (XHigh)\",\"effort\":\"xhigh\"},\"context_window\":{\"used_percentage\":82.1,\"context_window_size\":1048576},\"agent\":{\"name\":\"reviewer\"}}" \
   "${BLUE}~/.do/ho/.co/fish${RST} ${BOLD_MAGENTA}@reviewer${RST}   ${CYAN}Ge4 Hydrogen${RST} ${BOLD_UNDER}xh${RST}   ${RED}Ctx82%${RST}"
+
+expect_eq "red from 340K tokens, though only 34% of a 1M window" \
+  "{\"cwd\":\"$H\",\"model\":{\"display_name\":\"Gemini 4 Neon (High)\",\"effort\":\"high\"},\"context_window\":{\"used_percentage\":34,\"context_window_size\":1048576}}" \
+  "${BLUE}~${RST}   ${CYAN}Ge4 Neon${RST} ${BOLD}hi${RST}   ${RED}Ctx34%${RST}"
+
+expect_eq "window size unknown (0): the number, no colour" \
+  "{\"cwd\":\"$H\",\"model\":{\"display_name\":\"Gemini 4 Neon (High)\",\"effort\":\"high\"},\"context_window\":{\"used_percentage\":90,\"context_window_size\":0}}" \
+  "${BLUE}~${RST}   ${CYAN}Ge4 Neon${RST} ${BOLD}hi${RST}   Ctx90%${RST}"
 
 expect_eq "Claude model contracts identically to Claude Code statusline" \
   "{\"cwd\":\"$H\",\"model\":{\"display_name\":\"Claude Opus 5.5 (Low)\",\"effort\":\"low\"},\"context_window\":{\"used_percentage\":null}}" \

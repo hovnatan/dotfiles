@@ -20,9 +20,9 @@
 #                                          path, which is always first
 #   green          branch                  matches that PS1; "*" marks dirty,
 #                                          "?" a dirty check that timed out
-#   yellow         gauge 20-80%            warm, but not now (Ctx)
+#   yellow         compaction 60-85%       warm, but not now (Ctx)
 #                  cache <=10m
-#   red            gauge >=80%             act now -- nothing else, ever
+#   red            compaction >=85%        act now -- nothing else, ever
 #                  cache <=2m              (Ctx)
 #   cyan           model
 #   bold magenta   @agent                  rare, so it gets the loud hue
@@ -30,7 +30,7 @@
 #                                          the only bold but @agent's
 #                                          (lo and md share a weight, told
 #                                          apart by the label)
-#   plain          gauges under 20%        dim was too faint to read at a
+#   plain          compaction under 60%    dim was too faint to read at a
 #                  cache >10m, "Cch--"     glance for either of these: gauges
 #                  "Ctx--"                 below their threshold, or an unset
 #                                          cache countdown or context gauge
@@ -73,6 +73,10 @@ eval "$(jq -r '
   @sh "effort=\(s(.effort.level))",
   @sh "cwd=\(s(.workspace.current_dir))",
   @sh "ctx_used=\(s(.context_window.used_percentage))",
+  @sh "ctx_of_limit=\(.context_window
+                      | if (.total_input_tokens | numbers) and (.context_window_size | numbers) > 0
+                        then (.total_input_tokens * 100 / .context_window_size | round | tostring)
+                        else "" end)",
   @sh "agent_name=\(s(.agent.name))",
   @sh "transcript=\(s(.transcript_path))",
   @sh "now=\(now | floor)",
@@ -239,14 +243,14 @@ if [ -n "$agent_name" ]; then
   agent=" \033[1;35m@${agent_name}\033[0m"
 fi
 
-# Ctx colouring, the only caller left: plain until 20%, then yellow, then red
-# at 80%, so a healthy line stays quiet (quiet meaning no hue at all, not a
-# dim one) and only a filling context draws the eye.
+# Ctx colouring: plain until 60% of the way to auto-compaction, then yellow,
+# then red at 85%, so a healthy line stays quiet (quiet meaning no hue at all,
+# not a dim one) and only a filling context draws the eye.
 # Takes a whole-number percentage, prints the SGR sequence.
 gauge_color() {
-  if [ "$1" -ge 80 ]; then
+  if [ "$1" -ge 85 ]; then
     printf '\033[31m'
-  elif [ "$1" -ge 20 ]; then
+  elif [ "$1" -ge 60 ]; then
     printf '\033[33m'
   else
     printf ''
@@ -257,9 +261,11 @@ gauge_color() {
 # first API response (it is measured from that response's usage; /context's
 # number is a local estimate that never reaches the payload), so until then
 # the slot draws a plain "Ctx--": the gauge is there, it has no reading yet.
-if [ -n "$ctx_used" ]; then
-  ctx_pct=$(printf '%.0f' "$ctx_used")
-  ctx="   $(gauge_color "$ctx_pct")Ctx${ctx_pct}%\033[0m"
+# The number is the share of the model's own limit (context_window_size, 1M
+# for Opus 5.5); the hue follows used_percentage, which Claude Code measures
+# against the smaller auto-compact window, i.e. how near compaction is.
+if [ -n "$ctx_used" ] && [ -n "$ctx_of_limit" ]; then
+  ctx="   $(gauge_color "$(printf '%.0f' "$ctx_used")")Ctx${ctx_of_limit}%\033[0m"
 else
   ctx="   Ctx--"
 fi

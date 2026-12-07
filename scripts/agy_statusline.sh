@@ -15,7 +15,11 @@
 #   bold magenta   @agent (only for non-default agents)
 #   cyan           model
 #   weight only    effort ramp: lo / md (plain), hi (1m), xh (1;4m), mx (1;7m)
-#   plain/yel/red  Ctx<N>% (<20% plain, 20-79% yellow, >=80% red) or Ctx--
+#   plain/yel/red  Ctx<N>% of the model's window, or Ctx--; yellow from 240K
+#                  tokens, red from 340K: Claude Code's points (60% and 85%
+#                  of its 400K compact window), as agy compacts at a server
+#                  default it does not report. Plain when the window is
+#                  unknown (context_window_size 0).
 #   plain          cycle_mode (auto / plan / accept-edits) and vim mode
 #
 # Nothing is written to an event log: pure formatter run on every state change.
@@ -41,6 +45,7 @@ model_name=""
 effort=""
 cwd=""
 ctx_used=""
+ctx_tokens=""
 agent_name=""
 cycle_mode=""
 vim_mode=""
@@ -50,6 +55,10 @@ vars=$(jq -r '
   @sh "effort=\(s(.model.effort))",
   @sh "cwd=\(s(.workspace.current_dir // .cwd))",
   @sh "ctx_used=\(s(.context_window.used_percentage))",
+  @sh "ctx_tokens=\(.context_window // {}
+                    | if (.used_percentage | numbers) and (.context_window_size | numbers) > 0
+                      then (.used_percentage * .context_window_size / 100 | round | tostring)
+                      else "" end)",
   @sh "agent_name=\(s(.agent.name))",
   @sh "cycle_mode=\(s(.cycle_mode))",
   @sh "vim_mode=\(s(.vim.mode))"
@@ -196,12 +205,11 @@ fi
 
 if [ -n "$ctx_used" ]; then
   ctx_pct=$(printf '%.0f' "$ctx_used")
-  if [ "$ctx_pct" -ge 80 ]; then
+  ccolor=""
+  if [ -n "$ctx_tokens" ] && [ "$ctx_tokens" -ge 340000 ]; then
     ccolor=$RED
-  elif [ "$ctx_pct" -ge 20 ]; then
+  elif [ -n "$ctx_tokens" ] && [ "$ctx_tokens" -ge 240000 ]; then
     ccolor=$YELLOW
-  else
-    ccolor=""
   fi
   ctx="${ccolor}Ctx${ctx_pct}%${RST}"
 else
