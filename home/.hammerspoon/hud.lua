@@ -324,10 +324,11 @@ local function buildPayload(targetApp, allWindows, forceFrontPane)
       newIcons[key] = url
     end
   end
+  local tinted = hudIcons.tintedVariant(appearance)
   for _, w in ipairs(allWindows) do
     local bundle = w.appBundleId
     if bundle and bundle ~= "" then
-      for _, variant in ipairs({ appearance, "tinted" }) do
+      for _, variant in ipairs({ appearance, tinted }) do
         offer(hudIcons.key(variant, bundle), appIcons.icon(variant, bundle))
       end
     end

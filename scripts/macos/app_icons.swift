@@ -9,7 +9,7 @@
 //
 // Usage: app_icons.swift <px> <bundleId>...
 // Prints a JSON object mapping "<variant>:<bundleId>" (variants: light, dark,
-// tinted) to a Retina (2x) PNG data URL.
+// tinted-light, tinted-dark) to a Retina (2x) PNG data URL.
 
 import AppKit
 import Foundation
@@ -68,10 +68,10 @@ let darkAppearance = 1
 let defaultVariant = 0
 let tintedVariant = 2
 
-func makeWarmStoneTint() -> NSObject {
+func makeTint(r: CGFloat, g: CGFloat, b: CGFloat) -> NSObject {
   let alloc = colorCls.perform(allocSel).takeUnretainedValue() as! NSObject
   let (initColor, sel) = method(alloc, "initWithCGColor:", as: InitCGColorFn.self)
-  let cgColor = CGColor(srgbRed: 0.42, green: 0.39, blue: 0.35, alpha: 1.0)
+  let cgColor = CGColor(srgbRed: r, green: g, blue: b, alpha: 1.0)
   guard let color = initColor(alloc, sel, cgColor) as? NSObject else {
     fail("IFColor initWithCGColor: returned nil")
   }
@@ -129,10 +129,20 @@ func downscale(_ cg: CGImage, to px: Int) -> CGImage {
   return scaled
 }
 
+// In light tinted mode tintColor colors the tile background behind a light
+// glyph; in dark tinted mode the background is dark and tintColor colors the
+// foreground glyph, so dark mode takes a lighter warm stone.
 let descriptors: [(String, NSObject)] = [
   ("light", makeDescriptor(appearance: lightAppearance, variant: defaultVariant, tint: nil)),
   ("dark", makeDescriptor(appearance: darkAppearance, variant: defaultVariant, tint: nil)),
-  ("tinted", makeDescriptor(appearance: lightAppearance, variant: tintedVariant, tint: makeWarmStoneTint())),
+  (
+    "tinted-light",
+    makeDescriptor(appearance: lightAppearance, variant: tintedVariant, tint: makeTint(r: 0.42, g: 0.39, b: 0.35))
+  ),
+  (
+    "tinted-dark",
+    makeDescriptor(appearance: darkAppearance, variant: tintedVariant, tint: makeTint(r: 0.85, g: 0.81, b: 0.76))
+  ),
 ]
 
 let workspace = NSWorkspace.shared

@@ -1,20 +1,26 @@
--- The HUD's app icons: macOS's light, dark, and Tinted renderings of each app
--- icon, which scripts/macos/app_icons.swift produces through IconServices off
--- the open path. icon(variant, bundle) answers from the cache and queues a
--- bundle miss; where the helper has not answered or had no icon, light and
--- dark fall back to hs.image's, which follows AppKit's cached appearance.
--- flush() starts one helper run for the queue (one at a time) and hands what
--- it rendered to onReady as { [key(variant, bundle)] = dataUrl }. A failed run
--- alerts, and its bundles are fetched again on the next open.
+-- The HUD's app icons: macOS's light, dark, and per-appearance Tinted
+-- renderings of each app icon, which scripts/macos/app_icons.swift produces
+-- through IconServices off the open path. icon(variant, bundle) answers from
+-- the cache and queues a bundle miss; where the helper has not answered or had
+-- no icon, light and dark fall back to hs.image's, which follows AppKit's
+-- cached appearance. flush() starts one helper run for the queue (one at a
+-- time) and hands what it rendered to onReady as { [key(variant, bundle)] =
+-- dataUrl }. A failed run alerts, and its bundles are fetched again on the
+-- next open.
 local M = {}
 
 local SCRIPT = os.getenv("HOME") .. "/.dotfiles/scripts/macos/app_icons.swift"
-local VARIANTS = { "light", "dark", "tinted" }
+local VARIANTS = { "light", "dark", "tinted-light", "tinted-dark" }
+local FALLBACK_VARIANTS = { light = true, dark = true }
 local TIMEOUT = 20
 
 -- The page's icon key; app_icons.swift emits the same form.
 function M.key(variant, bundle)
   return variant .. ":" .. bundle
+end
+
+function M.tintedVariant(appearance)
+  return "tinted-" .. appearance
 end
 
 function M.new(px, fail, guarded, log, onReady)
@@ -104,7 +110,7 @@ function M.new(px, fail, guarded, log, onReady)
       pending[bundle] = true
       table.insert(queued, bundle)
     end
-    if not url and variant ~= "tinted" then
+    if not url and FALLBACK_VARIANTS[variant] then
       return fallback(bundle)
     end
     return url or nil

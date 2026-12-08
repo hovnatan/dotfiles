@@ -5,7 +5,7 @@
 --   Zathura  strip folder prefix down to the filename
 local chrome = require("chrome")
 local ghostty = require("ghostty")
-local iconKey = require("hud_icons").key
+local hudIcons = require("hud_icons")
 local localCfg = require("local_config")
 
 local M = {}
@@ -70,8 +70,8 @@ function M.build(windows, appearance)
     end
     local icon, tintedIcon = nil, nil
     if w.appBundleId and w.appBundleId ~= "" then
-      icon = iconKey(appearance, w.appBundleId)
-      tintedIcon = iconKey("tinted", w.appBundleId)
+      icon = hudIcons.key(appearance, w.appBundleId)
+      tintedIcon = hudIcons.key(hudIcons.tintedVariant(appearance), w.appBundleId)
     end
     table.insert(rows, {
       id = string.format("%d", w.id),
