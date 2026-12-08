@@ -8,8 +8,8 @@
 // naming it. Checked on macOS 27.2.
 //
 // Usage: app_icons.swift <px> <bundleId>...
-// Prints a JSON object mapping "<variant>:<bundleId>" (variants: light, dark,
-// tinted-light, tinted-dark) to a Retina (2x) PNG data URL.
+// Prints a JSON object mapping "<variant>:<bundleId>" (variants: tinted-light,
+// tinted-dark) to a Retina (2x) PNG data URL.
 
 import AppKit
 import Foundation
@@ -65,7 +65,6 @@ typealias SetObjFn = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
 let allocSel = NSSelectorFromString("alloc")
 let lightAppearance = 0
 let darkAppearance = 1
-let defaultVariant = 0
 let tintedVariant = 2
 
 func makeTint(r: CGFloat, g: CGFloat, b: CGFloat) -> NSObject {
@@ -133,8 +132,6 @@ func downscale(_ cg: CGImage, to px: Int) -> CGImage {
 // glyph; in dark tinted mode the background is dark and tintColor colors the
 // foreground glyph, so dark mode takes a lighter warm stone.
 let descriptors: [(String, NSObject)] = [
-  ("light", makeDescriptor(appearance: lightAppearance, variant: defaultVariant, tint: nil)),
-  ("dark", makeDescriptor(appearance: darkAppearance, variant: defaultVariant, tint: nil)),
   (
     "tinted-light",
     makeDescriptor(appearance: lightAppearance, variant: tintedVariant, tint: makeTint(r: 0.42, g: 0.39, b: 0.35))

@@ -1,7 +1,7 @@
 -- A list to pick from, in a panel of its own: rows in, the picked row's id
 -- out. No filter field, unlike hs.chooser (which always has one), and its
--- look is ours: the palette of the app it is up over (ui_theme.lua), dark or
--- light as macOS is, any size. Page and styles: picker.html.
+-- look is ours: ui_theme.lua's palette, dark or light as macOS is, any size.
+-- Page and styles: picker.html.
 --
 --   local p = picker.new({ onPick = fn(id), onCancel = fn() })
 --   p:show({ { id = "<id>", title = "~/.dotfiles", detail = "3 tabs" } },
@@ -96,11 +96,10 @@ function Picker:show(rows, opts)
   )
 
   -- The page sets the rows as text only (picker.html).
-  local app = self.panel:appInFront()
   local data = {
     rows = rows,
     selected = opts.selected - 1,
-    colors = uiTheme.palette(uiTheme.themeFor(app and app:bundleID()), uiTheme.appearance()),
+    colors = uiTheme.palette(uiTheme.appearance()),
     sizes = SIZES,
   }
   self.panel:show(data, frame, function(result)

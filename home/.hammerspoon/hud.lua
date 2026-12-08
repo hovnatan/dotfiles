@@ -328,8 +328,11 @@ local function buildPayload(targetApp, allWindows, forceFrontPane)
   for _, w in ipairs(allWindows) do
     local bundle = w.appBundleId
     if bundle and bundle ~= "" then
-      for _, variant in ipairs({ appearance, tinted }) do
-        offer(hudIcons.key(variant, bundle), appIcons.icon(variant, bundle))
+      local url = appIcons.icon(tinted, bundle)
+      if url then
+        offer(hudIcons.key(tinted, bundle), url)
+      else
+        offer(hudIcons.key("fallback", bundle), appIcons.fallback(bundle))
       end
     end
   end
@@ -339,7 +342,7 @@ local function buildPayload(targetApp, allWindows, forceFrontPane)
     panes = panes,
     activePane = activePane,
     icons = next(newIcons) and newIcons or nil,
-    colors = uiTheme.palette(uiTheme.themeFor(targetBundle), appearance),
+    colors = uiTheme.palette(appearance),
   },
     frontPane
 end

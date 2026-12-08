@@ -212,18 +212,15 @@ function initHud(doc, win) {
       img.draggable = false;
       return img;
     };
-    const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.tintedIcon));
+    const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.fallbackIcon));
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
       el.className = `row${row.disabled ? ' disabled' : ''}${row.current ? ' current' : ''}`;
       if (showIcons) {
-        const color = iconSrc(row.icon);
-        const tinted = iconSrc(row.tintedIcon);
-        if (color || tinted) {
-          el.append(
-            iconImg(`row-icon icon-tinted${tinted ? '' : ' icon-fallback'}`, tinted || color),
-            iconImg('row-icon icon-color', color || tinted),
-          );
+        const tinted = iconSrc(row.icon);
+        const fallback = iconSrc(row.fallbackIcon);
+        if (tinted || fallback) {
+          el.append(iconImg(`row-icon${tinted ? '' : ' icon-fallback'}`, tinted || fallback));
         } else {
           const spacer = doc.createElement('span');
           spacer.className = 'row-icon';

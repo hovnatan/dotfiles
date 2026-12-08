@@ -171,7 +171,7 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   })
   mod.open({ x = 800, y = 400 }, CHROME_APP)
   eq(d.world.lastPayload.activePane, "chrome_windows", "multi-window Chrome defaults to chrome_windows")
-  eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "non-Ghostty uses neutral palette")
+  eq(d.world.lastPayload.colors.mark, uiTheme.palette("dark").mark, "Chrome uses dark palette")
   local rows = d.world.lastPayload.panes.chrome_windows.rows
   eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
   eq(rows[1].tags[1].text, "work", "work profile mapped to work")

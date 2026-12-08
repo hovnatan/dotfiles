@@ -39,7 +39,7 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens ghostty_wind
   assert(mod.isOpen(), "HUD open")
   eq(d.world.alpha, 0, "transparent until painted")
   eq(d.world.lastPayload.activePane, "ghostty_windows", "default pane for Ghostty")
-  eq(d.world.lastPayload.colors.mark, uiTheme.palette("neutral", "dark").mark, "the neutral palette over Ghostty too")
+  eq(d.world.lastPayload.colors.mark, uiTheme.palette("dark").mark, "dark palette mark over Ghostty")
   eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window pre-selected (0-based)")
   eq(#d.world.lastPayload.panes.ghostty_windows.rows, 2, "only Ghostty windows")
   eq(d.world.lastPayload.panes.chrome_windows.selected, 0, "non-front Chrome opens on its most recent window")
@@ -114,39 +114,44 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
     d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
-    "dark:com.mitchellh.ghostty",
-    "Ghostty windows rows reference dark icon key"
+    "tinted-dark:com.mitchellh.ghostty",
+    "Ghostty windows rows reference dark tinted icon key"
   )
   eq(
     d.world.lastPayload.panes.chrome_windows.rows[1].icon,
-    "dark:com.google.Chrome",
-    "Chrome windows rows reference dark icon key"
+    "tinted-dark:com.google.Chrome",
+    "Chrome windows rows reference dark tinted icon key"
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[1].icon,
-    "dark:com.mitchellh.ghostty",
-    "All windows rows reference dark icon key"
+    "tinted-dark:com.mitchellh.ghostty",
+    "All windows rows reference dark tinted icon key"
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[2].icon,
-    "dark:com.google.Chrome",
-    "Chrome row references dark icon key"
+    "tinted-dark:com.google.Chrome",
+    "Chrome row references dark tinted icon key"
+  )
+  eq(
+    d.world.lastPayload.panes.all_windows.rows[2].fallbackIcon,
+    "fallback:com.google.Chrome",
+    "Chrome row carries fallback key until app_icons.swift finishes"
   )
   eq(#d.world.iconLookups, 3, "each unique bundle encoded once despite 2 Ghostty windows")
   eq(
-    d.world.lastPayload.icons["dark:com.mitchellh.ghostty"],
+    d.world.lastPayload.icons["fallback:com.mitchellh.ghostty"],
     "data:image/png;base64,dark:com.mitchellh.ghostty:" .. ICON_DIMS,
-    "dark Retina PNG at the row icon's size"
+    "fallback Retina PNG at the row icon's size"
   )
   eq(
-    d.world.lastPayload.icons["dark:com.google.Chrome"],
+    d.world.lastPayload.icons["fallback:com.google.Chrome"],
     "data:image/png;base64,dark:com.google.Chrome:" .. ICON_DIMS,
-    "Chrome dark icon sent"
+    "Chrome fallback icon sent"
   )
   eq(
-    d.world.lastPayload.icons["dark:com.tinyspeck.slackmacgap"],
+    d.world.lastPayload.icons["fallback:com.tinyspeck.slackmacgap"],
     "data:image/png;base64,dark:com.tinyspeck.slackmacgap:" .. ICON_DIMS,
-    "Slack dark icon sent"
+    "Slack fallback icon sent"
   )
 
   -- Second open in the same appearance: neither re-encoded nor resent.
@@ -154,37 +159,37 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
   eq(#d.world.iconLookups, 3, "no new icon lookups on second open")
   eq(d.world.lastPayload.icons, nil, "already-sent icons are not resent")
 
-  -- Switching appearance before app_icons.swift finishes reuses the fallback
-  -- without re-encoding, and sends it under the new appearance key once.
+  -- Switching appearance before app_icons.swift finishes switches row icon keys
+  -- to tinted-light and reuses the already-sent fallback without resending.
   d.world.interfaceStyle = false
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
     d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
-    "light:com.mitchellh.ghostty",
-    "Ghostty rows switch to light key"
+    "tinted-light:com.mitchellh.ghostty",
+    "Ghostty rows switch to tinted-light key"
   )
-  eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
-  eq(#d.world.iconLookups, 3, "fallback icon is encoded once per bundle")
   eq(
-    d.world.lastPayload.icons["light:com.google.Chrome"],
-    "data:image/png;base64,dark:com.google.Chrome:" .. ICON_DIMS,
-    "Chrome fallback icon sent under light key"
+    d.world.lastPayload.panes.all_windows.rows[1].icon,
+    "tinted-light:com.mitchellh.ghostty",
+    "rows switch to tinted-light key"
   )
+  eq(#d.world.iconLookups, 3, "fallback icon is encoded once per bundle")
+  eq(d.world.lastPayload.icons, nil, "already-sent fallback icons are not resent on appearance switch")
   d.world.interfaceStyle = "Dark"
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(#d.world.iconLookups, 3, "switching back to dark uses cached icons")
-  eq(d.world.lastPayload.icons, nil, "dark icons stay cached on the page")
+  eq(d.world.lastPayload.icons, nil, "fallback icons stay cached on the page")
 
   -- A new app appears: only its icon is encoded and sent.
   d.world.windows = VIEWER_WINDOWS
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(#d.world.iconLookups, 4, "only the newly seen bundle is encoded")
   eq(
-    d.world.lastPayload.icons["dark:com.hovnatan.zathura.viewer"],
+    d.world.lastPayload.icons["fallback:com.hovnatan.zathura.viewer"],
     "data:image/png;base64,dark:com.hovnatan.zathura.viewer:" .. ICON_DIMS,
-    "new app icon sent"
+    "new app fallback icon sent"
   )
-  eq(d.world.lastPayload.icons["dark:com.mitchellh.ghostty"], nil, "previously sent icon omitted")
+  eq(d.world.lastPayload.icons["fallback:com.mitchellh.ghostty"], nil, "previously sent icon omitted")
 end)
 
 test("Option+middle-click strips alt and passes native middle-click through", function()
@@ -311,18 +316,17 @@ test("a toast takes the HUD palette for the appearance; its tone is the border",
 
   toast.show("over Ghostty", { tone = "accent" })
   eq(d.world.alertStyle.textSize, uiTheme.font.toast, "the type scale's toast font")
-  local dark = uiTheme.palette("neutral", "dark")
-  eq(d.world.alertStyle.fillColor.hex, dark["shell-bg"], "neutral dark fill over Ghostty")
-  eq(d.world.alertStyle.strokeColor.hex, dark.mark, "neutral dark accent border")
+  local dark = uiTheme.palette("dark")
+  eq(d.world.alertStyle.fillColor.hex, dark["shell-bg"], "dark fill over Ghostty")
+  eq(d.world.alertStyle.strokeColor.hex, dark.mark, "dark accent border")
 
   d.world.frontApp = CHROME_APP
   d.world.interfaceStyle = false
   toast.show("over Chrome", { tone = "red" })
-  local light = uiTheme.palette("neutral", "light")
-  eq(d.world.alertStyle.fillColor.hex, light["shell-bg"], "neutral light fill over Chrome")
-  eq(d.world.alertStyle.strokeColor.hex, light.red, "neutral light red border")
+  local light = uiTheme.palette("light")
+  eq(d.world.alertStyle.fillColor.hex, light["shell-bg"], "light fill over Chrome")
+  eq(d.world.alertStyle.strokeColor.hex, light.red, "light red border")
 
-  eq(pcall(toast.show, "bogus theme", { theme = "bogus" }), false, "unknown theme raises loudly")
   eq(pcall(toast.show, "bogus tone", { tone = "bogus" }), false, "unknown tone raises loudly")
 end)
 

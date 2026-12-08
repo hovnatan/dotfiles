@@ -68,6 +68,9 @@
         color: var(--sub);
         font-size: var(--detail);
       }
+      .row.selected .detail {
+        color: var(--selected-sub);
+      }
     </style>
   </head>
   <body>
@@ -92,7 +95,7 @@
 
       // Called by picker.lua at each opening, e.g.
       //   render({rows: [{id: "w1", title: "~/.dotfiles", detail: "3 tabs"}],
-      //           selected: 0, colors: {bg: "#282828", fg: "#ebdbb2", ...},
+      //           selected: 0, colors: {bg: "#221f1c", fg: "#f4efe6", ...},
       //           sizes: {row: 48, pad: 6, title: 15.5, ...}})
       // `selected` is 0-based here, picker.lua's is 1-based.
       function render(data) {

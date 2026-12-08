@@ -68,10 +68,10 @@ function M.build(windows, appearance)
     elseif w.isMinimized then
       detail = "minimized"
     end
-    local icon, tintedIcon = nil, nil
+    local icon, fallbackIcon = nil, nil
     if w.appBundleId and w.appBundleId ~= "" then
-      icon = hudIcons.key(appearance, w.appBundleId)
-      tintedIcon = hudIcons.key(hudIcons.tintedVariant(appearance), w.appBundleId)
+      icon = hudIcons.key(hudIcons.tintedVariant(appearance), w.appBundleId)
+      fallbackIcon = hudIcons.key("fallback", w.appBundleId)
     end
     table.insert(rows, {
       id = string.format("%d", w.id),
@@ -81,7 +81,7 @@ function M.build(windows, appearance)
       tags = tags,
       app = w.appName,
       icon = icon,
-      tintedIcon = tintedIcon,
+      fallbackIcon = fallbackIcon,
     })
   end
   return rows

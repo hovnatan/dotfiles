@@ -424,20 +424,20 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
   assert.deepEqual([lit(ids), messages.length], [[4], 0], 'Shortcuts has nothing to run');
 });
 
-test('setIcons swaps the tinted icon in for the greyed color one, keeping selection and scroll', () => {
+test('setIcons swaps the tinted icon in for the greyed fallback one, keeping selection and scroll', () => {
   const { hud, ids } = makeEnv();
   const body = ids['pane-body'];
-  const payload = samplePayload({ icons: { 'light:gh': 'color' } });
-  Object.assign(payload.panes.all_windows.rows[0], { icon: 'light:gh', tintedIcon: 'tinted:gh' });
+  const payload = samplePayload({ icons: { 'fallback:gh': 'fallback' } });
+  Object.assign(payload.panes.all_windows.rows[0], { icon: 'tinted:gh', fallbackIcon: 'fallback:gh' });
   hud.render(payload);
   body.scrollTop = 42;
   hud.moveSelection(1);
   const row = (i) => body.querySelectorAll('.row')[i];
   const icons = () => row(0).querySelectorAll('.row-icon');
-  const shape = () => icons().map((i) => `${[...i.classList.set].slice(1).join(' ')}=${i.src}`);
-  assert.deepEqual(shape(), ['icon-tinted icon-fallback=color', 'icon-color=color'], 'before');
+  const shape = () => icons().map((i) => `${[...i.classList.set].join(' ')}=${i.src}`);
+  assert.deepEqual(shape(), ['row-icon icon-fallback=fallback'], 'before');
   hud.setIcons({ 'tinted:gh': 'tinted' });
-  assert.deepEqual(shape(), ['icon-tinted=tinted', 'icon-color=color'], 'after');
+  assert.deepEqual(shape(), ['row-icon=tinted'], 'after');
   assert.equal(body.scrollTop, 42, 'scroll kept');
   assert(row(2).classList.contains('selected'), 'selection kept');
 });

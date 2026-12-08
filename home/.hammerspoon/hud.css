@@ -163,6 +163,9 @@ body {
   background: var(--surface);
 }
 .row.selected .row-num {
+  border-color: var(--selected-border);
+  background: var(--selected-surface);
+  color: var(--selected-sub);
   opacity: 0.95;
 }
 #pane {
@@ -304,14 +307,23 @@ body {
   object-fit: contain;
   display: block;
   pointer-events: none;
+  filter: sepia(0.14);
+  opacity: 0.78;
 }
-.row:not(.selected) .icon-color,
-.row.selected .icon-tinted {
-  display: none;
+.row.current:not(.selected) .row-icon {
+  opacity: 0.58;
 }
-.icon-fallback {
-  filter: grayscale(1) sepia(0.15);
+.row.selected .row-icon {
+  filter: sepia(0.1) contrast(1.06);
+  opacity: 1;
+}
+.row-icon.icon-fallback {
+  filter: grayscale(1) sepia(0.18);
   opacity: 0.72;
+}
+.row.selected .row-icon.icon-fallback {
+  filter: grayscale(1) sepia(0.16) contrast(1.06);
+  opacity: 0.92;
 }
 .row-title {
   font-size: var(--font-title);
@@ -336,6 +348,9 @@ body {
   font-size: var(--font-sub);
   line-height: 1.25;
   color: var(--sub);
+}
+.row.selected .row-meta {
+  color: var(--selected-sub);
 }
 .row-detail {
   flex: 0 1 auto;
@@ -362,6 +377,10 @@ body {
   background: var(--tag-bg);
   color: var(--sub);
   white-space: nowrap;
+}
+.row.selected .row-tag:not(.amber):not(.teal) {
+  background: var(--selected-surface);
+  color: var(--selected-sub);
 }
 .empty {
   padding: 24px 12px;

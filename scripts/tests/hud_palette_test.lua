@@ -1,15 +1,13 @@
--- ui_theme.lua's palettes against what hud.css asks of them: every colour it
--- reads is there, and what has to stand out does.
+-- ui_theme.lua's palettes against what hud.css and picker.html ask of them:
+-- every colour they read is there, and what has to stand out does.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
 local uiTheme, test = h.uiTheme, h.test
 
 local function eachPalette(fn)
-  for _, theme in ipairs({ "gruvbox", "neutral" }) do
-    for _, appearance in ipairs({ "dark", "light" }) do
-      fn(uiTheme.palette(theme, appearance), theme .. "/" .. appearance)
-    end
+  for _, appearance in ipairs({ "dark", "light" }) do
+    fn(uiTheme.palette(appearance), appearance)
   end
 end
 
@@ -28,20 +26,27 @@ local function contrast(a, b)
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
 end
 
-test("every variable hud.css reads is a size or a colour of every palette", function()
-  local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
-  local names = {}
-  for name in css:gmatch("var%(%-%-([%w-]+)%)") do
-    names[name] = true
-  end
-  assert(names["amber-bg"], "the scan finds the variables")
-  for name in pairs(names) do
-    if uiTheme.hud.sizes[name] == nil then
-      eachPalette(function(p, which)
-        assert(p[name], which .. " lacks --" .. name)
-      end)
+test("every variable hud.css and picker.html read is a size or a colour of every palette", function()
+  local pages = {
+    { file = "/home/.hammerspoon/hud.css", sizes = uiTheme.hud.sizes, sentinel = "amber-bg" },
+    { file = "/home/.hammerspoon/picker.html", sizes = uiTheme.picker.sizes, sentinel = "selected-sub" },
+  }
+  for _, page in ipairs(pages) do
+    local src = assert(io.open(arg[1] .. page.file)):read("a")
+    local names = {}
+    for name in src:gmatch("var%(%-%-([%w-]+)%)") do
+      names[name] = true
+    end
+    assert(names[page.sentinel], page.file .. ": the scan finds the variables")
+    for name in pairs(names) do
+      if page.sizes[name] == nil then
+        eachPalette(function(p, which)
+          assert(p[name], which .. " lacks --" .. name .. " (read by " .. page.file .. ")")
+        end)
+      end
     end
   end
+  assert(not pcall(uiTheme.palette, "bogus"), "unknown appearance raises loudly")
 end)
 
 test("what is selected is brighter than the Pane it lies on, in every palette", function()
@@ -59,11 +64,41 @@ test("a Tile's second line and count read at 4.5:1 or better, selected or not, i
   end)
 end)
 
-test("a neutral Tag's fill stands out from both unselected and selected Rows, in every palette", function()
+test("neutral Tags and keycaps stand out on unselected and selected Rows without inverting elevation", function()
   eachPalette(function(p, which)
-    for _, under in ipairs({ "bg", "selected" }) do
-      local ratio = contrast(p["tag-bg"], p[under])
-      assert(ratio >= 1.15, ("%s: tag-bg on %s is %.2f:1"):format(which, under, ratio))
+    local tagRatio = contrast(p["tag-bg"], p.bg)
+    assert(tagRatio >= 1.15, ("%s: tag-bg on bg is %.2f:1"):format(which, tagRatio))
+    local selRatio = contrast(p["selected-surface"], p.selected)
+    assert(selRatio >= 1.15, ("%s: selected-surface on selected is %.2f:1"):format(which, selRatio))
+    local borderRatio = contrast(p["selected-border"], p.selected)
+    assert(borderRatio >= 1.4, ("%s: selected-border on selected is %.2f:1"):format(which, borderRatio))
+    if luminance(p["tag-bg"]) > luminance(p.bg) then
+      assert(
+        luminance(p["selected-surface"]) > luminance(p.selected),
+        which .. ": selected-surface must stay lifted above selected when tag-bg lifts above bg"
+      )
+    end
+  end)
+end)
+
+test("secondary text, focus accent, and coloured pills clear 4.5:1 in every palette", function()
+  local pairs = {
+    { "sub", "bg" },
+    { "sub", "tag-bg" },
+    { "sub", "selected" },
+    { "selected-sub", "selected" },
+    { "selected-sub", "selected-surface" },
+    { "mark", "bg" },
+    { "mark", "selected" },
+    { "amber", "amber-bg" },
+    { "teal", "teal-bg" },
+    { "red", "red-bg" },
+    { "purple", "purple-bg" },
+  }
+  eachPalette(function(p, which)
+    for _, pair in ipairs(pairs) do
+      local ratio = contrast(p[pair[1]], p[pair[2]])
+      assert(ratio >= 4.5, ("%s: %s on %s is %.2f:1"):format(which, pair[1], pair[2], ratio))
     end
   end)
 end)

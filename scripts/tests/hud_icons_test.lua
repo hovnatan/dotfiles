@@ -7,14 +7,15 @@ local GHOSTTY_APP = d.GHOSTTY_APP
 local HELPER = "/scripts/macos/app_icons.swift"
 
 test(
-  "app icons (light, dark, tinted-light, tinted-dark) are fetched in one batch, pushed to the open page, and cached across appearance switches",
+  "tinted app icons (tinted-light, tinted-dark) are fetched in one batch, pushed to the open page, and cached across appearance switches",
   function()
     local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
     mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+    eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "tinted-dark:com.mitchellh.ghostty", "row's dark tinted key")
     eq(
-      d.world.lastPayload.panes.all_windows.rows[1].tintedIcon,
-      "tinted-dark:com.mitchellh.ghostty",
-      "row's dark tinted key"
+      d.world.lastPayload.panes.all_windows.rows[1].fallbackIcon,
+      "fallback:com.mitchellh.ghostty",
+      "row's fallback key"
     )
     eq(#d.world.tasks, 1, "one helper run")
     local t = d.world.tasks[1]
@@ -24,12 +25,8 @@ test(
 
     d.world.jsonDecodeMap = {
       ["{icons}"] = {
-        ["light:com.mitchellh.ghostty"] = "data:image/png;base64,is-light-ghostty",
-        ["dark:com.mitchellh.ghostty"] = "data:image/png;base64,is-dark-ghostty",
         ["tinted-light:com.mitchellh.ghostty"] = "data:image/png;base64,is-tinted-light-ghostty",
         ["tinted-dark:com.mitchellh.ghostty"] = "data:image/png;base64,is-tinted-dark-ghostty",
-        ["light:com.google.Chrome"] = "data:image/png;base64,is-light-chrome",
-        ["dark:com.google.Chrome"] = "data:image/png;base64,is-dark-chrome",
         ["tinted-light:com.google.Chrome"] = "data:image/png;base64,is-tinted-light-chrome",
         ["tinted-dark:com.google.Chrome"] = "data:image/png;base64,is-tinted-dark-chrome",
       },
@@ -37,8 +34,6 @@ test(
     t.finish(0, "{icons}", "")
     eq(d.world.scripts[#d.world.scripts], "setIcons(...[{}])", "pushed to the open HUD")
     local pushed = d.world.lastCallArgs[1]
-    eq(pushed["light:com.google.Chrome"], "data:image/png;base64,is-light-chrome", "chrome light pushed")
-    eq(pushed["dark:com.google.Chrome"], "data:image/png;base64,is-dark-chrome", "chrome dark pushed")
     eq(
       pushed["tinted-light:com.google.Chrome"],
       "data:image/png;base64,is-tinted-light-chrome",
@@ -61,27 +56,16 @@ test(
     mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
     eq(#d.world.tasks, 1, "no new helper run on appearance switch")
     eq(#d.world.iconLookups, lookupsBeforeSwitch, "no hs.image lookup on appearance switch")
-    eq(d.world.lastPayload.icons["light:com.google.Chrome"], nil, "Chrome light variant was already pushed")
-    eq(d.world.lastPayload.icons["light:com.mitchellh.ghostty"], nil, "Ghostty light variant was already pushed")
+    eq(d.world.lastPayload.icons, nil, "all tinted and fallback icons are already on the page")
     eq(
-      d.world.lastPayload.icons["tinted-light:com.google.Chrome"],
-      nil,
-      "Chrome tinted-light variant was already pushed"
-    )
-    assert(
-      d.world.lastPayload.icons["light:com.tinyspeck.slackmacgap"],
-      "missing helper bundle falls back under light key"
-    )
-    eq(
-      d.world.lastPayload.icons["tinted-light:com.tinyspeck.slackmacgap"],
-      nil,
-      "missing helper bundle does not fall back under tinted key"
-    )
-    eq(d.world.lastPayload.panes.chrome_windows.rows[1].icon, "light:com.google.Chrome", "rows reference light key")
-    eq(
-      d.world.lastPayload.panes.chrome_windows.rows[1].tintedIcon,
+      d.world.lastPayload.panes.chrome_windows.rows[1].icon,
       "tinted-light:com.google.Chrome",
       "rows reference tinted-light key in light mode"
+    )
+    eq(
+      d.world.lastPayload.panes.chrome_windows.rows[1].fallbackIcon,
+      "fallback:com.google.Chrome",
+      "rows keep fallback key"
     )
   end
 )
@@ -94,8 +78,6 @@ test("icons rendered while the HUD is closed replace fallback icons on the next 
 
   d.world.jsonDecodeMap = {
     ["{icons}"] = {
-      ["light:com.google.Chrome"] = "data:image/png;base64,is-light-chrome",
-      ["dark:com.google.Chrome"] = "data:image/png;base64,is-dark-chrome",
       ["tinted-light:com.google.Chrome"] = "data:image/png;base64,is-tinted-light-chrome",
       ["tinted-dark:com.google.Chrome"] = "data:image/png;base64,is-tinted-dark-chrome",
     },
@@ -107,11 +89,6 @@ test("icons rendered while the HUD is closed replace fallback icons on the next 
   d.world.interfaceStyle = "Dark"
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(#d.world.iconLookups, lookupsBefore, "does not call hs.image for IconServices-rendered bundles")
-  eq(
-    d.world.lastPayload.icons["dark:com.google.Chrome"],
-    "data:image/png;base64,is-dark-chrome",
-    "true dark Chrome icon sent"
-  )
   eq(
     d.world.lastPayload.icons["tinted-dark:com.google.Chrome"],
     "data:image/png;base64,is-tinted-dark-chrome",

@@ -1,4 +1,4 @@
--- Toasts (GLOSSARY.md): hs.alert messages drawn from ui_theme.lua's palettes
+-- Toasts (GLOSSARY.md): hs.alert messages drawn from ui_theme.lua's palette
 -- and sizes, so they match the HUD.
 local uiTheme = require("ui_theme")
 
@@ -12,13 +12,8 @@ local TONE_KEYS = {
   green = "green",
 }
 
-local function frontTheme()
-  local front = hs.application.frontmostApplication()
-  return uiTheme.themeFor(front and front:bundleID())
-end
-
 local function style(opts)
-  local p = uiTheme.palette(opts.theme or frontTheme(), uiTheme.appearance())
+  local p = uiTheme.palette(uiTheme.appearance())
   local tone = opts.tone or "edge"
   local strokeKey = TONE_KEYS[tone] or error("toast: unknown tone: " .. tostring(tone))
   local cfg = uiTheme.toast
@@ -37,8 +32,7 @@ local function style(opts)
 end
 
 -- Shows `msg` and returns the id close() takes.
--- opts: { theme = "gruvbox"|"neutral" (default: that of the app in front),
---         tone = "edge"|"accent"|"red"|"green" (default "edge"),
+-- opts: { tone = "edge"|"accent"|"red"|"green" (default "edge"),
 --         screen = <hs.screen> (default: the main one),
 --         seconds = <on screen; hs.alert's 2 if nil>, fadeIn = <seconds> }
 function M.show(msg, opts)
