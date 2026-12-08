@@ -165,6 +165,15 @@
     # binary in /opt/homebrew/bin that no package manager owned
     # (2026-09-27)
     pkgs.ruff
+    # rustup -- the Rust toolchain manager, with its proxies (cargo,
+    # rustc, rustfmt, clippy, rust-analyzer). Pinned here, so its
+    # `self update` is off; toolchains still live in ~/.rustup, fetched
+    # by `rustup default stable`. The default profile leaves out
+    # rust-analyzer, whose proxy then falls back to itself and fails with
+    # "infinite recursion": `rustup component add rust-analyzer`.
+    # Replaces the curl-installed rustup in ~/.cargo/bin, on the Linux
+    # boxes and the Mac; README.md, "Nix packages", retires it (2026-12-08)
+    pkgs.rustup
     # Static analysis and lint tool, for (ba)sh scripts
     pkgs.shellcheck
     # slack -- Slack's own CLI, built in slack-cli.nix (2026-10-25)
@@ -227,6 +236,13 @@
   ];
 
   darwin = [
+    # duti -- default apps by UTI from the command line: VS Code opens
+    # .qasm files (2026-08-05). From the Brewfile (2026-12-08)
+    pkgs.duti
+    # mas -- Mac App Store CLI, which `brew bundle` drives for the
+    # Brewfile's `mas` entries; it finds this one on PATH. From the
+    # Brewfile (2026-12-08)
+    pkgs.mas
     # flock -- flock(1), which ai-agent's workspace/setup_workspace.sh
     # needs to serialise its ~/.gitconfig writes. Mac only: Linux has
     # it from util-linux, macOS has none (2026-11-12)

@@ -1,9 +1,9 @@
 # Homebrew bundle for macOS machines: the curated list of casks, Mac App
 # Store apps and VS Code extensions this machine should have. Command-line
 # tools come from Nix instead (nix/flake.nix, the `common` list shared with
-# the Linux boxes, since 2026-09-23); only formulae that belong with the Mac
-# apps stay here (mas drives this file's App Store entries, duti sets
-# default apps).
+# the Linux boxes, since 2026-09-23), the Mac-only ones too: mas, which
+# `brew bundle` drives for the App Store entries, and duti came over on
+# 2026-12-08, so no formulae remain here.
 #
 # Restore:  brew bundle --file=~/.dotfiles/Brewfile
 # Drift:    brew bundle check --file=~/.dotfiles/Brewfile --verbose   (in file, not installed)
@@ -16,7 +16,7 @@
 # not listed.
 #
 # Adding a package: give it a comment saying why it is here, e.g.
-#   # duti -- make VS Code the default for .qasm files (2026-08-05)
+#   # transmit -- Panic's SFTP/S3/WebDAV file transfer client (2026-10-19)
 # A future "do I still need X?" is then a read, not an archaeology dig
 # through shell history and old agent sessions.
 #
@@ -42,10 +42,6 @@
 #   26.917, 2026-09-23). Open the app to let it update, or
 #   `brew upgrade --cask <name>`.
 
-# duti -- make VS Code the default for .qasm files (2026-08-05)
-brew "duti"
-# Mac App Store command-line interface
-brew "mas"
 # Apps. Contexts is left out: its download CDN serves an expired TLS cert,
 # so the cask cannot install (2026-09-22).
 cask "ankerwork"

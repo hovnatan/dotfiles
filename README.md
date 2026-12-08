@@ -105,8 +105,20 @@ on PATH wins):
 ```bash
 dscl . -read ~ UserShell    # must not be /opt/homebrew/bin/bash before bash goes
 brew autoremove --dry-run   # see the Brewfile header: uninstall autoremoves deps
-brew uninstall azure-cli bash gh googleworkspace-cli htop hunspell imagemagick \
-  lftp media-info mosh node pandoc poppler rclone rsync shellcheck tmux typst uv wget
+brew uninstall azure-cli bash duti gh googleworkspace-cli htop hunspell imagemagick \
+  lftp mas media-info mosh node pandoc poppler rclone rsync shellcheck tmux typst uv wget
+```
+
+On a machine that had rustup from its curl installer (`~/.cargo/bin/rustup`),
+retire it once the Nix set is in. Its uninstall deletes `~/.cargo` and
+`~/.rustup` (toolchains, and any `cargo install` binaries) and the
+`. "$HOME/.cargo/env"` lines it added to the shell files; Nix's rustup then
+fetches the toolchain again:
+
+```bash
+~/.cargo/bin/rustup self uninstall -y
+exec zsh -l
+rustup default stable && rustup component add rust-analyzer
 ```
 
 npm globals keep working: `home/.npmrc` puts them under `~/.local`, not in
