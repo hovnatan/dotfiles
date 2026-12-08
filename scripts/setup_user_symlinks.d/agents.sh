@@ -174,7 +174,7 @@ elif [ ! -f "$agy_settings" ] \
   || ! jq -e --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
     '(.permissions.allow // []) as $cur
      | .altScreenMode == "always"
-       and .model == "Gemini 4 Neon (High)"
+       and .model == "Gemini 4 Neon (XHigh)"
        and .title == {type: "command", command: $title_cmd, enabled: true}
        and .statusLine == {type: "command", command: $statusline_cmd, enabled: true}
        and (($allow - $cur) | length == 0)' \
@@ -187,7 +187,7 @@ elif [ ! -f "$agy_settings" ] \
       '(.[0] // {})
        | . + {
            altScreenMode: "always",
-           model: "Gemini 4 Neon (High)",
+           model: "Gemini 4 Neon (XHigh)",
            title: {type: "command", command: $title_cmd, enabled: true},
            statusLine: {type: "command", command: $statusline_cmd, enabled: true}
          }
