@@ -22,6 +22,7 @@
 local appWatcher = require("app_watcher")
 local chrome = require("chrome")
 local cfg = require("local_config")
+local slack = require("slack")
 local M = {}
 
 local GCLOUD_HOSTS = {
@@ -72,7 +73,7 @@ end
 -- Apps whose links are work links regardless of the URL, so a colleague's
 -- link on a domain we have never heard of still lands in the work profile.
 local WORK_SOURCE_BUNDLES = {
-  ["com.tinyspeck.slackmacgap"] = true, -- Slack
+  [slack.BUNDLE_ID] = true,
 }
 
 -- Which app opened the URL. hs.application.frontmostApplication() cannot
@@ -130,7 +131,7 @@ end
 -- Without a profile in the config Chrome opens the tab in the profile it
 -- used last.
 local function openInChrome(url, profile)
-  chrome.open({ profile = profile, url = url, raise = true })
+  chrome.open({ profile = profile, url = url })
 end
 
 -- Whether the link itself is work, from its host and URL alone. The source

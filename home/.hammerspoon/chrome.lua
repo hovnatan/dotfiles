@@ -1,7 +1,6 @@
--- Shared Chrome mechanism. Policy stays with the callers (app_hotkeys raises
--- an existing profile window, url_dispatcher hands a URL to one); this owns
--- the argv contract and the app lookup so a change to either lands in one
--- place.
+-- Shared Chrome facts and mechanism: its bundle id, the argv contract for
+-- handing it a command line, its profiles' names, and the grammar of its
+-- window titles.
 local toast = require("toast")
 
 local M = {}
@@ -11,25 +10,23 @@ M.BUNDLE_ID = "com.google.Chrome"
 -- Not hs.application.get(): its miss path falls back to scanning every
 -- running app's name and then every window's AX title, blocking Hammerspoon
 -- precisely when Chrome is closed and the user is waiting for it.
-function M.get()
+local function runningApp()
   return hs.application.applicationsForBundleID(M.BUNDLE_ID)[1]
 end
 
--- Hand Chrome a command line: start it, or reach the running one.
---   M.open({ profile = "Profile 1" })
---   M.open({ profile = "Profile 1", url = "https://x", raise = true })
+-- Hand Chrome a URL, starting it or reaching the running one, and bring it
+-- forward.
+--   M.open({ profile = "Profile 1", url = "https://x" })
 --     -> open -nb com.google.Chrome --args --profile-directory=Profile 1 https://x
 --
 --   profile  profile directory to open in; absent, Chrome picks the one it
 --            used last
---   url      page to open, as a tab in the profile's last window; absent,
---            that window comes forward
---   raise    activate Chrome once it has the command line
+--   url      page to open, as a tab in the profile's last window
 --
 -- `open -n` reaches a running Chrome through a short-lived second instance,
 -- which is what makes Chrome's switches work on an already-open browser.
--- macOS then activates that instance rather than Chrome, so `raise`
--- re-activates Chrome once the handoff is done (by then Chrome has already
+-- macOS then activates that instance rather than Chrome, so Chrome is
+-- activated again once the handoff is done (by then Chrome has already
 -- brought the right window to the front of its own window stack).
 -- Active open(1) tasks, kept rooted until they exit.
 local running = {}
@@ -39,9 +36,7 @@ function M.open(opts)
   if opts.profile then
     args[#args + 1] = "--profile-directory=" .. opts.profile
   end
-  if opts.url then
-    args[#args + 1] = opts.url
-  end
+  args[#args + 1] = assert(opts.url, "chrome.open: pass the url to open")
 
   local task
   local function onDone(code, stdout, stderr)
@@ -54,14 +49,12 @@ function M.open(opts)
       })
       return
     end
-    if opts.raise then
-      M.raiseTimer = hs.timer.doAfter(0.2, function()
-        local app = M.get()
-        if app then
-          app:activate()
-        end
-      end)
-    end
+    M.raiseTimer = hs.timer.doAfter(0.2, function()
+      local app = runningApp()
+      if app then
+        app:activate()
+      end
+    end)
   end
 
   -- An empty environment for open(1), as scripts/macos/open_clean.sh gives
@@ -80,9 +73,8 @@ function M.open(opts)
   end
 end
 
--- Chrome's Profiles menu and window titles decorate profile names as either
--- "Name" directly or "Person (name)" (when multiple profiles share a display
--- name).
+-- Chrome's window titles decorate profile names as either "Name" directly or
+-- "Person (name)" (when multiple profiles share a display name).
 function M.profileMatchesTitle(title, name)
   if title == name then
     return true

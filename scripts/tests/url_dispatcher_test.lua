@@ -244,12 +244,10 @@ test("click: Slack in front at load counts", function()
   eq(click("https://example.com/"), WORK, "first click after reload")
 end)
 
-test("click: hands Chrome the URL and brings it forward", function()
+test("click: hands Chrome the URL", function()
   loadDispatcher(CFG, "com.mitchellh.ghostty")
   click("https://example.com/a?b=c")
-  local opts = world.opened[1]
-  eq(opts.url, "https://example.com/a?b=c", "url")
-  eq(opts.raise, true, "raise")
+  eq(world.opened[1].url, "https://example.com/a?b=c", "url")
 end)
 
 test("click: without a config, no profile", function()
@@ -265,12 +263,13 @@ test("chrome.open: the command line it hands to open", function()
     local task = world.tasks[n]
     return task.path .. " " .. table.concat(task.args, " ")
   end
-  chrome.open({ profile = "Profile 1" })
-  eq(argv(1), OPEN .. " --profile-directory=Profile 1", "profile alone")
   chrome.open({ profile = "Profile 1", url = "https://x/" })
-  eq(argv(2), OPEN .. " --profile-directory=Profile 1 https://x/", "profile and URL")
+  eq(argv(1), OPEN .. " --profile-directory=Profile 1 https://x/", "profile and URL")
   chrome.open({ url = "https://x/" })
-  eq(argv(3), OPEN .. " https://x/", "no profile")
+  eq(argv(2), OPEN .. " https://x/", "no profile")
+  raises("pass the url to open", function()
+    chrome.open({ profile = "Profile 1" })
+  end)
 end)
 
 test("chrome.open: open runs with an empty environment", function()
