@@ -4,6 +4,7 @@
 --   Slack    strip trailing " - Slack"
 --   Zathura  strip folder prefix down to the filename
 local chrome = require("chrome")
+local chromeTabs = require("chrome_tabs")
 local ghostty = require("ghostty")
 local hudIcons = require("hud_icons")
 local localCfg = require("local_config")
@@ -33,15 +34,14 @@ local function chromeProfileTag(profile)
 end
 
 function M.build(windows, appearance)
+  local chromeGroups = chromeTabs.groupNames(windows)
   local rows = {}
   for _, w in ipairs(windows) do
     local title, tags = w.title, {}
     if w.appBundleId == chrome.BUNDLE_ID then
-      local profile, group
-      title, profile, group = chrome.parseWindowTitle(w.title)
-      if group then
-        table.insert(tags, { text = group })
-      end
+      local profile
+      title, profile = chrome.parseWindowTitle(w.title)
+      title = chromeGroups[w.id] or title
       if profile then
         table.insert(tags, chromeProfileTag(profile))
       end

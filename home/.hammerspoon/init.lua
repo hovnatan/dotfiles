@@ -22,6 +22,7 @@ require("appearance")
 require("eye_breaks")
 require("mpv_night_shift")
 require("mic_mute")
+require("chrome_tabs").start()
 require("hud")
 require("cmd_switcher")
 

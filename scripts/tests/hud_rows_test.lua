@@ -1,7 +1,8 @@
--- Window-row formatting (ghostty.lua, chrome.lua and hud_rows.lua, wired into
--- hud.lua): a Ghostty title's leading "(<machine>) " stripped into a tag; a
--- Chrome title's profile suffix and tab group stripped into tags, the work
--- and personal profiles' alone with a tone.
+-- Window-row formatting (ghostty.lua, chrome.lua, chrome_tabs.lua and
+-- hud_rows.lua, wired into hud.lua): a Ghostty title's leading "(<machine>) "
+-- stripped into a tag; a Chrome title's profile suffix stripped into a tag (the
+-- work and personal profiles' alone with a tone) and its first named tab group
+-- promoted to the row title.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
@@ -188,14 +189,12 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(rows[3].title, "Docs", "personal tab title stripped")
   eq(rows[3].tags[1].text, "personal", "default profile mapped to personal")
   eq(rows[3].tags[1].tone, "teal", "personal profile teal tag")
-  eq(rows[4].title, "Meet - OKRs - Camera and microphone recording", "the tab group is lifted out of the title")
-  eq(rows[4].tags[1].text, "gsuite", "the tab group tag comes first")
-  eq(rows[4].tags[1].tone, nil, "the tab group tag is neutral")
-  eq(rows[4].tags[2].text, "work", "then the profile tag")
-  eq(rows[4].tags[2].tone, "amber", "the profile tag keeps its tone")
-  eq(rows[5].title, "How tabs work - Part of group docs - Chrome Help", "a page title naming a group keeps it")
-  eq(#rows[5].tags, 1, "one profile, no profile tag")
-  eq(rows[5].tags[1].text, "ops", "Chrome's own marker is the last one")
+  eq(rows[4].title, "gsuite", "Chrome pane replaces window title with the tab group")
+  eq(#rows[4].tags, 1, "Chrome pane drops the tab group tag once promoted to title")
+  eq(rows[4].tags[1].text, "work", "profile tag stays")
+  eq(rows[4].tags[1].tone, "amber", "the profile tag keeps its tone")
+  eq(rows[5].title, "ops", "Chrome pane promotes Chrome's own marker to the title")
+  eq(#rows[5].tags, 0, "one profile and group promoted to title leaves no tags")
 
   local allRows = d.world.lastPayload.panes.all_windows.rows
   eq(allRows[1].detail, "", "All windows drops app name and puts current in tags")
@@ -210,6 +209,118 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
   eq(allRows[3].tags[1].text, "personal", "All windows carries personal profile tag")
   eq(allRows[3].tags[1].tone, "teal", "All windows personal tag is teal")
+  eq(allRows[4].title, "gsuite", "All windows replaces window title with the tab group")
+  eq(#allRows[4].tags, 1, "All windows drops the tab group tag once promoted to title")
+  eq(allRows[4].tags[1].text, "work", "All windows keeps profile tag")
+  eq(allRows[4].tags[1].tone, "amber", "All windows profile tag keeps its tone")
+  eq(allRows[5].title, "ops", "All windows promotes Chrome's own marker to the title")
+  eq(#allRows[5].tags, 0, "one profile and group promoted to title leaves no tags")
+end)
+
+test("Chrome rows prefer the window's first tab group from chrome_tabs over the active tab's group", function()
+  local mod = loadMod({
+    frontApp = CHROME_APP,
+    underPid = 20,
+    localConfig = { work_chrome_profile = "Profile 1", default_chrome_profile = "Default" },
+    chromeLocalState = {
+      profile = {
+        info_cache = {
+          ["Profile 1"] = { name = "alice@work.example" },
+          ["Default"] = { name = "alice@personal.example" },
+        },
+      },
+    },
+    windows = {
+      {
+        id = 211,
+        title = "New Tab - Google Chrome - Alice (alice@work.example)",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 0,
+      },
+      {
+        id = 212,
+        title = "Meet - OKRs - Part of group docs - Google Chrome - Alice (alice@work.example)",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 1,
+      },
+      {
+        id = 213,
+        title = "Dashboard - Google Chrome - Alice (alice@work.example)",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 2,
+      },
+      {
+        id = 214,
+        title = "Calendar - Part of group home - Google Chrome - Alice (alice@personal.example)",
+        appBundleId = "com.google.Chrome",
+        appName = "Google Chrome",
+        lastFocusOrder = 3,
+      },
+    },
+  })
+  local chromeTabs = require("chrome_tabs")
+  assert(chromeTabs.updateSnapshot({
+    version = 1,
+    profileKey = "work-profile-uuid",
+    sentAt = 1000000,
+    windows = {
+      {
+        id = 1,
+        incognito = false,
+        minimized = false,
+        fullscreen = false,
+        focused = true,
+        activeTabTitle = "New Tab",
+        activeTabAudible = false,
+        firstGroup = "gsuite",
+      },
+      {
+        id = 2,
+        incognito = false,
+        minimized = false,
+        fullscreen = false,
+        focused = false,
+        activeTabTitle = "Meet - OKRs",
+        activeTabAudible = false,
+        activeTabGroup = "docs",
+        firstGroup = "gsuite",
+      },
+      {
+        id = 3,
+        incognito = false,
+        minimized = false,
+        fullscreen = false,
+        focused = false,
+        activeTabTitle = "Dashboard",
+        activeTabAudible = false,
+      },
+    },
+  }))
+
+  mod.open({ x = 800, y = 400 }, CHROME_APP)
+  for _, paneName in ipairs({ "chrome_windows", "all_windows" }) do
+    local rows = d.world.lastPayload.panes[paneName].rows
+
+    eq(rows[1].title, "gsuite", paneName .. " uses first tab group as title for ungrouped active tab")
+    eq(#rows[1].tags, 2, paneName .. " carries profile and current tags only")
+    eq(rows[1].tags[1].text, "work", paneName .. " profile tag comes first")
+    eq(rows[1].tags[2].text, "current", paneName .. " current tag goes at the back")
+
+    eq(rows[2].title, "gsuite", paneName .. " uses first tab group as title even when active tab is in another group")
+    eq(#rows[2].tags, 1, paneName .. " drops group tag")
+    eq(rows[2].tags[1].text, "work", paneName .. " keeps profile tag")
+
+    eq(rows[3].title, "Dashboard", paneName .. " keeps active tab title when window has no tab group")
+    eq(#rows[3].tags, 1, paneName .. " carries profile tag only")
+    eq(rows[3].tags[1].text, "work", paneName .. " work profile tag")
+
+    eq(rows[4].title, "home", paneName .. " promotes active tab's group to title when profile is unreported")
+    eq(#rows[4].tags, 1, paneName .. " drops group tag")
+    eq(rows[4].tags[1].text, "personal", paneName .. " personal profile tag")
+  end
 end)
 
 test("Slack windows strip trailing ' - Slack' while leaving bare 'Slack' alone", function()

@@ -381,6 +381,14 @@ local function stubHs()
         }
       end,
     },
+    settings = {
+      get = function(key)
+        return M.world.settings[key]
+      end,
+      set = function(key, value)
+        M.world.settings[key] = value
+      end,
+    },
     json = {
       decode = function(reply)
         if type(reply) == "table" then

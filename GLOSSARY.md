@@ -84,15 +84,14 @@ _Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 
 **Row**:
 A selectable item in a list: in a **Pane** of the **HUD**, such as a window or an
-eye-break choice, or in a **Picker**.
+eye-break choice, or in a **Picker**. A Chrome window's is titled by the window's first
+named tab group (`gsuite`) when it has one, not by its tab's title.
 _Avoid_: Item, entry, option
 
 **Tag**:
 A word before the title in a window's **Row** saying where the window
 belongs when its app alone does not: a Chrome window's profile (`work`, `personal`) or a
-Ghostty window's **Machine name** (`mbp`). A Chrome window whose tab in front is in a tab
-group also carries one for the group's name (`gsuite`). Only `work` and `personal` are
-colored.
+Ghostty window's **Machine name** (`mbp`). Only `work` and `personal` are colored.
 _Avoid_: Label, badge, pill, chip
 
 **Badge**:

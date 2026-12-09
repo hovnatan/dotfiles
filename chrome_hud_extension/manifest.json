@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "HUD Tab Groups",
+  "version": "1.0.0",
+  "description": "Reports each Chrome window's first tab group to Hammerspoon's HUD.",
+  "permissions": ["tabs", "tabGroups", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

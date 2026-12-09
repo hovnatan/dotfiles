@@ -1,0 +1,317 @@
+-- Chrome tab-group snapshots pushed by chrome_hud_extension/ over loopback HTTP
+-- so the HUD can title each Chrome window with its first named tab group even
+-- when another tab is active.
+--
+--   Chrome extension (per profile) --POST 127.0.0.1:47891/snapshot--> here
+--   hud_rows.lua --groupNames(windows)--> window id -> the group to title it by
+--
+-- A window an extension reported is titled by the first group that extension
+-- gave it, or left alone when it gave none. One no extension reported (none
+-- installed in its profile, or a tie chrome_tabs_match.lua would not guess at)
+-- is titled by the group of its tab in front, which its title carries.
+-- Snapshots and the profile bindings learned from them outlive a reload in
+-- hs.settings, written at shutdown and when a binding is learned: a snapshot
+-- changes with every tab switch, and a write is about 2 ms (2026-12-09).
+local match = require("chrome_tabs_match")
+
+local M = {}
+
+-- chrome_hud_extension/snapshot.mjs has the same endpoint and fields;
+-- scripts/tests/chrome_hud_extension_test.mjs holds the two together.
+local HOST = "127.0.0.1"
+local PORT = 47891
+local PATH = "/snapshot"
+local SNAPSHOT_VERSION = 1
+
+-- "or nil" is a field left out when there is nothing to say, never sent empty.
+local SNAPSHOT_FIELDS = { version = "number", profileKey = "string", sentAt = "number", windows = "table" }
+local WINDOW_FIELDS = {
+  id = "number",
+  incognito = "boolean",
+  minimized = "boolean",
+  fullscreen = "boolean",
+  focused = "boolean",
+  activeTabTitle = "string",
+  activeTabAudible = "boolean",
+  activeTabGroup = "string or nil",
+  firstGroup = "string or nil",
+}
+
+local SETTINGS_KEY = "chrome_tabs.state"
+local MAX_BODY_BYTES = 1024 * 1024
+local PROFILE_TTL_MS = 7 * 24 * 3600 * 1000
+-- An extension loaded anew sends under a new profileKey, and the one it had
+-- stays until its snapshot is PROFILE_TTL_MS old. The newest few are kept, which
+-- also bounds chrome_tabs_match.lua's search over every pairing of them.
+local MAX_PROFILES = 6
+local JSON_HEADERS = { ["Content-Type"] = "application/json" }
+
+local log
+log, M.logDir = require("event_log").new("chrome_tabs", { console = false })
+local fail, guarded = require("failure").new("chrome_tabs", log)
+
+local server = nil
+local state = { profiles = {}, bindings = {} }
+local loggedNotes = ""
+
+local function checkFields(tbl, fields, label)
+  if type(tbl) ~= "table" then
+    return nil, label .. " must be an object"
+  end
+  for key in pairs(tbl) do
+    if not fields[key] then
+      return nil, string.format("%s has unknown field: %s", label, tostring(key))
+    end
+  end
+  for key, kind in pairs(fields) do
+    local value = tbl[key]
+    if not kind:find(type(value), 1, true) then
+      return nil, string.format("%s.%s must be a %s", label, key, kind)
+    end
+    if value == "" and kind == "string or nil" then
+      return nil, string.format("%s.%s must be a non-empty string when present", label, key)
+    end
+  end
+  return true
+end
+
+-- `data` itself when it is a snapshot, else nil and what is wrong with it.
+function M.validateSnapshot(data)
+  local ok, err = checkFields(data, SNAPSHOT_FIELDS, "snapshot")
+  if not ok then
+    return nil, err
+  end
+  if data.version ~= SNAPSHOT_VERSION then
+    return nil, "unsupported snapshot version: " .. tostring(data.version)
+  end
+  if data.profileKey == "" then
+    return nil, "snapshot.profileKey must be a non-empty string"
+  end
+  local count = #data.windows
+  for k in pairs(data.windows) do
+    if type(k) ~= "number" or k < 1 or k > count or math.floor(k) ~= k then
+      return nil, "snapshot.windows must be a dense array"
+    end
+  end
+  for i, w in ipairs(data.windows) do
+    ok, err = checkFields(w, WINDOW_FIELDS, string.format("snapshot.windows[%d]", i))
+    if not ok then
+      return nil, err
+    end
+  end
+  return data
+end
+
+local function summarizeWindows(windows)
+  local parts = {}
+  for _, w in ipairs(windows) do
+    local tag = w.firstGroup or "-"
+    if w.incognito then
+      tag = tag .. "(incog)"
+    end
+    table.insert(parts, tag)
+  end
+  return table.concat(parts, ", ")
+end
+
+local function saveState()
+  hs.settings.set(SETTINGS_KEY, state)
+end
+
+local function pruneProfiles()
+  local cutoffMs = math.floor(hs.timer.secondsSinceEpoch() * 1000) - PROFILE_TTL_MS
+  local newestFirst = {}
+  for pk in pairs(state.profiles) do
+    table.insert(newestFirst, pk)
+  end
+  table.sort(newestFirst, function(a, b)
+    return state.profiles[a].sentAt > state.profiles[b].sentAt
+  end)
+  for i, pk in ipairs(newestFirst) do
+    if i > MAX_PROFILES or state.profiles[pk].sentAt < cutoffMs then
+      log("dropped profile %s, sent %d", pk:sub(1, 8), state.profiles[pk].sentAt)
+      state.profiles[pk] = nil
+      state.bindings[pk] = nil
+    end
+  end
+end
+
+function M.updateSnapshot(data)
+  local snap, err = M.validateSnapshot(data)
+  if not snap then
+    return nil, err
+  end
+  local prev = state.profiles[snap.profileKey]
+  state.profiles[snap.profileKey] = snap
+  pruneProfiles()
+  -- The tab in front changes far more often than the groups do.
+  local groups = summarizeWindows(snap.windows)
+  if not prev or summarizeWindows(prev.windows) ~= groups then
+    log("snapshot profile=%s windows=%d [%s]", snap.profileKey:sub(1, 8), #snap.windows, groups)
+  end
+  return snap
+end
+
+local function headerValue(headers, wanted)
+  if type(headers) ~= "table" then
+    return nil
+  end
+  local target = wanted:lower()
+  for k, v in pairs(headers) do
+    if type(k) == "string" and k:lower() == target then
+      return v
+    end
+  end
+  return nil
+end
+
+local function reject(status, err, fmt, ...)
+  log("http rejected (%d): %s", status, string.format(fmt, ...))
+  return string.format('{"ok":false,"error":"%s"}', err), status, JSON_HEADERS
+end
+
+function M.handleRequest(method, path, headers, body)
+  if path ~= PATH then
+    return reject(404, "not found", "%s %s", tostring(method), tostring(path))
+  end
+  if method ~= "POST" then
+    return reject(405, "method not allowed", "%s %s", tostring(method), tostring(path))
+  end
+  local origin = headerValue(headers, "Origin")
+  if type(origin) ~= "string" or origin:sub(1, 19) ~= "chrome-extension://" then
+    return reject(403, "forbidden origin", "invalid origin %q", tostring(origin))
+  end
+  local contentType = headerValue(headers, "Content-Type")
+  local mediaType = type(contentType) == "string" and contentType:lower():match("^%s*([^;%s]+)") or nil
+  if mediaType ~= "application/json" then
+    return reject(415, "unsupported media type", "invalid content-type %q", tostring(contentType))
+  end
+  local ok, decoded = pcall(hs.json.decode, body)
+  if not ok then
+    return reject(400, "invalid json", "invalid JSON body")
+  end
+  local snap, err = M.updateSnapshot(decoded)
+  if not snap then
+    return reject(400, "invalid snapshot", "%s", err)
+  end
+  return '{"ok":true}', 200, JSON_HEADERS
+end
+
+-- The tab group to title each of windowd's Chrome `windows` by: window id ->
+-- name, with no entry for a window to leave under its tab's title.
+function M.groupNames(windows)
+  local parsed = match.parse(windows)
+  local matches, learned, notes = match.match(parsed, state.profiles, state.bindings)
+
+  local bound = false
+  for pk, bucket in pairs(learned) do
+    if state.bindings[pk] ~= bucket then
+      state.bindings[pk] = bucket
+      bound = true
+      log("bound profile %s -> %q", pk:sub(1, 8), bucket)
+    end
+  end
+  if bound then
+    saveState()
+  end
+
+  -- A standing tie comes back at every HUD opening.
+  local joined = table.concat(notes, "\n")
+  if joined ~= loggedNotes then
+    loggedNotes = joined
+    for _, note in ipairs(notes) do
+      log("%s", note)
+    end
+  end
+
+  local names = {}
+  for _, window in ipairs(parsed) do
+    local reported = matches[window.id]
+    if reported then
+      names[window.id] = reported.firstGroup
+    else
+      names[window.id] = window.activeGroup
+    end
+  end
+  return names
+end
+
+function M.status()
+  local profileCount, windowCount = 0, 0
+  for _, snap in pairs(state.profiles) do
+    profileCount = profileCount + 1
+    windowCount = windowCount + #snap.windows
+  end
+  return {
+    running = server ~= nil,
+    host = HOST,
+    port = PORT,
+    profiles = profileCount,
+    windows = windowCount,
+    bindings = state.bindings,
+  }
+end
+
+local function restoreState()
+  local saved = hs.settings.get(SETTINGS_KEY)
+  if saved == nil then
+    return
+  end
+  local function corrupt(what)
+    fail(
+      string.format(
+        "saved state %s. Clear it with: hs -q -c 'hs.settings.clear(\"%s\")', then reload",
+        what,
+        SETTINGS_KEY
+      )
+    )
+  end
+  if type(saved) ~= "table" or type(saved.profiles) ~= "table" or type(saved.bindings) ~= "table" then
+    corrupt("is malformed")
+  end
+  for pk, raw in pairs(saved.profiles) do
+    local snap, err = M.validateSnapshot(raw)
+    if not snap or snap.profileKey ~= pk then
+      corrupt(string.format("profile %s is invalid (%s)", tostring(pk), tostring(err or "profileKey mismatch")))
+    end
+  end
+  for pk, bucket in pairs(saved.bindings) do
+    if type(pk) ~= "string" or type(bucket) ~= "string" then
+      corrupt(string.format("binding %s is invalid", tostring(pk)))
+    end
+  end
+  state = { profiles = saved.profiles, bindings = saved.bindings }
+  pruneProfiles()
+end
+
+function M.start()
+  if server then
+    return
+  end
+  restoreState()
+  local srv = assert(hs.httpserver.new(false, false), "chrome_tabs: could not create httpserver")
+  srv:setInterface(HOST)
+  srv:setPort(PORT)
+  srv:maxBodySize(MAX_BODY_BYTES)
+  srv:setCallback(function(method, path, headers, body)
+    local resBody, status, resHeaders
+    local ok = guarded(function()
+      resBody, status, resHeaders = M.handleRequest(method, path, headers, body)
+    end)
+    if not ok then
+      return '{"ok":false,"error":"internal error"}', 500, JSON_HEADERS
+    end
+    return resBody, status, resHeaders
+  end)
+  assert(srv:start(), string.format("chrome_tabs: could not start httpserver on %s:%d", HOST, PORT))
+  server = srv
+  log("listening on http://%s:%d%s (restored %d profile(s))", HOST, PORT, PATH, M.status().profiles)
+
+  require("shutdown").add(function()
+    saveState()
+    srv:stop()
+    log("stopped server on %s:%d", HOST, PORT)
+  end)
+end
+
+return M

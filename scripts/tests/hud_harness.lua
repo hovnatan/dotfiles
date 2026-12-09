@@ -71,6 +71,7 @@ local function loadMod(opts)
     },
     banners = opts.banners or { { desc = "a" }, { desc = "b" } },
     chromeLocalState = opts.chromeLocalState,
+    settings = {},
     deferRender = opts.deferRender or false,
   }
 
@@ -82,6 +83,7 @@ local function loadMod(opts)
     "panel",
     "windowd",
     "chrome",
+    "chrome_tabs",
     "local_config",
     "shortcuts_registry",
     "event_log",

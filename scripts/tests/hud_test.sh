@@ -15,7 +15,8 @@ for cmd in lua node; do
     exit 1
   }
 done
-for test in hud_test hud_eye_breaks_test hud_rows_test hud_palette_test hud_windows_test hud_switch_test hud_search_test hud_icons_test; do
+for test in hud_test hud_eye_breaks_test hud_rows_test hud_palette_test hud_windows_test hud_switch_test hud_search_test hud_icons_test chrome_tabs_test; do
   lua "$REPO/scripts/tests/$test.lua" "$REPO" "$EVENT_LOG_FILE"
 done
 node "$REPO/scripts/tests/hud_page_test.js" "$REPO" "$EVENT_LOG_FILE"
+node "$REPO/scripts/tests/chrome_hud_extension_test.mjs" "$REPO" "$EVENT_LOG_FILE"
