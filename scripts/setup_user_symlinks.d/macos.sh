@@ -108,6 +108,17 @@ if [ "$(uname)" = "Darwin" ]; then
   /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u \
     || warn "activateSettings failed; log out and back in for the Ctrl+Return shortcut change"
 
+  # Cmd-J / Cmd-K in Chrome: previous / next tab, as they are the previous /
+  # next tmux window in Ghostty (home/.config/ghostty/config). macOS App
+  # Shortcuts, which go by the menu item's title (@ is Cmd, ^ is Ctrl), so
+  # they hold for Chrome's English menus only. "Jump to Selection" had Cmd-J
+  # and its menu comes before Tab, so it moves to Ctrl-Cmd-J. They take the
+  # place of Ctrl-Tab / Ctrl-Shift-Tab on the two menu items. Chrome reads
+  # them as it starts: restart one that is running. To undo:
+  #   defaults delete com.google.Chrome NSUserKeyEquivalents
+  defaults write com.google.Chrome NSUserKeyEquivalents -dict-add \
+    "Select Previous Tab" "@j" "Select Next Tab" "@k" "Jump to Selection" "@^j"
+
   # iTerm2's profile used to live in this repo (removed 2026-11-10, Ghostty
   # only); drop the link left dangling. The com.googlecode.iterm2 defaults it
   # wrote stay until iTerm2 itself is uninstalled.
