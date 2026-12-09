@@ -7,14 +7,13 @@
 -- read it through local_config.lua: a machine without the link still loads,
 -- a broken link or file alerts and stops the reload.
 
--- Process-wide, and prompts on first run: hs.window/menu manipulation in
+-- Process-wide, and prompts on first run: hs.window manipulation in
 -- several modules below depends on it, so ask once here rather than from
 -- whichever module happens to load first.
 hs.accessibilityState(true)
 
 require("force_us_layout")
 require("url_dispatcher")
-require("app_hotkeys")
 require("clear_notifications")
 require("ghostty_rshot")
 require("dock_cycle")

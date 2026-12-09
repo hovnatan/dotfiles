@@ -117,6 +117,9 @@ local KEYCODES = {
   down = 125,
   c = 8,
   s = 1,
+  ["1"] = 18,
+  ["2"] = 19,
+  ["3"] = 20,
 }
 
 -- What the key tap answers (true: swallowed) to Left Command going down and
@@ -508,6 +511,23 @@ local DEFAULT_WINDOWS = {
   { id = 301, title = "Slack", appBundleId = "com.tinyspeck.slackmacgap", appName = "Slack", lastFocusOrder = 3 },
 }
 
+-- Windows by id, the most recently focused first: 1xx are Ghostty's, 2xx
+-- Chrome's and 3xx Slack's.
+local APP_OF_HUNDRED = {
+  { bundle = "com.mitchellh.ghostty", name = "Ghostty" },
+  { bundle = "com.google.Chrome", name = "Google Chrome" },
+  { bundle = "com.tinyspeck.slackmacgap", name = "Slack" },
+}
+local function recentWindows(...)
+  local windows = {}
+  for order, id in ipairs({ ... }) do
+    local app = assert(APP_OF_HUNDRED[id // 100], "recentWindows: no app for window " .. id)
+    windows[order] =
+      { id = id, title = "w" .. id, appBundleId = app.bundle, appName = app.name, lastFocusOrder = order - 1 }
+  end
+  return windows
+end
+
 -- Three Zathura viewers, each a process of its own with the one bundle id;
 -- 503 is in front, 501 was before it.
 local ZATHURA_APP = makeApp(40, "com.hovnatan.zathura.viewer", "Zathura")
@@ -544,6 +564,7 @@ M.GHOSTTY_APP = GHOSTTY_APP
 M.CHROME_APP = CHROME_APP
 M.SLACK_APP = SLACK_APP
 M.DEFAULT_WINDOWS = DEFAULT_WINDOWS
+M.recentWindows = recentWindows
 M.ZATHURA_APP = ZATHURA_APP
 M.viewerWindow = viewerWindow
 M.VIEWER_WINDOWS = VIEWER_WINDOWS

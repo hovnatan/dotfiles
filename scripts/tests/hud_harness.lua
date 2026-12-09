@@ -188,6 +188,14 @@ local function holdSwitch(key)
   d.world.showTimer.fire()
 end
 
+-- Cmd+`key` let go of before the list has come, which then comes.
+local function flick(key, flags)
+  cmdDown()
+  eq(press(key, flags), true, "the switch key is swallowed")
+  cmdUp()
+  d.world.listTimer.fire()
+end
+
 -- Cmd let go with the HUD up: the page is asked what is selected, and answers
 -- `pane` and `id`.
 local function releaseOn(pane, id)
@@ -231,6 +239,7 @@ return {
   ICON_DIMS = ICON_DIMS,
   loadMod = loadMod,
   say = say,
+  flick = flick,
   holdSwitch = holdSwitch,
   releaseOn = releaseOn,
   test = test,

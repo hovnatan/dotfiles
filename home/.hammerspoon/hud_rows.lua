@@ -8,12 +8,12 @@ local chromeTabs = require("chrome_tabs")
 local ghostty = require("ghostty")
 local hudIcons = require("hud_icons")
 local localCfg = require("local_config")
+local slack = require("slack")
 
 local M = {}
 
 -- The bundle id scripts/macos/build_zathura_app.sh gives the viewer helper.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
-local SLACK_BUNDLE = "com.tinyspeck.slackmacgap"
 
 -- These two alone have a tone; every other tag is neutral.
 local CHROME_ROLES = {
@@ -54,7 +54,7 @@ function M.build(windows, appearance)
       if isTmux then
         table.insert(tags, { text = "tmux" })
       end
-    elseif w.appBundleId == SLACK_BUNDLE then
+    elseif w.appBundleId == slack.BUNDLE_ID then
       title = title:match("^(.+) %- Slack$") or title
     elseif w.appBundleId == ZATHURA_VIEWER then
       -- Zathura titles a window with the document's whole path, of which a

@@ -7,14 +7,19 @@
 --   ⌘` / ⇧⌘`              the same over the windows of the app in front.
 --                         Zathura's viewers, each a process of its own, are
 --                         one app here: windowd lists them by bundle id
+--   ⌘1 … / ⇧⌘1 …          the same over the windows of one app, whatever is
+--                         in front (NUMBERED_APPS)
 --
--- A switch runs from the first ⌘⇥ to ⌘ coming up:
+-- A switch runs from its first key to ⌘ coming up:
 --
---   ⌘⇥ --> windowd's list is asked for, off the tap; the 2nd row is stepped to
+--   ⌘⇥ --> windowd's list is asked for, off the tap; the row after the window
+--          in front is stepped to (the 1st, of an app that is not in front)
 --     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
 --     else, or at once if the HUD is up already --> the HUD, on that row. Its
 --              page owns the selection from here: ⇥ ` ↓ step forward, ⇧ ↑ step
 --              back, and ⌘ up commits it, all passed on to it
+--   a digit --> a step forward when the switch is its own, else a new switch
+--               over its app, in the HUD at once if the old one had it
 --   s --> the switch ends and the HUD opens (or stays open) in Search so ⌘ can
 --         be released to type
 --   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
@@ -24,8 +29,11 @@
 -- Not an hs.hotkey: ⌘ tapped alone and ⌘ coming up are seen by a tap only,
 -- and the switch's keys are read in the same one.
 local windowdMod = require("windowd")
+local chrome = require("chrome")
+local ghostty = require("ghostty")
 local hud = require("hud")
 local shortcuts = require("shortcuts_registry")
+local slack = require("slack")
 
 local M = {}
 
@@ -41,12 +49,23 @@ end
 local LEFT_CMD = keycode("cmd")
 local ESC_KEY = keycode("escape")
 local SEARCH_KEY = keycode("s")
--- The windows each switch key steps through, all or the front app's, and
--- what the HUD shows as held.
+-- The apps with a switch key of their own: ⌘ and the digit of their place.
+local NUMBERED_APPS = {
+  { bundle = ghostty.BUNDLE_ID, name = "Ghostty" },
+  { bundle = chrome.BUNDLE_ID, name = "Chrome" },
+  { bundle = slack.BUNDLE_ID, name = "Slack" },
+}
+
+-- The windows each switch key steps through (all, or those of `app`, which
+-- is the one in front where the key names none), and what the HUD shows as
+-- held.
 local SWITCH_KEYS = {
   [keycode("tab")] = { scope = "all", held = "⌘⇥" },
   [keycode("`")] = { scope = "app", held = "⌘`" },
 }
+for n, app in ipairs(NUMBERED_APPS) do
+  SWITCH_KEYS[keycode(tostring(n))] = { scope = "app", app = app, held = "⌘" .. n }
+end
 local STEP_KEYS = { [keycode("down")] = 1, [keycode("up")] = -1 }
 local CMD_MAX_HOLD = 0.30 -- seconds; longer holds do not count as a tap
 
@@ -65,8 +84,10 @@ local cmdDownAt = nil
 --   steps        rows to step from the window in front, until the list comes
 --   ending       commit or search, asked for before the list came
 --   shiftDown    ⇧ is held, so only its next going down is a step back
+--   immediate    it took over from a switch the HUD had, so the HUD turns to
+--                it with no SHOW_DELAY, that one's render in flight or not
 --   list, index  the pane's windows and the one stepped to, once listed
---   front        the app in front when list() ran
+--   app          the key's app, else the one in front when list() ran
 --   allWindows   windowd.allWindows() from list()
 --   showTimer    shows the HUD after SHOW_DELAY
 --   shown        the HUD has it, and its page the selection
@@ -138,7 +159,7 @@ end
 local function showHud(sw)
   sw.showTimer = nil
   sw.shown = true
-  hud.openSwitch(sw.front, sw.allWindows, sw.key.scope, sw.index, sw.key.held)
+  hud.openSwitch(sw.app, sw.allWindows, sw.key.scope, sw.index, sw.key.held)
 end
 
 -- s was pressed: the switch `sw`, over, leaves the HUD in Search, shown now
@@ -151,33 +172,32 @@ local function search(sw)
   hud.startSearch()
 end
 
-local function list()
-  local sw = switch
-  if not sw then
-    return
-  end
-  local front = hud.appInFront()
-  local allWindows = windowd.allWindows()
-  -- Esc or another ⌘⇥ may have come while the daemon was asked.
+local function list(sw)
   if switch ~= sw then
     return
   end
-  sw.front = front
+  local app = sw.key.app or hud.appInFront()
+  local allWindows = windowd.allWindows()
+  -- Esc or another switch key may have come while the daemon was asked.
+  if switch ~= sw then
+    return
+  end
+  sw.app = app
   sw.allWindows = allWindows
   sw.list = allWindows
   if sw.key.scope == "app" then
-    sw.list = front and windowdMod.ofApp(allWindows, front:bundleID()) or {}
+    sw.list = app and windowdMod.ofApp(allWindows, app.bundle) or {}
   end
   -- A step back from before the first row is onto the last, as from the first.
   local from = (windowdMod.leadsWithCurrent(sw.list) or sw.steps < 0) and 1 or 0
   sw.index = wrapIndex(from, sw.steps, #sw.list)
-  log("%s: over %s, %d windows", sw.key.held, front and tostring(front:bundleID()) or "no app", #sw.list)
+  log("%s: over %s, %d windows", sw.key.held, app and tostring(app.bundle) or "no app", #sw.list)
   if sw.ending then
     endSwitch()
     sw.ending(sw)
     return
   end
-  if hud.isOpen() then
+  if hud.isOpen() or sw.immediate then
     showHud(sw)
     return
   end
@@ -219,6 +239,13 @@ local function finish(ending)
   end
 end
 
+local function startSwitch(switchKey, shiftDown)
+  local immediate = switch and switch.shown
+  endSwitch()
+  switch = { key = switchKey, steps = shiftDown and -1 or 1, shiftDown = shiftDown, immediate = immediate }
+  defer(switchStep, list, switch)
+end
+
 local function onKeyDown(event)
   cmdDownAt = nil
   local keyCode = event:getKeyCode()
@@ -232,6 +259,10 @@ local function onKeyDown(event)
     local cmdOnly = flags.cmd and not flags.ctrl and not flags.alt
     if keyCode == SEARCH_KEY and cmdOnly then
       finish(search)
+      return true
+    end
+    if switchKey and cmdOnly and switchKey.app and switchKey ~= switch.key then
+      startSwitch(switchKey, flags.shift)
       return true
     end
     local delta = STEP_KEYS[keyCode]
@@ -251,8 +282,7 @@ local function onKeyDown(event)
   if not (flags:containExactly({ "cmd" }) or flags:containExactly({ "cmd", "shift" })) then
     return false
   end
-  switch = { key = switchKey, steps = flags.shift and -1 or 1, shiftDown = flags.shift }
-  defer(switchStep, list)
+  startSwitch(switchKey, flags.shift)
   return true
 end
 
@@ -341,5 +371,12 @@ shortcuts.register({
   keys = "⌘` / ⇧⌘`",
   desc = "Switch app windows (HUD)",
 })
+for n, app in ipairs(NUMBERED_APPS) do
+  shortcuts.register({
+    group = "Global",
+    keys = string.format("⌘%d / ⇧⌘%d", n, n),
+    desc = "Switch " .. app.name .. " windows (HUD)",
+  })
+end
 
 return M

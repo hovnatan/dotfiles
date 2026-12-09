@@ -63,7 +63,6 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `middle_menu.lua` + `.html` | Verify `hs.ax` first | `hs.ax.elementAtPosition()` with bounded timeout inside middle-click tap; panel as `panel.lua` |
 | `cmd_switcher.lua` | Port + verify | Verify an `hs.eventtap` on `keyDown` swallows `⌘⇥` ahead of macOS's own switcher and sees `flagsChanged` for the `⌘` release; shows the HUD through `middle_menu` |
 | `windowd.lua` | Redesign transport | v2 documents no client for a named message port (check 7) |
-| `app_hotkeys.lua` | Verify `hs.ax` first | Depends on walking Chrome's `"Profiles"` `AXMenuBarItem` via `hs.ax` |
 
 ## Open API checks when 1.0 ships
 
@@ -104,8 +103,8 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 2. **Wave 2 (`hs.ui` modules):** `panel` + `picker` + `shortcuts` (SwiftUI),
    `menubar_pill`, `eye_breaks` + `eye_breaks_core` + `display_wake`, `mic_mute`,
    `ghostty_rshot`.
-3. **Wave 3 (`hs.ax` + default browser):** `app_hotkeys`, `clear_notifications`,
-   `middle_menu`, `windowd`, `cmd_switcher`, `dock_cycle`, `url_dispatcher`.
+3. **Wave 3 (`hs.ax` + default browser):** `clear_notifications`, `middle_menu`,
+   `windowd`, `cmd_switcher`, `dock_cycle`, `url_dispatcher`.
 4. **Wave 4 (cutover):** retire `home/.hammerspoon/`, switch `Brewfile` from
    `hammerspoon` to `hammerspoon2`, wire `~/.config/Hammerspoon2` in
    `scripts/setup_user_symlinks.sh`, and update `scripts/update.sh` (`hs2`).

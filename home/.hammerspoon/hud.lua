@@ -1,8 +1,8 @@
 -- HUD: top-aligned rail and pane, anchored with the pre-selected row directly
 -- under the click point when opened by mouse (so middle-click + left-click with
 -- no movement flips windows without warping the cursor), or centered on the
--- focused screen when opened by key (cmd_switcher.lua: Left Command, Cmd+Tab,
--- Cmd+`):
+-- focused screen when opened by key (cmd_switcher.lua: Left Command and the
+-- switch keys):
 --
 --   [ Break in 12m     ]   [ Ghostty Windows        3 windows ]
 --   [ Mic: Live        ]   [   current window                 ]
@@ -220,12 +220,18 @@ local function windowPane(name, windows, appearance)
   }
 end
 
--- What the page renders for `targetApp`, given windowd.allWindows(), and the
--- pane of the target app's windows. An unpinned target app gets its own pane
--- when it has two or more windows, or always under `forceFrontPane`.
-local function buildPayload(targetApp, allWindows, forceFrontPane)
-  local targetBundle = targetApp and targetApp:bundleID() or nil
-  local targetName = targetApp and targetApp:name() or "Current app"
+-- An hs.application as the HUD is built for one: { bundle, name }.
+local function identity(app)
+  return app and { bundle = app:bundleID(), name = app:name() }
+end
+
+-- What the page renders for `app` ({ bundle, name }, or nil), given
+-- windowd.allWindows(), and the pane of that app's windows. An unpinned app
+-- gets its own pane when it has two or more windows, or always under
+-- `forceFrontPane`.
+local function buildPayload(app, allWindows, forceFrontPane)
+  local targetBundle = app and app.bundle
+  local targetName = app and app.name or "Current app"
 
   local frontPane = "app_windows"
   local windowLists = {}
@@ -381,13 +387,13 @@ local function showPayload(payload, app, point)
     if payload.icons then
       markSent(payload.icons)
     end
-    return string.format("pane=%s, target=%s", payload.activePane, app and tostring(app:bundleID()) or "none")
+    return string.format("pane=%s, target=%s", payload.activePane, app and tostring(app.bundle) or "none")
   end)
   appIcons.flush()
 end
 
 local function openAt(point, targetApp)
-  local app = targetApp or view:appInFront()
+  local app = identity(targetApp or view:appInFront())
   local showsBefore, openBefore = shows, view.open
   local allWindows = windowd.allWindows()
   -- A key or a click may have shown the HUD or closed it while windowd was
@@ -591,9 +597,10 @@ function M.pickWindow(id)
   return view:pick("cmd-switch " .. tostring(id), windowd.focus, id)
 end
 
--- The app a switch starts from: the one the HUD is up over, when it is up.
+-- The app a switch starts from, as { bundle, name }: the one the HUD is up
+-- over, when it is up.
 function M.appInFront()
-  return view:appInFront()
+  return identity(view:appInFront())
 end
 
 -- `fn` is called whenever the HUD closes, whatever closed it.
@@ -602,10 +609,11 @@ function M.onClose(fn)
 end
 
 -- Opens centered for a hold-to-switch: on the pane of `scope`'s windows ("all",
--- or "app" for `app`'s, pinned or not), its row `index` (1-based) selected,
--- `held` the keys held; `allWindows` is windowd.allWindows(), which the caller
--- has. From here the page owns the selection: stepSwitch moves it and
--- commitSwitch brings it forward (handlers.commit).
+-- or "app" for those of `app`, { bundle, name }, pinned or not), its row
+-- `index` (1-based) selected, `held` the keys held; `allWindows` is
+-- windowd.allWindows(), which the caller has. From here the page owns the
+-- selection: stepSwitch moves it and commitSwitch brings it forward
+-- (handlers.commit).
 function M.openSwitch(app, allWindows, scope, index, held)
   if scope ~= "all" and scope ~= "app" then
     fail("openSwitch: unknown scope " .. tostring(scope))
