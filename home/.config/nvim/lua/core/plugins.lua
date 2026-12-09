@@ -232,7 +232,8 @@ snacks.toggle.option("list", { name = "invisible chars" }):map("<leader>ui")
 snacks.toggle.option("background", { off = "light", on = "dark", name = "dark background" }):map("<leader>ub")
 
 -- render-markdown: draws markdown in the buffer in normal mode: heading bars,
--- table borders, code block backgrounds, bullets, checkboxes. Insert mode and
+-- table borders, code block backgrounds, bullets, checkboxes. Off at startup,
+-- so markdown opens raw; ,um (below) turns it on. Insert mode and
 -- the cursor line show the raw text, so editing needs no toggling. It uses
 -- the markdown and markdown_inline parsers that ship with nvim 0.12, so no
 -- nvim-treesitter. While rendering it sets conceallevel=3 in the window,
@@ -245,11 +246,11 @@ local render_markdown = require("render-markdown")
 -- A heading's bar is as wide as its text, not the window ("full", the
 -- default, ran a coloured band across the screen for every heading).
 render_markdown.setup({
+  enabled = false,
   code = { language_icon = false },
   heading = { width = "block" },
 })
--- ,um: rendering on/off in every markdown buffer, e.g. to see the raw table
--- pipes everywhere instead of only on the cursor line.
+-- ,um: rendering on/off in every markdown buffer.
 snacks.toggle
   .new({ name = "markdown rendering", get = render_markdown.get, set = render_markdown.set })
   :map("<leader>um")
