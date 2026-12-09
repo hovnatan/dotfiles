@@ -310,22 +310,35 @@ test("middle-click while open closes HUD and restores focus; focus loss does not
   eq(#d.world.activated, 0, "no reactivation on focus loss")
 end)
 
-test("a toast takes the HUD palette for the appearance; its tone is the border", function()
+test("a toast takes the HUD palette for the appearance; its tone sets fill and border", function()
   loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   local toast = require("toast")
 
-  toast.show("over Ghostty", { tone = "accent" })
-  eq(d.world.alertStyle.textSize, uiTheme.font.toast, "the type scale's toast font")
   local dark = uiTheme.palette("dark")
-  eq(d.world.alertStyle.fillColor.hex, dark["shell-bg"], "dark fill over Ghostty")
+  toast.show("muted", { tone = "edge" })
+  eq(d.world.alertStyle.textSize, uiTheme.font.toast, "the type scale's toast font")
+  eq(d.world.alertStyle.fillColor.hex, dark["shell-bg"], "dark edge fill")
+  eq(d.world.alertStyle.strokeColor.hex, dark["shell-edge"], "dark edge border")
+  eq(d.world.alertStyle.textColor.hex, dark.fg, "dark fg text")
+
+  toast.show("over Ghostty", { tone = "accent" })
+  eq(d.world.alertStyle.fillColor.hex, dark["mark-bg"], "dark accent tinted fill")
   eq(d.world.alertStyle.strokeColor.hex, dark.mark, "dark accent border")
+
+  toast.show("warn", { tone = "amber" })
+  eq(d.world.alertStyle.fillColor.hex, dark["amber-bg"], "dark amber tinted fill")
+  eq(d.world.alertStyle.strokeColor.hex, dark.amber, "dark amber border")
 
   d.world.frontApp = CHROME_APP
   d.world.interfaceStyle = false
-  toast.show("over Chrome", { tone = "red" })
   local light = uiTheme.palette("light")
-  eq(d.world.alertStyle.fillColor.hex, light["shell-bg"], "light fill over Chrome")
+  toast.show("over Chrome", { tone = "red" })
+  eq(d.world.alertStyle.fillColor.hex, light["red-bg"], "light red tinted fill")
   eq(d.world.alertStyle.strokeColor.hex, light.red, "light red border")
+
+  toast.show("done", { tone = "green" })
+  eq(d.world.alertStyle.fillColor.hex, light["green-bg"], "light green tinted fill")
+  eq(d.world.alertStyle.strokeColor.hex, light.green, "light green border")
 
   eq(pcall(toast.show, "bogus tone", { tone = "bogus" }), false, "unknown tone raises loudly")
 end)

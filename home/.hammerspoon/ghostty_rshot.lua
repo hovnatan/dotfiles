@@ -306,7 +306,7 @@ local function handleCtrlV()
     return
   end
   if M.upload and M.upload.running then
-    toast.show("ghostty_rshot: upload already in progress", { tone = "accent", seconds = 2 })
+    toast.show("ghostty_rshot: upload already in progress", { tone = "amber", seconds = 2 })
     return
   end
 

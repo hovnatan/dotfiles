@@ -81,7 +81,7 @@ test("neutral Tags and keycaps stand out on unselected and selected Rows without
   end)
 end)
 
-test("secondary text, focus accent, and coloured pills clear 4.5:1 in every palette", function()
+test("secondary text, focus accent, coloured pills, and toast fills clear 4.5:1 in every palette", function()
   local pairs = {
     { "sub", "bg" },
     { "sub", "tag-bg" },
@@ -90,17 +90,41 @@ test("secondary text, focus accent, and coloured pills clear 4.5:1 in every pale
     { "selected-sub", "selected-surface" },
     { "mark", "bg" },
     { "mark", "selected" },
+    { "mark", "mark-bg" },
     { "amber", "amber-bg" },
     { "teal", "teal-bg" },
     { "red", "red-bg" },
     { "purple", "purple-bg" },
+    { "green", "green-bg" },
+    { "fg", "shell-bg" },
+    { "fg", "mark-bg" },
+    { "fg", "amber-bg" },
+    { "fg", "red-bg" },
+    { "fg", "green-bg" },
   }
   eachPalette(function(p, which)
     for _, pair in ipairs(pairs) do
       local ratio = contrast(p[pair[1]], p[pair[2]])
       assert(ratio >= 4.5, ("%s: %s on %s is %.2f:1"):format(which, pair[1], pair[2], ratio))
     end
+    local edgeRatio = contrast(p["shell-edge"], p["shell-bg"])
+    assert(edgeRatio >= 1.9, ("%s: shell-edge on shell-bg is %.2f:1"):format(which, edgeRatio))
+    local activeKeyRatio = contrast(p.selected, p["tile-selected"])
+    assert(
+      activeKeyRatio >= 1.15,
+      ("%s: active tile key-hint fill on tile-selected is %.2f:1"):format(which, activeKeyRatio)
+    )
   end)
+end)
+
+test("menu-bar and edge-tab pills read at 4.5:1 or better under pill text", function()
+  for _, tone in ipairs({ "muted", "red", "purple" }) do
+    local fill = uiTheme.pillFill(tone)
+    local ratio = contrast(uiTheme.pill.text, fill.hex)
+    assert(ratio >= 4.5, ("pill %s under %s is %.2f:1"):format(tone, uiTheme.pill.text, ratio))
+    assert(fill.alpha > 0 and fill.alpha <= 1, "pill alpha in (0, 1]")
+  end
+  assert(not pcall(uiTheme.pillFill, "bogus"), "unknown pill tone raises loudly")
 end)
 
 h.finish()

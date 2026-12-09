@@ -69,14 +69,13 @@ local function edgeTabHeight(overdueMinutes, screenHeight, lines)
   local grown = math.floor(EDGE_TAB_H * (1 + overdueMinutes / EDGE_TAB_DOUBLES_IN))
   return math.max(lines, math.min(grown, math.floor(screenHeight * EDGE_TAB_MAX)))
 end
--- The due break's colour, under white text: the edge tab's fill, and the
+-- The due break's colour, under warm cream text: the edge tab's fill, and the
 -- menu-bar clock's (eye_breaks.lua).
-local DUE_COLOR = {
-  short = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
-  long = { red = 0.45, green = 0.2, blue = 0.75, alpha = 0.9 },
-}
+local DUE_TONES = { short = "red", long = "purple" }
+local PILL_TEXT = { hex = uiTheme.pill.text }
 function M.dueColor(due)
-  return DUE_COLOR[due] or fail("no colour for a break called " .. tostring(due))
+  local tone = DUE_TONES[due] or fail("no colour for a break called " .. tostring(due))
+  return uiTheme.pillFill(tone)
 end
 -- Above other apps' windows, on every Space, and over full-screen apps.
 -- A canvas with it is deleted when it comes down, never kept hidden to be
@@ -85,22 +84,24 @@ local ON_TOP = { "canJoinAllSpaces", "stationary", "fullScreenAuxiliary" }
 
 -- The two canvas elements everything here is drawn from: a filled
 -- rectangle (rounded by `radius`, if given; the whole canvas with no
--- `frame`) and a line of centred text in a grey of `white`, 1 for white.
-local function fill(color, radius, frame)
+-- `frame`; edged in `stroke`, if given) and a line of centred text in `color`.
+local function fill(color, radius, frame, stroke)
   return {
     type = "rectangle",
-    action = "fill",
+    action = stroke and "strokeAndFill" or "fill",
     fillColor = color,
+    strokeColor = stroke,
+    strokeWidth = stroke and 1,
     roundedRectRadii = radius and { xRadius = radius, yRadius = radius },
     frame = frame,
   }
 end
-local function centredText(str, size, white, frame)
+local function centredText(str, size, color, frame)
   return {
     type = "text",
     text = str,
     textSize = size,
-    textColor = { white = white },
+    textColor = color,
     textAlignment = "center",
     frame = frame,
   }
@@ -142,9 +143,9 @@ local function newEdgeTab()
   -- and are cut off, which leaves that side square against the edge; and as
   -- tall as the canvas, whatever height drawEdgeTab gives that. The colour,
   -- the text and where the text sits are drawEdgeTab's too, at each draw.
-  canvas[1] = fill(DUE_COLOR.short, EDGE_TAB_RADIUS, { x = 0, y = 0, w = EDGE_TAB_W + EDGE_TAB_RADIUS, h = "100%" })
-  canvas[2] = centredText("", EDGE_TAB_TEXT, 1)
-  canvas[3] = centredText("", EDGE_TAB_IDLE_TEXT, 1)
+  canvas[1] = fill(M.dueColor("short"), EDGE_TAB_RADIUS, { x = 0, y = 0, w = EDGE_TAB_W + EDGE_TAB_RADIUS, h = "100%" })
+  canvas[2] = centredText("", EDGE_TAB_TEXT, PILL_TEXT)
+  canvas[3] = centredText("", EDGE_TAB_IDLE_TEXT, PILL_TEXT)
   canvas:canvasMouseEvents(true)
   -- A click takes the due break. A ctrl-click, macOS's other way to
   -- right-click, snoozes it as a right click does (below).
@@ -287,10 +288,18 @@ end
 local breakScreens, breakScreenLong, escKey = nil, nil, nil
 local COUNT = 4 -- index of the countdown element below
 
+local BREAK_PALETTE = uiTheme.palette("dark")
+local BREAK_BG = { hex = BREAK_PALETTE["shell-bg"], alpha = 0.94 }
+local BREAK_FG = { hex = BREAK_PALETTE.fg }
+local BREAK_SUB = { hex = BREAK_PALETTE["selected-sub"] }
+local BREAK_HINT = { hex = BREAK_PALETTE.sub }
+local BREAK_BTN_FILL = { hex = BREAK_PALETTE.surface }
+local BREAK_BTN_STROKE = { hex = BREAK_PALETTE["shell-edge"] }
+
 local function button(id, caption, x, y)
   local w, h = 180, 40
-  local box = fill({ white = 1, alpha = 0.15 }, 8, { x = x, y = y, w = w, h = h })
-  local text = centredText(caption, 17, 0.9, { x = x, y = y + 9, w = w, h = h - 9 })
+  local box = fill(BREAK_BTN_FILL, 8, { x = x, y = y, w = w, h = h }, BREAK_BTN_STROKE)
+  local text = centredText(caption, 17, BREAK_FG, { x = x, y = y + 9, w = w, h = h - 9 })
   box.id, box.trackMouseDown = id, true
   text.id, text.trackMouseDown = id .. "_caption", true
   return box, text
@@ -299,20 +308,20 @@ end
 local function breakScreenFor(screen, long)
   local f = screen:fullFrame()
   local mid = f.h / 2
-  local function text(str, size, white, y, h)
-    return centredText(str, size, white, { x = 0, y = y, w = f.w, h = h })
+  local function text(str, size, color, y, h)
+    return centredText(str, size, color, { x = 0, y = y, w = f.w, h = h })
   end
 
   local canvas = hs.canvas.new(f)
   canvas:level(hs.canvas.windowLevels.screenSaver)
   canvas:behavior(ON_TOP)
   canvas:clickActivating(false)
-  canvas:appendElements(fill({ white = 0.05, alpha = 0.92 }))
-  canvas:appendElements(text(long and "Long break" or "Look away", 64, 1, mid - 160, 84))
+  canvas:appendElements(fill(BREAK_BG))
+  canvas:appendElements(text(long and "Long break" or "Look away", 64, BREAK_FG, mid - 160, 84))
   canvas:appendElements(
-    text(long and "Get up and walk off" or "Rest your eyes on something far off", 22, 0.75, mid - 60, 32)
+    text(long and "Get up and walk off" or "Rest your eyes on something far off", 22, BREAK_SUB, mid - 60, 32)
   )
-  canvas:appendElements(text("", 48, 1, mid, 64)) -- COUNT
+  canvas:appendElements(text("", 48, BREAK_FG, mid, 64)) -- COUNT
   -- Three buttons, 180 wide and 20 apart, about the middle.
   canvas:appendElements(button("cancel", "Cancel this break", f.w / 2 - 290, mid + 110))
   canvas:appendElements(button("close", "Close (Esc)", f.w / 2 - 90, mid + 110))
@@ -324,7 +333,7 @@ local function breakScreenFor(screen, long)
   end
   table.insert(hints, "Locked, the break runs on, and its end is sent to the phone")
   for i, hint in ipairs(hints) do
-    canvas:appendElements(text(hint, 15, 0.55, mid + 170 + 26 * (i - 1), 24))
+    canvas:appendElements(text(hint, 15, BREAK_HINT, mid + 170 + 26 * (i - 1), 24))
   end
   -- A button is two elements, "close" and "close_caption"; a click on either.
   local buttons = { cancel = on.cancel, close = on.close, lock = on.lock }

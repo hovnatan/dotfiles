@@ -22,6 +22,7 @@ local fail, guarded = require("failure").new("mic_mute", log)
 local menubarPill = require("menubar_pill")
 local shortcuts = require("shortcuts_registry")
 local toastMod = require("toast")
+local uiTheme = require("ui_theme")
 
 local M = {}
 
@@ -30,9 +31,16 @@ local HOLD_DELAY = 0.25 -- seconds before a hold from muted becomes push-to-talk
 local MUTE_SOUND, LIVE_SOUND, SOUND_VOLUME = "Tink", "Pop", 0.25
 local TOAST_SECONDS = 0.8
 
-local COLORS = {
-  muted = { red = 0.45, green = 0.45, blue = 0.48, alpha = 0.9 },
-  talking = { red = 0.8, green = 0.15, blue = 0.15, alpha = 0.9 },
+local PILL_TONES = {
+  muted = "muted",
+  talking = "red",
+}
+
+local TOAST_TONES = {
+  muted = "edge",
+  unavailable = "amber",
+  live = "red",
+  talking = "red",
 }
 
 local muted = false
@@ -149,7 +157,8 @@ M.menu = menu
 local pills = {}
 local function pillFor(face, title)
   if not pills[face] then
-    pills[face] = menubarPill.render(title, COLORS[face])
+    local tone = PILL_TONES[face] or fail("no pill tone for face: " .. tostring(face))
+    pills[face] = menubarPill.render(title, uiTheme.pillFill(tone))
   end
   return pills[face]
 end
@@ -203,8 +212,9 @@ end
 
 local function toast(msg, kind, duration)
   closeToast()
+  local tone = TOAST_TONES[kind] or fail("unknown toast kind: " .. tostring(kind))
   toastId = toastMod.show(msg, {
-    tone = kind == "muted" and "edge" or "red",
+    tone = tone,
     seconds = duration,
     fadeIn = 0.05,
   })
@@ -231,13 +241,17 @@ local function cancelPress()
   press = nil
 end
 
+local function micUnavailable(source, why)
+  log("%s: %s", source, why)
+  render()
+  toast("No mic available", "unavailable", TOAST_SECONDS)
+end
+
 local function setState(wantMuted, source)
   cancelPress()
   local ok, why = applyAll(wantMuted)
   if not ok then
-    log("%s: %s", source, why)
-    render()
-    toast("No mic available", "muted", TOAST_SECONDS)
+    micUnavailable(source, why)
     return false
   end
   muted = wantMuted
@@ -279,9 +293,7 @@ local function onPress()
   if not muted or wasTalking then
     local ok, why = applyAll(true)
     if not ok then
-      log("hotkey: %s", why)
-      render()
-      toast("No mic available", "muted", TOAST_SECONDS)
+      micUnavailable("hotkey", why)
       return
     end
     muted = true
@@ -295,9 +307,7 @@ local function onPress()
 
   local ok, why = applyAll(false)
   if not ok then
-    log("hotkey: %s", why)
-    render()
-    toast("No mic available", "muted", TOAST_SECONDS)
+    micUnavailable("hotkey", why)
     return
   end
 

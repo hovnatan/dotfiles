@@ -1,5 +1,6 @@
 -- Shared typography scale and color palettes for Hammerspoon UI surfaces
--- (hud.lua, picker.lua, toast.lua, eye_breaks_draw.lua).
+-- (hud.lua, picker.lua, toast.lua, menubar_pill.lua, mic_mute.lua,
+-- eye_breaks_draw.lua).
 --
 -- Change BASE_FONT here to scale fonts and layout proportions together across
 -- HUD, Picker, Toast, and Edge tab. Pure Lua at require time so unit tests
@@ -88,7 +89,7 @@ M.edgeTab = {
 }
 
 -- Opaque HUD palettes (dark and light). Keys match the CSS custom properties
--- in hud.css and picker.html.
+-- in hud.css and picker.html, and toast.lua's tones.
 local PALETTES = {
   dark = {
     ["shell-bg"] = "#181614",
@@ -101,11 +102,13 @@ local PALETTES = {
     ["tile-selected"] = "#302c28",
     border = "#413b35",
     mark = "#eb8f59",
+    ["mark-bg"] = "#442c1e",
     amber = "#dfb262",
     fg = "#f4efe6",
     sub = "#aba297",
     ["selected-sub"] = "#c4bbb0",
     green = "#7eb87a",
+    ["green-bg"] = "#243825",
     red = "#e67c70",
     ["red-bg"] = "#452521",
     purple = "#c494ce",
@@ -116,21 +119,23 @@ local PALETTES = {
     ["tag-bg"] = "#302c28",
   },
   light = {
-    ["shell-bg"] = "#e3ddd3",
-    ["shell-edge"] = "#b8afa2",
-    bg = "#f2ede5",
+    ["shell-bg"] = "#e2dcd1",
+    ["shell-edge"] = "#a89e8f",
+    bg = "#f1ece3",
     surface = "#f9f6f0",
     selected = "#fffdf9",
     ["selected-surface"] = "#ebe5dc",
     ["selected-border"] = "#cdc4b6",
-    ["tile-selected"] = "#f2ede5",
+    ["tile-selected"] = "#f1ece3",
     border = "#d5cdc0",
     mark = "#ad4920",
+    ["mark-bg"] = "#f4e5da",
     amber = "#7d550e",
     fg = "#24201c",
     sub = "#615a50",
     ["selected-sub"] = "#544e45",
-    green = "#3a7840",
+    green = "#306e37",
+    ["green-bg"] = "#dfeadd",
     red = "#a83428",
     ["red-bg"] = "#efdcd7",
     purple = "#79428c",
@@ -138,9 +143,27 @@ local PALETTES = {
     teal = "#1f685a",
     ["teal-bg"] = "#d7e6e0",
     ["amber-bg"] = "#efe2c6",
-    ["tag-bg"] = "#e3ddd3",
+    ["tag-bg"] = "#e2dcd1",
   },
 }
+
+-- Filled pill colors for Menu-bar pills (menubar_pill.lua, mic_mute.lua,
+-- eye_breaks.lua) and the Edge tab (eye_breaks_draw.lua): cream text over a
+-- solid warm tone that reads on both light and dark menu bars.
+M.pill = {
+  text = PALETTES.dark.fg,
+  alpha = 0.92,
+  fills = {
+    muted = "#6b6258",
+    red = "#b53c30",
+    purple = "#78408a",
+  },
+}
+
+function M.pillFill(tone)
+  local hex = M.pill.fills[tone] or error("ui_theme: unknown pill tone: " .. tostring(tone))
+  return { hex = hex, alpha = M.pill.alpha }
+end
 
 function M.appearance()
   -- "Dark" in dark mode, nil in light mode

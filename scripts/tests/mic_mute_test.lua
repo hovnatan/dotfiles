@@ -112,8 +112,8 @@ local function stubHs()
     },
     styledtext = {
       defaultFonts = { menuBar = { name = "SF", size = 13 } },
-      new = function(text)
-        return { text = text }
+      new = function(text, attrs)
+        return { text = text, color = attrs and attrs.color }
       end,
     },
     canvas = {
@@ -125,7 +125,7 @@ local function stubHs()
         end
         function c:size() end
         function c:imageFromCanvas()
-          return { pillText = self[2].text.text, color = self[1].fillColor }
+          return { pillText = self[2].text.text, textColor = self[2].text.color, color = self[1].fillColor }
         end
         function c:delete() end
         return c
@@ -229,7 +229,7 @@ local function load(devices, defaultIndex)
     sounds = {},
     logged = {},
   }
-  for _, name in ipairs({ "mic_mute", "menubar_pill", "event_log", "failure" }) do
+  for _, name in ipairs({ "mic_mute", "menubar_pill", "toast", "ui_theme", "event_log", "failure" }) do
     package.loaded[name] = nil
   end
   package.preload.event_log = function()
@@ -489,18 +489,37 @@ test("missed keyUp during PTT makes the next Option+M press mute instead of stay
   eq(world.menu.icon.pillText, "MUTE", "MUTE pill shown")
 end)
 
-test("MUTE and TALK pill images are cached across repeated toggles", function()
+test("MUTE and TALK pill images are cached across repeated toggles and use ui_theme colours", function()
   local d1 = makeDevice({ name = "MacBook Mic", muted = false })
   load({ d1 })
+  local uiTheme = require("ui_theme")
+  local dark = uiTheme.palette("dark")
   eq(world.canvases or 0, 0, "no canvas created while live")
 
   for _ = 1, 3 do
     world.hotkey.press() -- live -> muted (renders MUTE once)
+    eq(world.menu.icon.color.hex, uiTheme.pill.fills.muted, "MUTE pill warm-stone fill")
+    eq(world.menu.icon.textColor.hex, uiTheme.pill.text, "MUTE pill warm-cream text")
+    eq(lastAlert().style.fillColor.hex, dark["shell-bg"], "Mic muted toast neutral fill")
+    eq(lastAlert().style.strokeColor.hex, dark["shell-edge"], "Mic muted toast edge border")
     world.hotkey.release()
     world.hotkey.press() -- muted -> talking (renders TALK once)
+    eq(world.menu.icon.color.hex, uiTheme.pill.fills.red, "TALK pill warm-vermilion fill")
+    eq(world.menu.icon.textColor.hex, uiTheme.pill.text, "TALK pill warm-cream text")
     world.hotkey.release() -- talking -> live
+    eq(lastAlert().style.fillColor.hex, dark["red-bg"], "Mic live toast red fill")
+    eq(lastAlert().style.strokeColor.hex, dark.red, "Mic live toast red border")
   end
   eq(world.canvases, 2, "only one canvas per static pill face")
+end)
+
+test("no mic available shows an amber warning toast rather than neutral mute style", function()
+  load({}, 1)
+  local dark = require("ui_theme").palette("dark")
+  mod.toggle()
+  eq(lastAlert().msg, "No mic available", "unavailable toast")
+  eq(lastAlert().style.fillColor.hex, dark["amber-bg"], "amber warning fill")
+  eq(lastAlert().style.strokeColor.hex, dark.amber, "amber warning border")
 end)
 
 scenario = "summary"

@@ -1,6 +1,8 @@
 -- Menu-bar pill image helper shared by eye_breaks.lua and mic_mute.lua.
 -- A menu-bar title has no background of its own to colour, so a pill is drawn
 -- into a temporary canvas in the menu bar's own font and returned as an image.
+local uiTheme = require("ui_theme")
+
 local M = {}
 
 local PILL_H, PILL_PAD, PILL_RADIUS = 18, 6, 5
@@ -8,7 +10,7 @@ local PILL_H, PILL_PAD, PILL_RADIUS = 18, 6, 5
 function M.render(title, color)
   local text = hs.styledtext.new(title, {
     font = hs.styledtext.defaultFonts.menuBar,
-    color = { white = 1 },
+    color = { hex = uiTheme.pill.text },
     paragraphStyle = { alignment = "center" },
   })
   local canvas = hs.canvas.new({ x = 0, y = 0, w = 1, h = PILL_H })

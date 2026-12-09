@@ -4,22 +4,25 @@ local uiTheme = require("ui_theme")
 
 local M = {}
 
--- A tone is the palette colour of the toast's border.
-local TONE_KEYS = {
-  edge = "shell-edge",
-  accent = "mark",
-  red = "red",
-  green = "green",
+-- A tone sets both the toast's tinted fill and its border so status flashes
+-- (e.g. "Mic live" vs "Mic muted") read differently in peripheral vision while
+-- keeping primary `fg` text legible on multi-word messages.
+local TONES = {
+  edge = { fill = "shell-bg", stroke = "shell-edge" },
+  accent = { fill = "mark-bg", stroke = "mark" },
+  amber = { fill = "amber-bg", stroke = "amber" },
+  red = { fill = "red-bg", stroke = "red" },
+  green = { fill = "green-bg", stroke = "green" },
 }
 
 local function style(opts)
   local p = uiTheme.palette(uiTheme.appearance())
   local tone = opts.tone or "edge"
-  local strokeKey = TONE_KEYS[tone] or error("toast: unknown tone: " .. tostring(tone))
+  local colors = TONES[tone] or error("toast: unknown tone: " .. tostring(tone))
   local cfg = uiTheme.toast
   return {
-    fillColor = { hex = p["shell-bg"] },
-    strokeColor = { hex = p[strokeKey] },
+    fillColor = { hex = p[colors.fill] },
+    strokeColor = { hex = p[colors.stroke] },
     strokeWidth = cfg.strokeWidth,
     textColor = { hex = p.fg },
     textFont = ".AppleSystemUIFont",
@@ -32,7 +35,7 @@ local function style(opts)
 end
 
 -- Shows `msg` and returns the id close() takes.
--- opts: { tone = "edge"|"accent"|"red"|"green" (default "edge"),
+-- opts: { tone = "edge"|"accent"|"amber"|"red"|"green" (default "edge"),
 --         screen = <hs.screen> (default: the main one),
 --         seconds = <on screen; hs.alert's 2 if nil>, fadeIn = <seconds> }
 function M.show(msg, opts)
