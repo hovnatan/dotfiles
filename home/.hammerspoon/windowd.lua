@@ -13,11 +13,12 @@
 -- every focus counts. Nothing of it is kept here.
 --
 -- A request is a message on the daemon's Mach port (hs.ipc), answered within
--- the call (0.16 ms for the round trip, 2026-12-02), so a failure raises
--- where the caller can still act on it (the picker gives the keyboard back, a
--- click is handed to the Dock). Within the call is not alone, though: hs.ipc
--- runs Hammerspoon's run loop while it waits, so taps and timers fire inside
--- a call, and a caller looks at its own state again once it is back.
+-- the call (a list of 18 windows in 9 ms at the median of 258, none over
+-- 17 ms, 2026-12-09), so a failure raises where the caller can still act on
+-- it (the picker gives the keyboard back, a click is handed to the Dock).
+-- Within the call is not alone, though: hs.ipc runs Hammerspoon's run loop
+-- while it waits, so taps and timers fire inside a call, and a caller looks
+-- at its own state again once it is back.
 local M = {}
 
 local PORT = "com.hovnatan.windowd"
