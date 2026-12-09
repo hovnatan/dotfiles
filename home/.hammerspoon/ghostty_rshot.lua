@@ -394,16 +394,12 @@ local function update(app)
   end
 end
 
-local previousShutdown = hs.shutdownCallback
-hs.shutdownCallback = function()
+require("shutdown").add(function()
   clearPending()
   if M.upload then
     M.upload.cancel()
   end
-  if previousShutdown then
-    previousShutdown()
-  end
-end
+end)
 
 local LEAVING = {
   [hs.application.watcher.deactivated] = true,

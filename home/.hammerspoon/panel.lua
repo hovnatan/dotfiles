@@ -200,8 +200,7 @@ function M.new(opts)
   -- Delete the webview on reload/exit so it is not left to GC after the new
   -- config has loaded.
   local view = self.view
-  local previousShutdown = hs.shutdownCallback
-  hs.shutdownCallback = function()
+  require("shutdown").add(function()
     if opts.onShutdown then
       opts.onShutdown()
     end
@@ -213,10 +212,7 @@ function M.new(opts)
       self.view = nil
       view:delete()
     end
-    if previousShutdown then
-      previousShutdown()
-    end
-  end
+  end)
 
   return self
 end

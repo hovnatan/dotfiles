@@ -321,14 +321,10 @@ M.tap = hs.eventtap.new(
 )
 M.tap:start()
 
-local previousShutdown = hs.shutdownCallback
-hs.shutdownCallback = function()
+require("shutdown").add(function()
   endSwitch()
   M.tap:stop()
-  if previousShutdown then
-    previousShutdown()
-  end
-end
+end)
 
 shortcuts.register({
   group = "Global",
