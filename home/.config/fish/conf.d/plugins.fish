@@ -36,9 +36,7 @@ end
 set fish_function_path $fish_function_path[1..$user_functions] $fisher_path/functions $fish_function_path[(math $user_functions + 1)..]
 set fish_complete_path $fish_complete_path[1..$user_completions] $fisher_path/completions $fish_complete_path[(math $user_completions + 1)..]
 
-# Plugin conf.d snippets, as fish would source them from conf.d/. They run
-# from here, after 0_user.fish ("plugins" sorts after it), because fzf's
-# snippet binds into the key bindings 0_user.fish sets up.
+# Plugin conf.d snippets, as fish would source them from conf.d/.
 for file in $fisher_path/conf.d/*.fish
     source $file
 end

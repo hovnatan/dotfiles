@@ -1,24 +1,16 @@
 if status --is-interactive
 
     # atuin records every command (with cwd, exit code, duration) and owns
-    # ctrl-r, taking it over from the fzf plugin's history search, which
-    # conf.d/plugins.fish bound earlier. Up and ctrl-p stay fish's prefix
-    # search (conf.d/0_user.fish). --disable-ai: atuin otherwise binds `?` on
-    # an empty line to its hosted AI assistant. Config:
-    # home/.atuin/config.toml.
+    # ctrl-r. Up and ctrl-p stay fish's prefix search (conf.d/0_user.fish).
+    # --disable-ai: atuin otherwise binds `?` on an empty line to its hosted
+    # AI assistant. Config: home/.atuin/config.toml.
     if type -q atuin
         atuin init fish --disable-up-arrow --disable-ai | source
     else
-        echo "config.fish: atuin not found, so ctrl-r is the fzf plugin's and history is not recorded; it comes from nix/flake.nix: nix profile upgrade nix" >&2
+        echo "config.fish: atuin not found, so ctrl-r is fish's own search and history is not recorded; it comes from nix/flake.nix: nix profile upgrade nix" >&2
     end
 
-    set -U FZF_LEGACY_KEYBINDINGS 0
     set -U FZF_DEFAULT_OPTS "-i --bind ctrl-a:select-all,ctrl-d:deselect-all,ctrl-t:toggle-all --height=50% --min-height=15 --reverse"
-    # set -U FZF_COMPLETE 0
-    set -U FZF_FIND_FILE_COMMAND "fd -IHp --ignore-file ~/.config/fd/ignore . \$dir"
-    set -U FZF_DEFAULT_COMMAND $FZF_FIND_FILE_COMMAND
-    set -U FZF_TMUX 1
-    set -U FZF_ENABLE_OPEN_PREVIEW 1
     # nvim where installed, else vim; same rule as home/.profile.shared
     if type -q nvim
         set -x EDITOR nvim
@@ -80,6 +72,8 @@ if status --is-interactive
     end
 
     bind -M insert \cg forget
+    bind ctrl-o fzf_find_file
+    bind -M insert ctrl-o fzf_find_file
 
     abbr rsync "rsync -a --info=progress2"
     abbr ll "ls -aslh"

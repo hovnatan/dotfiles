@@ -81,7 +81,7 @@ fi
 mkdir -p "$glow_dir"
 ln -sf ~/.dotfiles/home/.config/glow/glow.yml "$glow_dir"/glow.yml
 
-# fd's global ignore file; fish's FZF_FIND_FILE_COMMAND also passes it explicitly
+# fd's global ignore file; fish's fzf_find_file (ctrl-o) also passes it explicitly
 ln -sfn ~/.dotfiles/home/.config/fd ~/.config/fd
 # ripgrep's defaults; RIPGREP_CONFIG_PATH in home/.profile.shared points here
 ln -sfn ~/.dotfiles/home/.config/ripgrep ~/.config/ripgrep

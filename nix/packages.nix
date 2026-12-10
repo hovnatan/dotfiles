@@ -64,8 +64,8 @@
     # cowsay -- ASCII-art speech bubbles, e.g. `fortune | cowsay`
     # (2026-10-05)
     pkgs.cowsay
-    # fd -- the fish fzf plugin's file search (FZF_FIND_FILE_COMMAND
-    # in home/.config/fish/config.fish)
+    # fd -- the file search behind fish's ctrl-o
+    # (home/.config/fish/functions/fzf_find_file.fish)
     pkgs.fd
     # ffmpeg -- ffmpeg and ffprobe: cutting, converting and probing
     # video and audio, and the contact sheets agents tile from screen
@@ -80,8 +80,8 @@
     # databases), the fish greeting
     # (home/.config/fish/functions/fish_greeting.fish) (2026-10-05)
     pkgs.fortune
-    # fzf -- the fish fzf plugin's ctrl-t/alt-c pickers, and tmux's
-    # prefix s and prefix Tab (session-pick.sh, extrakto)
+    # fzf -- fish's ctrl-o file picker (fzf_find_file.fish) and kp,
+    # and tmux's prefix s and prefix Tab (session-pick.sh, extrakto)
     pkgs.fzf
     # GitHub command-line tool
     pkgs.gh
