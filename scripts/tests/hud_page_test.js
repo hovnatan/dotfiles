@@ -443,6 +443,22 @@ test('setIcons swaps the native icon in for the fallback one, keeping selection 
   assert(row(2).classList.contains('selected'), 'selection kept');
 });
 
+test("a Tile shows its app's icon, or its symbol as a mask; setIcons brings a late icon in", () => {
+  const { hud, ids } = makeEnv();
+  const payload = samplePayload({ icons: { 'symbol:eye': 'eye-png', 'symbol:macwindow': 'window-png' } });
+  Object.assign(payload.rail[0], { icon: 'dark:gh', symbol: 'symbol:macwindow' });
+  payload.rail[2].symbol = 'symbol:eye';
+  hud.render(payload);
+  const icon = (i) => ids.rail.children[i].children[0];
+  const shape = (i) => [[...icon(i).classList.set].join(' '), icon(i).src, icon(i).style.webkitMaskImage];
+  assert.deepEqual(shape(2), ['tile-icon symbol', undefined, 'url(eye-png)']);
+  assert.deepEqual(shape(0), ['tile-icon symbol', undefined, 'url(window-png)'], 'no app icon yet');
+  const litBefore = lit(ids);
+  hud.setIcons({ 'dark:gh': 'native-dark' });
+  assert.deepEqual(shape(0), ['tile-icon', 'native-dark', undefined]);
+  assert.deepEqual([lit(ids), litBefore.length], [litBefore, 1], 'the active Tile stays lit');
+});
+
 test('a tile naming a pane the payload lacks fails render', () => {
   const { hud } = makeEnv();
   const payload = samplePayload();

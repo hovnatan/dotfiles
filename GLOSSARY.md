@@ -73,7 +73,8 @@ _Avoid_: Sidebar, left panel, menu
 
 **Tile**:
 An item in the **HUD**'s **Rail** that selects a **Pane**, triggers an immediate action,
-or both, optionally carrying a **Badge**.
+or both, optionally carrying a **Badge**. It leads with an icon: its app's own where it
+stands for one app's windows, a system symbol otherwise.
 _Avoid_: Button, card, tab, rail item
 
 **Pane**:

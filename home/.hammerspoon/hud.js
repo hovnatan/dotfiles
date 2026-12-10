@@ -37,6 +37,26 @@ function initHud(doc, win) {
   const iconCache = {};
   let tileEls = [];
 
+  const iconSrc = (key) => key && iconCache[key];
+  function iconImg(className, src) {
+    const img = doc.createElement('img');
+    img.className = className;
+    img.src = src;
+    img.alt = '';
+    img.draggable = false;
+    return img;
+  }
+  // An app's icon where the Tile has one; else its symbol, a mask that takes
+  // the colour of the Tile's text.
+  function tileIcon(tile) {
+    const src = iconSrc(tile.icon) || iconSrc(tile.fallbackIcon);
+    if (src) return iconImg('tile-icon', src);
+    const el = doc.createElement('span');
+    el.className = 'tile-icon symbol';
+    el.style.webkitMaskImage = `url(${iconSrc(tile.symbol)})`;
+    return el;
+  }
+
   // Hover stays disarmed after render() until the pointer moves by a few
   // pixels, so a panel appearing under a stationary cursor never flips or
   // clears the pane on WebKit's synthetic enter/move events. In switchMode
@@ -203,15 +223,6 @@ function initHud(doc, win) {
       return;
     }
 
-    const iconSrc = (key) => key && iconCache[key];
-    const iconImg = (className, src) => {
-      const img = doc.createElement('img');
-      img.className = className;
-      img.src = src;
-      img.alt = '';
-      img.draggable = false;
-      return img;
-    };
     const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.fallbackIcon));
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
@@ -336,6 +347,7 @@ function initHud(doc, win) {
     tileEls = state.rail.map((tile, i) => {
       const el = doc.createElement('div');
       el.className = 'tile';
+      el.append(tileIcon(tile));
 
       const text = doc.createElement('div');
       text.className = 'tile-text';
@@ -398,6 +410,8 @@ function initHud(doc, win) {
 
   function setIcons(icons) {
     Object.assign(iconCache, icons);
+    renderRail();
+    tileEls[state.tile]?.classList.add('active');
     const pane = state.panes[activePane()];
     if (pane?.kind === 'list') {
       const scroll = paneBodyEl.scrollTop;

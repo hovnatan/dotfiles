@@ -77,6 +77,7 @@ local function loadMod(opts)
 
   for _, name in ipairs({
     "hud",
+    "hud_rail",
     "hud_rows",
     "hud_icons",
     "cmd_switcher",
@@ -97,6 +98,11 @@ local function loadMod(opts)
   package.loaded.local_config = opts.localConfig or {}
   package.loaded.task_runner = require("task_runner_double").new(d.world)
   package.loaded.panel_glass = require("panel_glass_double").new(d.world)
+  package.loaded.sf_symbols = {
+    mask = function(name, pt, box)
+      return string.format("data:image/png;base64,symbol:%s:%s:%s", name, pt, box)
+    end,
+  }
 
   package.preload.event_log = function()
     return {

@@ -62,6 +62,52 @@ test(
   end
 )
 
+test("each Tile carries an icon: its app's own, or an SF Symbol drawn once to fit the Tile", function()
+  local uiTheme = require("ui_theme")
+  -- No Chrome window: its Tile is pinned all the same, and wants its icon.
+  local mod = loadMod({
+    frontApp = GHOSTTY_APP,
+    underPid = 10,
+    micMuted = true,
+    windows = {
+      { id = 101, title = "a", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 0 },
+    },
+  })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local payload = d.world.lastPayload
+  local symbols, apps = {}, {}
+  for _, tile in ipairs(payload.rail) do
+    symbols[tile.id], apps[tile.id] = tile.symbol, tile.icon
+  end
+  eq(symbols.eye_breaks, "symbol:eye", "eye break")
+  eq(symbols.mic_mute, "symbol:mic.slash", "a muted mic is struck through")
+  eq(symbols.all_windows, "symbol:macwindow.on.rectangle", "all windows")
+  eq(symbols.clear_notifications, "symbol:bell", "notifications")
+  eq(symbols.shortcuts, "symbol:keyboard", "shortcuts")
+  eq(apps.ghostty_windows, "dark:com.mitchellh.ghostty", "an app's Tile carries the app's icon")
+  eq(symbols.ghostty_windows, "symbol:macwindow", "and a symbol for an app with no icon")
+  eq(apps.eye_breaks, nil, "no app icon elsewhere")
+  for _, tile in ipairs(payload.rail) do
+    assert(payload.icons[tile.symbol], "the page is sent " .. tostring(tile.symbol))
+  end
+  eq(
+    payload.icons["symbol:eye"],
+    string.format("data:image/png;base64,symbol:eye:%s:%s", uiTheme.hud.symbolPt, SIZES["tile-icon"]),
+    "drawn at the theme's point size in the Tile's icon box"
+  )
+  eq(
+    payload.icons["fallback:com.google.Chrome"],
+    "data:image/png;base64,dark:com.google.Chrome:44x44",
+    "a pinned app with no window has its icon sent"
+  )
+  eq(#d.world.tasks[1].args, 3, "and fetched: size + Ghostty + Chrome")
+
+  d.world.micMuted = false
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(d.world.lastPayload.rail[2].symbol, "symbol:mic", "a live mic")
+  eq(d.world.lastPayload.icons, nil, "symbols are sent once")
+end)
+
 test("icons rendered while the HUD is closed replace fallback icons on the next open", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   d.world.interfaceStyle = false

@@ -203,7 +203,7 @@ function M.new(opts)
   if not ok then
     fail(
       string.format(
-        "panel_glass is not built (%s); run ~/.dotfiles/scripts/macos/build_panel_glass.sh",
+        "panel_glass is not built (%s); run ~/.dotfiles/scripts/macos/build_hs_modules.sh",
         tostring(panelGlass)
       )
     )

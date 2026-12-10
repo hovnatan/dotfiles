@@ -10,6 +10,8 @@ local M = {}
 local HUD_ROWS = 8
 M.hud = {
   paneW = 596,
+  -- A Tile's SF Symbol, in points: about its title's size, inside tile-icon.
+  symbolPt = 17,
   sizes = {
     ["font-title"] = 17,
     ["font-heading"] = 17,
@@ -23,13 +25,14 @@ M.hud = {
     ["shell-border"] = 0.5,
     ["shell-pad"] = 10,
     ["tile-radius"] = 10,
-    ["rail-w"] = 260,
+    ["rail-w"] = 298,
     gap = 10,
     header = 44,
     ["body-pad"] = 6,
     tile = 54,
     row = 60,
     icon = 44,
+    ["tile-icon"] = 28,
     ["tag-max-w"] = 188,
     ["sc-keys-w"] = 160,
   },

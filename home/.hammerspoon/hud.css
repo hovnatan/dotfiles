@@ -47,7 +47,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   height: var(--tile);
   padding: 0 12px;
   border-radius: var(--tile-radius);
@@ -57,6 +57,17 @@ body {
 }
 .tile.active {
   background: color-mix(in srgb, -apple-system-label 10%, transparent);
+}
+.tile-icon {
+  flex: 0 0 var(--tile-icon);
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+  object-fit: contain;
+  pointer-events: none;
+}
+.tile-icon.symbol {
+  background-color: currentColor;
+  -webkit-mask: center / contain no-repeat;
 }
 .tile-text {
   min-width: 0;

@@ -4,7 +4,7 @@
 -- focused screen when opened by key (cmd_switcher.lua: Left Command and the
 -- switch keys):
 --
---   [ Break in 12m     ]   [ Ghostty Windows                  ]
+--   [ Eye Break    12m ]   [ Ghostty Windows                  ]
 --   [ Microphone  live ]   [   current window                 ]
 --   [ Ghostty          ]   [ > * previous window (click here) ]
 --   [ Chrome           ]   [   older window                   ]
@@ -74,6 +74,8 @@ local appIcons = hudIcons.new(ICON_PX, fail, guarded, log, function(urls)
   markSent(urls)
 end)
 
+local hudRail = require("hud_rail").new(fail, log)
+
 local SYSTEM = hs.axuielement.systemWideElement()
 
 local function clamp(v, lo, hi)
@@ -101,25 +103,6 @@ local function appAtPoint(pos)
   end
   local pid = element:pid()
   return pid and hs.application.applicationForPID(pid) or nil, nil
-end
-
-local function eyeBreakTile(st)
-  local tile = { id = "eye_breaks", pane = "eye_breaks", key = "b" }
-  if st.stopped then
-    tile.title, tile.sub, tile.badge, tile.badgeTone = "Eye Break Stopped", "Reload Hammerspoon", "OFF", "red"
-  elseif st.due then
-    tile.title, tile.badge = "Eye Break", st.title
-    tile.badgeTone = st.dueTone or fail("eye_breaks.status() names no tone for its due " .. st.due .. " break")
-  elseif st.snoozed then
-    tile.title = "Break Snoozed"
-    tile.badge, tile.badgeTone = st.snoozed, "red"
-  else
-    tile.title, tile.badge = "Eye Break", st.title
-  end
-  if not st.stopped then
-    tile.quick = { key = "e", action = "eye_break_due" }
-  end
-  return tile
 end
 
 local function eyeBreakPane(st)
@@ -171,22 +154,6 @@ local function previousRow(windows)
   return windowdMod.leadsWithCurrent(windows) and #windows >= 2 and 1 or 0
 end
 
--- `count` is nil where the banners could not be read.
-local function notificationTile(count)
-  local tile = {
-    id = "clear_notifications",
-    actionId = "clear_notifications",
-    key = "n",
-    title = "Clear Notifications",
-  }
-  if count == nil then
-    tile.badge = "?"
-  elseif count > 0 then
-    tile.badge, tile.badgeTone = count, "red"
-  end
-  return tile
-end
-
 -- Apps whose windows have a Tile and Pane of their own whatever app is in
 -- front. Any other app in front gets "app_windows", keyed w.
 local PINNED = {
@@ -227,7 +194,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
   local windowLists = {}
   for _, p in ipairs(PINNED) do
     local windows = windowdMod.ofApp(allWindows, p.bundle)
-    table.insert(windowLists, { pane = p.pane, key = p.key, name = p.name, windows = windows })
+    table.insert(windowLists, { pane = p.pane, key = p.key, name = p.name, bundle = p.bundle, windows = windows })
     if p.bundle == targetBundle then
       frontPane = p.pane
     end
@@ -235,7 +202,10 @@ local function buildPayload(app, allWindows, forceFrontPane)
   if frontPane == "app_windows" then
     local windows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
     if #windows >= 2 or forceFrontPane then
-      table.insert(windowLists, { pane = frontPane, key = "w", name = targetName, windows = windows })
+      table.insert(
+        windowLists,
+        { pane = frontPane, key = "w", name = targetName, bundle = targetBundle, windows = windows }
+      )
     end
   end
 
@@ -248,35 +218,14 @@ local function buildPayload(app, allWindows, forceFrontPane)
     shortcutTotal = shortcutTotal + #g.items
   end
 
-  local rail = {
-    eyeBreakTile(eye),
-    {
-      id = "mic_mute",
-      actionId = "mic_mute",
-      key = "m",
-      title = "Microphone",
-      sub = mic.device,
-      badge = mic.muted and "muted" or "live",
-    },
-  }
-  for _, l in ipairs(windowLists) do
-    table.insert(rail, { id = l.pane, pane = l.pane, key = l.key, title = l.name })
-  end
-  table.insert(rail, {
-    id = "all_windows",
-    pane = "all_windows",
-    key = "a",
-    title = "All Windows",
-  })
-  table.insert(rail, notificationTile(notificationCount()))
-  table.insert(rail, {
-    id = "shortcuts",
-    pane = "shortcuts",
-    key = "/",
-    title = "Shortcuts",
-  })
-
   local appearance = uiTheme.appearance()
+  local rail = hudRail.tiles({
+    eye = eye,
+    mic = mic,
+    windowLists = windowLists,
+    notifications = notificationCount(),
+    appearance = appearance,
+  })
 
   local panes = {
     all_windows = {
@@ -309,8 +258,10 @@ local function buildPayload(app, allWindows, forceFrontPane)
       newIcons[key] = url
     end
   end
-  for _, w in ipairs(allWindows) do
-    local bundle = w.appBundleId
+  for key, url in pairs(hudRail.symbols) do
+    offer(key, url)
+  end
+  local function offerApp(bundle)
     if bundle and bundle ~= "" then
       local url = appIcons.icon(appearance, bundle)
       if url then
@@ -319,6 +270,12 @@ local function buildPayload(app, allWindows, forceFrontPane)
         offer(hudIcons.key("fallback", bundle), appIcons.fallback(bundle))
       end
     end
+  end
+  for _, l in ipairs(windowLists) do
+    offerApp(l.bundle)
+  end
+  for _, w in ipairs(allWindows) do
+    offerApp(w.appBundleId)
   end
 
   return {
