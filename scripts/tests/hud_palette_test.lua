@@ -28,8 +28,8 @@ end
 
 test("every variable hud.css and picker.html read is a size or a colour of every palette", function()
   local pages = {
-    { file = "/home/.hammerspoon/hud.css", sizes = uiTheme.hud.sizes, sentinel = "amber-bg" },
-    { file = "/home/.hammerspoon/picker.html", sizes = uiTheme.picker.sizes, sentinel = "selected-sub" },
+    { file = "/home/.hammerspoon/hud.css", sizes = uiTheme.hud.sizes, sentinel = "red-bg" },
+    { file = "/home/.hammerspoon/picker.html", sizes = uiTheme.picker.sizes, sentinel = "selected-fg" },
   }
   for _, page in ipairs(pages) do
     local src = assert(io.open(arg[1] .. page.file)):read("a")
@@ -49,54 +49,23 @@ test("every variable hud.css and picker.html read is a size or a colour of every
   assert(not pcall(uiTheme.palette, "bogus"), "unknown appearance raises loudly")
 end)
 
-test("what is selected is brighter than the Pane it lies on, in every palette", function()
+test("a Tile's second line and count read at 4.5:1 or better in every palette", function()
   eachPalette(function(p, which)
-    assert(luminance(p.selected) > luminance(p.bg), which .. ": selected is no brighter than bg")
+    local ratio = contrast(p.sub, p["shell-bg"])
+    assert(ratio >= 4.5, ("%s: sub on shell-bg is %.2f:1"):format(which, ratio))
   end)
 end)
 
-test("a Tile's second line and count read at 4.5:1 or better, selected or not, in every palette", function()
-  eachPalette(function(p, which)
-    for _, under in ipairs({ "shell-bg", "tile-selected" }) do
-      local ratio = contrast(p.sub, p[under])
-      assert(ratio >= 4.5, ("%s: sub on %s is %.2f:1"):format(which, under, ratio))
-    end
-  end)
-end)
-
-test("neutral Tags and keycaps stand out on unselected and selected Rows without inverting elevation", function()
-  eachPalette(function(p, which)
-    local tagRatio = contrast(p["tag-bg"], p.bg)
-    assert(tagRatio >= 1.15, ("%s: tag-bg on bg is %.2f:1"):format(which, tagRatio))
-    local selRatio = contrast(p["selected-surface"], p.selected)
-    assert(selRatio >= 1.15, ("%s: selected-surface on selected is %.2f:1"):format(which, selRatio))
-    local borderRatio = contrast(p["selected-border"], p.selected)
-    assert(borderRatio >= 1.4, ("%s: selected-border on selected is %.2f:1"):format(which, borderRatio))
-    if luminance(p["tag-bg"]) > luminance(p.bg) then
-      assert(
-        luminance(p["selected-surface"]) > luminance(p.selected),
-        which .. ": selected-surface must stay lifted above selected when tag-bg lifts above bg"
-      )
-    end
-  end)
-end)
-
-test("secondary text, focus accent, coloured pills, and toast fills clear 4.5:1 in every palette", function()
+test("secondary text, focus accent, coloured tags/pills, and toast fills clear 4.5:1 in every palette", function()
   local pairs = {
-    { "sub", "bg" },
-    { "sub", "tag-bg" },
-    { "sub", "selected" },
-    { "selected-sub", "selected" },
-    { "selected-sub", "selected-surface" },
-    { "mark", "bg" },
-    { "mark", "selected" },
+    { "mark", "shell-bg" },
     { "mark", "mark-bg" },
     { "amber", "amber-bg" },
-    { "teal", "teal-bg" },
     { "red", "red-bg" },
     { "purple", "purple-bg" },
     { "green", "green-bg" },
     { "fg", "shell-bg" },
+    { "fg", "surface" },
     { "fg", "mark-bg" },
     { "fg", "amber-bg" },
     { "fg", "red-bg" },
@@ -109,11 +78,9 @@ test("secondary text, focus accent, coloured pills, and toast fills clear 4.5:1 
     end
     local edgeRatio = contrast(p["shell-edge"], p["shell-bg"])
     assert(edgeRatio >= 1.9, ("%s: shell-edge on shell-bg is %.2f:1"):format(which, edgeRatio))
-    local activeKeyRatio = contrast(p.selected, p["tile-selected"])
-    assert(
-      activeKeyRatio >= 1.15,
-      ("%s: active tile key-hint fill on tile-selected is %.2f:1"):format(which, activeKeyRatio)
-    )
+    -- Selected rows use CSS AccentColor (macOS System Settings accent, blue #007aff by default).
+    local accentRatio = contrast(p["selected-fg"], "#007aff")
+    assert(accentRatio >= 4.0, ("%s: selected-fg on macOS blue AccentColor is %.2f:1"):format(which, accentRatio))
   end)
 end)
 
@@ -125,6 +92,25 @@ test("menu-bar and edge-tab pills read at 4.5:1 or better under pill text", func
     assert(fill.alpha > 0 and fill.alpha <= 1, "pill alpha in (0, 1]")
   end
   assert(not pcall(uiTheme.pillFill, "bogus"), "unknown pill tone raises loudly")
+end)
+
+test("row second-line metadata and neutral tags clear 3.0:1 while receding behind primary titles", function()
+  eachPalette(function(p, which)
+    local ratio = contrast(p.meta, p["shell-bg"])
+    assert(ratio >= 3.0, ("%s: meta on shell-bg is %.2f:1"):format(which, ratio))
+  end)
+end)
+
+test("HUD uses Spotlight 17 pt results sizing, independent of Picker/Toast/Edge tab", function()
+  local sizes = uiTheme.hud.sizes
+  h.eq(sizes["font-title"], 17, "HUD row title matches Spotlight 17 pt")
+  h.eq(sizes["font-heading"], 17, "HUD header/search matches Spotlight 17 pt")
+  h.eq(sizes["font-detail"], 15, "HUD row second line matches Spotlight 15 pt")
+  h.eq(sizes.icon, 44, "HUD icon canvas yields Spotlight's ~36 pt visible squircle")
+  h.eq(uiTheme.picker.sizes.title, 15.5, "Picker title keeps its own 15.5 pt")
+  h.eq(uiTheme.picker.sizes.row, 56, "Picker row height stays decoupled from HUD rows")
+  h.eq(uiTheme.toast.textSize, 16, "Toast keeps its own 16 pt")
+  h.eq(uiTheme.edgeTab.text, 14.5, "Edge tab keeps its own 14.5 pt")
 end)
 
 h.finish()

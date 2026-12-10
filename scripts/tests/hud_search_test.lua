@@ -126,21 +126,21 @@ test("s while render() is still in flight queues startSearch and prevents Cmd re
   assert(mod.isOpen(), "HUD finishes opening into Search")
 end)
 
-test("Shortcuts pane registers S under HUD group", function()
+test("Shortcuts pane registers HUD rail, search, and navigation keys under HUD group", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  local groups = d.world.lastPayload.panes.shortcuts.groups
-  local found = false
-  for _, g in ipairs(groups) do
+  local byKey = {}
+  for _, g in ipairs(d.world.lastPayload.panes.shortcuts.groups) do
     if g.name == "HUD" then
       for _, item in ipairs(g.items) do
-        if item.keys == "S" and item.desc:find("Search", 1, true) then
-          found = true
-        end
+        byKey[item.keys] = item.desc
       end
     end
   end
-  assert(found, "HUD group lists S shortcut for Search")
+  for _, key in ipairs({ "B", "E", "M", "G", "C", "W", "A", "N", "/ / ?", "S" }) do
+    assert(byKey[key], "HUD group lists shortcut " .. key)
+  end
+  assert(byKey["S"]:find("Search", 1, true), "S describes Search")
 end)
 
 h.finish()

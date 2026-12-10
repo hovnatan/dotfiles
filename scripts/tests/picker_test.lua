@@ -7,7 +7,7 @@
 -- The frames themselves cannot be doubled: that an opaque panel shows the new
 -- rows was measured on a real panel (the top of picker.lua).
 local repo = assert(arg[1], "pass the repo path")
-package.path = repo .. "/home/.hammerspoon/?.lua;" .. package.path
+package.path = repo .. "/home/.hammerspoon/?.lua;" .. repo .. "/scripts/tests/?.lua;" .. package.path
 local file = assert(io.open(assert(arg[2], "pass the event log path"), "a"))
 file:setvbuf("line")
 local scenario = "setup"
@@ -28,7 +28,6 @@ local function viewDouble()
     "windowStyle",
     "allowTextEntry",
     "transparent",
-    "shadow",
     "level",
     "behavior",
     "html",
@@ -36,6 +35,10 @@ local function viewDouble()
     view[name] = function(self)
       return self
     end
+  end
+  function view.shadow(self, value)
+    world.shadow = value
+    return self
   end
   function view.frame(self, value)
     table.insert(world.calls, "frame")
@@ -64,6 +67,7 @@ local function viewDouble()
     return self
   end
   function view.delete(self)
+    table.insert(world.calls, "delete")
     world.deleted = (world.deleted or 0) + 1
     return self
   end
@@ -196,9 +200,10 @@ local function load()
     timers = {},
     pendingEvals = {},
   }
-  for _, name in ipairs({ "picker", "panel", "failure", "event_log" }) do
+  for _, name in ipairs({ "picker", "panel", "failure", "event_log", "shutdown", "panel_glass" }) do
     package.loaded[name] = nil
   end
+  package.loaded.panel_glass = require("panel_glass_double").new(world)
   package.preload.event_log = function()
     return {
       new = function()
@@ -362,7 +367,7 @@ test("the panel is centered on the screen the point is on", function()
   )
   local sizes = require("ui_theme").picker.sizes
   local expectedW = math.floor(1920 * 0.32)
-  local expectedH = 2 * (sizes["shell-border"] + sizes.pad) + 2 * sizes.row
+  local expectedH = 2 * sizes.pad + 2 * sizes.row
   assert(world.frame.x == math.floor((1920 - expectedW) / 2), "x: " .. tostring(world.frame.x))
   assert(world.frame.y == math.floor((1080 - expectedH) / 2), "y: " .. tostring(world.frame.y))
 end)
@@ -389,6 +394,32 @@ test("overlapping show() calls drop stale render callbacks and stop earlier reve
   world.pendingEvals[2]() -- current
   assert(#world.timers == 3 and world.timers[3].running, "current render callback armed reveal timer")
   assert(#world.alerts == 0, "unexpected alert: " .. tostring(world.alerts[1]))
+end)
+
+test("glass backdrop tracks the panel lifecycle from attach through shutdown", function()
+  local p = load()
+  assert(
+    world.glassRadius == require("ui_theme").picker.sizes["shell-radius"],
+    "the glass is rounded as the page's #list is"
+  )
+  assert(world.shadow == false, "webview drops its shadow so glass draws one shadow")
+  open(p)
+  assert(placeOf("backdrop:alpha 0") < placeOf("backdrop:show"), "backdrop shown transparent")
+  assert(placeOf("show") < placeOf("backdrop:show"), "backdrop attaches after parent shows")
+  assert(world.backdropAlpha == 0, "backdrop unseen before paint")
+  say({ action = "painted", opening = 1 })
+  assert(world.backdropAlpha == 1, "backdrop revealed on paint")
+  assert(placeOf("backdrop:alpha 1") < placeOf("alpha 1"), "backdrop revealed with page")
+
+  -- Re-opening while open syncs the backdrop frame immediately.
+  open(p)
+  assert(placeOf("backdrop:syncFrame"), "backdrop frame synced on open re-show")
+  say({ action = "cancel" })
+  assert(placeOf("backdrop:hide") < placeOf("hide"), "backdrop hidden before view")
+
+  hs.shutdownCallback()
+  assert(world.backdropDeleted == 1 and world.deleted == 1, "both backdrop and view deleted")
+  assert(placeOf("backdrop:delete") < placeOf("delete"), "backdrop deleted before view")
 end)
 
 note("%d failed", failures)

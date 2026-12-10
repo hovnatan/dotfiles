@@ -49,8 +49,8 @@ function samplePayload(extra = {}) {
     rail: [
       { id: 'app_windows', pane: 'app_windows', key: 'w', title: 'App windows', sub: 'Ghostty' },
       { id: 'all_windows', pane: 'all_windows', key: 'a', title: 'All windows' },
-      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye breaks' },
-      { id: 'mic_mute', actionId: 'mic_mute', key: 'm', title: 'Mic: Live' },
+      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye break' },
+      { id: 'mic_mute', actionId: 'mic_mute', key: 'm', title: 'Microphone' },
       { id: 'shortcuts', pane: 'shortcuts', key: '/', title: 'Shortcuts' },
     ],
     panes: {
@@ -65,8 +65,7 @@ function samplePayload(extra = {}) {
             id: '101',
             title: '[vm/api]',
             detail: '',
-            current: true,
-            tags: [{ text: 'mbp' }, { text: 'current' }],
+            tags: [{ text: 'mbp' }],
             app: 'Ghostty',
           },
           { id: '102', title: '~/.dotfiles', detail: '', app: 'Ghostty' },
@@ -83,15 +82,14 @@ function samplePayload(extra = {}) {
             id: '101',
             title: '[vm/api]',
             detail: '',
-            current: true,
-            tags: [{ text: 'mbp' }, { text: 'current' }],
+            tags: [{ text: 'mbp' }],
             app: 'Ghostty',
           },
           {
             id: '201',
             title: 'Meet - standup',
             detail: '',
-            tags: [{ text: 'gsuite' }, { text: 'work', tone: 'amber' }],
+            tags: [{ text: 'gsuite' }, { text: 'work' }],
             app: 'Google Chrome',
           },
           { id: '102', title: '~/.dotfiles', detail: 'minimized', tags: [{ text: 'mbp' }], app: 'Ghostty' },
@@ -100,7 +98,7 @@ function samplePayload(extra = {}) {
       },
       eye_breaks: {
         kind: 'list',
-        title: 'Eye Breaks',
+        title: 'Eye break',
         hint: '12m',
         footer: 'Last idle: 7m (12:05-12:12)',
         selected: 0,
@@ -176,22 +174,20 @@ test('filterRows matches multi-token case-insensitive substrings across title, t
   assert.deepEqual(filterRows(rows, 'ghostty chrome'), []);
 });
 
-test('a Row stacks tags and detail in .row-meta without stretching tags, and marks current rows', () => {
+test('a Row separates tags and detail with bullets in .row-meta', () => {
   const { hud, ids } = makeEnv();
   hud.render(samplePayload());
   const rows = ids['pane-body'].querySelectorAll('.row');
-  assert.equal(rows[0].classList.contains('current'), true, 'current row gets .current');
-  assert.equal(rows[1].classList.contains('current'), false);
 
   const metaItems = rows.map((row) => {
     const meta = row.querySelectorAll('.row-meta')[0];
     return meta ? meta.children.map((el) => el.textContent) : [];
   });
-  assert.deepEqual(metaItems, [['mbp', 'current'], ['gsuite', 'work'], ['mbp', '·', 'minimized'], []]);
+  assert.deepEqual(metaItems, [['mbp'], ['gsuite', '·', 'work'], ['mbp', '·', 'minimized'], []]);
 
   const tags = rows.map((row) => row.querySelectorAll('.row-tag'));
-  assert.equal(tags[1][0].classList.contains('amber'), false);
-  assert.equal(tags[1][1].classList.contains('amber'), true);
+  assert.deepEqual([...tags[1][0].classList.set], ['row-tag']);
+  assert.deepEqual([...tags[1][1].classList.set], ['row-tag']);
   assert.equal(tags[0][0].style.width, undefined, 'tags size to their own text');
   assert.equal(tags[1][0].style.width, undefined);
 });
@@ -301,7 +297,7 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
   assert.equal(ids['pane-footer'].classList.contains('hidden'), false);
   assert.equal(doc.dispatch('keydown', { key: 's' }), true, 's prevented so it is not typed');
   assert.equal(ids.shell.classList.contains('searching'), true);
-  assert.equal(ids['pane-search'].placeholder, 'Search Eye Breaks…');
+  assert.equal(ids['pane-search'].placeholder, 'Search Eye break…');
 
   // Navigation skips disabled rows during Search.
   assert.equal(doc.dispatch('keydown', { key: 'ArrowDown' }), true);
@@ -407,11 +403,16 @@ test('h steps down and l up through every tile; Enter/Space pick the pane row, o
 
 test('a click on a tile does what Enter does there; a tile key opens it', () => {
   const { hud, doc, ids, messages } = makeEnv();
-  hud.render(samplePayload());
+  const payload = samplePayload();
+  payload.rail[2].quick = { key: 'e', action: 'eye_break_due' };
+  hud.render(payload);
   const tiles = ids.rail.querySelectorAll('.tile');
 
+  doc.dispatch('keydown', { key: 'e' });
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'eye_break_due' }, 'quick key still fires');
+
   doc.dispatch('keydown', { key: 'b' });
-  assert.deepEqual([lit(ids), ids['pane-title'].textContent, messages.length], [[2], 'Eye Breaks', 0]);
+  assert.deepEqual([lit(ids), ids['pane-title'].textContent, messages.length], [[2], 'Eye break', 0]);
   tiles[0].dispatch('click');
   assert.deepEqual(lit(ids), [0]);
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'app_windows', id: '102' }, 'the selected row');
@@ -424,20 +425,20 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
   assert.deepEqual([lit(ids), messages.length], [[4], 0], 'Shortcuts has nothing to run');
 });
 
-test('setIcons swaps the tinted icon in for the greyed fallback one, keeping selection and scroll', () => {
+test('setIcons swaps the native icon in for the fallback one, keeping selection and scroll', () => {
   const { hud, ids } = makeEnv();
   const body = ids['pane-body'];
   const payload = samplePayload({ icons: { 'fallback:gh': 'fallback' } });
-  Object.assign(payload.panes.all_windows.rows[0], { icon: 'tinted:gh', fallbackIcon: 'fallback:gh' });
+  Object.assign(payload.panes.all_windows.rows[0], { icon: 'dark:gh', fallbackIcon: 'fallback:gh' });
   hud.render(payload);
   body.scrollTop = 42;
   hud.moveSelection(1);
   const row = (i) => body.querySelectorAll('.row')[i];
   const icons = () => row(0).querySelectorAll('.row-icon');
   const shape = () => icons().map((i) => `${[...i.classList.set].join(' ')}=${i.src}`);
-  assert.deepEqual(shape(), ['row-icon icon-fallback=fallback'], 'before');
-  hud.setIcons({ 'tinted:gh': 'tinted' });
-  assert.deepEqual(shape(), ['row-icon=tinted'], 'after');
+  assert.deepEqual(shape(), ['row-icon=fallback'], 'before');
+  hud.setIcons({ 'dark:gh': 'native-dark' });
+  assert.deepEqual(shape(), ['row-icon=native-dark'], 'after');
   assert.equal(body.scrollTop, 42, 'scroll kept');
   assert(row(2).classList.contains('selected'), 'selection kept');
 });

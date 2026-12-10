@@ -30,8 +30,8 @@ end
 --        +-----------|
 --       (    +29m    |   the menu-bar clock's text: the due break is 29
 --        +-----------|   minutes overdue
--- Dimensions and text sizes come from ui_theme.lua (scaled with BASE_FONT);
--- corners are rounded on the left only.
+-- Dimensions and text sizes come from ui_theme.lua; corners are rounded on
+-- the left only.
 local EDGE_TAB_W = uiTheme.edgeTab.w
 local EDGE_TAB_H = uiTheme.edgeTab.h
 local EDGE_TAB_RADIUS = uiTheme.edgeTab.radius
@@ -69,13 +69,16 @@ local function edgeTabHeight(overdueMinutes, screenHeight, lines)
   local grown = math.floor(EDGE_TAB_H * (1 + overdueMinutes / EDGE_TAB_DOUBLES_IN))
   return math.max(lines, math.min(grown, math.floor(screenHeight * EDGE_TAB_MAX)))
 end
--- The due break's colour, under warm cream text: the edge tab's fill, and the
--- menu-bar clock's (eye_breaks.lua).
+-- The due break's tone: of the HUD Tile's Badge (hud.lua), and, as a fill
+-- under white pill text, of the edge tab and the menu-bar clock
+-- (eye_breaks.lua).
 local DUE_TONES = { short = "red", long = "purple" }
 local PILL_TEXT = { hex = uiTheme.pill.text }
+function M.dueTone(due)
+  return DUE_TONES[due] or fail("no colour for a break called " .. tostring(due))
+end
 function M.dueColor(due)
-  local tone = DUE_TONES[due] or fail("no colour for a break called " .. tostring(due))
-  return uiTheme.pillFill(tone)
+  return uiTheme.pillFill(M.dueTone(due))
 end
 -- Above other apps' windows, on every Space, and over full-screen apps.
 -- A canvas with it is deleted when it comes down, never kept hidden to be
@@ -291,8 +294,8 @@ local COUNT = 4 -- index of the countdown element below
 local BREAK_PALETTE = uiTheme.palette("dark")
 local BREAK_BG = { hex = BREAK_PALETTE["shell-bg"], alpha = 0.94 }
 local BREAK_FG = { hex = BREAK_PALETTE.fg }
-local BREAK_SUB = { hex = BREAK_PALETTE["selected-sub"] }
-local BREAK_HINT = { hex = BREAK_PALETTE.sub }
+local BREAK_SUB = { hex = BREAK_PALETTE.sub }
+local BREAK_HINT = { hex = BREAK_PALETTE.meta }
 local BREAK_BTN_FILL = { hex = BREAK_PALETTE.surface }
 local BREAK_BTN_STROKE = { hex = BREAK_PALETTE["shell-edge"] }
 

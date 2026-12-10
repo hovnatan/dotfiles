@@ -1,24 +1,20 @@
--- The HUD's app icons: macOS's per-appearance Tinted renderings of each app
--- icon, which scripts/macos/app_icons.swift produces through IconServices off
--- the open path. icon(variant, bundle) answers from the cache and queues a
--- bundle miss; fallback(bundle) returns a cached hs.image rendering until the
--- helper answers (or when it has no icon for that bundle). flush() starts one
--- helper run for the queue (one at a time) and hands what it rendered to
--- onReady as { [key(variant, bundle)] = dataUrl }. A failed run alerts, and
--- its bundles are fetched again on the next open.
+-- The HUD's app icons: macOS's native light and dark renderings of each app
+-- icon (as Spotlight shows them), which scripts/macos/app_icons.swift produces
+-- through IconServices off the open path. icon(variant, bundle) answers from
+-- the cache and queues a bundle miss; fallback(bundle) returns a cached
+-- hs.image rendering until the helper answers (or when it has no icon for that
+-- bundle). flush() starts one helper run for the queue (one at a time) and
+-- hands what it rendered to onReady as { [key(variant, bundle)] = dataUrl }. A
+-- failed run alerts, and its bundles are fetched again on the next open.
 local M = {}
 
 local SCRIPT = os.getenv("HOME") .. "/.dotfiles/scripts/macos/app_icons.swift"
-local VARIANTS = { "tinted-light", "tinted-dark" }
+local VARIANTS = { "light", "dark" }
 local TIMEOUT = 20
 
 -- The page's icon key; app_icons.swift emits the same form.
 function M.key(variant, bundle)
   return variant .. ":" .. bundle
-end
-
-function M.tintedVariant(appearance)
-  return "tinted-" .. appearance
 end
 
 function M.new(px, fail, guarded, log, onReady)

@@ -27,9 +27,8 @@ local M = {}
 local panel = require("panel")
 local uiTheme = require("ui_theme")
 
--- Pixels, from ui_theme.lua, matching the HUD's pane for both the page's CSS
--- (render() sets them) and the panel's height here:
--- 2 * (shell-border + pad) + rows * row.
+-- Pixels, from ui_theme.lua, for both the page's CSS (render() sets them)
+-- and the panel's height here: 2 * pad + rows * row.
 local SIZES = uiTheme.picker.sizes
 -- More rows than this scroll.
 local MAX_ROWS = 12
@@ -59,6 +58,7 @@ function M.new(opts)
   -- or { action = "cancel" } (Esc).
   self.panel = panel.new({
     name = "picker",
+    radius = SIZES["shell-radius"],
     log = log,
     fail = fail,
     guarded = guarded,
@@ -89,11 +89,8 @@ function Picker:show(rows, opts)
     fail(string.format("no screen at (%.0f, %.0f)", opts.at.x, opts.at.y))
   end
   local bounds = screen:frame()
-  local frame = panel.centered(
-    bounds,
-    math.floor(bounds.w * WIDTH_SHARE),
-    2 * (SIZES["shell-border"] + SIZES.pad) + math.min(#rows, MAX_ROWS) * SIZES.row
-  )
+  local frame =
+    panel.centered(bounds, math.floor(bounds.w * WIDTH_SHARE), 2 * SIZES.pad + math.min(#rows, MAX_ROWS) * SIZES.row)
 
   -- The page sets the rows as text only (picker.html).
   local data = {

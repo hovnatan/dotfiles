@@ -7,12 +7,11 @@ local d = require("hud_doubles")
 local eq, loadMod, test = h.eq, h.loadMod, h.test
 local GHOSTTY_APP = d.GHOSTTY_APP
 
-test("with no window current no row is marked so, and each list opens on its first row", function()
+test("with no window current each list opens on its first row", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, noCurrent = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   local panes = d.world.lastPayload.panes
   for _, row in ipairs(panes.all_windows.rows) do
-    eq(row.current, nil, "no row of All windows is marked current")
     eq(row.detail, "", "no row of All windows carries detail")
     for _, tag in ipairs(row.tags) do
       assert(tag.text ~= "current", "no row of All windows carries a current tag")
@@ -26,11 +25,11 @@ end)
 test("a list from a daemon still searching says so in the pane's hint", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.panes.all_windows.hint, "4 recent", "a list that is whole")
+  eq(d.world.lastPayload.panes.all_windows.hint, nil, "a list that is whole carries no count hint")
 
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, searching = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.panes.all_windows.hint, "4 recent, still searching", "a list that may grow")
+  eq(d.world.lastPayload.panes.all_windows.hint, "still searching", "a list that may grow")
 end)
 
 test("an open overtaken by another while windowd is asked leaves the other's HUD as it is", function()

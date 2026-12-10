@@ -15,6 +15,7 @@ test("eye-break rows name short or long in the title and give the length in the 
     eyeStatus = {
       title = "(+5m)",
       due = "short",
+      dueTone = "red",
       shortWhen = "5m overdue",
       longWhen = "due in 30m",
       shortLength = "30s",
@@ -32,14 +33,46 @@ test("eye-break rows name short or long in the title and give the length in the 
   eq(rows[3].detail, "10m · due in 30m", "long break row puts duration in subline")
 end)
 
-test("an eye break that is not due gives its Tile the neutral dot, as a muted mic does", function()
+test("a due eye break's Badge takes the tone eye_breaks names: the edge tab's for that break", function()
+  local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
+  for _, tone in ipairs({ "red", "purple" }) do
+    local mod = loadMod({
+      frontApp = GHOSTTY_APP,
+      underPid = 10,
+      eyeStatus = {
+        title = "+9m",
+        due = tone == "purple" and "long" or "short",
+        dueTone = tone,
+        shortWhen = "9m overdue",
+        longWhen = "9m overdue",
+        shortLength = "30s",
+        longLength = "10m",
+        stopped = false,
+      },
+    })
+    mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+    local tile = d.world.lastPayload.rail[1]
+    eq(tile.badge, "+9m", "the Badge is the minutes overdue")
+    eq(d.world.lastPayload.panes.eye_breaks.hint, nil, "which the pane's header does not repeat")
+    eq(tile.badgeTone, tone, "the Badge's tone is the due break's")
+    assert(css:find(".badge." .. tone .. " {", 1, true), "hud.css lacks .badge." .. tone)
+  end
+end)
+
+test("an eye break that is not due gives its Tile a neutral Badge with no left dot, as a muted mic does", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   local rail = d.world.lastPayload.rail
-  eq(rail[1].title, "Eye breaks", "no break due")
-  eq(rail[1].dot, "off", "neutral dot")
-  eq(rail[1].dot, rail[2].dot, "the same dot as the muted mic")
-  eq(rail[1].badgeTone, nil, "and a neutral Badge")
+  eq(rail[1].title, "Eye break", "idle rail title is Eye break")
+  eq(d.world.lastPayload.panes.eye_breaks.title, "Eye break", "pane title is Eye break")
+  eq(rail[1].badgeTone, nil, "neutral Badge on idle eye breaks")
+  eq(rail[2].badge, "muted", "a muted mic says so")
+  eq(rail[2].badgeTone, nil, "neutral Badge on muted mic")
+  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = false })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local liveMic = d.world.lastPayload.rail[2]
+  eq(liveMic.badge, "live", "a live mic says so")
+  eq(liveMic.badgeTone, nil, "neutral Badge on a live mic too")
   eq(
     d.world.lastPayload.panes.eye_breaks.footer,
     "Last idle: 7m (12:05-12:12)",

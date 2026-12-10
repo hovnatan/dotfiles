@@ -1,162 +1,126 @@
--- Shared typography scale and color palettes for Hammerspoon UI surfaces
--- (hud.lua, picker.lua, toast.lua, menubar_pill.lua, mic_mute.lua,
--- eye_breaks_draw.lua).
---
--- Change BASE_FONT here to scale fonts and layout proportions together across
--- HUD, Picker, Toast, and Edge tab. Pure Lua at require time so unit tests
--- stay stub-free.
+-- Sizes and color palettes for Hammerspoon UI surfaces (hud.lua, picker.lua,
+-- toast.lua, menubar_pill.lua, mic_mute.lua, eye_breaks_draw.lua). Pure Lua
+-- at require time so unit tests stay stub-free.
 local M = {}
 
--- Primary row-title font size in px/pt. Everything else scales proportionally
--- from BASE_FONT / 15.5 (1.0 at 15.5).
-local BASE_FONT = 15.5
-
-local SCALE = BASE_FONT / 15.5
-
-local function px(n)
-  return math.floor(n * SCALE + 0.5)
-end
-
-local function pt(n)
-  return math.floor(n * SCALE * 2 + 0.5) / 2
-end
-
--- Named type scale shared across surfaces (0.5 pt precision).
-M.font = {
-  toast = pt(16),
-  title = pt(15.5),
-  heading = pt(15),
-  tile = pt(14.5),
-  body = pt(14),
-  desc = pt(13.5),
-  detail = pt(13),
-  tag = pt(12.5),
-  sub = pt(12),
-  micro = pt(11.5),
-  inline = pt(10.5),
-}
-
--- HUD layout and typography CSS variables (px).
+-- HUD layout and typography CSS variables (px): 17 pt row titles and header/
+-- search with 15 pt second-line metadata (matching macOS Spotlight's results),
+-- 44 px icon canvases (~36.7 pt visible squircle after macOS icon padding),
+-- 0.5 px Retina hairline borders, and HUD_ROWS whole rows.
+local HUD_ROWS = 8
 M.hud = {
-  paneW = px(540),
+  paneW = 596,
   sizes = {
-    ["shell-border"] = 2,
+    ["font-title"] = 17,
+    ["font-heading"] = 17,
+    ["font-tile"] = 16,
+    ["font-body"] = 15.5,
+    ["font-desc"] = 15,
+    ["font-detail"] = 15,
+    ["font-tag"] = 13.5,
+    ["font-sub"] = 13,
+    ["font-micro"] = 12.5,
+    ["shell-border"] = 0.5,
+    ["shell-radius"] = 16,
     ["shell-pad"] = 10,
-    ["rail-w"] = px(236),
+    ["rail-w"] = 260,
     gap = 10,
-    ["pane-border"] = 1,
-    header = px(40),
+    header = 44,
     ["body-pad"] = 6,
-    row = px(56),
-    ["pane-h"] = px(502),
-    icon = px(32),
-    ["tag-max-w"] = px(172),
-    ["sc-keys-w"] = px(128),
+    tile = 54,
+    row = 60,
+    icon = 44,
+    ["tag-max-w"] = 188,
+    ["sc-keys-w"] = 160,
   },
 }
-for name, size in pairs(M.font) do
-  M.hud.sizes["font-" .. name] = size
-end
+M.hud.sizes["pane-h"] = M.hud.sizes.header + 2 * M.hud.sizes["body-pad"] + HUD_ROWS * M.hud.sizes.row
 
--- Picker layout and typography CSS variables (px), aligned with HUD rows.
+-- Picker layout and typography CSS variables (px).
 M.picker = {
   sizes = {
-    ["shell-border"] = M.hud.sizes["shell-border"],
+    ["shell-radius"] = 12,
     pad = 6,
-    row = M.hud.sizes.row,
-    title = M.font.title,
-    detail = M.font.detail,
+    row = 56,
+    title = 15.5,
+    detail = 13,
   },
 }
 
 -- Toast typography and geometry (pt/px).
 M.toast = {
-  textSize = M.font.toast,
-  padding = px(14),
+  textSize = 16,
+  padding = 14,
   radius = 12,
   strokeWidth = 2,
 }
 
 -- Eye-break Edge tab typography and geometry (pt/px).
 M.edgeTab = {
-  w = px(76),
-  h = px(30),
+  w = 76,
+  h = 30,
   pad = 6,
   radius = 8,
-  text = M.font.tile,
-  idleText = M.font.sub,
-  idleH = px(15),
+  text = 14.5,
+  idleText = 12,
+  idleH = 15,
 }
 
--- Opaque HUD palettes (dark and light). Keys match the CSS custom properties
--- in hud.css and picker.html, and toast.lua's tones.
+-- Spotlight-inspired neutral palettes (dark and light). Keys match the
+-- CSS custom properties in hud.css and picker.html, and toast.lua's tones.
 local PALETTES = {
   dark = {
-    ["shell-bg"] = "#181614",
-    ["shell-edge"] = "#5a534b",
-    bg = "#221f1c",
-    surface = "#302c28",
-    selected = "#3f3933",
-    ["selected-surface"] = "#4c453e",
-    ["selected-border"] = "#635a51",
-    ["tile-selected"] = "#302c28",
-    border = "#413b35",
-    mark = "#eb8f59",
-    ["mark-bg"] = "#442c1e",
-    amber = "#dfb262",
-    fg = "#f4efe6",
-    sub = "#aba297",
-    ["selected-sub"] = "#c4bbb0",
-    green = "#7eb87a",
-    ["green-bg"] = "#243825",
-    red = "#e67c70",
-    ["red-bg"] = "#452521",
-    purple = "#c494ce",
-    ["purple-bg"] = "#3b2c3f",
-    teal = "#6eb8a6",
-    ["teal-bg"] = "#233a34",
-    ["amber-bg"] = "#42341d",
-    ["tag-bg"] = "#302c28",
+    ["shell-bg"] = "#222224",
+    ["shell-edge"] = "#626266",
+    surface = "#3e3e40",
+    ["selected-fg"] = "#ffffff",
+    border = "#444447",
+    mark = "#85caff",
+    ["mark-bg"] = "#1c3550",
+    amber = "#f2b963",
+    fg = "#ffffff",
+    sub = "#c4c4c9",
+    meta = "#777777",
+    green = "#4cd964",
+    ["green-bg"] = "#1b3822",
+    red = "#ff6961",
+    ["red-bg"] = "#471f1e",
+    purple = "#d48cff",
+    ["purple-bg"] = "#392245",
+    ["amber-bg"] = "#3c2e19",
   },
   light = {
-    ["shell-bg"] = "#e2dcd1",
-    ["shell-edge"] = "#a89e8f",
-    bg = "#f1ece3",
-    surface = "#f9f6f0",
-    selected = "#fffdf9",
-    ["selected-surface"] = "#ebe5dc",
-    ["selected-border"] = "#cdc4b6",
-    ["tile-selected"] = "#f1ece3",
-    border = "#d5cdc0",
-    mark = "#ad4920",
-    ["mark-bg"] = "#f4e5da",
-    amber = "#7d550e",
-    fg = "#24201c",
-    sub = "#615a50",
-    ["selected-sub"] = "#544e45",
-    green = "#306e37",
-    ["green-bg"] = "#dfeadd",
-    red = "#a83428",
-    ["red-bg"] = "#efdcd7",
-    purple = "#79428c",
-    ["purple-bg"] = "#e8dde9",
-    teal = "#1f685a",
-    ["teal-bg"] = "#d7e6e0",
-    ["amber-bg"] = "#efe2c6",
-    ["tag-bg"] = "#e2dcd1",
+    ["shell-bg"] = "#efefef",
+    ["shell-edge"] = "#aeaeae",
+    surface = "#e6e6e6",
+    ["selected-fg"] = "#ffffff",
+    border = "#dcdcdc",
+    mark = "#0062cc",
+    ["mark-bg"] = "#e2eeff",
+    amber = "#8f4f00",
+    fg = "#333333",
+    sub = "#666666",
+    meta = "#888888",
+    green = "#1f7a34",
+    ["green-bg"] = "#dff6e5",
+    red = "#c42b23",
+    ["red-bg"] = "#fde5e4",
+    purple = "#7c32a8",
+    ["purple-bg"] = "#f3e5fb",
+    ["amber-bg"] = "#fcead2",
   },
 }
 
 -- Filled pill colors for Menu-bar pills (menubar_pill.lua, mic_mute.lua,
--- eye_breaks.lua) and the Edge tab (eye_breaks_draw.lua): cream text over a
--- solid warm tone that reads on both light and dark menu bars.
+-- eye_breaks.lua) and the Edge tab (eye_breaks_draw.lua): white text over a
+-- solid tone that reads on both light and dark menu bars.
 M.pill = {
   text = PALETTES.dark.fg,
   alpha = 0.92,
   fills = {
-    muted = "#6b6258",
-    red = "#b53c30",
-    purple = "#78408a",
+    muted = "#636366",
+    red = "#c43129",
+    purple = "#7e3b9e",
   },
 }
 

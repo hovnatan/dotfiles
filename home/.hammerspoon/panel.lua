@@ -3,8 +3,9 @@
 -- brings the page (<name>.html), what its messages mean, and where the panel
 -- goes; this module does the rest:
 --
---   local p = panel.new({ name = "picker", log = log, fail = fail,
---                         guarded = guarded, handlers = { pick = fn(body) } })
+--   local p = panel.new({ name = "picker", radius = 12, log = log,
+--                         fail = fail, guarded = guarded,
+--                         handlers = { pick = fn(body) } })
 --   p:show(data, frame, check)  check(render's result) --> log detail
 --
 --   show --sized and placed at `frame`; render(data)--> page --result-->
@@ -55,6 +56,7 @@ local function hide(self, why, giveBack)
   self.renderSeq = self.renderSeq + 1
   self:stopReveal()
   if self.view then
+    self.backdrop:hide()
     self.view:hide()
   end
   local previous = self.previous
@@ -97,6 +99,7 @@ function M.centered(bounds, w, h)
 end
 
 function M.new(opts)
+  local radius = assert(opts.radius, "panel.new: radius is required")
   local self = setmetatable({
     name = assert(opts.name, "panel.new: name is required"),
     log = assert(opts.log, "panel.new: log is required"),
@@ -170,15 +173,16 @@ function M.new(opts)
   })
 
   -- Above other windows and on the Space in front, a full-screen app's
-  -- included (as hs.chooser is); borderless, its corners and shadow drawn
-  -- by the page on a transparent window.
+  -- included (as hs.chooser is); borderless and transparent, its fill, rim
+  -- and shadow those of the glass backdrop under it (panel_glass.m), rounded
+  -- to `opts.radius`, which the page rounds its own corners to as well.
   local behaviors = hs.drawing.windowBehaviors
   self.view = hs.webview
     .new({ x = 0, y = 0, w = 1, h = 1 }, {}, content)
     :windowStyle({ "borderless" })
     :allowTextEntry(true)
     :transparent(true)
-    :shadow(true)
+    :shadow(false)
     :level(hs.drawing.windowLevels.popUpMenu)
     :behavior(behaviors.moveToActiveSpace + behaviors.fullScreenAuxiliary)
     :navigationCallback(wrap(function(action, _, _, err)
@@ -195,10 +199,20 @@ function M.new(opts)
         self.onDismiss()
       end
     end))
+  local ok, panelGlass = pcall(require, "panel_glass")
+  if not ok then
+    fail(
+      string.format(
+        "panel_glass is not built (%s); run ~/.dotfiles/scripts/macos/build_panel_glass.sh",
+        tostring(panelGlass)
+      )
+    )
+  end
+  self.backdrop = panelGlass.attach(self.view, radius)
   self.view:html(html)
 
-  -- Delete the webview on reload/exit so it is not left to GC after the new
-  -- config has loaded.
+  -- Delete the webview (and its backdrop first) on reload/exit so neither is
+  -- left to GC after the new config has loaded.
   local view = self.view
   require("shutdown").add(function()
     if opts.onShutdown then
@@ -209,6 +223,8 @@ function M.new(opts)
     end
     self:stopReveal()
     if self.view == view then
+      self.backdrop:delete()
+      self.backdrop = nil
       self.view = nil
       view:delete()
     end
@@ -250,6 +266,7 @@ function Panel:reveal(opening)
     return
   end
   self:stopReveal()
+  self.backdrop:alpha(1)
   self.view:alpha(1)
   self.log("painted: opening %d revealed", opening)
 end
@@ -318,6 +335,9 @@ function Panel:show(data, frame, check)
   self.renderSeq = self.renderSeq + 1
   local seq = self.renderSeq
   self.view:frame(frame)
+  if self.open then
+    self.backdrop:syncFrame()
+  end
 
   self.view:evaluateJavaScript(
     "render(" .. hs.json.encode(data) .. ")",
@@ -340,8 +360,10 @@ function Panel:show(data, frame, check)
       self.opening = self.opening + 1
       local opening = self.opening
       self.view:alpha(0)
+      self.backdrop:alpha(0)
       hs.focus()
       self.view:show()
+      self.backdrop:show()
       self.open = true
       self.view:evaluateJavaScript(string.format("whenPainted(%d)", opening))
 

@@ -91,12 +91,14 @@ _Avoid_: Item, entry, option
 **Tag**:
 A word before the title in a window's **Row** saying where the window
 belongs when its app alone does not: a Chrome window's profile (`work`, `personal`) or a
-Ghostty window's **Machine name** (`mbp`). Only `work` and `personal` are colored.
+Ghostty window's **Machine name** (`mbp`).
 _Avoid_: Label, badge, pill, chip
 
 **Badge**:
 A short status or key hint at the right end of a **Tile** or a **Row**: a count, a
-countdown, a state such as `MUTE`, or the shortcut that does the same thing.
+countdown (`12m`, or `+9m` once a break is 9 minutes overdue), a state such as `muted`,
+or the shortcut that does the same thing. Red wants attention (a short break due or
+snoozed, notifications waiting); purple is a long break due.
 _Avoid_: Tag (that says where a window belongs), pill, chip
 
 **Shortcuts pane**:

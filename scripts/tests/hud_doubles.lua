@@ -163,13 +163,16 @@ local function viewDouble()
     "windowStyle",
     "allowTextEntry",
     "transparent",
-    "shadow",
     "level",
     "behavior",
   }) do
     view[name] = function(self)
       return self
     end
+  end
+  function view.shadow(self, value)
+    M.world.shadow = value
+    return self
   end
   -- The page as panel.lua hands it over, for the checks on what it holds.
   function view.html(self, page)

@@ -498,14 +498,14 @@ test("MUTE and TALK pill images are cached across repeated toggles and use ui_th
 
   for _ = 1, 3 do
     world.hotkey.press() -- live -> muted (renders MUTE once)
-    eq(world.menu.icon.color.hex, uiTheme.pill.fills.muted, "MUTE pill warm-stone fill")
-    eq(world.menu.icon.textColor.hex, uiTheme.pill.text, "MUTE pill warm-cream text")
+    eq(world.menu.icon.color.hex, uiTheme.pill.fills.muted, "MUTE pill muted fill")
+    eq(world.menu.icon.textColor.hex, uiTheme.pill.text, "MUTE pill white text")
     eq(lastAlert().style.fillColor.hex, dark["shell-bg"], "Mic muted toast neutral fill")
     eq(lastAlert().style.strokeColor.hex, dark["shell-edge"], "Mic muted toast edge border")
     world.hotkey.release()
     world.hotkey.press() -- muted -> talking (renders TALK once)
-    eq(world.menu.icon.color.hex, uiTheme.pill.fills.red, "TALK pill warm-vermilion fill")
-    eq(world.menu.icon.textColor.hex, uiTheme.pill.text, "TALK pill warm-cream text")
+    eq(world.menu.icon.color.hex, uiTheme.pill.fills.red, "TALK pill red fill")
+    eq(world.menu.icon.textColor.hex, uiTheme.pill.text, "TALK pill white text")
     world.hotkey.release() -- talking -> live
     eq(lastAlert().style.fillColor.hex, dark["red-bg"], "Mic live toast red fill")
     eq(lastAlert().style.strokeColor.hex, dark.red, "Mic live toast red border")

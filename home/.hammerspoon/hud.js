@@ -215,12 +215,12 @@ function initHud(doc, win) {
     const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.fallbackIcon));
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
-      el.className = `row${row.disabled ? ' disabled' : ''}${row.current ? ' current' : ''}`;
+      el.className = `row${row.disabled ? ' disabled' : ''}`;
       if (showIcons) {
-        const tinted = iconSrc(row.icon);
+        const native = iconSrc(row.icon);
         const fallback = iconSrc(row.fallbackIcon);
-        if (tinted || fallback) {
-          el.append(iconImg(`row-icon${tinted ? '' : ' icon-fallback'}`, tinted || fallback));
+        if (native || fallback) {
+          el.append(iconImg('row-icon', native || fallback));
         } else {
           const spacer = doc.createElement('span');
           spacer.className = 'row-icon';
@@ -238,19 +238,21 @@ function initHud(doc, win) {
       if (rowTags.length > 0 || row.detail) {
         const meta = doc.createElement('div');
         meta.className = 'row-meta';
-        rowTags.forEach((tag) => {
+        const addSep = () => {
+          const sep = doc.createElement('span');
+          sep.className = 'row-sep';
+          sep.textContent = '·';
+          meta.append(sep);
+        };
+        rowTags.forEach((tag, idx) => {
+          if (idx > 0) addSep();
           const tagEl = doc.createElement('span');
-          tagEl.className = `row-tag${tag.tone ? ` ${tag.tone}` : ''}`;
+          tagEl.className = 'row-tag';
           tagEl.textContent = tag.text;
           meta.append(tagEl);
         });
         if (row.detail) {
-          if (rowTags.length > 0) {
-            const sep = doc.createElement('span');
-            sep.className = 'row-sep';
-            sep.textContent = '·';
-            meta.append(sep);
-          }
+          if (rowTags.length > 0) addSep();
           const detail = doc.createElement('span');
           detail.className = 'row-detail';
           detail.textContent = row.detail;
@@ -263,11 +265,6 @@ function initHud(doc, win) {
         const kbd = doc.createElement('kbd');
         kbd.textContent = row.badge;
         el.append(kbd);
-      } else if (i < 9 && !row.disabled) {
-        const num = doc.createElement('span');
-        num.className = 'row-num';
-        num.textContent = String(i + 1);
-        el.append(num);
       }
       if (!row.disabled) {
         el.addEventListener('mousemove', () => {
@@ -340,55 +337,25 @@ function initHud(doc, win) {
       const el = doc.createElement('div');
       el.className = 'tile';
 
-      const left = doc.createElement('div');
-      left.className = 'tile-left';
-      if (tile.dot) {
-        const dot = doc.createElement('span');
-        dot.className = `dot ${tile.dot}`;
-        left.append(dot);
-      }
       const text = doc.createElement('div');
       text.className = 'tile-text';
       const title = doc.createElement('div');
       title.className = 'tile-title';
       title.textContent = tile.title;
       text.append(title);
-      if (tile.sub || tile.quick) {
+      if (tile.sub) {
         const sub = doc.createElement('div');
         sub.className = 'tile-sub';
-        if (tile.quick) {
-          const kbd = doc.createElement('kbd');
-          kbd.className = 'key-hint inline-key';
-          kbd.textContent = tile.quick.key;
-          sub.append(kbd);
-        }
-        if (tile.sub) {
-          const span = doc.createElement('span');
-          span.className = 'tile-sub-text';
-          span.textContent = tile.sub;
-          sub.append(span);
-        }
+        sub.textContent = tile.sub;
         text.append(sub);
       }
-      left.append(text);
-      el.append(left);
+      el.append(text);
 
-      if ((tile.badge !== undefined && tile.badge !== '') || tile.key) {
-        const right = doc.createElement('div');
-        right.className = 'tile-right';
-        if (tile.badge !== undefined && tile.badge !== '') {
-          const badge = doc.createElement('span');
-          badge.className = `badge${tile.badgeTone ? ` ${tile.badgeTone}` : ''}`;
-          badge.textContent = String(tile.badge);
-          right.append(badge);
-        }
-        if (tile.key) {
-          const hint = doc.createElement('kbd');
-          hint.className = 'key-hint';
-          hint.textContent = tile.key;
-          right.append(hint);
-        }
-        el.append(right);
+      if (tile.badge !== undefined && tile.badge !== '') {
+        const badge = doc.createElement('span');
+        badge.className = `badge${tile.badgeTone ? ` ${tile.badgeTone}` : ''}`;
+        badge.textContent = String(tile.badge);
+        el.append(badge);
       }
 
       el.addEventListener('mousemove', () => {

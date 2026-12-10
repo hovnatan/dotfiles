@@ -1,4 +1,4 @@
-/* Colors and sizes (--shell-bg, --font-title, --row, --rail-w, ...):
+/* Colors and sizes (--fg, --font-title, --row, --rail-w, ...):
    set by render() from ui_theme.lua via hud.lua. */
 * {
   box-sizing: border-box;
@@ -9,6 +9,7 @@ body {
   padding: 0;
   height: 100%;
   background: transparent;
+  color-scheme: light dark;
   overflow: hidden;
   cursor: default;
   user-select: none;
@@ -21,13 +22,16 @@ body {
   gap: var(--gap);
   height: 100%;
   padding: var(--shell-pad);
-  border-radius: 16px;
-  border: var(--shell-border) solid var(--shell-edge);
-  background: var(--shell-bg);
+  border-radius: var(--shell-radius);
+  /* Native NSGlassEffectView behind the webview supplies the shell's frosted
+     fill and specular rim; the transparent border preserves layout inset and
+     lights up in .switching. */
+  border: var(--shell-border) solid transparent;
   transition: border-color 80ms ease;
 }
 #shell.switching {
-  border-color: var(--mark);
+  border-color: AccentColor;
+  box-shadow: inset 0 0 0 1px AccentColor;
 }
 #rail {
   flex: 0 0 var(--rail-w);
@@ -42,41 +46,15 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  height: var(--tile);
+  padding: 0 12px;
   border-radius: 10px;
   color: var(--fg);
   cursor: pointer;
   transition: background 80ms ease;
 }
 .tile.active {
-  background: var(--tile-selected);
-}
-.tile-left {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.dot {
-  flex: 0 0 8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--shell-edge);
-  opacity: 0.7;
-}
-.dot.red {
-  background: var(--red);
-  opacity: 1;
-}
-.dot.purple {
-  background: var(--purple);
-  opacity: 1;
-}
-.dot.amber {
-  background: var(--amber);
-  opacity: 1;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
 }
 .tile-text {
   min-width: 0;
@@ -84,47 +62,30 @@ body {
 }
 .tile-title {
   font-size: var(--font-tile);
-  font-weight: 500;
+  font-weight: 400;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tile-sub {
-  display: flex;
-  align-items: center;
-  gap: 5px;
   font-size: var(--font-sub);
+  line-height: 1.25;
   color: var(--sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   margin-top: 2px;
 }
-.tile-sub-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.key-hint.inline-key {
-  min-width: 1.52em;
-  padding: 0 3px;
-  font-size: var(--font-inline);
-  line-height: 1.35;
-}
 .badge {
   flex: 0 0 auto;
   font-size: var(--font-sub);
-  font-weight: 600;
+  /* A countdown keeps its width as its digits change. */
+  font-variant-numeric: tabular-nums;
   padding: 1px 6px;
   border-radius: 5px;
-  border: 1px solid transparent;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   color: var(--sub);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.badge.red,
-.badge.purple,
-.badge.amber {
-  border-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 .badge.red {
   background: var(--red-bg);
@@ -134,56 +95,6 @@ body {
   background: var(--purple-bg);
   color: var(--purple);
 }
-.badge.amber,
-.row-tag.amber {
-  background: var(--amber-bg);
-  color: var(--amber);
-}
-.row-tag.teal {
-  background: var(--teal-bg);
-  color: var(--teal);
-}
-.tile-right {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-/* On a kbd, whose rule (below) gives the rest. */
-.key-hint {
-  min-width: 1.65em;
-  text-align: center;
-  padding: 1px 4px;
-  border-radius: 4px;
-  color: var(--sub);
-  font-size: var(--font-micro);
-  opacity: 0.92;
-}
-.tile.active .key-hint {
-  border-color: var(--selected-border);
-  background: var(--selected);
-  color: var(--selected-sub);
-  opacity: 1;
-}
-.row-num {
-  flex: 0 0 auto;
-  min-width: 1.55em;
-  text-align: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--font-micro);
-  color: var(--sub);
-  opacity: 0.9;
-  padding: 1px 4px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-.row.selected .row-num {
-  border-color: var(--selected-border);
-  background: var(--selected-surface);
-  color: var(--selected-sub);
-  opacity: 1;
-}
 #pane {
   flex: 1 1 auto;
   min-width: 0;
@@ -191,9 +102,6 @@ body {
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
-  border: var(--pane-border) solid var(--border);
-  background: var(--bg);
   color: var(--fg);
   overflow: hidden;
 }
@@ -206,13 +114,15 @@ body {
   justify-content: space-between;
   gap: 12px;
   height: var(--header);
-  padding: 0 14px;
-  border-bottom: 1px solid var(--border);
+  margin: 0 var(--body-pad);
+  padding: 0 8px;
+  border-bottom: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
   flex: 0 0 auto;
 }
 .pane-title {
   font-size: var(--font-heading);
-  font-weight: 600;
+  font-weight: 400;
+  line-height: 1.2;
   color: var(--mark);
   white-space: nowrap;
   overflow: hidden;
@@ -227,8 +137,8 @@ body {
   margin: 0;
   background: transparent;
   color: var(--fg);
-  caret-color: var(--mark);
-  font: 500 var(--font-heading) / 1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  caret-color: AccentColor;
+  font: 400 var(--font-heading) / 1.2 -apple-system, BlinkMacSystemFont, sans-serif;
   outline: none;
   user-select: text;
   -webkit-user-select: text;
@@ -237,16 +147,13 @@ body {
   color: var(--sub);
 }
 #shell.searching .pane-header {
-  border-bottom-color: var(--mark);
+  border-bottom-color: AccentColor;
 }
 #shell.searching .pane-title {
   display: none;
 }
 #shell.searching #pane-search {
   display: block;
-}
-#shell:is(.searching, .switching) :is(.row-num, .key-hint) {
-  display: none;
 }
 .pane-hint {
   font-size: var(--font-tag);
@@ -256,7 +163,7 @@ body {
 #shell.switching .pane-hint {
   padding: 2px 7px;
   border-radius: 5px;
-  background: var(--selected);
+  background: var(--mark-bg);
   color: var(--mark);
   font-size: var(--font-sub);
   font-weight: 600;
@@ -266,23 +173,9 @@ body {
   overflow-y: auto;
   padding: var(--body-pad);
 }
-#pane-body::-webkit-scrollbar,
-#rail::-webkit-scrollbar {
-  width: 6px;
-}
-#pane-body::-webkit-scrollbar-track,
-#rail::-webkit-scrollbar-track {
-  background: transparent;
-}
-#pane-body::-webkit-scrollbar-thumb,
-#rail::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
-}
 .pane-footer {
   flex: 0 0 auto;
   padding: 8px 14px;
-  border-top: 1px solid var(--border);
   font-size: var(--font-detail);
   color: var(--sub);
   white-space: nowrap;
@@ -296,16 +189,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 11px;
+  gap: 12px;
   height: var(--row);
-  padding: 0 10px;
-  border-left: 3px solid transparent;
-  border-radius: 6px;
+  padding: 0 12px;
+  border-radius: 10px;
   cursor: pointer;
 }
 .row.selected {
-  background: var(--selected);
-  border-left-color: var(--mark);
+  background: AccentColor;
 }
 .row.disabled {
   opacity: 0.45;
@@ -319,54 +210,36 @@ body {
   flex: 0 0 var(--icon);
   width: var(--icon);
   height: var(--icon);
-  border-radius: 6px;
+  border-radius: 8px;
   object-fit: contain;
   display: block;
   pointer-events: none;
-  filter: sepia(0.14);
-  opacity: 0.78;
-}
-.row.current:not(.selected) .row-icon {
-  opacity: 0.58;
-}
-.row.selected .row-icon {
-  filter: sepia(0.1) contrast(1.06);
-  opacity: 1;
-}
-.row-icon.icon-fallback {
-  filter: grayscale(1) sepia(0.18);
-  opacity: 0.72;
-}
-.row.selected .row-icon.icon-fallback {
-  filter: grayscale(1) sepia(0.16) contrast(1.06);
-  opacity: 0.92;
 }
 .row-title {
   font-size: var(--font-title);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.25;
   color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.row.current:not(.selected) .row-title {
-  color: var(--sub);
-  font-weight: 400;
+.row.selected .row-title {
+  color: var(--selected-fg);
 }
 .row-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 5px;
+  margin-top: 2px;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--font-sub);
+  font-size: var(--font-detail);
   line-height: 1.25;
-  color: var(--sub);
+  color: var(--meta);
 }
 .row.selected .row-meta {
-  color: var(--selected-sub);
+  color: color-mix(in srgb, var(--selected-fg) 75%, transparent);
 }
 .row-detail {
   flex: 0 1 auto;
@@ -377,26 +250,13 @@ body {
 }
 .row-sep {
   flex: 0 0 auto;
-  opacity: 0.55;
 }
 .row-tag {
   flex: 0 0 auto;
-  box-sizing: border-box;
   max-width: var(--tag-max-w);
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--font-micro);
-  font-weight: 500;
-  line-height: 1.2;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--tag-bg);
-  color: var(--sub);
   white-space: nowrap;
-}
-.row.selected .row-tag:not(.amber):not(.teal) {
-  background: var(--selected-surface);
-  color: var(--selected-sub);
 }
 .empty {
   padding: 24px 12px;
@@ -435,18 +295,17 @@ kbd {
   display: inline-block;
   padding: 1px 6px;
   border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--sub);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--font-tag);
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.3;
   white-space: nowrap;
 }
 .row.selected kbd {
-  border-color: var(--selected-border);
-  background: var(--selected-surface);
+  background: color-mix(in srgb, var(--selected-fg) 18%, transparent);
+  color: var(--selected-fg);
 }
 .sc-sep {
   color: var(--sub);

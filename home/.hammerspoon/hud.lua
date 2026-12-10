@@ -4,11 +4,11 @@
 -- focused screen when opened by key (cmd_switcher.lua: Left Command and the
 -- switch keys):
 --
---   [ Break in 12m     ]   [ Ghostty Windows        3 windows ]
---   [ Mic: Live        ]   [   current window                 ]
---   [ Ghostty        3 ]   [ > * previous window (click here) ]
---   [ Chrome         5 ]   [   older window                   ]
---   [ All windows   14 ]   [                                  ]
+--   [ Break in 12m     ]   [ Ghostty Windows                  ]
+--   [ Microphone  live ]   [   current window                 ]
+--   [ Ghostty          ]   [ > * previous window (click here) ]
+--   [ Chrome           ]   [   older window                   ]
+--   [ All windows      ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts        ]   [                                  ]
 --
@@ -106,19 +106,17 @@ end
 local function eyeBreakTile(st)
   local tile = { id = "eye_breaks", pane = "eye_breaks", key = "b" }
   if st.stopped then
-    tile.title, tile.sub, tile.dot = "Eye breaks stopped", "Reload Hammerspoon", "red"
+    tile.title, tile.sub, tile.badge, tile.badgeTone = "Eye break stopped", "Reload Hammerspoon", "OFF", "red"
   elseif st.due then
-    local tone = st.due == "long" and "purple" or "red"
-    tile.title = st.due == "long" and "Long break due" or "Eye break due"
-    tile.dot, tile.badge, tile.badgeTone = tone, st.title, tone
+    tile.title, tile.badge = "Eye break", st.title
+    tile.badgeTone = st.dueTone or fail("eye_breaks.status() names no tone for its due " .. st.due .. " break")
   elseif st.snoozed then
-    tile.title, tile.dot = "Break snoozed", "amber"
-    tile.badge, tile.badgeTone = st.snoozed, "amber"
+    tile.title = "Break snoozed"
+    tile.badge, tile.badgeTone = st.snoozed, "red"
   else
-    tile.title, tile.dot, tile.badge = "Eye breaks", "off", st.title
+    tile.title, tile.badge = "Eye break", st.title
   end
   if not st.stopped then
-    tile.sub = "Start now"
     tile.quick = { key = "e", action = "eye_break_due" }
   end
   return tile
@@ -149,8 +147,7 @@ local function eyeBreakPane(st)
   end
   return {
     kind = "list",
-    title = "Eye Breaks",
-    hint = st.title,
+    title = "Eye break",
     footer = st.lastIdleLine,
     selected = 0,
     rows = rows,
@@ -173,10 +170,6 @@ local function previousRow(windows)
   return windowdMod.leadsWithCurrent(windows) and #windows >= 2 and 1 or 0
 end
 
-local function countBadge(n)
-  return n > 0 and n or nil
-end
-
 -- `count` is nil where the banners could not be read.
 local function notificationTile(count)
   local tile = {
@@ -184,14 +177,11 @@ local function notificationTile(count)
     actionId = "clear_notifications",
     key = "n",
     title = "Clear notifications",
-    sub = "Dismiss banners",
   }
   if count == nil then
     tile.badge = "?"
-  elseif count == 0 then
-    tile.sub = "None on screen"
-  else
-    tile.dot, tile.badge, tile.badgeTone = "amber", count, "amber"
+  elseif count > 0 then
+    tile.badge, tile.badgeTone = count, "red"
   end
   return tile
 end
@@ -213,7 +203,6 @@ local function windowPane(name, windows, appearance)
   return {
     kind = "list",
     title = name .. " Windows",
-    hint = tostring(#windows) .. (#windows == 1 and " window" or " windows"),
     empty = "No " .. name .. " windows",
     selected = previousRow(windows),
     rows = hudRows.build(windows, appearance),
@@ -237,7 +226,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
   local windowLists = {}
   for _, p in ipairs(PINNED) do
     local windows = windowdMod.ofApp(allWindows, p.bundle)
-    table.insert(windowLists, { pane = p.pane, key = p.key, name = p.name, sub = "Windows", windows = windows })
+    table.insert(windowLists, { pane = p.pane, key = p.key, name = p.name, windows = windows })
     if p.bundle == targetBundle then
       frontPane = p.pane
     end
@@ -245,10 +234,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
   if frontPane == "app_windows" then
     local windows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
     if #windows >= 2 or forceFrontPane then
-      table.insert(
-        windowLists,
-        { pane = frontPane, key = "w", name = targetName, sub = "App windows", windows = windows }
-      )
+      table.insert(windowLists, { pane = frontPane, key = "w", name = targetName, windows = windows })
     end
   end
 
@@ -267,26 +253,19 @@ local function buildPayload(app, allWindows, forceFrontPane)
       id = "mic_mute",
       actionId = "mic_mute",
       key = "m",
-      title = mic.muted and "Mic: Muted" or "Mic: Live",
+      title = "Microphone",
       sub = mic.device,
-      dot = mic.muted and "off" or "red",
-      badge = mic.muted and "MUTE" or "LIVE",
-      badgeTone = not mic.muted and "red" or nil,
+      badge = mic.muted and "muted" or "live",
     },
   }
   for _, l in ipairs(windowLists) do
-    table.insert(
-      rail,
-      { id = l.pane, pane = l.pane, key = l.key, title = l.name, sub = l.sub, badge = countBadge(#l.windows) }
-    )
+    table.insert(rail, { id = l.pane, pane = l.pane, key = l.key, title = l.name })
   end
   table.insert(rail, {
     id = "all_windows",
     pane = "all_windows",
     key = "a",
     title = "All windows",
-    sub = "Recent",
-    badge = countBadge(#allWindows),
   })
   table.insert(rail, notificationTile(notificationCount()))
   table.insert(rail, {
@@ -294,7 +273,6 @@ local function buildPayload(app, allWindows, forceFrontPane)
     pane = "shortcuts",
     key = "/",
     title = "Shortcuts",
-    sub = tostring(shortcutTotal) .. " active",
   })
 
   local appearance = uiTheme.appearance()
@@ -303,7 +281,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
     all_windows = {
       kind = "list",
       title = "All Windows",
-      hint = tostring(#allWindows) .. " recent" .. (allWindows.searching and ", still searching" or ""),
+      hint = allWindows.searching and "still searching" or nil,
       empty = "No windows listed by windowd",
       selected = previousRow(allWindows),
       rows = hudRows.build(allWindows, appearance),
@@ -330,13 +308,12 @@ local function buildPayload(app, allWindows, forceFrontPane)
       newIcons[key] = url
     end
   end
-  local tinted = hudIcons.tintedVariant(appearance)
   for _, w in ipairs(allWindows) do
     local bundle = w.appBundleId
     if bundle and bundle ~= "" then
-      local url = appIcons.icon(tinted, bundle)
+      local url = appIcons.icon(appearance, bundle)
       if url then
-        offer(hudIcons.key(tinted, bundle), url)
+        offer(hudIcons.key(appearance, bundle), url)
       else
         offer(hudIcons.key("fallback", bundle), appIcons.fallback(bundle))
       end
@@ -373,7 +350,7 @@ local function showPayload(payload, app, point)
   local frame = panel.centered(bounds, w, h)
   if point then
     local sel = payload.panes[payload.activePane].selected or 0
-    local rowMidInPane = SIZES["pane-border"] + SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
+    local rowMidInPane = SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
     local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + POINTER_INSET
     local anchorY = SHELL_INSET + rowMidInPane
     frame.x = clamp(math.floor(point.x - anchorX), bounds.x + SCREEN_MARGIN, bounds.x + bounds.w - w - SCREEN_MARGIN)
@@ -531,6 +508,7 @@ end
 
 view = panel.new({
   name = "hud",
+  radius = SIZES["shell-radius"],
   log = log,
   fail = fail,
   guarded = guarded,
@@ -647,10 +625,24 @@ shortcuts.register({
   keys = "Middle-click",
   desc = "HUD (⌥+Middle-click for native middle-click)",
 })
-shortcuts.register({
-  group = "HUD",
-  keys = "S",
-  desc = "Search active pane (also during Switch)",
-})
+local function hudShortcut(keys, desc)
+  shortcuts.register({ group = "HUD", keys = keys, desc = desc })
+end
+hudShortcut("B", "Eye break")
+hudShortcut("E", "Start due eye break")
+hudShortcut("M", "Toggle mic mute")
+for _, p in ipairs(PINNED) do
+  hudShortcut(p.key:upper(), p.name .. " windows")
+end
+hudShortcut("W", "Front app windows (when unpinned)")
+hudShortcut("A", "All windows")
+hudShortcut("N", "Clear notifications")
+hudShortcut("/ / ?", "Shortcuts")
+hudShortcut("S", "Search active pane (also during Switch)")
+hudShortcut("J / K / ↑ / ↓", "Next / previous row (⌃N / ⌃P / ⇥)")
+hudShortcut("H / L / ← / →", "Next / previous rail tile")
+hudShortcut("1–9", "Pick row by number")
+hudShortcut("↩ / Space / ⌃M", "Pick row or run tile")
+hudShortcut("Esc / Q", "Close HUD")
 
 return M

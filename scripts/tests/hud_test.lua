@@ -6,8 +6,9 @@
 --   other modified middle-clicks  --> pass through untouched
 --   rail actions / pane picks     --> dispatch cleanly, focus restore, error guard
 --
--- and the page it loads, and the toast's palette. The keyboard is
--- hud_switch_test.lua's. Runs under plain Lua in CI on Linux and macOS.
+-- and the toast's palette. The keyboard is hud_switch_test.lua's, the page it
+-- loads and its glass hud_panel_test.lua's. Runs under plain Lua in CI on
+-- Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
 local d = require("hud_doubles")
@@ -46,10 +47,10 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens ghostty_wind
   eq(#d.world.lastPayload.panes.chrome_windows.rows, 1, "only Chrome windows")
   eq(d.world.lastPayload.panes.app_windows, nil, "no contextual app_windows pane over Ghostty")
   -- Pointer lands 40 px inside the pane (past the shell, the rail and the gap)
-  -- and vertically centered on row 2 (under the pane's border, header and
-  -- padding), with both columns top-aligned inside the outer HUD frame.
+  -- and vertically centered on row 2 (under the pane's header and padding),
+  -- with both columns top-aligned inside the outer HUD frame.
   local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + 40
-  local anchorY = SHELL_INSET + SIZES["pane-border"] + SIZES.header + SIZES["body-pad"] + 1.5 * SIZES.row
+  local anchorY = SHELL_INSET + SIZES.header + SIZES["body-pad"] + 1.5 * SIZES.row
   eq(d.world.frame.x, math.floor(804 - anchorX), "anchored 40px inside pane")
   eq(d.world.frame.y, math.floor(402 - anchorY), "anchored vertically on row 2 middle")
   eq(d.world.frame.h, PANEL_H, "top-aligned panel height")
@@ -96,8 +97,13 @@ test("multi-window 3rd app adds a contextual tile below Chrome and opens on it",
   eq(rail[5].id, "app_windows", "contextual tile sits below Chrome")
   eq(rail[5].title, "Zathura", "contextual tile is titled after the app")
   eq(rail[5].key, "w", "contextual tile takes w")
-  eq(rail[5].badge, 3, "contextual tile counts the app's windows")
+  eq(rail[3].badge, nil, "Ghostty tile carries no count badge")
+  eq(rail[4].badge, nil, "Chrome tile carries no count badge")
+  eq(rail[5].badge, nil, "contextual tile carries no count badge")
   eq(rail[6].id, "all_windows", "All windows follows")
+  eq(rail[6].badge, nil, "All windows tile carries no count badge")
+  eq(d.world.lastPayload.panes.ghostty_windows.hint, nil, "Ghostty pane carries no count hint")
+  eq(d.world.lastPayload.panes.app_windows.hint, nil, "contextual pane carries no count hint")
   assertRailKeysUnique(rail)
 end)
 
@@ -114,23 +120,23 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
     d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
-    "tinted-dark:com.mitchellh.ghostty",
-    "Ghostty windows rows reference dark tinted icon key"
+    "dark:com.mitchellh.ghostty",
+    "Ghostty windows rows reference dark icon key"
   )
   eq(
     d.world.lastPayload.panes.chrome_windows.rows[1].icon,
-    "tinted-dark:com.google.Chrome",
-    "Chrome windows rows reference dark tinted icon key"
+    "dark:com.google.Chrome",
+    "Chrome windows rows reference dark icon key"
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[1].icon,
-    "tinted-dark:com.mitchellh.ghostty",
-    "All windows rows reference dark tinted icon key"
+    "dark:com.mitchellh.ghostty",
+    "All windows rows reference dark icon key"
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[2].icon,
-    "tinted-dark:com.google.Chrome",
-    "Chrome row references dark tinted icon key"
+    "dark:com.google.Chrome",
+    "Chrome row references dark icon key"
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[2].fallbackIcon,
@@ -160,19 +166,15 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
   eq(d.world.lastPayload.icons, nil, "already-sent icons are not resent")
 
   -- Switching appearance before app_icons.swift finishes switches row icon keys
-  -- to tinted-light and reuses the already-sent fallback without resending.
+  -- to light and reuses the already-sent fallback without resending.
   d.world.interfaceStyle = false
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(
     d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
-    "tinted-light:com.mitchellh.ghostty",
-    "Ghostty rows switch to tinted-light key"
+    "light:com.mitchellh.ghostty",
+    "Ghostty rows switch to light key"
   )
-  eq(
-    d.world.lastPayload.panes.all_windows.rows[1].icon,
-    "tinted-light:com.mitchellh.ghostty",
-    "rows switch to tinted-light key"
-  )
+  eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
   eq(#d.world.iconLookups, 3, "fallback icon is encoded once per bundle")
   eq(d.world.lastPayload.icons, nil, "already-sent fallback icons are not resent on appearance switch")
   d.world.interfaceStyle = "Dark"
@@ -223,6 +225,7 @@ test("rail actions close immediately, restore focus, and run target module", fun
     eyeStatus = {
       title = "(+5m)",
       due = "short",
+      dueTone = "red",
       snoozed = nil,
       shortWhen = "5m overdue",
       longWhen = "due in 30m",
@@ -233,11 +236,14 @@ test("rail actions close immediately, restore focus, and run target module", fun
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.rail[1].pane, "eye_breaks", "overdue break tile is first")
+  eq(d.world.lastPayload.rail[1].title, "Eye break", "due short break title drops redundant 'due'")
   local eyePane = d.world.lastPayload.panes.eye_breaks
   eq(eyePane.rows[eyePane.selected + 1].id, "due", "clicking the tile starts the due break: its row is selected")
-  eq(d.world.lastPayload.rail[2].title, "Mic: Muted", "live mic muted tile is second")
-  eq(d.world.lastPayload.rail[2].dot, "off", "muted mic uses neutral dot, not red")
+  eq(d.world.lastPayload.rail[1].badgeTone, "red", "due break badge uses unified red tone")
+  eq(d.world.lastPayload.rail[2].title, "Microphone", "the mic tile is second")
+  eq(d.world.lastPayload.rail[2].badgeTone, nil, "muted mic uses neutral badge, not red")
   eq(d.world.lastPayload.rail[6].badge, 2, "live notification count")
+  eq(d.world.lastPayload.rail[6].badgeTone, "red", "pending notifications share red badge tone")
   eq(d.world.lastPayload.rail[6].key, "n", "Clear notifications uses n (freeing c for Chrome)")
   eq(d.world.lastPayload.rail[1].quick.action, "eye_break_due", "the eye-break tile's quick key starts the break")
   assertRailKeysUnique(d.world.lastPayload.rail)
@@ -264,14 +270,21 @@ test("rail actions close immediately, restore focus, and run target module", fun
   eq(d.world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
 end)
 
-test("a Tile with nothing to count carries no Badge", function()
+test("a Tile with nothing to count carries no Badge, and only Mic keeps a subline", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, banners = {}, windows = {} })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.rail[6].badge, nil, "no banners: no count on the Tile")
-  eq(d.world.lastPayload.rail[6].sub, "None on screen", "its second line says so")
-  eq(d.world.lastPayload.rail[3].badge, nil, "no Ghostty windows: no count")
-  eq(d.world.lastPayload.rail[4].badge, nil, "no Chrome windows: no count")
-  eq(d.world.lastPayload.rail[5].badge, nil, "no windows at all: no count")
+  local rail = d.world.lastPayload.rail
+  eq(rail[1].sub, nil, "running eye breaks tile has no filler subline")
+  eq(rail[2].sub, "MacBook Mic", "mic tile keeps its device name subline")
+  eq(rail[3].badge, nil, "no Ghostty windows: no count")
+  eq(rail[3].sub, nil, "Ghostty tile has no filler subline")
+  eq(rail[4].badge, nil, "no Chrome windows: no count")
+  eq(rail[4].sub, nil, "Chrome tile has no filler subline")
+  eq(rail[5].badge, nil, "no windows at all: no count")
+  eq(rail[5].sub, nil, "All windows tile has no filler subline")
+  eq(rail[6].badge, nil, "no banners: no count on the Tile")
+  eq(rail[6].sub, nil, "Clear notifications tile has no filler subline")
+  eq(rail[7].sub, nil, "Shortcuts tile has no filler subline")
 end)
 
 test("picking window focuses via windowd and restores previous app if focus fails", function()
@@ -316,7 +329,7 @@ test("a toast takes the HUD palette for the appearance; its tone sets fill and b
 
   local dark = uiTheme.palette("dark")
   toast.show("muted", { tone = "edge" })
-  eq(d.world.alertStyle.textSize, uiTheme.font.toast, "the type scale's toast font")
+  eq(d.world.alertStyle.textSize, uiTheme.toast.textSize, "the theme's toast font size")
   eq(d.world.alertStyle.fillColor.hex, dark["shell-bg"], "dark edge fill")
   eq(d.world.alertStyle.strokeColor.hex, dark["shell-edge"], "dark edge border")
   eq(d.world.alertStyle.textColor.hex, dark.fg, "dark fg text")
@@ -341,43 +354,6 @@ test("a toast takes the HUD palette for the appearance; its tone sets fill and b
   eq(d.world.alertStyle.strokeColor.hex, light.green, "light green border")
 
   eq(pcall(toast.show, "bogus tone", { tone = "bogus" }), false, "unknown tone raises loudly")
-end)
-
-test("the page reaches the webview with hud.css and hud.js put in place of their tags", function()
-  loadMod()
-  local page = d.world.html
-  local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
-  local js = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.js")):read("a")
-  eq(page:find('<link rel="stylesheet"', 1, true), nil, "no stylesheet link left")
-  assert(page:find("<style>\n" .. css .. "</style>", 1, true), "hud.css is in the page whole, as a <style>")
-  eq(page:find("<script src=", 1, true), nil, "no script src left")
-  assert(page:find("<script>\n" .. js .. "</script>", 1, true), "hud.js is in the page whole, as a <script>")
-end)
-
-test("a stylesheet link or script src written any other way raises, naming it", function()
-  local dir = os.tmpname()
-  os.remove(dir)
-  assert(os.execute("mkdir " .. dir))
-  local src = arg[1] .. "/home/.hammerspoon/"
-  local html = assert(io.open(src .. "hud.html")):read("a")
-  local other, n = html:gsub('<link rel="stylesheet" href="hud.css" />', '<link href="hud.css" rel="stylesheet">')
-  eq(n, 1, "hud.html links hud.css once, as panel.lua expects")
-  assert(io.open(dir .. "/hud.html", "w")):write(other):close()
-  assert(os.execute("cp " .. src .. "hud.css " .. src .. "hud.js " .. dir))
-  local ok, err = pcall(loadMod, { configdir = dir })
-  eq(ok, false, "the page loads no stylesheet, so the load raises")
-  assert(
-    tostring(err):find('<link href="hud.css" rel="stylesheet">', 1, true),
-    "the error names the link: " .. tostring(err)
-  )
-
-  local otherScript, sn = html:gsub('<script src="hud.js"></script>', '<script defer src="hud.js"></script>')
-  eq(sn, 1, "hud.html loads hud.js once, as panel.lua expects")
-  assert(io.open(dir .. "/hud.html", "w")):write(otherScript):close()
-  ok, err = pcall(loadMod, { configdir = dir })
-  os.execute("rm -r " .. dir)
-  eq(ok, false, "the page loads no script, so the load raises")
-  assert(tostring(err):find('<script defer src="hud.js">', 1, true), "the error names the script: " .. tostring(err))
 end)
 
 h.finish()

@@ -392,11 +392,12 @@ end
 menu:setMenu(menuItems)
 M.menuItems = menuItems
 
--- view.at's fields, whether the module stopped, and the break actions
--- (hud.lua's eye-break pane).
+-- view.at's fields, whether the module stopped, the due break's tone, and
+-- the break actions (hud.lua's eye-break Tile and pane).
 function M.status()
   local v = view.at(state, clock())
   v.stopped = stopped
+  v.dueTone = v.due and draw.dueTone(v.due) or nil
   v.actions = menuLines.choices(v, cfg, M)
   v.lastIdleLine = menuLines.lastIdleLine(v)
   return v

@@ -155,7 +155,7 @@ test("Cmd+` with the HUD up is over the windows of the app it is up over, not Ha
   d.world.listTimer.fire()
   eq(d.world.lastPayload.switchMode, "⌘`", "the HUD turns to the switch")
   eq(d.world.lastPayload.rail[5].title, "Zathura", "contextual tile is titled after the app the HUD is up over")
-  eq(d.world.lastPayload.rail[5].sub, "App windows", "contextual tile sub")
+  eq(d.world.lastPayload.rail[5].sub, nil, "contextual tile carries no filler sub")
   eq(#d.world.lastPayload.panes.app_windows.rows, 3, "its windows")
   eq(d.world.lastPayload.panes.app_windows.selected, 1, "on the one before")
   releaseOn("app_windows", "501")

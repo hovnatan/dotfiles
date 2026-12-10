@@ -18,8 +18,8 @@ local function eq(got, want, what)
   assert(got == want, string.format("%s: got %s, want %s", what, tostring(got), tostring(want)))
 end
 
--- The HUD's sizes are ui_theme.lua's, which scale with its BASE_FONT: what
--- follows from them is worked out here, the fixed parts written out.
+-- The HUD's sizes are ui_theme.lua's: what follows from them is worked out
+-- here, the fixed parts written out.
 local uiTheme = require("ui_theme")
 local SIZES = uiTheme.hud.sizes
 local SHELL_INSET = SIZES["shell-border"] + SIZES["shell-pad"]
@@ -96,6 +96,7 @@ local function loadMod(opts)
   end
   package.loaded.local_config = opts.localConfig or {}
   package.loaded.task_runner = require("task_runner_double").new(d.world)
+  package.loaded.panel_glass = require("panel_glass_double").new(d.world)
 
   package.preload.event_log = function()
     return {

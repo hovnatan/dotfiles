@@ -31,6 +31,12 @@ if [ "$(uname)" = "Darwin" ]; then
   # ~/.ssh/local_config (private.sh). The link is git-ignored; init.lua simply requires "local_hammerspoon", since
   # Hammerspoon already searches ~/.hammerspoon/?.lua.
 
+  # Native macOS Liquid Glass backdrop module for panel.lua (HUD and Picker).
+  # Built into ~/.local/share/hammerspoon/site/lib/panel_glass.so (already on
+  # Hammerspoon's default package.cpath).
+  ~/.dotfiles/scripts/macos/build_panel_glass.sh >/dev/null \
+    || warn "panel_glass.so build failed (scripts/macos/build_panel_glass.sh)"
+
   # windowd (https://github.com/hovnatan/windowd): the daemon the HUD, Cmd-Tab
   # and the Dock walk ask for every app's windows
   # (home/.hammerspoon/windowd.lua). Installed where it is not yet, and left
