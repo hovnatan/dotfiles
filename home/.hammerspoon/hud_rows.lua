@@ -1,5 +1,5 @@
 -- Window-row formatting for hud.lua's window panes:
---   Chrome   strip " - Google Chrome - <profile>" and tag by role/profile
+--   Chrome   strip " - Google Chrome - <profile>" into an Emblem on the icon
 --   Ghostty  strip leading "(<machine>) " into a tag and unwrap "[<session>]"
 --   Slack    strip trailing " - Slack"
 --   Zathura  strip folder prefix down to the filename
@@ -9,41 +9,34 @@ local ghostty = require("ghostty")
 local hudIcons = require("hud_icons")
 local localCfg = require("local_config")
 local slack = require("slack")
+local uiTheme = require("ui_theme")
 
 local M = {}
 
 -- The bundle id scripts/macos/build_zathura_app.sh gives the viewer helper.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
 
-local CHROME_ROLES = {
-  { dir = localCfg.work_chrome_profile, text = "work" },
-  { dir = localCfg.default_chrome_profile, text = "personal" },
-}
-
--- The tag for the profile suffix of a Chrome window's title: a role's label,
--- or any other profile's own name.
-local function chromeProfileTag(profile)
-  for _, role in ipairs(CHROME_ROLES) do
-    local name = chrome.profileName(role.dir)
-    if name and chrome.profileMatchesTitle(profile, name) then
-      return { text = role.text }
-    end
-  end
-  return { text = chrome.profileShortName(profile) }
+-- The Emblem for the profile suffix of a Chrome window's title: a role's
+-- label, or any other profile's own name, on the profile's own color, gray
+-- where it has none.
+local function chromeProfileEmblem(profile)
+  local dir, color = chrome.profileOfTitle(profile)
+  local role = dir
+    and (dir == localCfg.work_chrome_profile and "work" or dir == localCfg.default_chrome_profile and "personal")
+  color = color or uiTheme.pill.fills.muted
+  return { text = role or chrome.profileShortName(profile), color = color, ink = uiTheme.inkOn(color) }
 end
 
 function M.build(windows, appearance)
   local chromeGroups = chromeTabs.groupNames(windows)
   local rows = {}
   for _, w in ipairs(windows) do
-    local title, tags = w.title, {}
+    local title, tags, emblem = w.title, {}, nil
     if w.appBundleId == chrome.BUNDLE_ID then
       local profile
       title, profile = chrome.parseWindowTitle(w.title)
       title = chromeGroups[w.id] or title
-      if profile then
-        table.insert(tags, chromeProfileTag(profile))
-      end
+      emblem = profile and chromeProfileEmblem(profile)
     elseif w.appBundleId == ghostty.BUNDLE_ID then
       local machine
       title, machine = ghostty.parseWindowTitle(w.title)
@@ -69,6 +62,7 @@ function M.build(windows, appearance)
       title = displayTitle,
       detail = detail,
       tags = tags,
+      emblem = emblem,
       app = w.appName,
       icon = icon,
       fallbackIcon = fallbackIcon,

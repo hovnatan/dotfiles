@@ -90,10 +90,16 @@ named tab group (`gsuite`) when it has one, not by its tab's title.
 _Avoid_: Item, entry, option
 
 **Tag**:
-A word before the title in a window's **Row** saying where the window
-belongs when its app alone does not: a Chrome window's profile (`work`, `personal`) or a
-Ghostty window's **Machine name** (`mbp`).
+A word under the title in a window's **Row** saying where the window belongs when its app
+alone does not: a Ghostty window's **Machine name** (`mbp`).
 _Avoid_: Label, badge, pill, chip
+
+**Emblem**:
+A letter on a colored band across the lower part of a **Row**'s icon, saying what a
+**Tag** says where the answer has a color of its own: a Chrome window's profile, as `W`
+for `work`, `P` for `personal` or any other profile's initial, on the color picked for
+that profile's theme in Chrome (gray where it has none).
+_Avoid_: Badge (that is the **Badge**), tag, avatar, ribbon
 
 **Badge**:
 A short status or key hint at the right end of a **Tile** or a **Row**: a count, a

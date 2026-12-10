@@ -75,7 +75,7 @@ end
 
 -- Chrome's window titles decorate profile names as either "Name" directly or
 -- "Person (name)" (when multiple profiles share a display name).
-function M.profileMatchesTitle(title, name)
+local function profileMatchesTitle(title, name)
   if title == name then
     return true
   end
@@ -90,25 +90,40 @@ function M.profileShortName(title)
 end
 
 local LOCAL_STATE = os.getenv("HOME") .. "/Library/Application Support/Google/Chrome/Local State"
-local profiles = { stamp = nil, names = {} }
+local profiles = { stamp = nil, byDir = {} }
 
--- The name Chrome shows for the profile directory `profileDir` ("Profile 1"
--- -> "Work"), nil when it has none. Local State is decoded again only once
--- Chrome has rewritten it (it replaces the file, as a profile rename does):
--- the decode takes 10 to 20 ms (2026-12-01), which every HUD opening would
--- otherwise pay. No file (Chrome never run here), no names.
-function M.profileName(profileDir)
+-- The profile that a window title's profile suffix names: its directory
+-- ("Profile 1") and the color picked for its theme ("#0b57d0", nil for a
+-- profile left on the default theme). Nothing for a suffix that names no
+-- profile Chrome records (Incognito, a guest). Local State is decoded again
+-- only once Chrome has rewritten it (it replaces the file, as a profile
+-- rename does): the decode takes 10 to 20 ms (2026-12-01), which every HUD
+-- opening would otherwise pay. No file (Chrome never run here), no profiles.
+function M.profileOfTitle(title)
   local file = hs.fs.attributes(LOCAL_STATE)
   local stamp = file and string.format("%s:%s:%s", file.ino, file.modification, file.size)
   if stamp ~= profiles.stamp then
     local state = file and hs.json.read(LOCAL_STATE)
-    local names = {}
+    local byDir = {}
     for dir, info in pairs(state and state.profile and state.profile.info_cache or {}) do
-      names[dir] = info.name
+      -- A signed 32-bit ARGB; the frame and profile_highlight_color are
+      -- tints of it, pale in some.
+      local argb, color = info.profile_color_seed, nil
+      if argb ~= nil then
+        local n = math.tointeger(argb)
+          or error(string.format("chrome: profile %s has a profile_color_seed of %s, no integer", dir, argb))
+        color = string.format("#%06x", n & 0xFFFFFF)
+      end
+      byDir[dir] = { name = info.name, color = color }
     end
-    profiles = { stamp = stamp, names = names }
+    profiles = { stamp = stamp, byDir = byDir }
   end
-  return profiles.names[profileDir]
+  for dir, profile in pairs(profiles.byDir) do
+    if profile.name and profileMatchesTitle(title, profile.name) then
+      return dir, profile.color
+    end
+  end
+  return nil
 end
 
 -- Chrome's accessible title names the tab group of the tab in front, between

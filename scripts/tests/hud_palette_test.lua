@@ -103,7 +103,7 @@ test("HUD uses Spotlight 17 pt results sizing, independent of Picker/Toast/Edge 
   h.eq(sizes["font-title"], 17, "HUD row title matches Spotlight 17 pt")
   h.eq(sizes["font-heading"], 17, "HUD header/search matches Spotlight 17 pt")
   h.eq(sizes["font-detail"], 15, "HUD row second line matches Spotlight 15 pt")
-  h.eq(sizes.icon, 44, "HUD icon canvas yields Spotlight's ~36 pt visible squircle")
+  h.eq(sizes.icon, 44, "HUD icon canvas yields Spotlight's ~35 pt visible shape")
   h.eq(uiTheme.picker.sizes.title, 15.5, "Picker title keeps its own 15.5 pt")
   h.eq(uiTheme.picker.sizes.row, 56, "Picker row height stays decoupled from HUD rows")
   h.eq(uiTheme.toast.textSize, 16, "Toast keeps its own 16 pt")

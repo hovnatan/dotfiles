@@ -1,7 +1,7 @@
 // Page script for hud.html (inlined into the webview by panel.lua).
 
 function rowSearchText(row) {
-  return [row.title, ...(row.tags || []).map((tag) => tag.text), row.app, row.detail]
+  return [row.title, ...(row.tags || []).map((tag) => tag.text), row.emblem?.text, row.app, row.detail]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -38,6 +38,8 @@ function initHud(doc, win) {
   let tileEls = [];
 
   const iconSrc = (key) => key && iconCache[key];
+  // A Tile's or a Row's app icon: the native one once it is here.
+  const appIconSrc = (item) => iconSrc(item.icon) || iconSrc(item.fallbackIcon);
   function iconImg(className, src) {
     const img = doc.createElement('img');
     img.className = className;
@@ -49,7 +51,7 @@ function initHud(doc, win) {
   // An app's icon where the Tile has one; else its symbol, a mask that takes
   // the colour of the Tile's text.
   function tileIcon(tile) {
-    const src = iconSrc(tile.icon) || iconSrc(tile.fallbackIcon);
+    const src = appIconSrc(tile);
     if (src) return iconImg('tile-icon', src);
     const el = doc.createElement('span');
     el.className = 'tile-icon symbol';
@@ -223,20 +225,27 @@ function initHud(doc, win) {
       return;
     }
 
-    const showIcons = rows.some((r) => iconSrc(r.icon) || iconSrc(r.fallbackIcon));
+    const showIcons = rows.some((r) => appIconSrc(r) || r.emblem);
     const nodes = rows.map((row, i) => {
       const el = doc.createElement('div');
       el.className = `row${row.disabled ? ' disabled' : ''}`;
       if (showIcons) {
-        const native = iconSrc(row.icon);
-        const fallback = iconSrc(row.fallbackIcon);
-        if (native || fallback) {
-          el.append(iconImg('row-icon', native || fallback));
-        } else {
-          const spacer = doc.createElement('span');
-          spacer.className = 'row-icon';
-          el.append(spacer);
+        const slot = doc.createElement('span');
+        slot.className = 'row-icon-slot';
+        const src = appIconSrc(row);
+        if (src) slot.append(iconImg('row-icon', src));
+        if (row.emblem) {
+          const emblem = doc.createElement('span');
+          emblem.className = 'row-emblem';
+          emblem.textContent = [...row.emblem.text][0];
+          emblem.style.background = row.emblem.color;
+          emblem.style.color = row.emblem.ink;
+          const clip = doc.createElement('span');
+          clip.className = 'row-emblem-clip';
+          clip.append(emblem);
+          slot.append(clip);
         }
+        el.append(slot);
       }
       const main = doc.createElement('div');
       main.className = 'row-main';

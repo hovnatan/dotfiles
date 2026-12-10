@@ -19,4 +19,5 @@ for test in hud_test hud_panel_test hud_eye_breaks_test hud_rows_test hud_palett
   lua "$REPO/scripts/tests/$test.lua" "$REPO" "$EVENT_LOG_FILE"
 done
 node "$REPO/scripts/tests/hud_page_test.js" "$REPO" "$EVENT_LOG_FILE"
+node "$REPO/scripts/tests/hud_page_icons_test.js" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_hud_extension_test.mjs" "$REPO" "$EVENT_LOG_FILE"

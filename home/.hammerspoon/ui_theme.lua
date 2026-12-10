@@ -5,7 +5,7 @@ local M = {}
 
 -- HUD layout and typography CSS variables (px): 17 pt row titles and header/
 -- search with 15 pt second-line metadata (matching macOS Spotlight's results),
--- 44 px icon canvases (~36.7 pt visible squircle after macOS icon padding),
+-- 44 px icon canvases (a ~35 pt visible shape after macOS icon padding),
 -- 0.5 px Retina hairline borders, and HUD_ROWS whole rows.
 local HUD_ROWS = 8
 M.hud = {
@@ -32,11 +32,19 @@ M.hud = {
     tile = 54,
     row = 60,
     icon = 44,
+    emblem = 11,
+    ["emblem-gap"] = 3,
+    ["font-emblem"] = 9,
     ["tile-icon"] = 28,
     ["tag-max-w"] = 188,
     ["sc-keys-w"] = 160,
   },
 }
+-- The shape macOS draws an app icon in: 100/1024 in from each edge of its
+-- canvas, with corners of 185/1024 (measured on app_icons.swift's output,
+-- macOS 27.2). It cuts the ends of an Emblem's band.
+M.hud.sizes["icon-inset"] = M.hud.sizes.icon * 100 / 1024
+M.hud.sizes["icon-corner"] = M.hud.sizes.icon * 185 / 1024
 M.hud.sizes["pane-h"] = M.hud.sizes.header + 2 * M.hud.sizes["body-pad"] + HUD_ROWS * M.hud.sizes.row
 -- Concentric with the Tile in its corner: the Tile's radius plus its inset.
 M.hud.sizes["shell-radius"] = M.hud.sizes["tile-radius"] + M.hud.sizes["shell-pad"] + M.hud.sizes["shell-border"]
@@ -143,6 +151,19 @@ end
 
 function M.palette(appearance)
   return PALETTES[appearance] or error("ui_theme: unknown appearance: " .. tostring(appearance))
+end
+
+-- Black or white, whichever stands out more on the color `hex` ("#rrggbb").
+function M.inkOn(hex)
+  local luminance, weights = 0, { 0.2126, 0.7152, 0.0722 }
+  local i = 0
+  for channel in hex:gmatch("%x%x") do
+    i = i + 1
+    local c = tonumber(channel, 16) / 255
+    luminance = luminance + weights[i] * (c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4)
+  end
+  -- Where a color's contrast with black equals its contrast with white.
+  return luminance > 0.179 and "#000000" or "#ffffff"
 end
 
 return M

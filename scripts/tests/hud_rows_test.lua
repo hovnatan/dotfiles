@@ -1,8 +1,7 @@
 -- Window-row formatting (ghostty.lua, chrome.lua, chrome_tabs.lua and
 -- hud_rows.lua, wired into hud.lua): a Ghostty title's leading "(<machine>) "
--- stripped into a tag; a Chrome title's profile suffix stripped into a tag (the
--- work and personal profiles' alone with a tone) and its first named tab group
--- promoted to the row title.
+-- stripped into a tag; a Chrome title's profile suffix stripped into an Emblem
+-- and its first named tab group promoted to the row title.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
@@ -104,7 +103,7 @@ test("Ghostty windows strip machine prefix into a tag and unwrap tmux brackets w
   end
 end)
 
-test("Chrome windows strip suffix and show prominent profile tags", function()
+test("Chrome windows strip suffix and carry their profile as an Emblem in its Chrome color", function()
   local mod = loadMod({
     frontApp = CHROME_APP,
     underPid = 20,
@@ -112,8 +111,8 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
     chromeLocalState = {
       profile = {
         info_cache = {
-          ["Profile 1"] = { name = "alice@work.example" },
-          ["Default"] = { name = "alice@personal.example" },
+          ["Profile 1"] = { name = "alice@work.example", profile_color_seed = -16033840 },
+          ["Default"] = { name = "alice@personal.example", profile_color_seed = -205879 },
         },
       },
     },
@@ -161,33 +160,31 @@ test("Chrome windows strip suffix and show prominent profile tags", function()
   eq(d.world.lastPayload.colors.mark, uiTheme.palette("dark").mark, "Chrome uses dark palette")
   local rows = d.world.lastPayload.panes.chrome_windows.rows
   eq(rows[1].title, "Meet - standup", "tab title stripped of Chrome/profile suffix")
-  eq(rows[1].tags[1].text, "work", "work profile mapped to work")
   eq(rows[1].detail, "", "current carries no detail text")
-  eq(#rows[1].tags, 1, "a current tab in no group carries profile tag alone")
   eq(rows[2].title, "Inbox - Gmail", "other profile tab title stripped")
-  eq(rows[2].tags[1].text, "GuestName", "other profile keeps name")
-  eq(#rows[2].tags, 1, "a non-current tab in no group carries the profile tag alone")
   eq(rows[3].title, "Docs", "personal tab title stripped")
-  eq(rows[3].tags[1].text, "personal", "default profile mapped to personal")
   eq(rows[4].title, "gsuite", "Chrome pane replaces window title with the tab group")
-  eq(#rows[4].tags, 1, "Chrome pane drops the tab group tag once promoted to title")
-  eq(rows[4].tags[1].text, "work", "profile tag stays")
   eq(rows[5].title, "ops", "Chrome pane promotes Chrome's own marker to the title")
-  eq(#rows[5].tags, 0, "one profile and group promoted to title leaves no tags")
 
   local allRows = d.world.lastPayload.panes.all_windows.rows
   eq(allRows[1].detail, "", "All windows drops app name and carries no current detail")
-  eq(#allRows[1].tags, 1, "All windows carries profile tag alone (no current tag)")
-  eq(allRows[1].tags[1].text, "work", "All windows carries work profile tag")
-  eq(allRows[2].detail, "", "All windows has no app-name footer on other rows")
-  eq(allRows[2].tags[1].text, "GuestName", "All windows carries other profile tag")
-  eq(allRows[3].detail, "", "All windows has no app-name footer on personal row")
-  eq(allRows[3].tags[1].text, "personal", "All windows carries personal profile tag")
   eq(allRows[4].title, "gsuite", "All windows replaces window title with the tab group")
-  eq(#allRows[4].tags, 1, "All windows drops the tab group tag once promoted to title")
-  eq(allRows[4].tags[1].text, "work", "All windows keeps profile tag")
   eq(allRows[5].title, "ops", "All windows promotes Chrome's own marker to the title")
-  eq(#allRows[5].tags, 0, "one profile and group promoted to title leaves no tags")
+
+  for paneName, list in pairs({ chrome_windows = rows, all_windows = allRows }) do
+    local function emblem(i)
+      local e = list[i].emblem
+      return e and string.format("%s %s %s", e.text, e.color, e.ink)
+    end
+    eq(emblem(1), "work #0b57d0 #ffffff", paneName .. ": the work profile, white on its dark color")
+    eq(emblem(2), "GuestName #636366 #ffffff", paneName .. ": a profile Chrome does not record, gray under its name")
+    eq(emblem(3), "personal #fcdbc9 #000000", paneName .. ": the default profile, black on its pale color")
+    eq(emblem(4), "work #0b57d0 #ffffff", paneName .. ": a window titled by its tab group")
+    eq(emblem(5), nil, paneName .. ": a title naming no profile")
+    for i = 1, 5 do
+      eq(#list[i].tags, 0, paneName .. ": the profile is no tag, row " .. i)
+    end
+  end
 end)
 
 test("Chrome rows prefer the window's first tab group from chrome_tabs over the active tab's group", function()
@@ -278,20 +275,16 @@ test("Chrome rows prefer the window's first tab group from chrome_tabs over the 
     local rows = d.world.lastPayload.panes[paneName].rows
 
     eq(rows[1].title, "gsuite", paneName .. " uses first tab group as title for ungrouped active tab")
-    eq(#rows[1].tags, 1, paneName .. " carries profile tag alone (no current tag)")
-    eq(rows[1].tags[1].text, "work", paneName .. " profile tag comes first")
+    eq(rows[1].emblem.text, "work", paneName .. " work profile Emblem")
 
     eq(rows[2].title, "gsuite", paneName .. " uses first tab group as title even when active tab is in another group")
-    eq(#rows[2].tags, 1, paneName .. " drops group tag")
-    eq(rows[2].tags[1].text, "work", paneName .. " keeps profile tag")
+    eq(rows[2].emblem.text, "work", paneName .. " keeps profile Emblem")
 
     eq(rows[3].title, "Dashboard", paneName .. " keeps active tab title when window has no tab group")
-    eq(#rows[3].tags, 1, paneName .. " carries profile tag only")
-    eq(rows[3].tags[1].text, "work", paneName .. " work profile tag")
+    eq(rows[3].emblem.text, "work", paneName .. " work profile Emblem")
 
     eq(rows[4].title, "home", paneName .. " promotes active tab's group to title when profile is unreported")
-    eq(#rows[4].tags, 1, paneName .. " drops group tag")
-    eq(rows[4].tags[1].text, "personal", paneName .. " personal profile tag")
+    eq(rows[4].emblem.text, "personal", paneName .. " personal profile Emblem")
   end
 end)
 
