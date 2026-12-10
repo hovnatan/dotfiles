@@ -105,8 +105,8 @@ local PALETTES = {
     ["green-bg"] = "#dff6e5",
     red = "#c42b23",
     ["red-bg"] = "#fde5e4",
-    purple = "#7c32a8",
-    ["purple-bg"] = "#f3e5fb",
+    purple = "#6639b7",
+    ["purple-bg"] = "#ebe6fc",
     ["amber-bg"] = "#fcead2",
   },
 }
