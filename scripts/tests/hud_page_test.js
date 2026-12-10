@@ -48,8 +48,8 @@ function samplePayload(extra = {}) {
     sizes: { row: 48 },
     rail: [
       { id: 'app_windows', pane: 'app_windows', key: 'w', title: 'App windows', sub: 'Ghostty' },
-      { id: 'all_windows', pane: 'all_windows', key: 'a', title: 'All windows' },
-      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye break' },
+      { id: 'all_windows', pane: 'all_windows', key: 'a', title: 'All Windows' },
+      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye Break' },
       { id: 'mic_mute', actionId: 'mic_mute', key: 'm', title: 'Microphone' },
       { id: 'shortcuts', pane: 'shortcuts', key: '/', title: 'Shortcuts' },
     ],
@@ -98,14 +98,14 @@ function samplePayload(extra = {}) {
       },
       eye_breaks: {
         kind: 'list',
-        title: 'Eye break',
+        title: 'Eye Break',
         hint: '12m',
         footer: 'Last idle: 7m (12:05-12:12)',
         selected: 0,
         rows: [
-          { id: 'short', title: 'Take a short break now', detail: '30s · due in 12m' },
+          { id: 'short', title: 'Take a Short Break Now', detail: '30s · due in 12m' },
           { id: 'snooze', title: 'Snooze 10m', detail: '', disabled: true },
-          { id: 'long', title: 'Take a long break now', detail: '10m · due in 50m' },
+          { id: 'long', title: 'Take a Long Break Now', detail: '10m · due in 50m' },
         ],
       },
       shortcuts: {
@@ -297,7 +297,7 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
   assert.equal(ids['pane-footer'].classList.contains('hidden'), false);
   assert.equal(doc.dispatch('keydown', { key: 's' }), true, 's prevented so it is not typed');
   assert.equal(ids.shell.classList.contains('searching'), true);
-  assert.equal(ids['pane-search'].placeholder, 'Search Eye break…');
+  assert.equal(ids['pane-search'].placeholder, 'Search Eye Break…');
 
   // Navigation skips disabled rows during Search.
   assert.equal(doc.dispatch('keydown', { key: 'ArrowDown' }), true);
@@ -377,7 +377,7 @@ test('one rail tile is highlighted at most, whatever the pointer rests on', () =
 test('h steps down and l up through every tile; Enter/Space pick the pane row, or run an action-only tile', () => {
   const { hud, doc, ids, messages } = makeEnv();
   const payload = samplePayload({ activePane: 'eye_breaks' });
-  payload.rail.push({ id: 'clear', actionId: 'clear_notifications', key: 'c', title: 'Clear notifications' });
+  payload.rail.push({ id: 'clear', actionId: 'clear_notifications', key: 'c', title: 'Clear Notifications' });
   hud.render(payload);
   const press = (key) => doc.dispatch('keydown', { key });
 
@@ -412,7 +412,7 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
   assert.deepEqual(messages.pop(), { action: 'run', id: 'eye_break_due' }, 'quick key still fires');
 
   doc.dispatch('keydown', { key: 'b' });
-  assert.deepEqual([lit(ids), ids['pane-title'].textContent, messages.length], [[2], 'Eye break', 0]);
+  assert.deepEqual([lit(ids), ids['pane-title'].textContent, messages.length], [[2], 'Eye Break', 0]);
   tiles[0].dispatch('click');
   assert.deepEqual(lit(ids), [0]);
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'app_windows', id: '102' }, 'the selected row');

@@ -49,14 +49,19 @@ test("every variable hud.css and picker.html read is a size or a colour of every
   assert(not pcall(uiTheme.palette, "bogus"), "unknown appearance raises loudly")
 end)
 
-test("a Tile's second line and count read at 4.5:1 or better in every palette", function()
-  eachPalette(function(p, which)
-    local ratio = contrast(p.sub, p["shell-bg"])
-    assert(ratio >= 4.5, ("%s: sub on shell-bg is %.2f:1"):format(which, ratio))
-  end)
+test("the break screen's text reads on its dark cover: 4.5:1, its receding hint 3.0:1", function()
+  local p = uiTheme.palette("dark")
+  for _, pair in ipairs({
+    { "sub", "shell-bg", 4.5 },
+    { "meta", "shell-bg", 3.0 },
+    { "fg", "surface", 4.5 },
+  }) do
+    local ratio = contrast(p[pair[1]], p[pair[2]])
+    assert(ratio >= pair[3], ("%s on %s is %.2f:1"):format(pair[1], pair[2], ratio))
+  end
 end)
 
-test("secondary text, focus accent, coloured tags/pills, and toast fills clear 4.5:1 in every palette", function()
+test("the focus accent, coloured Badges and toast fills clear 4.5:1 in every palette", function()
   local pairs = {
     { "mark", "shell-bg" },
     { "mark", "mark-bg" },
@@ -65,7 +70,6 @@ test("secondary text, focus accent, coloured tags/pills, and toast fills clear 4
     { "purple", "purple-bg" },
     { "green", "green-bg" },
     { "fg", "shell-bg" },
-    { "fg", "surface" },
     { "fg", "mark-bg" },
     { "fg", "amber-bg" },
     { "fg", "red-bg" },
@@ -92,13 +96,6 @@ test("menu-bar and edge-tab pills read at 4.5:1 or better under pill text", func
     assert(fill.alpha > 0 and fill.alpha <= 1, "pill alpha in (0, 1]")
   end
   assert(not pcall(uiTheme.pillFill, "bogus"), "unknown pill tone raises loudly")
-end)
-
-test("row second-line metadata and neutral tags clear 3.0:1 while receding behind primary titles", function()
-  eachPalette(function(p, which)
-    local ratio = contrast(p.meta, p["shell-bg"])
-    assert(ratio >= 3.0, ("%s: meta on shell-bg is %.2f:1"):format(which, ratio))
-  end)
 end)
 
 test("HUD uses Spotlight 17 pt results sizing, independent of Picker/Toast/Edge tab", function()

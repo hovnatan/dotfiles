@@ -166,7 +166,7 @@ local function newEdgeTab()
 end
 
 -- A right click on the edge tab snoozes the due break (by request), as the
--- menu's "Snooze this break" does. The canvas calls back "mouseDown" for
+-- menu's "Snooze This Break" does. The canvas calls back "mouseDown" for
 -- every button without saying which, and the buttons read at that moment
 -- are up again after a quick click, so the right button is caught as its
 -- own event, on a tap that runs only while the edge tab is up (drawEdgeTab
@@ -326,9 +326,9 @@ local function breakScreenFor(screen, long)
   )
   canvas:appendElements(text("", 48, BREAK_FG, mid, 64)) -- COUNT
   -- Three buttons, 180 wide and 20 apart, about the middle.
-  canvas:appendElements(button("cancel", "Cancel this break", f.w / 2 - 290, mid + 110))
+  canvas:appendElements(button("cancel", "Cancel This Break", f.w / 2 - 290, mid + 110))
   canvas:appendElements(button("close", "Close (Esc)", f.w / 2 - 90, mid + 110))
-  canvas:appendElements(button("lock", "Lock screen", f.w / 2 + 110, mid + 110))
+  canvas:appendElements(button("lock", "Lock Screen", f.w / 2 + 110, mid + 110))
   local hints = { "Cancelled, the next break is due a whole interval on; closed, this one stays due" }
   if long then
     local hint = "Up for %s, it counts as a short break when cancelled or closed"

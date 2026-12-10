@@ -236,7 +236,7 @@ test("rail actions close immediately, restore focus, and run target module", fun
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   eq(d.world.lastPayload.rail[1].pane, "eye_breaks", "overdue break tile is first")
-  eq(d.world.lastPayload.rail[1].title, "Eye break", "due short break title drops redundant 'due'")
+  eq(d.world.lastPayload.rail[1].title, "Eye Break", "due short break title drops redundant 'due'")
   local eyePane = d.world.lastPayload.panes.eye_breaks
   eq(eyePane.rows[eyePane.selected + 1].id, "due", "clicking the tile starts the due break: its row is selected")
   eq(d.world.lastPayload.rail[1].badgeTone, "red", "due break badge uses unified red tone")

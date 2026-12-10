@@ -25,11 +25,11 @@ test("eye-break rows name short or long in the title and give the length in the 
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   local rows = d.world.lastPayload.panes.eye_breaks.rows
-  eq(rows[1].title, "Start due short break", "due row names short/long in title")
+  eq(rows[1].title, "Start Due Short Break", "due row names short/long in title")
   eq(rows[1].detail, "30s · 5m overdue", "due row puts duration in subline")
-  eq(rows[2].title, "Take a short break now", "short break row names short in title")
+  eq(rows[2].title, "Take a Short Break Now", "short break row names short in title")
   eq(rows[2].detail, "30s · 5m overdue", "short break row puts duration in subline")
-  eq(rows[3].title, "Take a long break now", "long break row names long in title")
+  eq(rows[3].title, "Take a Long Break Now", "long break row names long in title")
   eq(rows[3].detail, "10m · due in 30m", "long break row puts duration in subline")
 end)
 
@@ -63,8 +63,8 @@ test("an eye break that is not due gives its Tile a neutral Badge with no left d
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   local rail = d.world.lastPayload.rail
-  eq(rail[1].title, "Eye break", "idle rail title is Eye break")
-  eq(d.world.lastPayload.panes.eye_breaks.title, "Eye break", "pane title is Eye break")
+  eq(rail[1].title, "Eye Break", "idle rail title is Eye Break")
+  eq(d.world.lastPayload.panes.eye_breaks.title, "Eye Break", "pane title is Eye Break")
   eq(rail[1].badgeTone, nil, "neutral Badge on idle eye breaks")
   eq(rail[2].badge, "muted", "a muted mic says so")
   eq(rail[2].badgeTone, nil, "neutral Badge on muted mic")

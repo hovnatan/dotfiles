@@ -12,26 +12,26 @@ local M = {}
 -- short and long, putting their length in its detail line instead.
 function M.choices(v, cfg, act)
   return {
-    { id = "short", title = "Take a " .. v.shortLength .. " break now", fn = act.breakNow },
-    { id = "long", title = "Take a " .. v.longLength .. " break now", fn = act.longBreakNow },
+    { id = "short", title = "Take a " .. v.shortLength .. " Break Now", fn = act.breakNow },
+    { id = "long", title = "Take a " .. v.longLength .. " Break Now", fn = act.longBreakNow },
     -- Always there, so the menu keeps its shape, and greyed out while no
-    -- break is due (by request): "Snooze this break for 10m" and "... for
+    -- break is due (by request): "Snooze This Break for 10m" and "... for
     -- 30m". With a snooze running the first says why the edge tab is down,
     -- whichever of the two it was: "Break snoozed, 9m left".
     {
       id = "snooze",
       title = v.snoozed and string.format("Break snoozed, %s left", v.snoozed)
-        or "Snooze this break for " .. span(cfg.snoozeFor),
+        or "Snooze This Break for " .. span(cfg.snoozeFor),
       fn = act.snooze,
       disabled = not v.due,
     },
     {
       id = "long_snooze",
-      title = "Snooze this break for " .. span(cfg.longSnoozeFor),
+      title = "Snooze This Break for " .. span(cfg.longSnoozeFor),
       fn = act.longSnooze,
       disabled = not v.due,
     },
-    { id = "cancel", title = "Cancel this break", fn = act.cancel, disabled = not v.due },
+    { id = "cancel", title = "Cancel This Break", fn = act.cancel, disabled = not v.due },
   }
 end
 
@@ -102,7 +102,7 @@ function M.items(v, cfg, act, toggleEdgeTab)
     table.insert(items, item)
   end
   table.insert(items, { title = "-" })
-  table.insert(items, { title = "Show edge tab", checked = v.edgeTabOn, fn = toggleEdgeTab })
+  table.insert(items, { title = "Show Edge Tab", checked = v.edgeTabOn, fn = toggleEdgeTab })
   return items
 end
 

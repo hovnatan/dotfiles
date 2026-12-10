@@ -119,16 +119,16 @@ local function loadMod(opts)
     status = function()
       local eb = package.loaded.eye_breaks
       d.world.eyeStatus.actions = {
-        { id = "short", title = "Take a 30s break now", fn = eb.breakNow },
-        { id = "long", title = "Take a 10m break now", fn = eb.longBreakNow },
-        { id = "snooze", title = "Snooze this break for 10m", fn = eb.snooze, disabled = not d.world.eyeStatus.due },
+        { id = "short", title = "Take a 30s Break Now", fn = eb.breakNow },
+        { id = "long", title = "Take a 10m Break Now", fn = eb.longBreakNow },
+        { id = "snooze", title = "Snooze This Break for 10m", fn = eb.snooze, disabled = not d.world.eyeStatus.due },
         {
           id = "long_snooze",
-          title = "Snooze this break for 30m",
+          title = "Snooze This Break for 30m",
           fn = eb.longSnooze,
           disabled = not d.world.eyeStatus.due,
         },
-        { id = "cancel", title = "Cancel this break", fn = eb.cancel, disabled = not d.world.eyeStatus.due },
+        { id = "cancel", title = "Cancel This Break", fn = eb.cancel, disabled = not d.world.eyeStatus.due },
       }
       return d.world.eyeStatus
     end,

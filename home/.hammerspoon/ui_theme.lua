@@ -21,8 +21,8 @@ M.hud = {
     ["font-sub"] = 13,
     ["font-micro"] = 12.5,
     ["shell-border"] = 0.5,
-    ["shell-radius"] = 16,
     ["shell-pad"] = 10,
+    ["tile-radius"] = 10,
     ["rail-w"] = 260,
     gap = 10,
     header = 44,
@@ -35,17 +35,21 @@ M.hud = {
   },
 }
 M.hud.sizes["pane-h"] = M.hud.sizes.header + 2 * M.hud.sizes["body-pad"] + HUD_ROWS * M.hud.sizes.row
+-- Concentric with the Tile in its corner: the Tile's radius plus its inset.
+M.hud.sizes["shell-radius"] = M.hud.sizes["tile-radius"] + M.hud.sizes["shell-pad"] + M.hud.sizes["shell-border"]
 
 -- Picker layout and typography CSS variables (px).
 M.picker = {
   sizes = {
-    ["shell-radius"] = 12,
     pad = 6,
     row = 56,
+    ["row-radius"] = 8,
     title = 15.5,
     detail = 13,
   },
 }
+-- Concentric with the Row in its corner, as the HUD's is with its Tile.
+M.picker.sizes["shell-radius"] = M.picker.sizes["row-radius"] + M.picker.sizes.pad
 
 -- Toast typography and geometry (pt/px).
 M.toast = {
@@ -66,8 +70,11 @@ M.edgeTab = {
   idleH = 15,
 }
 
--- Spotlight-inspired neutral palettes (dark and light). Keys match the
--- CSS custom properties in hud.css and picker.html, and toast.lua's tones.
+-- Spotlight-inspired neutral palettes (dark and light): the CSS custom
+-- properties of hud.css and picker.html, whose text is in the system's label
+-- colors and not from here, and toast.lua's tones. surface, sub and meta are
+-- the break screen's, which is dark in either appearance
+-- (eye_breaks_draw.lua), so the dark palette alone has them.
 local PALETTES = {
   dark = {
     ["shell-bg"] = "#222224",
@@ -92,15 +99,12 @@ local PALETTES = {
   light = {
     ["shell-bg"] = "#efefef",
     ["shell-edge"] = "#aeaeae",
-    surface = "#e6e6e6",
     ["selected-fg"] = "#ffffff",
     border = "#dcdcdc",
     mark = "#0062cc",
     ["mark-bg"] = "#e2eeff",
     amber = "#8f4f00",
     fg = "#333333",
-    sub = "#666666",
-    meta = "#888888",
     green = "#1f7a34",
     ["green-bg"] = "#dff6e5",
     red = "#c42b23",

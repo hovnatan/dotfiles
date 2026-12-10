@@ -18,8 +18,9 @@
   <head>
     <meta charset="utf-8" />
     <style>
-      /* Colors and sizes (--fg, --sub, --row, --title, ...):
-         set by render() from ui_theme.lua via picker.lua. */
+      /* Colors and sizes (--selected-fg, --row, --title, ...): set by
+         render() from ui_theme.lua via picker.lua. Text is in the system's
+         label colors, as the HUD's is (hud.css). */
       html,
       body {
         margin: 0;
@@ -43,7 +44,7 @@
         box-sizing: border-box;
         height: var(--row);
         padding: 0 12px;
-        border-radius: 8px;
+        border-radius: var(--row-radius);
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -58,14 +59,14 @@
         text-overflow: ellipsis;
       }
       .title {
-        color: var(--fg);
+        color: -apple-system-label;
         font-size: var(--title);
       }
       .row.selected .title {
         color: var(--selected-fg);
       }
       .detail {
-        color: var(--sub);
+        color: -apple-system-secondary-label;
         font-size: var(--detail);
       }
       .row.selected .detail {
@@ -95,7 +96,7 @@
 
       // Called by picker.lua at each opening, e.g.
       //   render({rows: [{id: "w1", title: "~/.dotfiles", detail: "3 tabs"}],
-      //           selected: 0, colors: {fg: "#ffffff", sub: "#c4c4c9", ...},
+      //           selected: 0, colors: {"selected-fg": "#ffffff", ...},
       //           sizes: {row: 48, pad: 6, title: 15.5, ...}})
       // `selected` is 0-based here, picker.lua's is 1-based.
       function render(data) {

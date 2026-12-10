@@ -8,7 +8,7 @@
 --   [ Microphone  live ]   [   current window                 ]
 --   [ Ghostty          ]   [ > * previous window (click here) ]
 --   [ Chrome           ]   [   older window                   ]
---   [ All windows      ]   [                                  ]
+--   [ All Windows      ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts        ]   [                                  ]
 --
@@ -106,15 +106,15 @@ end
 local function eyeBreakTile(st)
   local tile = { id = "eye_breaks", pane = "eye_breaks", key = "b" }
   if st.stopped then
-    tile.title, tile.sub, tile.badge, tile.badgeTone = "Eye break stopped", "Reload Hammerspoon", "OFF", "red"
+    tile.title, tile.sub, tile.badge, tile.badgeTone = "Eye Break Stopped", "Reload Hammerspoon", "OFF", "red"
   elseif st.due then
-    tile.title, tile.badge = "Eye break", st.title
+    tile.title, tile.badge = "Eye Break", st.title
     tile.badgeTone = st.dueTone or fail("eye_breaks.status() names no tone for its due " .. st.due .. " break")
   elseif st.snoozed then
-    tile.title = "Break snoozed"
+    tile.title = "Break Snoozed"
     tile.badge, tile.badgeTone = st.snoozed, "red"
   else
-    tile.title, tile.badge = "Eye break", st.title
+    tile.title, tile.badge = "Eye Break", st.title
   end
   if not st.stopped then
     tile.quick = { key = "e", action = "eye_break_due" }
@@ -128,15 +128,16 @@ local function eyeBreakPane(st)
     short = st.shortLength .. " · " .. st.shortWhen,
     long = st.longLength .. " · " .. st.longWhen,
   }
+  local lengths = { short = "Short", long = "Long" }
   if st.due then
     table.insert(rows, {
       id = "due",
-      title = "Start due " .. st.due .. " break",
+      title = "Start Due " .. lengths[st.due] .. " Break",
       detail = details[st.due],
       badge = shortcuts.keysFor("eye_break_due"),
     })
   end
-  local titles = { short = "Take a short break now", long = "Take a long break now" }
+  local titles = { short = "Take a Short Break Now", long = "Take a Long Break Now" }
   for _, a in ipairs(st.actions) do
     table.insert(rows, {
       id = a.id,
@@ -147,7 +148,7 @@ local function eyeBreakPane(st)
   end
   return {
     kind = "list",
-    title = "Eye break",
+    title = "Eye Break",
     footer = st.lastIdleLine,
     selected = 0,
     rows = rows,
@@ -176,7 +177,7 @@ local function notificationTile(count)
     id = "clear_notifications",
     actionId = "clear_notifications",
     key = "n",
-    title = "Clear notifications",
+    title = "Clear Notifications",
   }
   if count == nil then
     tile.badge = "?"
@@ -265,7 +266,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
     id = "all_windows",
     pane = "all_windows",
     key = "a",
-    title = "All windows",
+    title = "All Windows",
   })
   table.insert(rail, notificationTile(notificationCount()))
   table.insert(rail, {
