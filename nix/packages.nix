@@ -67,12 +67,6 @@
     # fd -- the file search behind fish's ctrl-o
     # (home/.config/fish/functions/fzf_find_file.fish)
     pkgs.fd
-    # ffmpeg -- ffmpeg and ffprobe: cutting, converting and probing
-    # video and audio, and the contact sheets agents tile from screen
-    # recordings. The same build mpv links on a Mac, so ~1 MiB there;
-    # ~87 MiB on Linux, GTK and SDL for an ffplay a headless box
-    # cannot use (ffmpeg-headless would be ~1 MiB) (2026-11-24)
-    pkgs.ffmpeg
     # fish -- interactive shell, config in home/.config/fish with its
     # plugins vendored there; the login shell stays the account's own
     pkgs.fish
@@ -228,11 +222,16 @@
     pkgs.yamllint
   ];
 
-  # Linux only. macOS ships its own zsh as the default shell.
+  # Linux only.
   linux = [
     # zsh -- the same zsh on every Linux box; it wins on PATH over the
-    # distro's, and the login shell stays the account's (2026-09-23)
+    # distro's, and the login shell stays the account's. macOS ships
+    # its own as the default shell (2026-09-23)
     pkgs.zsh
+    # ffmpeg-headless -- ffmpeg and ffprobe, as darwin's ffmpeg below,
+    # without ffplay: the full build brings SDL, GTK 4 and zenity
+    # (~88 MiB) for a window a headless box cannot open (2026-12-10)
+    pkgs.ffmpeg-headless
   ];
 
   darwin = [
@@ -247,6 +246,11 @@
     # needs to serialise its ~/.gitconfig writes. Mac only: Linux has
     # it from util-linux, macOS has none (2026-11-12)
     pkgs.flock
+    # ffmpeg -- ffmpeg and ffprobe: cutting, converting and probing
+    # video and audio, and the contact sheets agents tile from screen
+    # recordings. The full build, since mpv links it: ~1 MiB beside
+    # mpv. Linux gets ffmpeg-headless (2026-11-24)
+    pkgs.ffmpeg
     # mpv -- media player, configured in home/.config/mpv; prebuilt by
     # cache.nixos.org, where Homebrew's
     # mpv.app cask was disabled 2026-09-01 (fails Gatekeeper). Its
