@@ -62,7 +62,6 @@ vim.opt.ruler = true
 vim.opt.rulerformat = "%-20(%l/%L,%c%V%)"
 vim.opt.number = true
 vim.opt.showcmd = true
-vim.opt.mouse = ""
 vim.opt.ttyfast = true
 vim.opt.startofline = false
 vim.opt.autoread = true
