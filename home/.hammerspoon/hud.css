@@ -62,9 +62,6 @@ body {
   font-variant-numeric: tabular-nums;
   color: -apple-system-secondary-label;
 }
-#clock-time {
-  color: -apple-system-label;
-}
 .tile {
   display: flex;
   align-items: center;
