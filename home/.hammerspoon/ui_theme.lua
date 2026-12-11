@@ -155,6 +155,9 @@ end
 
 -- Black or white, whichever stands out more on the color `hex` ("#rrggbb").
 function M.inkOn(hex)
+  if type(hex) ~= "string" or not hex:match("^#%x%x%x%x%x%x$") then
+    error("ui_theme: not a color written #rrggbb: " .. tostring(hex))
+  end
   local luminance, weights = 0, { 0.2126, 0.7152, 0.0722 }
   local i = 0
   for channel in hex:gmatch("%x%x") do

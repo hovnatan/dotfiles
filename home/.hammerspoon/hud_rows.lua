@@ -1,8 +1,13 @@
 -- Window-row formatting for hud.lua's window panes:
 --   Chrome   strip " - Google Chrome - <profile>" into an Emblem on the icon
---   Ghostty  strip leading "(<machine>) " into a tag and unwrap "[<session>]"
+--   Ghostty  strip leading "(<machine>) " into an Emblem where the machine
+--            has a color, a tag where it has none, and unwrap "[<session>]"
 --   Slack    strip trailing " - Slack"
 --   Zathura  strip folder prefix down to the filename
+--
+-- A machine's color is this Mac's to give, in the machine-private config
+-- (local_config.lua says how it loads), by Machine name:
+--   return { machine_colors = { ["vm"] = "#ff9f0a" } }  -- optional
 local chrome = require("chrome")
 local chromeTabs = require("chrome_tabs")
 local ghostty = require("ghostty")
@@ -16,6 +21,10 @@ local M = {}
 -- The bundle id scripts/macos/build_zathura_app.sh gives the viewer helper.
 local ZATHURA_VIEWER = "com.hovnatan.zathura.viewer"
 
+local function newEmblem(text, color)
+  return { text = text, color = color, ink = uiTheme.inkOn(color) }
+end
+
 -- The Emblem for the profile suffix of a Chrome window's title: a role's
 -- label, or any other profile's own name, on the profile's own color, gray
 -- where it has none.
@@ -24,7 +33,16 @@ local function chromeProfileEmblem(profile)
   local role = dir
     and (dir == localCfg.work_chrome_profile and "work" or dir == localCfg.default_chrome_profile and "personal")
   color = color or uiTheme.pill.fills.muted
-  return { text = role or chrome.profileShortName(profile), color = color, ink = uiTheme.inkOn(color) }
+  return newEmblem(role or chrome.profileShortName(profile), color)
+end
+
+local MACHINE_EMBLEMS = {}
+for machine, color in pairs(localCfg.machine_colors or {}) do
+  local ok, emblem = pcall(newEmblem, machine, color)
+  if not ok then
+    error(string.format('hud_rows: machine_colors["%s"] in ~/.hammerspoon/local_hammerspoon.lua: %s', machine, emblem))
+  end
+  MACHINE_EMBLEMS[machine] = emblem
 end
 
 function M.build(windows, appearance)
@@ -40,7 +58,8 @@ function M.build(windows, appearance)
     elseif w.appBundleId == ghostty.BUNDLE_ID then
       local machine
       title, machine = ghostty.parseWindowTitle(w.title)
-      if machine then
+      emblem = machine and MACHINE_EMBLEMS[machine]
+      if machine and not emblem then
         table.insert(tags, { text = machine })
       end
     elseif w.appBundleId == slack.BUNDLE_ID then

@@ -1,4 +1,4 @@
--- Machine-private settings (Chrome profiles, work URLs) are required as
+-- Machine-private settings (Chrome profiles, work URLs, machine colors) are required as
 -- "local_hammerspoon". They are not in this public repo:
 -- ~/.hammerspoon/local_hammerspoon.lua is a symlink to wherever this machine
 -- keeps them, created by scripts/setup_user_symlinks.sh and git-ignored --

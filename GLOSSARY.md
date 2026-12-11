@@ -92,14 +92,18 @@ _Avoid_: Item, entry, option
 
 **Tag**:
 A word under the title in a window's **Row** saying where the window belongs when its app
-alone does not: a Ghostty window's **Machine name** (`mbp`).
+alone does not: a Ghostty window's **Machine name** (`mbp`), where the machine has no
+**Emblem**.
 _Avoid_: Label, badge, pill, chip
 
 **Emblem**:
 A letter on a colored band across the lower part of a **Row**'s icon, saying what a
 **Tag** says where the answer has a color of its own: a Chrome window's profile, as `W`
 for `work`, `P` for `personal` or any other profile's initial, on the color picked for
-that profile's theme in Chrome (gray where it has none).
+that profile's theme in Chrome (gray where it has none); a Ghostty window's
+**Machine name**, as its initial (`M` for `mbp`), on the color the Mac's
+**Per-machine file** `~/.hammerspoon/local_hammerspoon.lua` gives that machine
+(`machine_colors`).
 _Avoid_: Badge (that is the **Badge**), tag, avatar, ribbon
 
 **Badge**:

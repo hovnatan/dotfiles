@@ -1,6 +1,7 @@
 -- Window-row formatting (ghostty.lua, chrome.lua, chrome_tabs.lua and
 -- hud_rows.lua, wired into hud.lua): a Ghostty title's leading "(<machine>) "
--- stripped into a tag; a Chrome title's profile suffix stripped into an Emblem
+-- stripped into a tag, or an Emblem where the machine has a color; a Chrome
+-- title's profile suffix stripped into an Emblem
 -- and its first named tab group promoted to the row title.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
@@ -100,6 +101,53 @@ test("Ghostty windows strip machine prefix into a tag and unwrap tmux brackets w
 
     eq(rows[3].title, "~/.dotfiles", paneName .. " leaves plain Ghostty title alone")
     eq(#rows[3].tags, 0, paneName .. " plain Ghostty window has no tag")
+  end
+end)
+
+test("a Ghostty window of a machine given a color carries it as an Emblem, any other machine as a tag", function()
+  local function ghosttyWindow(id, title)
+    return { id = id, title = title, appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = id }
+  end
+  local mod = loadMod({
+    frontApp = GHOSTTY_APP,
+    underPid = 10,
+    localConfig = { machine_colors = { ["mbp"] = "#34c759", ["vm-8cpu"] = "#5e5ce6" } },
+    windows = {
+      ghosttyWindow(101, "(mbp) [eye-breaks]"),
+      ghosttyWindow(102, BELL .. " (vm-8cpu) [backend]"),
+      ghosttyWindow(103, "(vm-gpu) fish: ~/work"),
+      ghosttyWindow(104, "~/.dotfiles"),
+    },
+  })
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  for _, paneName in ipairs({ "ghostty_windows", "all_windows" }) do
+    local rows = d.world.lastPayload.panes[paneName].rows
+    local function shown(i)
+      local e, tags = rows[i].emblem, {}
+      for _, tag in ipairs(rows[i].tags) do
+        table.insert(tags, tag.text)
+      end
+      return string.format(
+        "%s | %s | %s",
+        rows[i].title,
+        e and (e.text .. " " .. e.color .. " " .. e.ink) or "-",
+        table.concat(tags, ",")
+      )
+    end
+    eq(shown(1), "eye-breaks | mbp #34c759 #000000 | ", paneName .. ": black on a light color, and no tag")
+    eq(shown(2), BELL .. " backend | vm-8cpu #5e5ce6 #ffffff | ", paneName .. ": white on a dark color")
+    eq(shown(3), "fish: ~/work | - | vm-gpu", paneName .. ": a machine given no color keeps its tag")
+    eq(shown(4), "~/.dotfiles | - | ", paneName .. ": a title naming no machine")
+  end
+
+  for _, bad in ipairs({ "#abc", "orange", 255 }) do
+    local ok, err = pcall(loadMod, { localConfig = { machine_colors = { ["vm"] = bad } } })
+    eq(ok, false, "a color written " .. tostring(bad) .. " stops the load")
+    eq(
+      tostring(err):find('machine_colors["vm"]', 1, true) ~= nil and tostring(err):find("#rrggbb", 1, true) ~= nil,
+      true,
+      "and the error names the entry and the form to write: " .. tostring(err)
+    )
   end
 end)
 

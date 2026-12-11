@@ -1,4 +1,4 @@
--- Machine-private settings (Chrome profiles, work URLs), loaded once for
+-- Machine-private settings (Chrome profiles, work URLs, machine colors), loaded once for
 -- every module that reads them:
 --
 --   local cfg = require("local_config")
