@@ -16,6 +16,17 @@ function filterRows(rows, query) {
   });
 }
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function clockText(now) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return {
+    date: `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`,
+    time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+  };
+}
+
 function initHud(doc, win) {
   const shell = doc.getElementById('shell');
   const railEl = doc.getElementById('rail');
@@ -25,6 +36,8 @@ function initHud(doc, win) {
   const paneHintEl = doc.getElementById('pane-hint');
   const paneBodyEl = doc.getElementById('pane-body');
   const paneFooterEl = doc.getElementById('pane-footer');
+  const clockDateEl = doc.getElementById('clock-date');
+  const clockTimeEl = doc.getElementById('clock-time');
 
   const state = {
     rail: [],
@@ -394,6 +407,16 @@ function initHud(doc, win) {
     railEl.replaceChildren(...tileEls);
   }
 
+  let clockTimer = null;
+  function tickClock() {
+    const now = new win.Date();
+    const { date, time } = clockText(now);
+    clockDateEl.textContent = date;
+    clockTimeEl.textContent = time;
+    win.clearTimeout(clockTimer);
+    clockTimer = win.setTimeout(tickClock, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()));
+  }
+
   function render(data) {
     for (const [name, val] of Object.entries(data.colors)) {
       doc.documentElement.style.setProperty(`--${name}`, val);
@@ -411,6 +434,7 @@ function initHud(doc, win) {
     hoverArmed = false;
     hoverOrigin = null;
     shell.classList.toggle('switching', Boolean(state.switchMode));
+    tickClock();
     renderRail();
     const first = state.rail.findIndex((t) => t.pane === data.activePane);
     selectTile(first, true);
@@ -521,5 +545,5 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { filterRows, initHud };
+  module.exports = { clockText, filterRows, initHud };
 }

@@ -35,13 +35,35 @@ body {
   border-color: AccentColor;
   box-shadow: inset 0 0 0 1px AccentColor;
 }
-#rail {
+#side {
   flex: 0 0 var(--rail-w);
+  height: var(--pane-h);
   max-height: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+#rail {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   overflow-y: auto;
+}
+#clock {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header);
+  padding: 0 12px;
+  border-top: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
+  font-size: var(--font-tile);
+  font-variant-numeric: tabular-nums;
+  color: -apple-system-secondary-label;
+}
+#clock-time {
+  color: -apple-system-label;
 }
 .tile {
   display: flex;

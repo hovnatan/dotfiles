@@ -11,6 +11,7 @@
 --   [ All Windows      ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts        ]   [                                  ]
+--     Thu 10 Dec  14:32    [                                  ]
 --
 -- Trigger rules (every app, browsers included):
 --   Plain middle-click: opens the HUD on mouse-up (or dismisses it if open).

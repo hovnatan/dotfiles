@@ -64,7 +64,8 @@ _Avoid_: Overlay, popup, dialog
 
 **HUD**:
 The **Panel** of two parts, a **Rail** and a **Pane**, used to switch windows and trigger
-quick system actions.
+quick system actions. Under the **Rail** it shows the date and time (`Thu 10 Dec`,
+`14:32`).
 _Avoid_: Middle menu, overlay, switcher, popup
 
 **Rail**:

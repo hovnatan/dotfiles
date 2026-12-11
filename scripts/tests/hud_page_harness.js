@@ -10,7 +10,7 @@ const logPath = process.argv[3];
 assert(repo, 'pass the repo path');
 assert(logPath, 'pass the event log path');
 
-const { filterRows, initHud } = require(path.join(repo, 'home/.hammerspoon/hud.js'));
+const { clockText, filterRows, initHud } = require(path.join(repo, 'home/.hammerspoon/hud.js'));
 const { FakeElement } = require('./hud_page_doubles.js');
 
 let scenario = 'setup';
@@ -22,10 +22,18 @@ function note(msg) {
 
 function makeEnv() {
   const ids = Object.fromEntries(
-    ['shell', 'rail', 'pane', 'pane-title', 'pane-search', 'pane-hint', 'pane-body', 'pane-footer'].map((id) => [
-      id,
-      new FakeElement(),
-    ]),
+    [
+      'shell',
+      'rail',
+      'pane',
+      'pane-title',
+      'pane-search',
+      'pane-hint',
+      'pane-body',
+      'pane-footer',
+      'clock-date',
+      'clock-time',
+    ].map((id) => [id, new FakeElement()]),
   );
   const doc = Object.assign(new FakeElement(), {
     documentElement: new FakeElement(),
@@ -34,12 +42,26 @@ function makeEnv() {
   });
   const messages = [];
   const rafQueue = [];
+  // The page's clock: `now` is the time it reads, `timers` what it has
+  // pending ({ fn, ms }, each its own id).
+  const clock = { now: new Date(2026, 11, 10, 14, 32, 40, 250), timers: new Set() };
   const win = {
     webkit: { messageHandlers: { hud: { postMessage: (m) => messages.push(m) } } },
     requestAnimationFrame: (cb) => rafQueue.push(cb),
+    Date: class extends Date {
+      constructor() {
+        super(clock.now);
+      }
+    },
+    setTimeout: (fn, ms) => {
+      const timer = { fn, ms };
+      clock.timers.add(timer);
+      return timer;
+    },
+    clearTimeout: (timer) => clock.timers.delete(timer),
   };
   const hud = initHud(doc, win);
-  return { hud, doc, ids, messages, rafQueue };
+  return { hud, doc, ids, messages, rafQueue, clock };
 }
 
 function samplePayload(extra = {}) {
@@ -147,4 +169,4 @@ function finish() {
   note('ALL PASSED');
 }
 
-module.exports = { repo, filterRows, makeEnv, samplePayload, lit, test, finish };
+module.exports = { repo, clockText, filterRows, makeEnv, samplePayload, lit, test, finish };

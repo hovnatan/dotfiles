@@ -1,8 +1,9 @@
 <!doctype html>
 <!--
   The HUD of hud.lua:
-  rail of tiles (live status, actions, the way to each pane), pane showing
-  the active app's default view (or whichever rail pane is hovered).
+  rail of tiles (live status, actions, the way to each pane) with the date
+  and time under it, pane showing the active app's default view (or whichever
+  rail pane is hovered).
 
     hud.lua   -- render({rail, panes, activePane, colors, sizes,
                          switchMode, icons}) -> this page
@@ -26,7 +27,13 @@
   </head>
   <body>
     <div id="shell">
-      <div id="rail"></div>
+      <div id="side">
+        <div id="rail"></div>
+        <div id="clock">
+          <span id="clock-date"></span>
+          <span id="clock-time"></span>
+        </div>
+      </div>
       <div id="pane">
         <div class="pane-header">
           <div class="pane-title" id="pane-title"></div>

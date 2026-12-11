@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { repo, filterRows, makeEnv, samplePayload, lit, test, finish } = require('./hud_page_harness.js');
+const { repo, clockText, filterRows, makeEnv, samplePayload, lit, test, finish } = require('./hud_page_harness.js');
 
 test('filterRows matches multi-token case-insensitive substrings across title, tag, Emblem, app, detail in MRU order', () => {
   const rows = samplePayload().panes.all_windows.rows;
@@ -292,6 +292,33 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
   assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
   tiles[4].dispatch('click');
   assert.deepEqual([lit(ids), messages.length], [[4], 0], 'Shortcuts has nothing to run');
+});
+
+test('the clock under the rail shows the date and time at render and turns over on the minute', () => {
+  assert.deepEqual(clockText(new Date(2027, 0, 3, 9, 5)), { date: 'Sun 3 Jan', time: '09:05' });
+
+  const { hud, ids, clock } = makeEnv();
+  hud.render(samplePayload());
+  assert.deepEqual([ids['clock-date'].textContent, ids['clock-time'].textContent], ['Thu 10 Dec', '14:32']);
+  assert.deepEqual(
+    [...clock.timers.values()].map((t) => t.ms),
+    [19750],
+    'one timer, due as 14:33 starts',
+  );
+
+  clock.now = new Date(2026, 11, 10, 23, 59, 59, 990);
+  hud.render(samplePayload());
+  assert.equal(ids['clock-time'].textContent, '23:59');
+  assert.equal(clock.timers.size, 1, 'a second opening leaves one timer, not two');
+
+  clock.now = new Date(2026, 11, 11, 0, 0, 0, 2);
+  const [due] = clock.timers.values();
+  due.fn();
+  assert.deepEqual([ids['clock-date'].textContent, ids['clock-time'].textContent], ['Fri 11 Dec', '00:00']);
+  assert.deepEqual(
+    [...clock.timers.values()].map((t) => t.ms),
+    [59998],
+  );
 });
 
 test('a tile naming a pane the payload lacks fails render', () => {
