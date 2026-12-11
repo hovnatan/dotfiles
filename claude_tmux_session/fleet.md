@@ -29,6 +29,12 @@ instead of on the daily timer. On a fresh or rebuilt box, apply both before
 real work runs on it; on an existing box found non-compliant, apply at the
 next idle moment.
 
+Exception: the personal VPS, the always-on VM the user works from, keeps
+stock Ubuntu apt behaviour -- `apt-daily-upgrade.timer` enabled, no
+boot-time `add-wants`, no docker drop-in. It is rarely rebooted, so
+boot-only upgrades would leave it unpatched for weeks. Do not apply the apt
+half of the policy there; the cgroupfs half still holds.
+
 Why. Docker's default systemd cgroup driver has a revocation bug on GPU
 boxes: the nvidia-container-toolkit's hook grants /dev/nvidia* access
 outside the runc spec, so systemd does not know the container holds it, and
