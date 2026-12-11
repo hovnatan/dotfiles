@@ -9,7 +9,7 @@ the HUD labels a Chrome window by its first tab group even when another tab is a
 1. Open `chrome://extensions` in the Chrome profile (repeat in both `work` and
    `personal`).
 2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and pick `~/.dotfiles/chrome_hud_extension`.
+3. Click **Load unpacked** and pick `~/.dotfiles/chrome_extensions/hud`.
 4. Optional: click **Details** and enable **Allow in Incognito** if you want incognito
    windows covered too.
 

@@ -1,4 +1,4 @@
--- Chrome tab-group snapshots pushed by chrome_hud_extension/ over loopback HTTP
+-- Chrome tab-group snapshots pushed by chrome_extensions/hud/ over loopback HTTP
 -- so the HUD can title each Chrome window with its first named tab group even
 -- when another tab is active.
 --
@@ -16,7 +16,7 @@ local match = require("chrome_tabs_match")
 
 local M = {}
 
--- chrome_hud_extension/snapshot.mjs has the same endpoint and fields;
+-- chrome_extensions/hud/snapshot.mjs has the same endpoint and fields;
 -- scripts/tests/chrome_hud_extension_test.mjs holds the two together.
 local HOST = "127.0.0.1"
 local PORT = 47891

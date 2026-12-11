@@ -1,24 +1,11 @@
 // What the tests of home/.hammerspoon/hud.js share (hud_page_test.js,
 // hud_page_icons_test.js): the page on a fake DOM, a payload to render, and
-// the runner. A test file ends with finish().
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
+// the runner (node_runner.js). A test file ends with finish().
 const path = require('node:path');
-
-const repo = process.argv[2];
-const logPath = process.argv[3];
-assert(repo, 'pass the repo path');
-assert(logPath, 'pass the event log path');
+const { repo, test, finish } = require('./node_runner.js');
 
 const { clockText, filterRows, initHud } = require(path.join(repo, 'home/.hammerspoon/hud.js'));
 const { FakeElement } = require('./hud_page_doubles.js');
-
-let scenario = 'setup';
-function note(msg) {
-  const line = `${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')} [${scenario}] ${msg}\n`;
-  fs.appendFileSync(logPath, line);
-  process.stdout.write(line);
-}
 
 function makeEnv() {
   const ids = Object.fromEntries(
@@ -146,27 +133,6 @@ function samplePayload(extra = {}) {
 // Indexes of the highlighted rail tiles.
 function lit(ids) {
   return ids.rail.querySelectorAll('.tile').flatMap((t, i) => (t.classList.contains('active') ? [i] : []));
-}
-
-let failures = 0;
-function test(name, fn) {
-  scenario = name;
-  try {
-    fn();
-    note('PASS');
-  } catch (err) {
-    failures += 1;
-    note(`FAIL: ${err.stack || err}`);
-  }
-}
-
-function finish() {
-  scenario = 'summary';
-  if (failures > 0) {
-    note(`FAILED: ${failures} scenario(s)`);
-    process.exit(1);
-  }
-  note('ALL PASSED');
 }
 
 module.exports = { repo, clockText, filterRows, makeEnv, samplePayload, lit, test, finish };

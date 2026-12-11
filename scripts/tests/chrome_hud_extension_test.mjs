@@ -1,40 +1,17 @@
-// Unit tests for chrome_hud_extension/snapshot.mjs, and that it and
+// Unit tests for chrome_extensions/hud/snapshot.mjs, and that it and
 // home/.hammerspoon/chrome_tabs.lua agree on the snapshot's endpoint and fields.
 // Runs under Node from scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-
-const repo = process.argv[2];
-const logPath = process.argv[3];
-assert(repo, 'pass the repo path');
-assert(logPath, 'pass the event log path');
+import { finish, repo, test } from './node_runner.js';
 
 const { ENDPOINT, SNAPSHOT_VERSION, buildSnapshot } = await import(
-  pathToFileURL(path.join(repo, 'chrome_hud_extension/snapshot.mjs')).href
+  pathToFileURL(path.join(repo, 'chrome_extensions/hud/snapshot.mjs')).href
 );
 // chrome.tabGroups.TAB_GROUP_ID_NONE
 const TAB_GROUP_ID_NONE = -1;
-
-let scenario = 'setup';
-function note(msg) {
-  const line = `${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')} [${scenario}] ${msg}\n`;
-  fs.appendFileSync(logPath, line);
-  process.stdout.write(line);
-}
-
-let failures = 0;
-function test(name, fn) {
-  scenario = name;
-  try {
-    fn();
-    note('PASS');
-  } catch (err) {
-    failures += 1;
-    note(`FAIL: ${err.stack || err}`);
-  }
-}
 
 test('picks the first named tab group in tab-strip order regardless of which tab is active', () => {
   const groups = [
@@ -188,9 +165,4 @@ test('the endpoint, version and window fields are those chrome_tabs.lua accepts'
   assert.deepEqual(sent.sort(), luaFields.sort());
 });
 
-scenario = 'summary';
-if (failures > 0) {
-  note(`FAILED: ${failures} scenario(s)`);
-  process.exit(1);
-}
-note('ALL PASSED');
+finish();
