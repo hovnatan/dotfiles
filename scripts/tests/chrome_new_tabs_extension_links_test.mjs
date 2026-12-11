@@ -1,14 +1,19 @@
-// Unit tests for chrome_extensions/new_tabs/open_links_in_new_tab.js and its
-// manifest.json wiring. Runs under Node from chrome_new_tabs_extension_test.sh.
+// Unit tests for chrome_extensions/new_tabs/open_links_in_new_tab.js, its
+// manifest.json wiring, and what tab_grouped.mjs tells it. Runs under Node
+// from chrome_new_tabs_extension_test.sh.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { finish, repo, test } from './node_runner.js';
 
 const require = createRequire(import.meta.url);
-const { findAnchor, shouldForceNewTab, installOpenLinksInNewTab } = require(
+const { findAnchor, shouldForceNewTab, installOpenLinksInNewTab, trackTabGrouped } = require(
   path.join(repo, 'chrome_extensions/new_tabs/open_links_in_new_tab.js'),
+);
+const { groupedMessage, notifyGroupChange } = await import(
+  pathToFileURL(path.join(repo, 'chrome_extensions/new_tabs/tab_grouped.mjs')).href
 );
 
 function makeEl(tag, attrs = {}, extra = {}) {
@@ -92,14 +97,24 @@ test('manifest wires open_links_in_new_tab.js for http and https at document_sta
   assert.equal(entry.all_frames, true);
 });
 
-test('forces _blank on http(s) links, stops SPA routers, and restores target', () => {
+test('in a grouped tab forces _blank on http(s) links, stops SPA routers, and restores target', () => {
   const win = makeFakeWindow('https://example.com/list');
-  installOpenLinksInNewTab(win);
+  let grouped = false;
+  installOpenLinksInNewTab(win, () => grouped);
   assert.equal(win.listeners.length, 1);
   assert.equal(win.listeners[0].opts?.capture, true);
 
   const span = makeEl('span');
   const anchor = makeEl('a', { href: '/items/42' });
+
+  // Outside a tab group the click is the page's own.
+  const looseEvent = makeClickEvent([span, anchor]);
+  win.dispatchClick(looseEvent);
+  assert.equal(anchor.hasAttribute('target'), false);
+  assert.equal(looseEvent.wasStopped, false);
+  assert.equal(win.timers.length, 0);
+
+  grouped = true;
   const event = makeClickEvent([span, anchor]);
   win.dispatchClick(event);
 
@@ -179,6 +194,69 @@ test('skips hash anchors, non-http schemes, downloads, non-GET, modifiers, edito
     findAnchor(makeClickEvent([makeEl('a', { href: 'https://example.com' }, { isContentEditable: true })])),
     null,
   );
+});
+
+// chrome.runtime as a frame sees it; `calls` is the order it was used in.
+function makeFakeRuntime() {
+  const calls = [];
+  let listener;
+  let reply;
+  return {
+    calls,
+    onMessage: {
+      addListener: (fn) => {
+        calls.push('listen');
+        listener = fn;
+      },
+    },
+    sendMessage: () => {
+      calls.push('ask');
+      return new Promise((resolve) => {
+        reply = resolve;
+      });
+    },
+    reply: async (message) => {
+      reply(message);
+      await new Promise(setImmediate);
+    },
+    push: (message) => listener(message),
+  };
+}
+
+await test('a frame learns its tab is grouped from the reply, then from each change', async () => {
+  const runtime = makeFakeRuntime();
+  const isTabGrouped = trackTabGrouped(runtime);
+  assert.deepEqual(runtime.calls, ['listen', 'ask']);
+  assert.equal(isTabGrouped(), false);
+
+  await runtime.reply(groupedMessage({ groupId: 7 }));
+  assert.equal(isTabGrouped(), true);
+
+  const sent = [];
+  const tabsApi = {
+    sendMessage: async (tabId, message) => {
+      sent.push(tabId);
+      runtime.push(message);
+    },
+  };
+  await notifyGroupChange(tabsApi, 3, { groupId: -1 });
+  assert.equal(isTabGrouped(), false);
+  await notifyGroupChange(tabsApi, 3, { groupId: 9 });
+  assert.equal(isTabGrouped(), true);
+  // A change that is not the group's is not sent.
+  await notifyGroupChange(tabsApi, 3, { status: 'complete' });
+  assert.deepEqual(sent, [3, 3]);
+  assert.deepEqual(groupedMessage({ groupId: -1 }), { grouped: false });
+});
+
+await test('a group change in a tab with no content script is let go, another failure is not', async () => {
+  const failing = (text) => ({
+    sendMessage: async () => {
+      throw new Error(text);
+    },
+  });
+  await notifyGroupChange(failing('Could not establish connection. Receiving end does not exist.'), 3, { groupId: 9 });
+  await assert.rejects(notifyGroupChange(failing('No tab with id: 3.'), 3, { groupId: 9 }), /No tab with id/);
 });
 
 finish();

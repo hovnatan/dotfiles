@@ -2,10 +2,10 @@
 
 Manifest V3 extension that:
 
-- Opens plain left-clicked HTTP(S) links in new foreground tabs
-  (`open_links_in_new_tab.js`, skipping same-document `#` anchors, `download` links,
-  non-GET `data-method` links, `contenteditable` editors, nested buttons/inputs, and
-  modified clicks).
+- In a tab that is in a tab group, opens plain left-clicked HTTP(S) links in new
+  foreground tabs (`open_links_in_new_tab.js`, skipping same-document `#` anchors,
+  `download` links, non-GET `data-method` links, `contenteditable` editors, nested
+  buttons/inputs, and modified clicks). A tab outside any group is left to the page.
 - Moves a tab opened from another tab (a link, a duplicate) out of any tab group and to
   the rightmost edge of the tab bar (`rightmost_tabs.mjs`). It leaves alone pinned tabs,
   tabs Chrome creates without an opener (a reopened tab), and the tabs a window gets in
@@ -26,6 +26,7 @@ Updates pulled into `~/.dotfiles` apply after clicking the extension's reload ic
 ## Verify
 
 In a tab that sits in a tab group, click a link: it opens in a new tab at the far right
-of the tab bar, outside the group, and the tab you clicked in stays where it was. A move
-that fails is logged in the service worker's console (`chrome://extensions`, **Inspect
-views** under New Tabs).
+of the tab bar, outside the group, and the tab you clicked in stays where it was. The
+same link clicked in a tab outside any group opens in that tab. A move that fails is
+logged in the service worker's console (`chrome://extensions`, **Inspect views** under
+New Tabs).

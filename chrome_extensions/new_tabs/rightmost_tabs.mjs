@@ -7,7 +7,7 @@ const EDIT_LOCK_RETRY_DELAYS_MS = [50, 150, 300];
 const EDIT_LOCK_RE = /tabs cannot be edited right now/i;
 const MISSING_TARGET_RE = /no tab with id|no window with id/i;
 
-function isGrouped(tab) {
+export function isGrouped(tab) {
   return tab.groupId !== undefined && tab.groupId !== TAB_GROUP_ID_NONE;
 }
 

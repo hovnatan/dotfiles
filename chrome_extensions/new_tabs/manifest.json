@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "New Tabs",
   "version": "1.0.0",
-  "description": "Opens plain left-clicked HTTP(S) links in new foreground tabs, and moves a tab opened from another tab out of any tab group to the rightmost edge.",
+  "description": "In a grouped tab, opens plain left-clicked HTTP(S) links in new foreground tabs; moves a tab opened from another tab out of any tab group to the rightmost edge.",
   "background": {
     "service_worker": "background.js",
     "type": "module"

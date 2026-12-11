@@ -64,10 +64,13 @@ function shouldForceNewTab(anchor, pageHref) {
   return true;
 }
 
-function installOpenLinksInNewTab(win) {
+function installOpenLinksInNewTab(win, isTabGrouped) {
   win.addEventListener(
     'click',
     (event) => {
+      if (!isTabGrouped()) {
+        return;
+      }
       const anchor = findAnchor(event);
       if (!anchor || !shouldForceNewTab(anchor, win.location.href)) {
         return;
@@ -94,10 +97,23 @@ function installOpenLinksInNewTab(win) {
   );
 }
 
+// A content script cannot read its tab's group: the service worker answers
+// once per frame and sends the same message when the tab joins or leaves a
+// group (tab_grouped.mjs). It listens before it asks, so no change is missed.
+function trackTabGrouped(runtime) {
+  let grouped = false;
+  const setGrouped = (message) => {
+    grouped = message.grouped;
+  };
+  runtime.onMessage.addListener(setGrouped);
+  void runtime.sendMessage({}).then(setGrouped);
+  return () => grouped;
+}
+
 if (typeof window !== 'undefined') {
-  installOpenLinksInNewTab(window);
+  installOpenLinksInNewTab(window, trackTabGrouped(chrome.runtime));
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { findAnchor, shouldForceNewTab, installOpenLinksInNewTab };
+  module.exports = { findAnchor, shouldForceNewTab, installOpenLinksInNewTab, trackTabGrouped };
 }
