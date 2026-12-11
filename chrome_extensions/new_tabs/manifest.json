@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "New Tabs",
+  "version": "1.0.0",
+  "description": "Opens plain left-clicked HTTP(S) links in new foreground tabs, and moves a tab opened from another tab out of any tab group to the rightmost edge.",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["open_links_in_new_tab.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
