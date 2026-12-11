@@ -16,6 +16,8 @@ vim.opt.shiftwidth = 2
 vim.opt.softtabstop = 2
 vim.opt.expandtab = true
 vim.opt.scrolloff = 5
+-- Match tmux copy-mode's 5-line wheel step (keys.conf); Ghostty sends 1 event per notch.
+vim.opt.mousescroll = "ver:5"
 vim.opt.smartindent = true
 vim.opt.showmatch = true
 vim.opt.ignorecase = true
