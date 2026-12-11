@@ -1,7 +1,14 @@
 // Page script for hud.html (inlined into the webview by panel.lua).
 
 function rowSearchText(row) {
-  return [row.title, ...(row.tags || []).map((tag) => tag.text), row.emblem?.text, row.app, row.detail]
+  return [
+    row.title,
+    ...(row.tags || []).map((tag) => tag.text),
+    row.emblem?.text,
+    row.status?.text,
+    row.app,
+    row.detail,
+  ]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
@@ -61,15 +68,17 @@ function initHud(doc, win) {
     img.draggable = false;
     return img;
   }
-  // An app's icon where the Tile has one; else its symbol, a mask that takes
-  // the colour of the Tile's text.
+  // A symbol: a mask that takes the colour of the text beside it.
+  function symbolMask(className, key) {
+    const el = doc.createElement('span');
+    el.className = `${className} symbol`;
+    el.style.webkitMaskImage = `url(${iconSrc(key)})`;
+    return el;
+  }
+  // An app's icon where the Tile has one; else its symbol.
   function tileIcon(tile) {
     const src = appIconSrc(tile);
-    if (src) return iconImg('tile-icon', src);
-    const el = doc.createElement('span');
-    el.className = 'tile-icon symbol';
-    el.style.webkitMaskImage = `url(${iconSrc(tile.symbol)})`;
-    return el;
+    return src ? iconImg('tile-icon', src) : symbolMask('tile-icon', tile.symbol);
   }
 
   // Hover stays disarmed after render() until the pointer moves by a few
@@ -294,6 +303,10 @@ function initHud(doc, win) {
         main.append(meta);
       }
       el.append(main);
+      if (row.status) {
+        const tone = row.status.tone ? ` ${row.status.tone}` : '';
+        el.append(symbolMask(`row-status${tone}`, row.status.symbol));
+      }
       if (row.badge) {
         const kbd = doc.createElement('kbd');
         kbd.textContent = row.badge;

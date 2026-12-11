@@ -26,7 +26,6 @@ local chrome = require("chrome")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
 local ghostty = require("ghostty")
-local hudRows = require("hud_rows")
 local micMute = require("mic_mute")
 local panel = require("panel")
 local shortcuts = require("shortcuts_registry")
@@ -75,7 +74,9 @@ local appIcons = hudIcons.new(ICON_PX, fail, guarded, log, function(urls)
   markSent(urls)
 end)
 
-local hudRail = require("hud_rail").new(fail, log)
+local hudSymbols = require("hud_symbols").new(fail, log)
+local hudRail = require("hud_rail").new(fail, hudSymbols)
+local hudRows = require("hud_rows").new(hudSymbols)
 
 local SYSTEM = hs.axuielement.systemWideElement()
 
@@ -168,13 +169,13 @@ for _, p in ipairs(PINNED) do
   WINDOW_PANES[p.pane] = true
 end
 
-local function windowPane(name, windows, appearance)
+local function windowPane(name, windows, rowsOf)
   return {
     kind = "list",
     title = name .. " Windows",
     empty = "No " .. name .. " windows",
     selected = previousRow(windows),
-    rows = hudRows.build(windows, appearance),
+    rows = rowsOf(windows),
   }
 end
 
@@ -228,6 +229,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
     appearance = appearance,
   })
 
+  local rowsOf = hudRows.build(allWindows, appearance)
   local panes = {
     all_windows = {
       kind = "list",
@@ -235,7 +237,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
       hint = allWindows.searching and "still searching" or nil,
       empty = "No windows listed by windowd",
       selected = previousRow(allWindows),
-      rows = hudRows.build(allWindows, appearance),
+      rows = rowsOf(allWindows),
     },
     eye_breaks = eyeBreakPane(eye),
     shortcuts = {
@@ -247,7 +249,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
   }
   local activePane = "all_windows"
   for _, l in ipairs(windowLists) do
-    panes[l.pane] = windowPane(l.name, l.windows, appearance)
+    panes[l.pane] = windowPane(l.name, l.windows, rowsOf)
     if l.pane == frontPane and #l.windows >= 2 then
       activePane = frontPane
     end
@@ -259,7 +261,7 @@ local function buildPayload(app, allWindows, forceFrontPane)
       newIcons[key] = url
     end
   end
-  for key, url in pairs(hudRail.symbols) do
+  for key, url in pairs(hudSymbols.urls) do
     offer(key, url)
   end
   local function offerApp(bundle)

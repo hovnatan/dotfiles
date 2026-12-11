@@ -1,9 +1,10 @@
--- Chrome tab-group snapshots pushed by chrome_extensions/hud/ over loopback HTTP
--- so the HUD can title each Chrome window with its first named tab group even
--- when another tab is active.
+-- Chrome tab-group and audio snapshots pushed by chrome_extensions/hud/ over
+-- loopback HTTP so the HUD can title each Chrome window with its first named
+-- tab group even when another tab is active, and mark windows playing sound in
+-- any tab.
 --
 --   Chrome extension (per profile) --POST 127.0.0.1:47891/snapshot--> here
---   hud_rows.lua --groupNames(windows)--> window id -> the group to title it by
+--   hud_rows.lua --describe(windows)--> window id -> { title, profile, group, media }
 --
 -- A window an extension reported is titled by the first group that extension
 -- gave it, or left alone when it gave none. One no extension reported (none
@@ -21,7 +22,7 @@ local M = {}
 local HOST = "127.0.0.1"
 local PORT = 47891
 local PATH = "/snapshot"
-local SNAPSHOT_VERSION = 1
+local SNAPSHOT_VERSION = 2
 
 -- "or nil" is a field left out when there is nothing to say, never sent empty.
 local SNAPSHOT_FIELDS = { version = "number", profileKey = "string", sentAt = "number", windows = "table" }
@@ -33,6 +34,7 @@ local WINDOW_FIELDS = {
   focused = "boolean",
   activeTabTitle = "string",
   activeTabAudible = "boolean",
+  anyTabAudible = "boolean",
   activeTabGroup = "string or nil",
   firstGroup = "string or nil",
 }
@@ -197,9 +199,11 @@ function M.handleRequest(method, path, headers, body)
   return '{"ok":true}', 200, JSON_HEADERS
 end
 
--- The tab group to title each of windowd's Chrome `windows` by: window id ->
--- name, with no entry for a window to leave under its tab's title.
-function M.groupNames(windows)
+-- Each of windowd's Chrome `windows` by id: its tab's `title` and `profile`
+-- suffix (or nil) as chrome.parseWindowTitle reads them, the tab `group` to
+-- title it by (or nil) and its `media` state ("camera", "mic", "audio" or
+-- nil). A recording shows over sound, as in Chrome's own title.
+function M.describe(windows)
   local parsed = match.parse(windows)
   local matches, learned, notes = match.match(parsed, state.profiles, state.bindings)
 
@@ -224,16 +228,21 @@ function M.groupNames(windows)
     end
   end
 
-  local names = {}
+  local described = {}
   for _, window in ipairs(parsed) do
     local reported = matches[window.id]
+    local group = window.activeGroup
     if reported then
-      names[window.id] = reported.firstGroup
-    else
-      names[window.id] = window.activeGroup
+      group = reported.firstGroup
     end
+    described[window.id] = {
+      title = window.title,
+      profile = window.profile,
+      group = group,
+      media = window.media or (reported and reported.audible and "audio") or nil,
+    }
   end
-  return names
+  return described
 end
 
 function M.status()
@@ -270,9 +279,21 @@ local function restoreState()
     corrupt("is malformed")
   end
   for pk, raw in pairs(saved.profiles) do
-    local snap, err = M.validateSnapshot(raw)
-    if not snap or snap.profileKey ~= pk then
-      corrupt(string.format("profile %s is invalid (%s)", tostring(pk), tostring(err or "profileKey mismatch")))
+    if type(raw) == "table" and type(raw.version) == "number" and raw.version ~= SNAPSHOT_VERSION then
+      -- Saved before the fields changed. Its binding stays: the extension,
+      -- once reloaded, sends anew under the same profileKey.
+      log(
+        "dropped saved profile %s: snapshot version %s, not %d",
+        tostring(pk):sub(1, 8),
+        tostring(raw.version),
+        SNAPSHOT_VERSION
+      )
+      saved.profiles[pk] = nil
+    else
+      local snap, err = M.validateSnapshot(raw)
+      if not snap or snap.profileKey ~= pk then
+        corrupt(string.format("profile %s is invalid (%s)", tostring(pk), tostring(err or "profileKey mismatch")))
+      end
     end
   end
   for pk, bucket in pairs(saved.bindings) do

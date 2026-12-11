@@ -12,6 +12,8 @@ M.hud = {
   paneW = 596,
   -- A Tile's SF Symbol, in points: about its title's size, inside tile-icon.
   symbolPt = 17,
+  -- A Row's trailing state symbol, in points, inside row-status.
+  statusSymbolPt = 15,
   sizes = {
     ["font-title"] = 17,
     ["font-heading"] = 17,
@@ -36,6 +38,7 @@ M.hud = {
     ["emblem-gap"] = 3,
     ["font-emblem"] = 9,
     ["tile-icon"] = 28,
+    ["row-status"] = 24,
     ["tag-max-w"] = 188,
     ["sc-keys-w"] = 160,
   },

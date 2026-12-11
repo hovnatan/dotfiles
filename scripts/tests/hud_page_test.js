@@ -40,6 +40,13 @@ test('filterRows matches multi-token case-insensitive substrings across title, t
     filterRows(rows, 'gsuite').map((r) => r.id),
     ['201'],
   );
+  const withStatus = rows.map((r) =>
+    r.id === '101' ? { ...r, status: { symbol: 'row-symbol:bell.fill', tone: 'amber', text: 'bell' } } : r,
+  );
+  assert.deepEqual(
+    filterRows(withStatus, 'bell').map((r) => r.id),
+    ['101'],
+  );
   assert.deepEqual(filterRows(rows, 'ghostty chrome'), []);
 });
 

@@ -40,7 +40,7 @@ test('picks the first named tab group in tab-strip order regardless of which tab
       state: 'minimized',
       focused: false,
       tabs: [
-        { index: 0, active: false, title: 'Inbox', groupId: 10 },
+        { index: 0, active: false, title: 'Inbox', groupId: 10, audible: true },
         { index: 1, active: true, title: 'New Tab', groupId: TAB_GROUP_ID_NONE },
       ],
     },
@@ -60,6 +60,7 @@ test('picks the first named tab group in tab-strip order regardless of which tab
     focused: true,
     activeTabTitle: 'Standup Notes',
     activeTabAudible: false,
+    anyTabAudible: false,
     activeTabGroup: 'docs',
     firstGroup: 'gsuite',
   });
@@ -72,6 +73,7 @@ test('picks the first named tab group in tab-strip order regardless of which tab
     focused: false,
     activeTabTitle: 'New Tab',
     activeTabAudible: false,
+    anyTabAudible: true,
     firstGroup: 'gsuite',
   });
   assert.equal('activeTabGroup' in snap.windows[1], false);
@@ -115,6 +117,7 @@ test('skips unnamed or whitespace-only tab groups and handles collapsed groups',
     focused: false,
     activeTabTitle: 'Blank Group Tab',
     activeTabAudible: true,
+    anyTabAudible: true,
     firstGroup: 'ops',
   });
   assert.equal('activeTabGroup' in snap.windows[0], false);
@@ -127,6 +130,7 @@ test('skips unnamed or whitespace-only tab groups and handles collapsed groups',
     focused: false,
     activeTabTitle: 'Only Unnamed',
     activeTabAudible: false,
+    anyTabAudible: false,
   });
   assert.equal('firstGroup' in snap.windows[1], false);
 });

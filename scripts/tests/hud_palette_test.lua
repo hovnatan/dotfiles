@@ -65,7 +65,9 @@ test("the focus accent, coloured Badges and toast fills clear 4.5:1 in every pal
   local pairs = {
     { "mark", "shell-bg" },
     { "mark", "mark-bg" },
+    { "amber", "shell-bg" },
     { "amber", "amber-bg" },
+    { "red", "shell-bg" },
     { "red", "red-bg" },
     { "purple", "purple-bg" },
     { "green", "green-bg" },

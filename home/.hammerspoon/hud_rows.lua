@@ -1,7 +1,11 @@
 -- Window-row formatting for hud.lua's window panes:
---   Chrome   strip " - Google Chrome - <profile>" into an Emblem on the icon
---   Ghostty  strip leading "(<machine>) " into an Emblem where the machine
---            has a color, a tag where it has none, and unwrap "[<session>]"
+--   Chrome   strip " - Google Chrome - <profile>" into an Emblem on the icon,
+--            strip media alerts ("Audio playing", camera/mic recording) into a
+--            trailing status symbol, and mark any window playing audio
+--            (chrome_tabs.lua says which)
+--   Ghostty  strip leading "🔔 " into a trailing amber bell symbol, strip
+--            "(<machine>) " into an Emblem where the machine has a color or a
+--            tag where it has none, and unwrap "[<session>]"
 --   Slack    strip trailing " - Slack"
 --   Zathura  strip folder prefix down to the filename
 --
@@ -45,49 +49,77 @@ for machine, color in pairs(localCfg.machine_colors or {}) do
   MACHINE_EMBLEMS[machine] = emblem
 end
 
-function M.build(windows, appearance)
-  local chromeGroups = chromeTabs.groupNames(windows)
-  local rows = {}
-  for _, w in ipairs(windows) do
-    local title, tags, emblem = w.title, {}, nil
-    if w.appBundleId == chrome.BUNDLE_ID then
-      local profile
-      title, profile = chrome.parseWindowTitle(w.title)
-      title = chromeGroups[w.id] or title
-      emblem = profile and chromeProfileEmblem(profile)
-    elseif w.appBundleId == ghostty.BUNDLE_ID then
-      local machine
-      title, machine = ghostty.parseWindowTitle(w.title)
-      emblem = machine and MACHINE_EMBLEMS[machine]
-      if machine and not emblem then
-        table.insert(tags, { text = machine })
-      end
-    elseif w.appBundleId == slack.BUNDLE_ID then
-      title = title:match("^(.+) %- Slack$") or title
-    elseif w.appBundleId == ZATHURA_VIEWER then
-      -- Zathura titles a window with the document's whole path, of which a
-      -- row would show the folders and cut the file's name off.
-      title = title:match("^[/~].*/([^/]+)$") or title
-    end
-    local displayTitle = title ~= "" and title or (w.appName or "(untitled)")
-    local detail = w.isMinimized and "minimized" or ""
-    local icon, fallbackIcon = nil, nil
-    if w.appBundleId and w.appBundleId ~= "" then
-      icon = hudIcons.key(appearance, w.appBundleId)
-      fallbackIcon = hudIcons.key("fallback", w.appBundleId)
-    end
-    table.insert(rows, {
-      id = string.format("%d", w.id),
-      title = displayTitle,
-      detail = detail,
-      tags = tags,
-      emblem = emblem,
-      app = w.appName,
-      icon = icon,
-      fallbackIcon = fallbackIcon,
-    })
+-- `symbols` is hud_symbols.lua's, which draws a Row's trailing status symbol.
+function M.new(symbols)
+  local function newStatus(symbol, tone, text)
+    local key = symbols.draw("row-symbol:", symbol, uiTheme.hud.statusSymbolPt, uiTheme.hud.sizes["row-status"])
+    return { symbol = key, tone = tone, text = text }
   end
-  return rows
+  local STATUSES = {
+    bell = newStatus("bell.fill", "amber", "bell"),
+    audio = newStatus("speaker.wave.2.fill", nil, "audio"),
+    camera = newStatus("video.fill", "red", "recording"),
+    mic = newStatus("mic.fill", "red", "recording"),
+  }
+
+  -- The Rows of windowd's `allWindows`, built once for every pane that shows
+  -- some of them: returns rowsOf(windows), their Rows in the order given.
+  local function build(allWindows, appearance)
+    local chromeInfo = chromeTabs.describe(allWindows)
+    local rowOf = {}
+    for _, w in ipairs(allWindows) do
+      local title, tags, emblem, status = w.title, {}, nil, nil
+      if w.appBundleId == chrome.BUNDLE_ID then
+        local info = chromeInfo[w.id]
+        title = info.group or info.title
+        emblem = info.profile and chromeProfileEmblem(info.profile)
+        status = STATUSES[info.media]
+      elseif w.appBundleId == ghostty.BUNDLE_ID then
+        local machine, bell
+        title, machine, bell = ghostty.parseWindowTitle(w.title)
+        emblem = machine and MACHINE_EMBLEMS[machine]
+        if machine and not emblem then
+          table.insert(tags, { text = machine })
+        end
+        if bell then
+          status = STATUSES.bell
+        end
+      elseif w.appBundleId == slack.BUNDLE_ID then
+        title = title:match("^(.+) %- Slack$") or title
+      elseif w.appBundleId == ZATHURA_VIEWER then
+        -- Zathura titles a window with the document's whole path, of which a
+        -- row would show the folders and cut the file's name off.
+        title = title:match("^[/~].*/([^/]+)$") or title
+      end
+      local displayTitle = title ~= "" and title or (w.appName or "(untitled)")
+      local detail = w.isMinimized and "minimized" or ""
+      local icon, fallbackIcon = nil, nil
+      if w.appBundleId and w.appBundleId ~= "" then
+        icon = hudIcons.key(appearance, w.appBundleId)
+        fallbackIcon = hudIcons.key("fallback", w.appBundleId)
+      end
+      rowOf[w.id] = {
+        id = string.format("%d", w.id),
+        title = displayTitle,
+        detail = detail,
+        tags = tags,
+        emblem = emblem,
+        status = status,
+        app = w.appName,
+        icon = icon,
+        fallbackIcon = fallbackIcon,
+      }
+    end
+    return function(windows)
+      local rows = {}
+      for i, w in ipairs(windows) do
+        rows[i] = rowOf[w.id] or error(string.format("hud_rows: window %d is not one of those built", w.id))
+      end
+      return rows
+    end
+  end
+
+  return { build = build }
 end
 
 return M

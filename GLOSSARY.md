@@ -87,7 +87,9 @@ _Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 **Row**:
 A selectable item in a list: in a **Pane** of the **HUD**, such as a window or an
 eye-break choice, or in a **Picker**. A Chrome window's is titled by the window's first
-named tab group (`gsuite`) when it has one, not by its tab's title.
+named tab group (`gsuite`) when it has one, not by its tab's title. Live window states
+sit as a trailing symbol on the right: an amber bell for a Ghostty bell, a red camera
+or mic for a recording Chrome window, and a neutral speaker for one playing audio.
 _Avoid_: Item, entry, option
 
 **Tag**:

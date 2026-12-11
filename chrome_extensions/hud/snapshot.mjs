@@ -2,7 +2,7 @@
 // endpoint and fields: scripts/tests/chrome_hud_extension_test.mjs holds the
 // two together.
 export const ENDPOINT = 'http://127.0.0.1:47891/snapshot';
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 
 // Build the per-window summary Hammerspoon matches against windowd's Chrome
 // windows. The HUD labels each window with its first named tab group in tab
@@ -18,6 +18,7 @@ function buildWindowSummary(win, groupTitlesById) {
     focused: Boolean(win.focused),
     activeTabTitle: activeTab?.title || '',
     activeTabAudible: Boolean(activeTab?.audible),
+    anyTabAudible: tabs.some((tab) => tab.audible),
   };
   const activeTabGroup = groupTitlesById.get(activeTab?.groupId);
   if (activeTabGroup) {

@@ -54,4 +54,30 @@ test("a Tile shows its app's icon, or its symbol as a mask; setIcons brings a la
   assert.deepEqual([lit(ids), litBefore.length], [litBefore, 1], 'the active Tile stays lit');
 });
 
+test('a Row draws its trailing status symbol as a mask with its tone, and omits it when absent', () => {
+  const { hud, ids } = makeEnv();
+  const payload = samplePayload({
+    icons: {
+      'row-symbol:bell.fill': 'bell-png',
+      'row-symbol:speaker.wave.2.fill': 'speaker-png',
+      'row-symbol:video.fill': 'video-png',
+    },
+  });
+  payload.panes.all_windows.rows[0].status = { symbol: 'row-symbol:bell.fill', tone: 'amber', text: 'bell' };
+  payload.panes.all_windows.rows[1].status = { symbol: 'row-symbol:video.fill', tone: 'red', text: 'recording' };
+  payload.panes.all_windows.rows[2].status = { symbol: 'row-symbol:speaker.wave.2.fill', text: 'audio' };
+  hud.render(payload);
+  const statuses = ids['pane-body']
+    .querySelectorAll('.row')
+    .map((row) =>
+      row.querySelectorAll('.row-status').map((el) => [[...el.classList.set].join(' '), el.style.webkitMaskImage]),
+    );
+  assert.deepEqual(statuses, [
+    [['row-status amber symbol', 'url(bell-png)']],
+    [['row-status red symbol', 'url(video-png)']],
+    [['row-status symbol', 'url(speaker-png)']],
+    [],
+  ]);
+});
+
 finish();

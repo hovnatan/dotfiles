@@ -18,8 +18,8 @@ local function windowScore(parsed, ew)
   if parsed.title == ew.activeTabTitle then
     score = 100
   elseif ew.activeTabTitle ~= "" and parsed.title:sub(1, #ew.activeTabTitle + 3) == ew.activeTabTitle .. " - " then
-    -- Chrome appends tab states (" - Audio playing", " - Camera and microphone
-    -- recording") to the macOS AX window title after the tab's own title.
+    -- The tab states chrome.parseWindowTitle leaves on the tab's own title
+    -- (" - Pinned", " - Audio muted").
     score = 50
   else
     return nil
@@ -33,7 +33,10 @@ local function windowScore(parsed, ew)
   if parsed.isMinimized == ew.minimized then
     score = score + 20
   end
-  if parsed.isAudible == ew.activeTabAudible then
+  -- A recording alert takes the place of "Audio playing" in the title, so a
+  -- recording window's title does not say whether it sounds.
+  local recording = parsed.media == "camera" or parsed.media == "mic"
+  if not recording and (parsed.media == "audio") == ew.activeTabAudible then
     score = score + 15
   end
   if parsed.isFullscreen == ew.fullscreen then
@@ -106,7 +109,7 @@ local function matchBucket(parsedList, extList)
         local j = js[1]
         if not usedE[j] and forcedCount[j] == 1 then
           usedW[i], usedE[j] = true, true
-          matched[parsedList[i].id] = { firstGroup = extList[j].firstGroup }
+          matched[parsedList[i].id] = { firstGroup = extList[j].firstGroup, audible = extList[j].anyTabAudible }
           matchedCount = matchedCount + 1
           totalScore = totalScore + bestScore
           progressed = true
@@ -150,20 +153,18 @@ local function matchBucket(parsedList, extList)
 
           table.sort(compW)
           table.sort(compE)
-          local agreed = true
+          local agreed, allAudible = true, true
           local sharedGroup = extList[compE[1]].firstGroup
-          for k = 2, #compE do
-            if extList[compE[k]].firstGroup ~= sharedGroup then
-              agreed = false
-              break
-            end
+          for _, j in ipairs(compE) do
+            agreed = agreed and extList[j].firstGroup == sharedGroup
+            allAudible = allAudible and extList[j].anyTabAudible
           end
 
           if agreed and #compW <= #compE then
             for k = 1, #compW do
               local i, j = compW[k], compE[k]
               usedW[i], usedE[j] = true, true
-              matched[parsedList[i].id] = { firstGroup = sharedGroup }
+              matched[parsedList[i].id] = { firstGroup = sharedGroup, audible = allAudible }
               matchedCount = matchedCount + 1
               totalScore = totalScore + bestScore
             end
@@ -272,17 +273,18 @@ function M.parse(windows)
   local parsed = {}
   for _, w in ipairs(windows) do
     if w.appBundleId == chrome.BUNDLE_ID then
-      local title, profile, activeGroup = chrome.parseWindowTitle(w.title)
+      local title, profile, activeGroup, media = chrome.parseWindowTitle(w.title)
       table.insert(parsed, {
         id = w.id,
         title = title,
+        profile = profile,
         bucket = profile or "",
         activeGroup = activeGroup,
         isIncognito = profile == "Incognito",
         isMinimized = w.isMinimized == true,
         isFullscreen = w.isFullscreen == true,
         isCurrent = w.isCurrent == true,
-        isAudible = title:find(" - Audio playing", 1, true) ~= nil,
+        media = media,
       })
     end
   end
@@ -290,8 +292,8 @@ function M.parse(windows)
 end
 
 -- M.parse's windows against `profiles` (profileKey -> snapshot):
---   matches  window id -> { firstGroup = <name or nil> }, for each window an
---            extension window was found for
+--   matches  window id -> { firstGroup = <name or nil>, audible = <boolean> },
+--            for each window an extension window was found for
 --   learned  profileKey -> profile suffix, the pairings that hold without
 --            `bindings` (those remembered from earlier calls)
 --   notes    what to log: the ties it would not guess at

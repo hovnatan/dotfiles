@@ -152,20 +152,43 @@ local function splitProfile(title)
   return title:match("^(.*) %- Google Chrome$"), nil
 end
 
--- Split a Chrome window title into its tab title, raw profile suffix and tab
--- group:
---   "Docs - Google Chrome - Alice (a@work.io)" -> "Docs", "Alice (a@work.io)", nil
---   "New Tab - Google Chrome (Incognito)"      -> "New Tab", "Incognito", nil
---   "New Tab - Google Chrome"                  -> "New Tab", nil, nil
---   "Docs - Part of group ops - Google Chrome" -> "Docs", nil, "ops"
+-- Chrome appends the active tab's highest-priority media alert to the macOS
+-- accessible title, after any group marker (and possibly before " - Pinned"):
+--   "Meet - Camera and microphone recording" -> "Meet", "camera"
+--   "YouTube - Audio playing"                -> "YouTube", "audio"
+local MEDIA_ALERTS = {
+  ["Camera and microphone recording"] = "camera",
+  ["Camera recording"] = "camera",
+  ["Microphone recording"] = "mic",
+  ["Audio playing"] = "audio",
+}
+
+local function splitMedia(tab)
+  local unpinned, pinned = tab:match("^(.*)( %- Pinned)$")
+  local head, alert = (unpinned or tab):match("^(.+) %- (.-)$")
+  local media = MEDIA_ALERTS[alert]
+  if media then
+    return head .. (pinned or ""), media
+  end
+  return tab, nil
+end
+
+-- Split a Chrome window title into its tab title, raw profile suffix, tab
+-- group and media state ("camera", "mic", "audio", or nil):
+--   "Docs - Google Chrome - Alice (a@work.io)"                  -> "Docs", "Alice (a@work.io)", nil, nil
+--   "New Tab - Google Chrome (Incognito)"                       -> "New Tab", "Incognito", nil, nil
+--   "New Tab - Google Chrome"                                   -> "New Tab", nil, nil, nil
+--   "Docs - Part of group ops - Google Chrome"                  -> "Docs", nil, "ops", nil
+--   "Meet - Camera and microphone recording - Google Chrome"    -> "Meet", nil, nil, "camera"
 function M.parseWindowTitle(title)
   local tab, profile = splitProfile(title)
   if not tab then
-    return title, nil, nil
+    return title, nil, nil, nil
   end
-  local group
+  local group, media
   tab, group = splitTabGroup(tab)
-  return tab, profile, group
+  tab, media = splitMedia(tab)
+  return tab, profile, group, media
 end
 
 return M

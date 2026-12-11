@@ -550,6 +550,26 @@ local VIEWER_WINDOWS = {
   viewerWindow(502, 3),
 }
 
+-- A window as chrome_extensions/hud/ reports it, and a profile's snapshot of
+-- such windows, for chrome_tabs.lua.
+local function snapshotWindow(opts)
+  return {
+    id = opts.id or 1,
+    incognito = opts.incognito or false,
+    minimized = opts.minimized or false,
+    fullscreen = opts.fullscreen or false,
+    focused = opts.focused or false,
+    activeTabTitle = opts.activeTabTitle or "",
+    activeTabAudible = opts.activeTabAudible or false,
+    anyTabAudible = opts.anyTabAudible or opts.activeTabAudible or false,
+    activeTabGroup = opts.activeTabGroup,
+    firstGroup = opts.firstGroup,
+  }
+end
+local function snapshot(profileKey, windows, sentAt)
+  return { version = 2, profileKey = profileKey, sentAt = sentAt or 1700000000000, windows = windows }
+end
+
 M.TYPES = TYPES
 M.PROPS = PROPS
 M.makeFlags = makeFlags
@@ -571,5 +591,7 @@ M.recentWindows = recentWindows
 M.ZATHURA_APP = ZATHURA_APP
 M.viewerWindow = viewerWindow
 M.VIEWER_WINDOWS = VIEWER_WINDOWS
+M.snapshotWindow = snapshotWindow
+M.snapshot = snapshot
 
 return M

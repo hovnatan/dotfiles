@@ -94,11 +94,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  // Of a tab's title and sound, the snapshot carries the active tab's alone.
   if (
     changeInfo.groupId !== undefined ||
     changeInfo.pinned !== undefined ||
-    (tab.active && (changeInfo.title !== undefined || changeInfo.audible !== undefined))
+    changeInfo.audible !== undefined ||
+    (tab.active && changeInfo.title !== undefined)
   ) {
     scheduleSync();
   }

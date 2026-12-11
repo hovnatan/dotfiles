@@ -1,10 +1,8 @@
 -- The Tiles of the HUD's Rail, top to bottom, each with its icon: its app's
--- own for a Tile of one app's windows, an SF Symbol for the others. A symbol
--- is drawn once, as a mask that the page fills with the colour of the Tile's
--- text (scripts/macos/sf_symbols.m).
+-- own for a Tile of one app's windows, an SF Symbol for the others, drawn by
+-- `symbols` (hud_symbols.lua).
 --
---   local rail = require("hud_rail").new(fail, log)
---   rail.symbols  -> { ["symbol:eye"] = "data:image/png;base64,...", ... }
+--   local rail = require("hud_rail").new(fail, symbols)
 --   rail.tiles({ eye = eye_breaks.status(), mic = mic_mute.status(),
 --     windowLists = { { pane =, key =, name =, bundle = }, ... },
 --     notifications = 2, appearance = "dark" })
@@ -15,25 +13,14 @@ local M = {}
 
 local SYMBOLS = { "eye", "mic", "mic.slash", "macwindow", "macwindow.on.rectangle", "bell", "keyboard" }
 
-function M.new(fail, log)
-  local ok, sfSymbols = pcall(require, "sf_symbols")
-  if not ok then
-    fail(
-      string.format(
-        "sf_symbols is not built (%s); run ~/.dotfiles/scripts/macos/build_hs_modules.sh",
-        tostring(sfSymbols)
-      )
-    )
-  end
-  local urls = {}
+function M.new(fail, symbols)
+  local keys = {}
   for _, name in ipairs(SYMBOLS) do
-    urls["symbol:" .. name] = sfSymbols.mask(name, uiTheme.hud.symbolPt, uiTheme.hud.sizes["tile-icon"])
+    keys[name] = symbols.draw("symbol:", name, uiTheme.hud.symbolPt, uiTheme.hud.sizes["tile-icon"])
   end
-  log("rail: drew %d symbols", #SYMBOLS)
 
   local function symbol(name)
-    local key = "symbol:" .. name
-    return urls[key] and key or fail("the rail draws no symbol named " .. name)
+    return keys[name] or fail("the rail draws no symbol named " .. name)
   end
 
   local function eyeBreakTile(st)
@@ -112,7 +99,7 @@ function M.new(fail, log)
     return rail
   end
 
-  return { symbols = urls, tiles = tiles }
+  return { tiles = tiles }
 end
 
 return M

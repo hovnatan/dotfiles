@@ -1,8 +1,9 @@
 # HUD Tab Groups Chrome extension
 
 Manifest V3 extension that reports each Chrome window's first named tab group (in tab
-strip order) to Hammerspoon (`home/.hammerspoon/chrome_tabs.lua`) over loopback HTTP so
-the HUD labels a Chrome window by its first tab group even when another tab is active.
+strip order) and whether any tab is playing audio to Hammerspoon
+(`home/.hammerspoon/chrome_tabs.lua`) over loopback HTTP so the HUD titles a Chrome
+window by its first tab group even when another tab is active and marks audible windows.
 
 ## Install (once per Chrome profile)
 
@@ -14,7 +15,9 @@ the HUD labels a Chrome window by its first tab group even when another tab is a
    windows covered too.
 
 Updates pulled into `~/.dotfiles` apply after clicking the extension's reload icon in
-`chrome://extensions`.
+`chrome://extensions`. Until then Hammerspoon turns away an extension of an older
+snapshot version, logging `unsupported snapshot version`, and the profile's windows go
+by their tab titles.
 
 ## Verify
 

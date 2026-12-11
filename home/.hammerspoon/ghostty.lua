@@ -5,26 +5,29 @@ M.BUNDLE_ID = "com.mitchellh.ghostty"
 
 local BELL = "\240\159\148\148" -- U+1F514, which Ghostty puts before a title on a bell
 
--- A window title split into its body (unwrapping tmux's "[<session>]" brackets,
--- keeping any bell prefix) and leading machine name. The name is
+-- A window title split into its body (unwrapping tmux's "[<session>]" brackets),
+-- leading machine name and whether Ghostty prefixed a bell. The name is
 -- scripts/machine_name.sh's, one word of its charset, which the tmux, fish,
 -- zsh, nvim and agy titles put in front:
---   "(mbp) [eye-breaks]"    -> "eye-breaks", "mbp"
---   "🔔 (vm) [bench]"       -> "🔔 bench", "vm"
---   "(vm) fish: ~/work"     -> "fish: ~/work", "vm"
---   "[vm/api]"              -> "vm/api", nil
+--   "(mbp) [eye-breaks]"    -> "eye-breaks", "mbp", false
+--   "🔔 (vm) [bench]"       -> "bench", "vm", true
+--   "(vm) fish: ~/work"     -> "fish: ~/work", "vm", false
+--   "[vm/api]"              -> "vm/api", nil, false
 function M.parseWindowTitle(title)
-  local bell = title:match("^" .. BELL .. "%s+") or ""
-  local body = title:sub(#bell + 1)
+  local body, bell = title, false
+  local afterBell = title:match("^" .. BELL .. "%s+(%S.*)$")
+  if afterBell then
+    body, bell = afterBell, true
+  end
   local machine, rest = body:match("^%(([A-Za-z0-9._%-]+)%)%s+(%S.*)$")
   if machine then
     body = rest
   end
   local session = body:match("^%[([^%[%]]+)%]$")
   if session and session:match("%S") then
-    return bell .. session, machine
+    return session, machine, bell
   end
-  return bell .. body, machine
+  return body, machine, bell
 end
 
 return M

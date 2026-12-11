@@ -79,6 +79,7 @@ local function loadMod(opts)
     "hud",
     "hud_rail",
     "hud_rows",
+    "hud_symbols",
     "hud_icons",
     "cmd_switcher",
     "panel",
