@@ -159,6 +159,6 @@ either toggles the state directly or opens a menu of related actions.
 _Avoid_: Menu-bar badge, status icon, chip, indicator
 
 **Break screen**:
-The full-screen cover an eye break puts over every display while it runs, with its
-countdown and its Cancel, Close and Lock buttons.
+The full-screen cover an eye break puts over every display while it runs, with the date
+and time, its countdown and its Cancel, Close and Lock buttons.
 _Avoid_: Overlay, lock screen, popup

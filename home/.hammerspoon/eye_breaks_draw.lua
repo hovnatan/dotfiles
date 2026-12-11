@@ -289,7 +289,8 @@ end
 -- under the lock tells the phone (eye_breaks.lua's step), as nothing can
 -- draw over the lock screen.
 local breakScreens, breakScreenLong, escKey = nil, nil, nil
-local COUNT = 4 -- index of the countdown element below
+local CLOCK = 2 -- index of the date/time element below
+local COUNT = 5 -- index of the countdown element below
 
 local BREAK_PALETTE = uiTheme.palette("dark")
 local BREAK_BG = { hex = BREAK_PALETTE["shell-bg"], alpha = 0.94 }
@@ -320,6 +321,7 @@ local function breakScreenFor(screen, long)
   canvas:behavior(ON_TOP)
   canvas:clickActivating(false)
   canvas:appendElements(fill(BREAK_BG))
+  canvas:appendElements(text("", 22, BREAK_SUB, mid - 216, 32)) -- CLOCK
   canvas:appendElements(text(long and "Long break" or "Look away", 64, BREAK_FG, mid - 160, 84))
   canvas:appendElements(
     text(long and "Get up and walk off" or "Rest your eyes on something far off", 22, BREAK_SUB, mid - 60, 32)
@@ -382,7 +384,9 @@ function M.drawBreakScreen(o)
   end
   -- "17" for the short break, "9:32" for the long one.
   local count = o.long and string.format("%d:%02d", o.remaining // 60, o.remaining % 60) or tostring(o.remaining)
+  local clock = view.clockText(o.now)
   for _, canvas in ipairs(breakScreens) do
+    canvas[CLOCK].text = clock
     canvas[COUNT].text = count
   end
 end

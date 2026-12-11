@@ -1,6 +1,6 @@
 -- What the eye-break state (eye_breaks_core.lua) shows at a moment: the
--- menu-bar clock and the edge tab, the break screen's countdown, and the
--- menu's lines. The menu bar and the edge tab show one number, the same in
+-- menu-bar clock and the edge tab, the break screen's countdown and date and
+-- time, and the menu's lines. The menu bar and the edge tab show one number, the same in
 -- both: the time until the next break is due, and once one is, how long it
 -- has been. (The edge tab had the time worked and the time to the short
 -- break, and the menu bar the time since a rest: three numbers for one
@@ -33,6 +33,18 @@ function M.span(seconds)
   return seconds < 60 and string.format("%ds", seconds) or core.fmt(seconds)
 end
 
+local DAYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+
+-- "Thu 10 Dec · 18:26" in local time, for the screen: the date and time as
+-- the HUD writes them (hud.js's clockText).
+function M.clockText(now)
+  -- os.date reads the clock itself when handed nil.
+  assert(type(now) == "number", "eye_breaks_view.clockText: now must be a number")
+  local t = os.date("*t", now)
+  return string.format("%s %d %s · %02d:%02d", DAYS[t.wday], t.day, MONTHS[t.month], t.hour, t.min)
+end
+
 -- What to show at `now`:
 --   since        s since the last rest
 --   sinceLong    s since the last rest of a long break's length
@@ -45,8 +57,8 @@ end
 --   title        the menu-bar clock, and the edge tab's text: the time until
 --                the next break is due ("3m"), then how long the due one
 --                has been ("+29m"); "break" while one is on screen
---   breakScreen  { remaining = <s>, long = <bool> } while a break is on
---                screen, else nil
+--   breakScreen  { remaining = <s>, long = <bool>, now = <epoch s> } while a
+--                break is on screen, else nil
 --   due          the break that is due, which a click on the edge tab brings:
 --                "short" (breakAfter since the last rest or cancel) or "long" (which
 --                wins); nil when none is, as under a break screen. It
@@ -97,7 +109,7 @@ function M.at(s, now)
 
   local b = s.onBreak
   if b then
-    v.breakScreen = { remaining = math.max(0, b.from + b.length - now), long = b.long }
+    v.breakScreen = { remaining = math.max(0, b.from + b.length - now), long = b.long, now = now }
     v.title = "break"
     return v
   end

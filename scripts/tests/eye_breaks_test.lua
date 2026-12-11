@@ -316,4 +316,17 @@ eq(v.title, "1m", "the title counts down to the long break, the nearer one")
 eq(v.shortWhen, "due in 8m", "the menu's line for the short break")
 eq(edgeTabLine(view.at(s, at(75))), "+0m long", "at 75 min the long one is due")
 
+-- --- break screen date & time -----------------------------------------------
+s = start("break screen date and time")
+work(s, at(0), at(15))
+core.breakNow(s, at(15))
+v = view.at(s, at(15, 5))
+eq(v.breakScreen.now, at(15, 5), "breakScreen carries the tick timestamp")
+
+local function localTs(day, hour, min)
+  return os.time({ year = 2026, month = 12, day = day, hour = hour, min = min, sec = 0 })
+end
+eq(view.clockText(localTs(10, 18, 26)), "Thu 10 Dec · 18:26", "the date and time as the HUD writes them")
+eq(view.clockText(localTs(1, 0, 5)), "Tue 1 Dec · 00:05", "the day as it is, the hour and minute in two digits")
+
 h.finish()
