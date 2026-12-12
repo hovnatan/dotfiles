@@ -47,7 +47,6 @@ local POINTER_INSET = 40
 local SHELL_INSET = SIZES["shell-border"] + SIZES["shell-pad"]
 local PANEL_W = 2 * SHELL_INSET + SIZES["rail-w"] + SIZES.gap + PANE_W
 local PANEL_H = SIZES["pane-h"] + 2 * SHELL_INSET
-local SCREEN_MARGIN = 8
 local AX_SECONDS = 0.2
 local ICON_PX = SIZES.icon
 
@@ -79,10 +78,6 @@ local hudRail = require("hud_rail").new(fail, hudSymbols)
 local hudRows = require("hud_rows").new(hudSymbols)
 
 local SYSTEM = hs.axuielement.systemWideElement()
-
-local function clamp(v, lo, hi)
-  return math.max(lo, math.min(v, hi))
-end
 
 local state = {
   listTimer = nil,
@@ -300,22 +295,18 @@ local shows = 0
 -- with no point (opened by key), centered on the focused screen.
 local function showPayload(payload, app, point)
   shows = shows + 1
-  local screen = point and (panel.screenAt(point) or hs.screen.primaryScreen()) or panel.focusedScreen()
-  -- fullFrame rather than frame: the HUD floats above the Dock (popUpMenu
-  -- level) and frame() reserves the Dock strip even in full-screen Spaces.
-  local bounds = screen:fullFrame()
   payload.sizes = SIZES
 
-  local w = math.min(PANEL_W, bounds.w - 2 * SCREEN_MARGIN)
-  local h = math.min(PANEL_H, bounds.h - 2 * SCREEN_MARGIN)
-  local frame = panel.centered(bounds, w, h)
+  local frame
   if point then
     local sel = payload.panes[payload.activePane].selected or 0
     local rowMidInPane = SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
     local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + POINTER_INSET
     local anchorY = SHELL_INSET + rowMidInPane
-    frame.x = clamp(math.floor(point.x - anchorX), bounds.x + SCREEN_MARGIN, bounds.x + bounds.w - w - SCREEN_MARGIN)
-    frame.y = clamp(math.floor(point.y - anchorY), bounds.y + SCREEN_MARGIN, bounds.y + bounds.h - h - SCREEN_MARGIN)
+    frame = { x = math.floor(point.x - anchorX), y = math.floor(point.y - anchorY), w = PANEL_W, h = PANEL_H }
+  else
+    -- The HUD floats above the Dock, whose strip frame() reserves even in full-screen Spaces.
+    frame = panel.centered(panel.focusedScreen():fullFrame(), PANEL_W, PANEL_H)
   end
 
   view:show(payload, frame, function(result)

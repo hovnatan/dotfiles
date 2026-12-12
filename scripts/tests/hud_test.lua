@@ -28,7 +28,7 @@ local function assertRailKeysUnique(rail)
   assert(not seen[quick.key], "quick key " .. quick.key .. " does not collide with rail keys")
 end
 
-test("plain middle-click on Ghostty swallows down/drag/up and opens ghostty_windows anchored at gap", function()
+test("plain middle-click on Ghostty swallows down/drag/up and anchors the selected row under the pointer", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
   assert(d.world.tapRunning, "tap started")
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseDown, { x = 800, y = 400 })), true, "down swallowed")
@@ -58,10 +58,11 @@ test("plain middle-click on Ghostty swallows down/drag/up and opens ghostty_wind
   say({ action = "painted", opening = 1 })
   eq(d.world.alpha, 1, "revealed on painted")
 
-  -- Clicking low on the screen clamps to fullFrame (not frame, which reserves
-  -- the Dock strip).
-  mod.open({ x = 800, y = 1040 }, GHOSTTY_APP)
-  eq(d.world.frame.y, 1080 - PANEL_H - 8, "bottom edge clamps to fullFrame minus margin")
+  for _, point in ipairs({ { x = 40, y = 40 }, { x = 1880, y = 1040 } }) do
+    mod.open(point, GHOSTTY_APP)
+    eq(d.world.frame.x, math.floor(point.x - anchorX), "horizontal anchor at x=" .. point.x)
+    eq(d.world.frame.y, math.floor(point.y - anchorY), "vertical anchor at y=" .. point.y)
+  end
 end)
 
 test("single-window app falls back to all_windows pane with row 2 selected", function()
