@@ -16,10 +16,9 @@
 --          in front is stepped to (the 1st, of an app that is not in front)
 --     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
 --     else, or at once if the HUD is up already --> the HUD, on that row. Its
---              page owns the selection from here: ⇥ ` ↓ step forward, ⇧ ↑ step
---              back, and ⌘ up commits it, all passed on to it
---   a digit --> a step forward when the switch is its own, else a new switch
---               over its app, in the HUD at once if the old one had it
+--              page owns the selection from here: repeating the key or ↓ steps
+--              forward, ⇧ ↑ step back, and ⌘ up commits it
+--   a different switch key --> its own list, with no delay if the HUD is up
 --   s --> the switch ends and the HUD opens (or stays open) in Search so ⌘ can
 --         be released to type
 --   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
@@ -261,12 +260,12 @@ local function onKeyDown(event)
       finish(search)
       return true
     end
-    if switchKey and cmdOnly and switchKey.app and switchKey ~= switch.key then
-      startSwitch(switchKey, flags.shift)
-      return true
-    end
     local delta = STEP_KEYS[keyCode]
     if switchKey and cmdOnly then
+      if switchKey ~= switch.key then
+        startSwitch(switchKey, flags.shift)
+        return true
+      end
       delta = 1
     end
     if delta then

@@ -58,7 +58,7 @@ function samplePayload(extra = {}) {
     rail: [
       { id: 'app_windows', pane: 'app_windows', key: 'w', title: 'App windows', sub: 'Ghostty' },
       { id: 'all_windows', pane: 'all_windows', key: 'a', title: 'All Windows' },
-      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye Break' },
+      { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', title: 'Eye Break', groupStart: true },
       { id: 'mic_mute', actionId: 'mic_mute', key: 'm', title: 'Microphone' },
       { id: 'shortcuts', pane: 'shortcuts', key: '/', title: 'Shortcuts' },
     ],

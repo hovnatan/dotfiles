@@ -183,6 +183,20 @@ local function loadMod(opts)
   return mod
 end
 
+local function tile(id)
+  for _, t in ipairs(d.world.lastPayload.rail) do
+    if t.id == id then
+      return t
+    end
+  end
+  error("missing Rail tile: " .. id)
+end
+
+-- The last thing windowd was asked for.
+local function lastAsked()
+  return d.world.asked[#d.world.asked]
+end
+
 local function say(body)
   d.world.onMessage({ body = body })
 end
@@ -246,6 +260,8 @@ return {
   PANEL_H = PANEL_H,
   ICON_DIMS = ICON_DIMS,
   loadMod = loadMod,
+  tile = tile,
+  lastAsked = lastAsked,
   say = say,
   flick = flick,
   holdSwitch = holdSwitch,

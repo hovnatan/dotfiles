@@ -5,6 +5,9 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  --hairline: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
 html,
 body {
   margin: 0;
@@ -57,7 +60,7 @@ body {
   justify-content: space-between;
   height: var(--header);
   padding: 0 12px;
-  border-top: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-top: var(--hairline);
   font-size: var(--font-tile);
   font-variant-numeric: tabular-nums;
   color: -apple-system-secondary-label;
@@ -76,6 +79,18 @@ body {
 }
 .tile.active {
   background: color-mix(in srgb, -apple-system-label 10%, transparent);
+}
+.tile.group-start {
+  position: relative;
+  margin-top: 12px;
+}
+.tile.group-start::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -9px;
+  border-top: var(--hairline);
+  pointer-events: none;
 }
 .tile-icon {
   flex: 0 0 var(--tile-icon);
@@ -148,7 +163,7 @@ body {
   height: var(--header);
   margin: 0 var(--body-pad);
   padding: 0 8px;
-  border-bottom: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
+  border-bottom: var(--hairline);
   flex: 0 0 auto;
 }
 .pane-title {

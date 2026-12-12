@@ -79,7 +79,7 @@ test("Cmd let go before the window list returns commits, though s follows before
 
   d.world.listTimer.fire()
   assert(not mod.isOpen(), "no HUD: the window came forward")
-  assert(d.world.asked[#d.world.asked] == "focus 201", "focused 2nd window (201) directly")
+  assert(h.lastAsked() == "focus 201", "focused 2nd window (201) directly")
   eq(#d.world.scripts, 0, "the page is told nothing")
 end)
 

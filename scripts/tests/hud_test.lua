@@ -17,14 +17,27 @@ local eq, uiTheme, SIZES, SHELL_INSET, PANEL_H, ICON_DIMS, loadMod, say, test =
 local TYPES, makeMouseEvent, GHOSTTY_APP, CHROME_APP, SLACK_APP, VIEWER_WINDOWS =
   d.TYPES, d.makeMouseEvent, d.GHOSTTY_APP, d.CHROME_APP, d.SLACK_APP, d.VIEWER_WINDOWS
 
-local function assertRailKeysUnique(rail)
+-- `|` stands before the Tile that starts a group.
+local function assertRailOrder(windows)
+  local ids = {}
+  for i, tile in ipairs(d.world.lastPayload.rail) do
+    ids[i] = (tile.groupStart and "| " or "") .. tile.id
+  end
+  eq(
+    table.concat(ids, " "),
+    windows .. " all_windows | eye_breaks mic_mute clear_notifications shortcuts",
+    "Rail order"
+  )
+end
+
+local function assertRailKeysUnique()
   local seen = {}
-  for _, tile in ipairs(rail) do
+  for _, tile in ipairs(d.world.lastPayload.rail) do
     assert(type(tile.key) == "string" and #tile.key == 1, "rail tile has single-char key: " .. tile.id)
     assert(not seen[tile.key], "duplicate rail key: " .. tile.key)
     seen[tile.key] = true
   end
-  local quick = rail[1].quick
+  local quick = h.tile("eye_breaks").quick
   assert(not seen[quick.key], "quick key " .. quick.key .. " does not collide with rail keys")
 end
 
@@ -39,6 +52,7 @@ test("plain middle-click on Ghostty swallows down/drag/up and anchors the select
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD open")
   eq(d.world.alpha, 0, "transparent until painted")
+  assertRailOrder("ghostty_windows chrome_windows")
   eq(d.world.lastPayload.activePane, "ghostty_windows", "default pane for Ghostty")
   eq(d.world.lastPayload.colors.mark, uiTheme.palette("dark").mark, "dark palette mark over Ghostty")
   eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window pre-selected (0-based)")
@@ -70,7 +84,9 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   mod.open({ x = 800, y = 400 }, SLACK_APP)
   eq(d.world.lastPayload.activePane, "all_windows", "single-window app falls back to all_windows")
   eq(d.world.lastPayload.panes.all_windows.selected, 1, "2nd overall window selected")
-  eq(d.world.lastPayload.panes.app_windows, nil, "single-window 3rd app adds no contextual tile")
+  assertRailOrder("app_windows ghostty_windows chrome_windows")
+  eq(h.tile("app_windows").title, "Slack", "single-window app leads the Rail")
+  eq(#d.world.lastPayload.panes.app_windows.rows, 1, "Slack pane holds its one window")
 
   -- Ghostty is no exception.
   local oneGhostty = {
@@ -88,24 +104,19 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   eq(d.world.lastPayload.activePane, "all_windows", "empty window list opens on all_windows")
 end)
 
-test("multi-window 3rd app adds a contextual tile below Chrome and opens on it", function()
+test("multi-window 3rd app leads the Rail and opens on its own pane", function()
   local mod = loadMod({ frontApp = d.ZATHURA_APP, underPid = 40, windows = VIEWER_WINDOWS })
   mod.open({ x = 800, y = 400 }, d.ZATHURA_APP)
-  local rail = d.world.lastPayload.rail
   eq(d.world.lastPayload.activePane, "app_windows", "defaults to contextual app_windows")
-  eq(rail[3].id, "ghostty_windows", "Ghostty stays at slot 3")
-  eq(rail[4].id, "chrome_windows", "Chrome stays at slot 4")
-  eq(rail[5].id, "app_windows", "contextual tile sits below Chrome")
-  eq(rail[5].title, "Zathura", "contextual tile is titled after the app")
-  eq(rail[5].key, "w", "contextual tile takes w")
-  eq(rail[3].badge, nil, "Ghostty tile carries no count badge")
-  eq(rail[4].badge, nil, "Chrome tile carries no count badge")
-  eq(rail[5].badge, nil, "contextual tile carries no count badge")
-  eq(rail[6].id, "all_windows", "All windows follows")
-  eq(rail[6].badge, nil, "All windows tile carries no count badge")
+  assertRailOrder("app_windows ghostty_windows chrome_windows")
+  eq(h.tile("app_windows").title, "Zathura", "contextual tile is titled after the app")
+  eq(h.tile("app_windows").key, "w", "contextual tile takes w")
+  for _, id in ipairs({ "app_windows", "ghostty_windows", "chrome_windows", "all_windows" }) do
+    eq(h.tile(id).badge, nil, id .. " tile carries no count badge")
+  end
   eq(d.world.lastPayload.panes.ghostty_windows.hint, nil, "Ghostty pane carries no count hint")
   eq(d.world.lastPayload.panes.app_windows.hint, nil, "contextual pane carries no count hint")
-  assertRailKeysUnique(rail)
+  assertRailKeysUnique()
 end)
 
 test("plain middle-click in Chrome opens HUD immediately on release", function()
@@ -114,6 +125,7 @@ test("plain middle-click in Chrome opens HUD immediately on release", function()
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseUp, { x = 600, y = 300 })), true, "up swallowed in Chrome")
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened in Chrome")
+  assertRailOrder("chrome_windows ghostty_windows")
 end)
 
 test("Window panes carry app icons keyed per appearance, each encoded and sent once", function()
@@ -236,18 +248,19 @@ test("rail actions close immediately, restore focus, and run target module", fun
     },
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.rail[1].pane, "eye_breaks", "overdue break tile is first")
-  eq(d.world.lastPayload.rail[1].title, "Eye Break", "due short break title drops redundant 'due'")
+  local eye, mic, notifications = h.tile("eye_breaks"), h.tile("mic_mute"), h.tile("clear_notifications")
+  eq(eye.pane, "eye_breaks", "overdue break tile opens the eye break pane")
+  eq(eye.title, "Eye Break", "due short break title drops redundant 'due'")
   local eyePane = d.world.lastPayload.panes.eye_breaks
   eq(eyePane.rows[eyePane.selected + 1].id, "due", "clicking the tile starts the due break: its row is selected")
-  eq(d.world.lastPayload.rail[1].badgeTone, "red", "due break badge uses unified red tone")
-  eq(d.world.lastPayload.rail[2].title, "Microphone", "the mic tile is second")
-  eq(d.world.lastPayload.rail[2].badgeTone, nil, "muted mic uses neutral badge, not red")
-  eq(d.world.lastPayload.rail[6].badge, 2, "live notification count")
-  eq(d.world.lastPayload.rail[6].badgeTone, "red", "pending notifications share red badge tone")
-  eq(d.world.lastPayload.rail[6].key, "n", "Clear notifications uses n (freeing c for Chrome)")
-  eq(d.world.lastPayload.rail[1].quick.action, "eye_break_due", "the eye-break tile's quick key starts the break")
-  assertRailKeysUnique(d.world.lastPayload.rail)
+  eq(eye.badgeTone, "red", "due break badge uses unified red tone")
+  eq(mic.title, "Microphone", "mic tile title")
+  eq(mic.badgeTone, nil, "muted mic uses neutral badge, not red")
+  eq(notifications.badge, 2, "live notification count")
+  eq(notifications.badgeTone, "red", "pending notifications share red badge tone")
+  eq(notifications.key, "n", "Clear notifications uses n (freeing c for Chrome)")
+  eq(eye.quick.action, "eye_break_due", "the eye-break tile's quick key starts the break")
+  assertRailKeysUnique()
 
   say({ action = "run", id = "mic_mute" })
   assert(not mod.isOpen(), "closed immediately after mic toggle")
@@ -274,18 +287,16 @@ end)
 test("a Tile with nothing to count carries no Badge, and only Mic keeps a subline", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, banners = {}, windows = {} })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  local rail = d.world.lastPayload.rail
-  eq(rail[1].sub, nil, "running eye breaks tile has no filler subline")
-  eq(rail[2].sub, "MacBook Mic", "mic tile keeps its device name subline")
-  eq(rail[3].badge, nil, "no Ghostty windows: no count")
-  eq(rail[3].sub, nil, "Ghostty tile has no filler subline")
-  eq(rail[4].badge, nil, "no Chrome windows: no count")
-  eq(rail[4].sub, nil, "Chrome tile has no filler subline")
-  eq(rail[5].badge, nil, "no windows at all: no count")
-  eq(rail[5].sub, nil, "All windows tile has no filler subline")
-  eq(rail[6].badge, nil, "no banners: no count on the Tile")
-  eq(rail[6].sub, nil, "Clear notifications tile has no filler subline")
-  eq(rail[7].sub, nil, "Shortcuts tile has no filler subline")
+  for _, tile in ipairs(d.world.lastPayload.rail) do
+    if tile.id == "mic_mute" then
+      eq(tile.sub, "MacBook Mic", "mic tile keeps its device name subline")
+    else
+      eq(tile.sub, nil, tile.title .. " tile has no filler subline")
+    end
+  end
+  for _, id in ipairs({ "ghostty_windows", "chrome_windows", "all_windows", "clear_notifications" }) do
+    eq(h.tile(id).badge, nil, id .. " has nothing to count")
+  end
 end)
 
 test("picking window focuses via windowd and restores previous app if focus fails", function()
@@ -294,12 +305,12 @@ test("picking window focuses via windowd and restores previous app if focus fail
   say({ action = "pick", pane = "ghostty_windows", id = "102" })
   assert(not mod.isOpen(), "closed after pick")
   eq(#d.world.activated, 0, "did not reactivate previous on success")
-  assert(d.world.asked[#d.world.asked] == "focus 102", "windowd asked to focus")
+  assert(h.lastAsked() == "focus 102", "windowd asked to focus")
 
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   say({ action = "pick", pane = "chrome_windows", id = "201" })
   assert(not mod.isOpen(), "closed after Chrome pick")
-  assert(d.world.asked[#d.world.asked] == "focus 201", "windowd asked to focus Chrome window")
+  assert(h.lastAsked() == "focus 201", "windowd asked to focus Chrome window")
 
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, focusFail = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)

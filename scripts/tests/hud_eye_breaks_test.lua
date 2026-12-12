@@ -51,7 +51,7 @@ test("a due eye break's Badge takes the tone eye_breaks names: the edge tab's fo
       },
     })
     mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-    local tile = d.world.lastPayload.rail[1]
+    local tile = h.tile("eye_breaks")
     eq(tile.badge, "+9m", "the Badge is the minutes overdue")
     eq(d.world.lastPayload.panes.eye_breaks.hint, nil, "which the pane's header does not repeat")
     eq(tile.badgeTone, tone, "the Badge's tone is the due break's")
@@ -62,15 +62,15 @@ end)
 test("an eye break that is not due gives its Tile a neutral Badge with no left dot, as a muted mic does", function()
   local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = true })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  local rail = d.world.lastPayload.rail
-  eq(rail[1].title, "Eye Break", "idle rail title is Eye Break")
+  local eye, mic = h.tile("eye_breaks"), h.tile("mic_mute")
+  eq(eye.title, "Eye Break", "idle rail title is Eye Break")
   eq(d.world.lastPayload.panes.eye_breaks.title, "Eye Break", "pane title is Eye Break")
-  eq(rail[1].badgeTone, nil, "neutral Badge on idle eye breaks")
-  eq(rail[2].badge, "muted", "a muted mic says so")
-  eq(rail[2].badgeTone, nil, "neutral Badge on muted mic")
+  eq(eye.badgeTone, nil, "neutral Badge on idle eye breaks")
+  eq(mic.badge, "muted", "a muted mic says so")
+  eq(mic.badgeTone, nil, "neutral Badge on muted mic")
   mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = false })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  local liveMic = d.world.lastPayload.rail[2]
+  local liveMic = h.tile("mic_mute")
   eq(liveMic.badge, "live", "a live mic says so")
   eq(liveMic.badgeTone, nil, "neutral Badge on a live mic too")
   eq(

@@ -4,11 +4,11 @@
 -- focused screen when opened by key (cmd_switcher.lua: Left Command and the
 -- switch keys):
 --
---   [ Eye Break    12m ]   [ Ghostty Windows                  ]
---   [ Microphone  live ]   [   current window                 ]
---   [ Ghostty          ]   [ > * previous window (click here) ]
---   [ Chrome           ]   [   older window                   ]
---   [ All Windows      ]   [                                  ]
+--   [ Ghostty          ]   [ Ghostty Windows                  ]
+--   [ Chrome           ]   [   current window                 ]
+--   [ All Windows      ]   [ > * previous window (click here) ]
+--   [ Eye Break    12m ]   [   older window                   ]
+--   [ Microphone  live ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts        ]   [                                  ]
 --     Thu 10 Dec  14:32    [                                  ]
@@ -180,31 +180,30 @@ local function identity(app)
 end
 
 -- What the page renders for `app` ({ bundle, name }, or nil), given
--- windowd.allWindows(), and the pane of that app's windows. An unpinned app
--- gets its own pane when it has two or more windows, or always under
--- `forceFrontPane`.
-local function buildPayload(app, allWindows, forceFrontPane)
+-- windowd.allWindows(), and the pane of that app's windows.
+local function buildPayload(app, allWindows)
   local targetBundle = app and app.bundle
-  local targetName = app and app.name or "Current app"
 
-  local frontPane = "app_windows"
+  local front
   local windowLists = {}
   for _, p in ipairs(PINNED) do
     local windows = windowdMod.ofApp(allWindows, p.bundle)
-    table.insert(windowLists, { pane = p.pane, key = p.key, name = p.name, bundle = p.bundle, windows = windows })
+    local list = { pane = p.pane, key = p.key, name = p.name, bundle = p.bundle, windows = windows }
     if p.bundle == targetBundle then
-      frontPane = p.pane
+      front = list
+    else
+      table.insert(windowLists, list)
     end
   end
-  if frontPane == "app_windows" then
-    local windows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {}
-    if #windows >= 2 or forceFrontPane then
-      table.insert(
-        windowLists,
-        { pane = frontPane, key = "w", name = targetName, bundle = targetBundle, windows = windows }
-      )
-    end
-  end
+  front = front
+    or {
+      pane = "app_windows",
+      key = "w",
+      name = app and app.name or "Current app",
+      bundle = targetBundle,
+      windows = targetBundle and windowdMod.ofApp(allWindows, targetBundle) or {},
+    }
+  table.insert(windowLists, 1, front)
 
   local mic = micMute.status()
   local eye = eyeBreaks.status()
@@ -242,12 +241,8 @@ local function buildPayload(app, allWindows, forceFrontPane)
       groups = shortcutGroups,
     },
   }
-  local activePane = "all_windows"
   for _, l in ipairs(windowLists) do
     panes[l.pane] = windowPane(l.name, l.windows, rowsOf)
-    if l.pane == frontPane and #l.windows >= 2 then
-      activePane = frontPane
-    end
   end
 
   local newIcons = {}
@@ -279,11 +274,11 @@ local function buildPayload(app, allWindows, forceFrontPane)
   return {
     rail = rail,
     panes = panes,
-    activePane = activePane,
+    activePane = #front.windows >= 2 and front.pane or "all_windows",
     icons = next(newIcons) and newIcons or nil,
     colors = uiTheme.palette(appearance),
   },
-    frontPane
+    front.pane
 end
 
 local closed = function() end
@@ -548,7 +543,7 @@ function M.openSwitch(app, allWindows, scope, index, held)
   if scope ~= "all" and scope ~= "app" then
     fail("openSwitch: unknown scope " .. tostring(scope))
   end
-  local payload, frontPane = buildPayload(app, allWindows, scope == "app")
+  local payload, frontPane = buildPayload(app, allWindows)
   local pane = scope == "app" and frontPane or "all_windows"
   payload.activePane = pane
   payload.panes[pane].selected = math.max(0, index - 1)
@@ -580,14 +575,14 @@ shortcuts.register({
 local function hudShortcut(keys, desc)
   shortcuts.register({ group = "HUD", keys = keys, desc = desc })
 end
-hudShortcut("B", "Eye break")
-hudShortcut("E", "Start due eye break")
-hudShortcut("M", "Toggle mic mute")
+hudShortcut("W", "Front app windows (when unpinned)")
 for _, p in ipairs(PINNED) do
   hudShortcut(p.key:upper(), p.name .. " windows")
 end
-hudShortcut("W", "Front app windows (when unpinned)")
 hudShortcut("A", "All windows")
+hudShortcut("B", "Eye break")
+hudShortcut("E", "Start due eye break")
+hudShortcut("M", "Toggle mic mute")
 hudShortcut("N", "Clear notifications")
 hudShortcut("/ / ?", "Shortcuts")
 hudShortcut("S", "Search active pane (also during Switch)")

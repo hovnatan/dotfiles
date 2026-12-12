@@ -398,7 +398,7 @@ function initHud(doc, win) {
   function renderRail() {
     tileEls = state.rail.map((tile, i) => {
       const el = doc.createElement('div');
-      el.className = 'tile';
+      el.className = tile.groupStart ? 'tile group-start' : 'tile';
       el.append(tileIcon(tile));
 
       const text = doc.createElement('div');

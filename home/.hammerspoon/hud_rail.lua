@@ -60,18 +60,7 @@ function M.new(fail, symbols)
   end
 
   local function tiles(s)
-    local rail = {
-      eyeBreakTile(s.eye),
-      {
-        id = "mic_mute",
-        actionId = "mic_mute",
-        key = "m",
-        title = "Microphone",
-        sub = s.mic.device,
-        badge = s.mic.muted and "muted" or "live",
-        symbol = symbol(s.mic.muted and "mic.slash" or "mic"),
-      },
-    }
+    local rail = {}
     for _, l in ipairs(s.windowLists) do
       -- The symbol stands in where the app has no icon, or there is no app.
       local tile = { id = l.pane, pane = l.pane, key = l.key, title = l.name, symbol = symbol("macwindow") }
@@ -87,6 +76,19 @@ function M.new(fail, symbols)
       key = "a",
       title = "All Windows",
       symbol = symbol("macwindow.on.rectangle"),
+    })
+    local eye = eyeBreakTile(s.eye)
+    -- The page draws a divider above it.
+    eye.groupStart = true
+    table.insert(rail, eye)
+    table.insert(rail, {
+      id = "mic_mute",
+      actionId = "mic_mute",
+      key = "m",
+      title = "Microphone",
+      sub = s.mic.device,
+      badge = s.mic.muted and "muted" or "live",
+      symbol = symbol(s.mic.muted and "mic.slash" or "mic"),
     })
     table.insert(rail, notificationTile(s.notifications))
     table.insert(rail, {

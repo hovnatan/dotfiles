@@ -26,7 +26,7 @@ local function contrast(a, b)
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05)
 end
 
-test("every variable hud.css and picker.html read is a size or a colour of every palette", function()
+test("every variable hud.css and picker.html read is a size, a colour of every palette, or their own", function()
   local pages = {
     { file = "/home/.hammerspoon/hud.css", sizes = uiTheme.hud.sizes, sentinel = "red-bg" },
     { file = "/home/.hammerspoon/picker.html", sizes = uiTheme.picker.sizes, sentinel = "selected-fg" },
@@ -38,8 +38,12 @@ test("every variable hud.css and picker.html read is a size or a colour of every
       names[name] = true
     end
     assert(names[page.sentinel], page.file .. ": the scan finds the variables")
+    local declared = {}
+    for name in src:gmatch("%-%-([%w-]+):") do
+      declared[name] = true
+    end
     for name in pairs(names) do
-      if page.sizes[name] == nil then
+      if page.sizes[name] == nil and not declared[name] then
         eachPalette(function(p, which)
           assert(p[name], which .. " lacks --" .. name .. " (read by " .. page.file .. ")")
         end)

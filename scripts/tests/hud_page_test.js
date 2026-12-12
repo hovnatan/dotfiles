@@ -269,6 +269,15 @@ test('Search keeps action Tiles one click away and opens Eye Break without start
   assert.deepEqual(messages, [{ action: 'run', id: 'mic_mute' }]);
 });
 
+test('only the Tile that starts a group is marked for the divider above it', () => {
+  const { hud, ids } = makeEnv();
+  hud.render(samplePayload());
+  assert.deepEqual(
+    ids.rail.children.map((t) => t.classList.contains('group-start')),
+    [false, false, true, false, false],
+  );
+});
+
 test('one rail tile is highlighted at most, whatever the pointer rests on', () => {
   const { hud, ids, doc } = makeEnv();
   // CSS :hover would light the tile under the pointer behind the page's back.

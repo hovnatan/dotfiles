@@ -104,7 +104,7 @@ test("each Tile carries an icon: its app's own, or an SF Symbol drawn once to fi
 
   d.world.micMuted = false
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.rail[2].symbol, "symbol:mic", "a live mic")
+  eq(h.tile("mic_mute").symbol, "symbol:mic", "a live mic")
   eq(d.world.lastPayload.icons, nil, "symbols are sent once")
 end)
 
