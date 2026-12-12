@@ -59,11 +59,6 @@ It is kept short on purpose - every line here is paid on every session.
   Plain `open` hands the app this shell's, an agent's included, and every window it opens
   inherits it: claude starts with transcripts off, and Ghostty tabs run the inherited
   `SHELL` (Nix bash), losing Nix from PATH.
-- `home/.codex/config.toml` is linked as `~/.codex/config.toml`, and Codex and
-  the ChatGPT app write machine-local state into it (model, app paths, MCP
-  servers, `notify`), so it often shows as modified. Never stage or commit it
-  as part of other work (no `git add -A`/`.`/`-u`, no `commit -a`); change it
-  only when the user asks for that file, staging just the lines they want.
 - Every new script or process (Hammerspoon module, hook, daemon, scheduled
   job) logs its actions to `~/.dotfiles/.logs/<UTC YYYYMMDD_HHMMSS>_<name>/events.log`,
   one directory per run or load (per UTC day for a hook that fires at every

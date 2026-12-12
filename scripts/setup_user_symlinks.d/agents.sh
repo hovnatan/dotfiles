@@ -6,7 +6,6 @@
 # configured).
 
 mkdir -p ~/.codex
-ln -sf ~/.dotfiles/home/.codex/config.toml ~/.codex/config.toml
 
 # Global agent instructions: one canonical file,
 # home/AGENTS_global_instructions.md, installed under whatever name each tool
@@ -177,6 +176,28 @@ vendor_cli claude https://claude.ai/install.sh https://code.claude.com/docs clau
 vendor_cli codex https://chatgpt.com/codex/install.sh https://github.com/openai/codex codex_install
 vendor_cli agy https://antigravity.google/cli/install.sh \
   https://antigravity.google/docs/cli/install agy_install
+
+# codex settings (~/.codex/config.toml): a local file, as Codex and the ChatGPT
+# app keep machine-local state in it; the script's header has the rest.
+codex_config=~/.codex/config.toml
+
+# Until 2026-12-12 it was a link into this repo. Where it still is, it becomes
+# a file holding what the link's target held, or goes, where the pull that
+# removed the target left it dangling. Delete this block after 2027-01-31:
+# every machine has run it by then.
+if [ "$(readlink "$codex_config")" = ~/.dotfiles/home/.codex/config.toml ]; then
+  if [ -e "$codex_config" ]; then
+    install -m 600 "$codex_config" "$codex_config.detached" \
+      && mv "$codex_config.detached" "$codex_config"
+  else
+    rm "$codex_config"
+  fi
+fi
+
+python3 ~/.dotfiles/scripts/codex_config_merge.py "$codex_config" \
+  model=gpt-6.3-astra model_reasoning_effort=high \
+  approval_policy=on-request approvals_reviewer=auto_review \
+  || warn "could not update $codex_config (message above)"
 
 # agy settings (~/.gemini/antigravity-cli/settings.json). The file is not
 # linked into this repo: agy writes machine-local state there (trustedWorkspaces,
