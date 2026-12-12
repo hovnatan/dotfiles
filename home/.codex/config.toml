@@ -1,6 +1,8 @@
 personality = "pragmatic"
 model = "gpt-5.5"
 model_reasoning_effort = "xhigh"
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
 
 [mcp_servers.chrome-devtools]
 command = "npx"
