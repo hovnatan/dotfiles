@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 
 # Installs this repo into $HOME: symlinks for everything under home/, plus
-# the few files that are appended to or copied instead. Safe to re-run: it
+# the few files that are appended to or copied instead, and the agent CLIs
+# fetched from their vendors where missing. Safe to re-run: it
 # is what scripts/update.sh (alias `dotup`) runs after every pull, so a step
 # that would prompt, restart something, or stop the script on a re-run must
 # be gated on the work actually being needed. A problem that needs a human

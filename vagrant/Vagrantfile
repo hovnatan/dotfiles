@@ -67,14 +67,13 @@ Vagrant.configure("2") do |config|
     echo 'export PATH=$HOME/.nix-profile/bin:$PATH' >>~/.profile
   SHELL
 
-  # Real claude and this repo's real config, for what the stub cannot show: boot,
-  # Remote Control. On demand, so a plain guest holds no login. It needs one login
-  # by hand after, in `vagrant ssh`: cd ~/.dotfiles && claude. The login stays on
-  # the guest's disk until `vagrant destroy`, and no ntfy topic means no phone push.
+  # Real claude (setup_user_symlinks.sh installs it) and this repo's real config,
+  # for what the stub cannot show: boot, Remote Control. On demand, so a plain guest
+  # holds no login. It needs one login by hand after, in `vagrant ssh`:
+  # cd ~/.dotfiles && claude. The login stays on the guest's disk until
+  # `vagrant destroy`, and no ntfy topic means no phone push.
   config.vm.provision "claude", type: "shell", run: "never", privileged: false, inline: <<~'SHELL'
     set -euo pipefail
-    curl -fsSL https://claude.ai/install.sh | bash
-
     # A fish run by the checks leaves a real folder where the installer links one,
     # which it refuses. Nothing in a guest's is worth keeping.
     [ -L ~/.config/fish ] || rm -rf ~/.config/fish

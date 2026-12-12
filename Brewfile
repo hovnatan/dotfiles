@@ -48,6 +48,8 @@ cask "ankerwork"
 # antigravity -- Google's agent app; its terminal side is agy, which
 # scripts/setup_user_symlinks.sh installs (2026-11-23)
 cask "antigravity"
+# chatgpt, claude -- the desktop apps; the terminal CLIs (codex, claude) are
+# not casks: scripts/setup_user_symlinks.sh installs them (2026-12-12)
 cask "chatgpt"
 cask "claude"
 cask "discord"

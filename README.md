@@ -42,7 +42,8 @@ dotup            # alias for ~/.dotfiles/scripts/update.sh
 
 It fast-forwards `~/.dotfiles` (and the private repos `~/.dotfiles-private` and
 `~/.hov-dotfiles-private` when cloned) from origin, prints the pulled commit
-range, re-runs `setup_user_symlinks.sh` so new files get linked, reports
+range, re-runs `setup_user_symlinks.sh` so new files get linked (and a missing
+agent CLI installed; see "Nix packages"), reports
 Brewfile drift (macOS) or Aptfile drift (Ubuntu; see "Apt packages"), applies
 the pinned Nix package set (where Nix is installed; see "Nix packages"), and
 lists what to reload (tmux, Hammerspoon, open shells). Dirty tracked files are
@@ -84,6 +85,11 @@ gets the same builds. Nix's copy wins over the distro's (`~/.nix-profile/bin`
 precedes `/usr/bin`), but not over `~/.local/bin`: a self-installed `uv`
 there shadows Nix's. Opt-in per machine; set up on vm
 (Ubuntu 24.04, x86_64) on 2026-09-23.
+
+The agent CLIs `claude`, `codex` and `agy` are the exception. Each updates
+itself, which a copy in the Nix store cannot, so the install fetches it with its
+vendor's installer into `~/.local/bin` when it is missing
+(`scripts/setup_user_symlinks.d/agents.sh`).
 
 Install Nix, multi-user with a daemon (needs sudo). The versioned URL pins
 the installer and the Nix it installs; drop the version from the path

@@ -2,7 +2,8 @@
 #
 # agents.sh -- setup_user_symlinks.sh's part for the coding agents: their
 # global instructions, Claude Code's settings and themes, the skills folder
-# every agent reads, and agy (installed and configured).
+# every agent reads, and claude, codex and agy (installed; codex and agy also
+# configured).
 
 mkdir -p ~/.codex
 ln -sf ~/.dotfiles/home/.codex/config.toml ~/.codex/config.toml
@@ -137,26 +138,45 @@ if [ ! -L ~/.claude/skills ]; then
   done
 fi
 
-# agy -- Google's Antigravity CLI, from Google's installer rather than
-# nix/flake.nix: the binary it puts at ~/.local/bin/agy updates itself, which
-# a copy in the Nix store cannot. Gated on the binary being absent, so a
-# re-run downloads nothing. The installer runs with a throwaway HOME: its last
-# step (`agy install`) appends a PATH line to every shell profile under HOME,
-# home/.config/fish/config.fish among them through the ~/.config/fish link,
-# and ~/.local/bin is on PATH already (home/.profile.shared).
-if [ ! -x ~/.local/bin/agy ]; then
-  echo "agy: installing with https://antigravity.google/cli/install.sh"
-  agy_bin=$HOME/.local/bin
-  agy_home=$(mktemp -d)
-  curl -fsSL https://antigravity.google/cli/install.sh -o "$agy_home/install.sh" \
-    && HOME="$agy_home" bash "$agy_home/install.sh" --dir "$agy_bin"
-  rm -rf "$agy_home"
-  if [ -x "$agy_bin/agy" ]; then
-    echo "agy: installed at $agy_bin/agy (the path the installer names above is in its throwaway HOME)"
+# claude, codex and agy -- each from its vendor's installer rather than
+# nix/flake.nix: the binary it puts in ~/.local/bin updates itself, which a
+# copy in the Nix store cannot. vendor_cli NAME URL DOCS RUN downloads the
+# installer and calls RUN with the folder that holds install.sh.
+vendor_cli() {
+  local name=$1 url=$2 docs=$3 run=$4 dir
+  [ ! -x ~/.local/bin/"$name" ] || return 0
+  echo "$name: installing with $url"
+  if dir=$(mktemp -d) \
+    && curl -fsSL --connect-timeout 10 --max-time 60 "$url" -o "$dir/install.sh" \
+    && "$run" "$dir" \
+    && [ -x ~/.local/bin/"$name" ]; then
+    echo "$name: installed at $HOME/.local/bin/$name"
   else
-    warn "agy did not install (message above); re-run, or see https://antigravity.google/docs/cli/install"
+    warn "$name did not install (message above); re-run, or see $docs"
   fi
-fi
+  rm -rf "$dir"
+}
+
+# Real HOME: the installer keeps its builds under ~/.local/share/claude and
+# edits no shell profile.
+claude_install() { bash "$1/install.sh"; }
+
+# codex and agy run with the download folder as a throwaway HOME: each
+# installer appends a PATH line to shell profiles under HOME (agy to every
+# one, home/.config/fish/config.fish among them through the ~/.config/fish
+# link; codex to one, when ~/.local/bin is not on PATH yet or another codex
+# is), and home/.profile.shared puts ~/.local/bin on PATH already. `env`, so
+# the real HOME is expanded into the other arguments before it changes.
+codex_install() {
+  env HOME="$1" CODEX_HOME="$HOME/.codex" CODEX_INSTALL_DIR="$HOME/.local/bin" \
+    CODEX_NON_INTERACTIVE=1 sh "$1/install.sh"
+}
+agy_install() { env HOME="$1" bash "$1/install.sh" --dir "$HOME/.local/bin"; }
+
+vendor_cli claude https://claude.ai/install.sh https://code.claude.com/docs claude_install
+vendor_cli codex https://chatgpt.com/codex/install.sh https://github.com/openai/codex codex_install
+vendor_cli agy https://antigravity.google/cli/install.sh \
+  https://antigravity.google/docs/cli/install agy_install
 
 # agy settings (~/.gemini/antigravity-cli/settings.json). The file is not
 # linked into this repo: agy writes machine-local state there (trustedWorkspaces,

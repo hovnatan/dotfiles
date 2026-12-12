@@ -7,7 +7,8 @@ how the pieces work.
 
 **Install**:
 Making `$HOME` on a machine point at this repo: links for everything under `home/`, plus
-the few files that are appended to or copied. Done by `scripts/setup_user_symlinks.sh`,
+the few files that are appended to or copied, and the agent CLIs fetched from their
+vendors where missing. Done by `scripts/setup_user_symlinks.sh`,
 which with its parts in `scripts/setup_user_symlinks.d/` is also the authoritative map
 of what goes where.
 _Avoid_: Setup, bootstrap, link
