@@ -604,6 +604,7 @@ hudShortcut("J / K / ↑ / ↓", "Next / previous row (⌃N / ⌃P / ⇥)")
 hudShortcut("H / L / ← / →", "Next / previous rail tile")
 hudShortcut("1–9", "Pick row by number")
 hudShortcut("↩ / Space / ⌃M", "Pick row or run tile")
-hudShortcut("Esc / Q", "Close HUD")
+hudShortcut("Esc", "Leave Search or close HUD")
+hudShortcut("Q", "Close HUD outside Search")
 
 return M

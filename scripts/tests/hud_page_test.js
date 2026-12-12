@@ -132,7 +132,6 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '102' });
 
-  // No matches: Enter is a no-op, empty message reads "No matches", Esc cancels.
   ids['pane-search'].value = 'zzzz';
   ids['pane-search'].dispatch('input');
   assert.equal(ids['pane-hint'].textContent, '0 / 4');
@@ -141,7 +140,39 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   assert.equal(messages.length, 0);
 
   assert.equal(doc.dispatch('keydown', { key: 'Escape' }), true);
+  assert.deepEqual(messages, []);
+  assert.equal(ids['pane-search'].value, '');
+  assert.equal(ids['pane-search'].focused, false);
+  assert.equal(ids['pane-hint'].textContent, '4 recent');
+  assert.equal(ids['pane-body'].querySelectorAll('.row').length, 4);
+  assert.equal(doc.dispatch('keydown', { key: 'Escape' }), true);
   assert.deepEqual(messages.pop(), { action: 'cancel' });
+});
+
+test('Escape and the active Tile restore the selection and scroll from each Search', () => {
+  const { hud, ids, doc, messages } = makeEnv();
+  const body = ids['pane-body'];
+  hud.render(samplePayload({ switchMode: '⌘⇥' }));
+  const exits = [
+    [2, () => doc.dispatch('keydown', { key: 'Escape' })],
+    [3, () => ids.rail.children[1].dispatch('click')],
+  ];
+  for (const [index, leave] of exits) {
+    hud.moveSelection(1);
+    body.scrollTop = index * 30;
+    hud.startSearch();
+    ids['pane-search'].value = 'meet';
+    ids['pane-search'].dispatch('input');
+    assert.equal(body.scrollTop, 0);
+    assert.equal(body.querySelectorAll('.row').length, 1);
+    hud.setIcons({ chrome: 'native' });
+    leave();
+    assert.deepEqual(messages, []);
+    assert.equal(ids.shell.classList.contains('switching'), false);
+    assert.equal(ids.shell.classList.contains('searching'), false);
+    assert.equal(body.scrollTop, index * 30);
+    assert(body.querySelectorAll('.row')[index].classList.contains('selected'));
+  }
 });
 
 test('Ctrl+M picks as Return does, in a list and in Search', () => {
@@ -214,12 +245,28 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   rows[3].dispatch('click');
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '301' });
 
-  // Clicking a rail tile exits Search and picks that pane's own selected row, unfiltered.
+  ids['pane-search'].value = 'general';
+  ids['pane-search'].dispatch('input');
   tiles[0].dispatch('click');
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.equal(ids['pane-title'].textContent, 'Ghostty Windows');
   assert.equal(ids['pane-hint'].textContent, '2 windows');
+  assert.deepEqual(messages, []);
+  assert.equal(ids['pane-body'].querySelectorAll('.row').length, 2);
+  doc.dispatch('keydown', { key: 'Enter' });
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'app_windows', id: '102' });
+});
+
+test('Search keeps action Tiles one click away and opens Eye Break without starting a break', () => {
+  const { hud, ids, messages } = makeEnv();
+  hud.render(samplePayload());
+  hud.startSearch();
+  ids.rail.children[2].dispatch('click');
+  assert.equal(ids['pane-title'].textContent, 'Eye Break');
+  assert.deepEqual(messages, []);
+  hud.startSearch();
+  ids.rail.children[3].dispatch('click');
+  assert.deepEqual(messages, [{ action: 'run', id: 'mic_mute' }]);
 });
 
 test('one rail tile is highlighted at most, whatever the pointer rests on', () => {

@@ -50,7 +50,7 @@ function initHud(doc, win) {
     rail: [],
     panes: {},
     switchMode: null,
-    searching: false,
+    searchOrigin: null,
     tile: -1,
     selected: -1,
   };
@@ -105,7 +105,7 @@ function initHud(doc, win) {
   );
 
   shell.addEventListener('mousedown', (e) => {
-    if (state.searching && e.target !== paneSearchEl) {
+    if (state.searchOrigin && e.target !== paneSearchEl) {
       e.preventDefault();
     }
   });
@@ -186,7 +186,7 @@ function initHud(doc, win) {
   }
 
   function stopSearch() {
-    state.searching = false;
+    state.searchOrigin = null;
     shell.classList.remove('searching');
     paneSearchEl.value = '';
     paneSearchEl.blur();
@@ -194,7 +194,7 @@ function initHud(doc, win) {
 
   function renderHint() {
     const pane = state.panes[activePane()];
-    if (state.searching) {
+    if (state.searchOrigin) {
       paneHintEl.textContent = `${paneRows().length} / ${(pane.rows || []).length}`;
     } else if (state.switchMode) {
       paneHintEl.textContent = `${state.switchMode} · s search · release ⌘`;
@@ -209,7 +209,7 @@ function initHud(doc, win) {
     const pane = state.panes[activePane()];
     if (!pane) return;
     if (pane.kind === 'list') {
-      state.searching = true;
+      state.searchOrigin = { selected: state.selected, scrollTop: paneBodyEl.scrollTop };
       shell.classList.add('searching');
       paneSearchEl.placeholder = `Search ${pane.title || ''}…`;
       paneSearchEl.focus();
@@ -378,6 +378,23 @@ function initHud(doc, win) {
     renderPane(activePane());
   }
 
+  function openTile(i) {
+    selectTile(i);
+    if (!state.rail[i].pane) activate();
+  }
+
+  function renderRowsAt(selected, scrollTop) {
+    renderRows(selected);
+    paneBodyEl.scrollTop = scrollTop;
+  }
+
+  function leaveSearch() {
+    const { selected, scrollTop } = state.searchOrigin;
+    stopSearch();
+    renderRowsAt(selected, scrollTop);
+    renderHint();
+  }
+
   function renderRail() {
     tileEls = state.rail.map((tile, i) => {
       const el = doc.createElement('div');
@@ -406,14 +423,17 @@ function initHud(doc, win) {
       }
 
       el.addEventListener('mousemove', () => {
-        if (state.switchMode || state.searching || !hoverArmed) return;
+        if (state.switchMode || state.searchOrigin || !hoverArmed) return;
         selectTile(i);
       });
       el.addEventListener('click', () => {
-        const searching = state.searching;
-        if (searching) stopSearch();
-        selectTile(i, searching);
-        activate();
+        if (state.searchOrigin) {
+          leaveSearch();
+          openTile(i);
+        } else {
+          selectTile(i);
+          activate();
+        }
       });
       return el;
     });
@@ -459,11 +479,7 @@ function initHud(doc, win) {
     renderRail();
     tileEls[state.tile]?.classList.add('active');
     const pane = state.panes[activePane()];
-    if (pane?.kind === 'list') {
-      const scroll = paneBodyEl.scrollTop;
-      renderRows(state.selected);
-      paneBodyEl.scrollTop = scroll;
-    }
+    if (pane?.kind === 'list') renderRowsAt(state.selected, paneBodyEl.scrollTop);
   }
 
   function whenPainted(opening) {
@@ -498,7 +514,7 @@ function initHud(doc, win) {
     // Ctrl-M as in a terminal, where it is Return.
     const enter = e.key === 'Enter' || key === 'ctrl+m';
 
-    if (state.searching) {
+    if (state.searchOrigin) {
       if (move !== undefined) {
         moveSelection(move);
         e.preventDefault();
@@ -506,7 +522,7 @@ function initHud(doc, win) {
         pickRow(state.selected);
         e.preventDefault();
       } else if (e.key === 'Escape') {
-        send({ action: 'cancel' });
+        leaveSearch();
         e.preventDefault();
       }
       return;
@@ -541,8 +557,7 @@ function initHud(doc, win) {
       } else if (i === -1) {
         return;
       } else {
-        selectTile(i);
-        if (!state.rail[i].pane) activate();
+        openTile(i);
       }
     } else {
       return;
