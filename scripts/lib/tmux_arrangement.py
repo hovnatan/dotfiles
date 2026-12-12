@@ -2,7 +2,6 @@
 
 # ruff: noqa: INP001, CPY001
 
-import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -10,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from event_log import EventLog
+from write_atomic import write_atomic
 
 STATE = Path.home() / ".local/state/tmux_server_arrangements"
 TMUX_TIMEOUT_S = 10
@@ -116,13 +116,6 @@ def parse(text: str, where: str) -> Arrangement:
 
 def _body(text: str) -> str:
     return "\n".join(x for x in text.splitlines() if not x.startswith("#"))
-
-
-def _write_atomic(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
 
 
 def names(directory: Path) -> list[str]:
@@ -253,7 +246,8 @@ def take(server: Server, name: str, log: EventLog) -> Path | None:
             log.note(f"snapshot: unchanged since {newest}; none written")
             return None
     path = server.state / f"{name}.txt"
-    _write_atomic(path, text)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(path, text)
     log.note(f"saved {path}: {len(arr)} sessions, {windows} windows")
     if snapshot:
         for stale in stale_snapshots([*saved, name], server.state):

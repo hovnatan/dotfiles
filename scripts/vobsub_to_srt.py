@@ -49,6 +49,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from event_log import EventLog
+from write_atomic import write_atomic
 
 WORKERS = 8
 
@@ -146,14 +147,12 @@ def read_text(image: Path, language: str) -> str:
 
 def write_srt(path: Path, entries: list[tuple[str, str]]) -> None:
     """Write the (timing, text) entries as an .srt, whole or not at all."""
-    partial = path.with_name(path.name + ".part")
-    partial.write_text(
+    write_atomic(
+        path,
         "".join(
             f"{i}\n{timing}\n{text}\n\n" for i, (timing, text) in enumerate(entries, 1)
         ),
-        encoding="utf-8",
     )
-    partial.replace(path)
 
 
 def convert(idx: Path, target: Path, language: str, log: EventLog) -> int:
