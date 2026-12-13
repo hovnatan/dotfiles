@@ -4,7 +4,7 @@
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
 local d = require("hud_doubles")
-local note, eq, test = h.note, h.eq, h.test
+local eq, test = h.eq, h.test
 local match = require("chrome_tabs_match")
 
 local function matchWindows(windows, profiles, bindings)
@@ -25,108 +25,16 @@ local function makeWindowdChrome(opts)
   }
 end
 
-local function loadFresh(opts)
-  opts = opts or {}
-  local world = {
-    now = opts.now or 1700000001,
-    settings = opts.settings or {},
-    alerts = {},
-    logs = {},
-    servers = {},
-    jsonDecodeMap = opts.jsonDecodeMap or {},
-  }
-
-  for _, name in ipairs({ "chrome_tabs", "chrome", "event_log", "failure", "toast" }) do
-    package.loaded[name] = nil
-  end
-  package.preload.event_log = function()
-    return {
-      new = function()
-        return function(fmt, ...)
-          local msg = string.format(fmt, ...)
-          table.insert(world.logs, msg)
-          note("chrome_tabs: %s", msg)
-        end,
-          "/logs/chrome_tabs"
-      end,
-    }
-  end
-  package.preload.toast = function()
-    return {
-      show = function(msg)
-        table.insert(world.alerts, msg)
-      end,
-    }
-  end
-
-  _G.hs = {
-    timer = {
-      secondsSinceEpoch = function()
-        return world.now
-      end,
-    },
-    settings = {
-      get = function(key)
-        return world.settings[key]
-      end,
-      set = function(key, val)
-        world.settings[key] = val
-        world.settingsWrites = (world.settingsWrites or 0) + 1
-      end,
-    },
-    json = {
-      decode = function(body)
-        if world.jsonDecodeMap[body] ~= nil then
-          return world.jsonDecodeMap[body]
-        end
-        error("bad json")
-      end,
-    },
-    httpserver = {
-      new = function(ssl, bonjour)
-        local srv = { ssl = ssl, bonjour = bonjour, started = false, stopped = false }
-        function srv:setInterface(v)
-          self.interface = v
-          return self
-        end
-        function srv:setPort(v)
-          self.port = v
-          return self
-        end
-        function srv:maxBodySize(v)
-          self.maxBody = v
-          return self
-        end
-        function srv:setCallback(fn)
-          self.callback = fn
-          return self
-        end
-        function srv:start()
-          self.started = true
-          return self
-        end
-        function srv:stop()
-          self.stopped = true
-          return self
-        end
-        table.insert(world.servers, srv)
-        return srv
-      end,
-    },
-    shutdownCallback = opts.prevShutdown,
-  }
-
-  return require("chrome_tabs"), world
-end
+local loadFresh = require("chrome_tabs_doubles").loadFresh
 
 test("validateSnapshot accepts valid payload and rejects unknown fields or bad types", function()
   local mod = loadFresh()
   local valid = makeSnapshot("prof-a", {
-    makeWindow({ id = 1, activeTabTitle = "Docs", firstGroup = "gsuite" }),
+    makeWindow({ id = 1, activeTabTitle = "Docs", groups = { "gsuite" } }),
   })
   local snap, err = mod.validateSnapshot(valid)
   assert(snap ~= nil, "valid snapshot accepted: " .. tostring(err))
-  eq(snap.windows[1].firstGroup, "gsuite", "firstGroup preserved")
+  eq(snap.windows[1].groups[1], "gsuite", "groups preserved")
 
   local badUnknown = makeSnapshot("prof-a", {})
   badUnknown.extra = true
@@ -140,16 +48,16 @@ test("validateSnapshot accepts valid payload and rejects unknown fields or bad t
   eq(s2, nil, "unknown window field rejected")
   assert(e2:find("unknown field", 1, true), "error names unknown window field: " .. tostring(e2))
 
-  local badEmptyGroup = makeSnapshot("prof-a", { makeWindow({ id = 1, firstGroup = "" }) })
+  local badEmptyGroup = makeSnapshot("prof-a", { makeWindow({ id = 1, groups = { "" } }) })
   local s3, e3 = mod.validateSnapshot(badEmptyGroup)
-  eq(s3, nil, "empty string firstGroup rejected")
-  assert(e3:find("non-empty string", 1, true), "error explains empty firstGroup: " .. tostring(e3))
+  eq(s3, nil, "an empty group name rejected")
+  assert(e3:find("groups must hold non-empty strings", 1, true), "error explains it: " .. tostring(e3))
 
   local older = makeSnapshot("prof-a", { makeWindow({ id = 1 }) })
   older.version = 1
   local s4, e4 = mod.validateSnapshot(older)
   eq(s4, nil, "a snapshot of an older version rejected")
-  assert(e4:find("unsupported snapshot version: 1", 1, true), "error names the version: " .. tostring(e4))
+  assert(e4:find("unsupported snapshot version: 1 from profile prof-a; reload", 1, true), "names it: " .. tostring(e4))
 
   local noAudio = makeSnapshot("prof-a", { makeWindow({ id = 1 }) })
   noAudio.windows[1].anyTabAudible = nil
@@ -160,7 +68,8 @@ end)
 
 test("handleRequest enforces method, path, chrome-extension origin, json content-type, and schema", function()
   local snap = makeSnapshot("prof-http", {
-    makeWindow({ id = 1, activeTabTitle = "Inbox", firstGroup = "gsuite" }),
+    makeWindow({ id = 1, activeTabTitle = "Inbox", groups = { "gsuite", "docs" } }),
+    makeWindow({ id = 2, activeTabTitle = "New Tab" }),
   })
   local mod, world = loadFresh({ jsonDecodeMap = { ['{"ok":1}'] = snap } })
   mod.start()
@@ -200,21 +109,23 @@ test("handleRequest enforces method, path, chrome-extension origin, json content
   eq(code, 200, "valid extension post -> 200")
   eq(body, '{"ok":true}', "200 body")
   eq(world.settingsWrites, nil, "a snapshot is not written to hs.settings as it arrives")
+  local logged = table.concat(world.logs, "\n")
+  assert(logged:find("windows=2 [gsuite+docs, -]", 1, true), "every named group of each window is logged: " .. logged)
 end)
 
 test("matches first tab group when active tab is ungrouped, in another group, or carries tab-state suffix", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "New Tab", anyTabAudible = true, firstGroup = "gsuite" }),
+      makeWindow({ id = 1, activeTabTitle = "New Tab", anyTabAudible = true, groups = { "gsuite" } }),
       makeWindow({
         id = 2,
         activeTabTitle = "Meet - OKRs",
         activeTabAudible = true,
         anyTabAudible = true,
         activeTabGroup = "docs",
-        firstGroup = "gsuite",
+        groups = { "gsuite" },
       }),
-      makeWindow({ id = 3, activeTabTitle = "Dashboard", firstGroup = nil }),
+      makeWindow({ id = 3, activeTabTitle = "Dashboard" }),
     }),
   }
   local windows = {
@@ -242,12 +153,12 @@ end)
 test("disambiguates identical titles across profiles and remembers bindings after distinct tabs close", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "PR #42", firstGroup = "dev" }),
-      makeWindow({ id = 2, activeTabTitle = "New Tab", firstGroup = "ops" }),
+      makeWindow({ id = 1, activeTabTitle = "PR #42", groups = { "dev" } }),
+      makeWindow({ id = 2, activeTabTitle = "New Tab", groups = { "ops" } }),
     }),
     ["prof-personal"] = makeSnapshot("prof-personal", {
-      makeWindow({ id = 3, activeTabTitle = "YouTube", firstGroup = nil }),
-      makeWindow({ id = 4, activeTabTitle = "New Tab", firstGroup = "home" }),
+      makeWindow({ id = 3, activeTabTitle = "YouTube" }),
+      makeWindow({ id = 4, activeTabTitle = "New Tab", groups = { "home" } }),
     }),
   }
   local windows = {
@@ -266,10 +177,10 @@ test("disambiguates identical titles across profiles and remembers bindings afte
   -- Now close the distinguishing tabs, leaving only "New Tab" in each profile.
   local onlyNewTabsProfiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 2, activeTabTitle = "New Tab", firstGroup = "ops" }),
+      makeWindow({ id = 2, activeTabTitle = "New Tab", groups = { "ops" } }),
     }),
     ["prof-personal"] = makeSnapshot("prof-personal", {
-      makeWindow({ id = 4, activeTabTitle = "New Tab", firstGroup = "home" }),
+      makeWindow({ id = 4, activeTabTitle = "New Tab", groups = { "home" } }),
     }),
   }
   local onlyNewTabsWindows = {
@@ -284,8 +195,8 @@ end)
 test("partial install in one profile never leaks labels onto another profile", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "PR #42", firstGroup = "dev" }),
-      makeWindow({ id = 2, activeTabTitle = "New Tab", firstGroup = "ops" }),
+      makeWindow({ id = 1, activeTabTitle = "PR #42", groups = { "dev" } }),
+      makeWindow({ id = 2, activeTabTitle = "New Tab", groups = { "ops" } }),
     }),
   }
   local windows = {
@@ -303,12 +214,12 @@ end)
 test("audio state breaks same-title ties; conflicting same-profile ties refuse to guess", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = false, firstGroup = "standup" }),
-      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = true, firstGroup = "allhands" }),
-      makeWindow({ id = 3, activeTabTitle = "New Tab", firstGroup = "alpha" }),
-      makeWindow({ id = 4, activeTabTitle = "New Tab", firstGroup = "beta" }),
-      makeWindow({ id = 5, activeTabTitle = "Scratch", anyTabAudible = true, firstGroup = "same" }),
-      makeWindow({ id = 6, activeTabTitle = "Scratch", anyTabAudible = false, firstGroup = "same" }),
+      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = false, groups = { "standup" } }),
+      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = true, groups = { "allhands" } }),
+      makeWindow({ id = 3, activeTabTitle = "New Tab", groups = { "alpha" } }),
+      makeWindow({ id = 4, activeTabTitle = "New Tab", groups = { "beta" } }),
+      makeWindow({ id = 5, activeTabTitle = "Scratch", anyTabAudible = true, groups = { "same" } }),
+      makeWindow({ id = 6, activeTabTitle = "Scratch", anyTabAudible = false, groups = { "same" } }),
     }),
   }
   local windows = {
@@ -335,8 +246,8 @@ end)
 test("a quiet window is told from an audible one of the same title; a recording one is not", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = true, firstGroup = "calls" }),
-      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = false, firstGroup = "docs" }),
+      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = true, groups = { "calls" } }),
+      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = false, groups = { "docs" } }),
     }),
   }
   local function matchOne(title)
@@ -350,8 +261,8 @@ end)
 test("incognito windows match only incognito snapshots", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, incognito = false, activeTabTitle = "New Tab", firstGroup = "work-group" }),
-      makeWindow({ id = 2, incognito = true, activeTabTitle = "New Tab", firstGroup = "secret-group" }),
+      makeWindow({ id = 1, incognito = false, activeTabTitle = "New Tab", groups = { "work-group" } }),
+      makeWindow({ id = 2, incognito = true, activeTabTitle = "New Tab", groups = { "secret-group" } }),
     }),
   }
   local windows = {
@@ -368,7 +279,7 @@ test("keeps the six newest profiles, dropping the oldest and its binding", funct
   local mod, world = loadFresh()
   for i = 1, 7 do
     local snap = makeSnapshot("prof-" .. i, {
-      makeWindow({ id = i, activeTabTitle = "Page " .. i, firstGroup = "group-" .. i }),
+      makeWindow({ id = i, activeTabTitle = "Page " .. i, groups = { "group-" .. i } }),
     }, 1700000000000 + i)
     assert(mod.updateSnapshot(snap))
     if i == 1 then
@@ -387,7 +298,7 @@ end)
 test("start configures loopback httpserver, restores saved state, and stops on shutdown", function()
   local prevStopped = false
   local savedSnap = makeSnapshot("prof-saved", {
-    makeWindow({ id = 1, activeTabTitle = "Docs", firstGroup = "saved-group" }),
+    makeWindow({ id = 1, activeTabTitle = "Docs", groups = { "saved-group" } }),
   }, 1700000000000)
   local olderSnap = makeSnapshot("prof-older", { makeWindow({ id = 1, activeTabTitle = "Mail" }) }, 1700000000000)
   olderSnap.version, olderSnap.windows[1].anyTabAudible = 1, nil
@@ -414,7 +325,7 @@ test("start configures loopback httpserver, restores saved state, and stops on s
   eq(srv.started, true, "server started")
   eq(mod.status().profiles, 1, "a saved snapshot of an older version is dropped")
   eq(mod.status().bindings["prof-older"], "Bob", "its binding kept for the reloaded extension")
-  assert(table.concat(world.logs, "\n"):find("dropped saved profile prof-old: snapshot version 1, not 2", 1, true))
+  assert(table.concat(world.logs, "\n"):find("dropped saved profile prof-old: snapshot version 1, not 3", 1, true))
 
   local info = mod.describe({
     makeWindowdChrome({ id = 701, title = "Docs - Google Chrome - Alice (alice@work.example)" }),

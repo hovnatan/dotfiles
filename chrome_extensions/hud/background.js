@@ -34,17 +34,18 @@ async function ensureAlarm() {
 }
 
 async function pushSnapshot() {
+  const [profileKey, windows, tabGroups] = await Promise.all([
+    getProfileKey(),
+    chrome.windows.getAll({ populate: true, windowTypes: ['normal'] }),
+    chrome.tabGroups.query({}),
+  ]);
+  const body = JSON.stringify(buildSnapshot(profileKey, windows, tabGroups));
+  // No Hammerspoon listening, or one reloading: flush() tries again.
   try {
-    const [profileKey, windows, tabGroups] = await Promise.all([
-      getProfileKey(),
-      chrome.windows.getAll({ populate: true, windowTypes: ['normal'] }),
-      chrome.tabGroups.query({}),
-    ]);
-    const payload = buildSnapshot(profileKey, windows, tabGroups);
     const response = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body,
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     return response.ok;
@@ -61,8 +62,12 @@ async function flush() {
   debounceTimer = null;
   inFlight = true;
   dirty = false;
-  const ok = await pushSnapshot();
-  inFlight = false;
+  let ok;
+  try {
+    ok = await pushSnapshot();
+  } finally {
+    inFlight = false;
+  }
   if (dirty) {
     scheduleSync();
   } else if (ok) {

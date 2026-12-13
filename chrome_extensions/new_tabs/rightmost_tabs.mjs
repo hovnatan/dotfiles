@@ -1,7 +1,6 @@
 export const TAB_GROUP_ID_NONE = -1;
 
 const NEW_WINDOW_GRACE_MS = 2000;
-const RECENT_GROUP_WINDOW_MS = 500;
 const EDIT_LOCK_RETRY_DELAYS_MS = [50, 150, 300];
 
 const EDIT_LOCK_RE = /tabs cannot be edited right now/i;
@@ -19,42 +18,56 @@ function dropExpired(deadlines, currentTime) {
   }
 }
 
+const describe = (created) => `tab ${created.id} (window ${created.windowId}, opener ${created.openerTabId})`;
+
 export function createRightmostTabMover(
   tabsApi,
   {
     now = () => Date.now(),
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     onError = (err) => console.error('New Tabs: move tab failed:', err),
+    onAction = () => {},
   } = {},
 ) {
   let queue = Promise.resolve();
   const newWindowDeadlines = new Map();
-  const recentTabDeadlines = new Map();
 
-  async function moveToEnd(tab) {
-    const tabs = await tabsApi.query({ windowId: tab.windowId });
-    let current = tabs.find((candidate) => candidate.id === tab.id);
+  // `created` is the tab as onCreated gave it.
+  async function moveToEnd(created) {
+    const tabs = await tabsApi.query({ windowId: created.windowId });
+    let current = tabs.find((candidate) => candidate.id === created.id);
     if (!current || current.pinned) {
       return false;
     }
-    let changed = false;
-    if (current.index < tabs.length - 1) {
-      current = await tabsApi.move(tab.id, { index: -1 });
-      changed = true;
+    // A link-opened tab or a duplicate is created in its opener's group. A
+    // group the tab got after that is one Chrome built for it: the tabs of a
+    // saved group opened from the bookmarks bar are created loose, with the tab
+    // in front as their opener, and grouped a moment later.
+    if (current.groupId !== created.groupId) {
+      onAction(`${describe(created)}: left alone, its group went from ${created.groupId} to ${current.groupId}`);
+      return false;
+    }
+    const moved = current.index < tabs.length - 1;
+    if (moved) {
+      current = await tabsApi.move(created.id, { index: -1 });
     }
     // A last tab that is still grouped closes a trailing group, and ungrouping
     // the last tab of a group leaves it in place.
     if (isGrouped(current)) {
-      await tabsApi.ungroup(tab.id);
-      changed = true;
+      await tabsApi.ungroup(created.id);
     }
-    return changed;
+    if (!moved && !isGrouped(created)) {
+      return false;
+    }
+    const out = isGrouped(created) ? `, taken out of group ${created.groupId}` : '';
+    onAction(`${describe(created)}: ${moved ? 'moved to' : 'already at'} the rightmost edge${out}`);
+    return true;
   }
 
-  async function tryMove(tab) {
+  async function tryMove(created) {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await moveToEnd(tab);
+        return await moveToEnd(created);
       } catch (err) {
         const msg = String(err);
         if (MISSING_TARGET_RE.test(msg)) {
@@ -62,18 +75,12 @@ export function createRightmostTabMover(
         }
         if (!EDIT_LOCK_RE.test(msg) || attempt >= EDIT_LOCK_RETRY_DELAYS_MS.length) {
           onError(err);
+          onAction(`${describe(created)}: move failed: ${msg}`);
           return false;
         }
         await sleep(EDIT_LOCK_RETRY_DELAYS_MS[attempt]);
       }
     }
-  }
-
-  function enqueue(tab) {
-    // Serialize moves so rapid multi-tab opens land at the rightmost edge in
-    // creation order instead of racing each other.
-    queue = queue.then(() => tryMove(tab));
-    return queue;
   }
 
   function handleWindowCreated(win) {
@@ -86,29 +93,15 @@ export function createRightmostTabMover(
   // one Chrome reopens into its old window has none. A window Chrome restores
   // does bring tabs with openers, so a new window's first tabs are left alone.
   async function handleCreated(tab) {
-    const currentTime = now();
-    if (tab.openerTabId === undefined || currentTime < (newWindowDeadlines.get(tab.windowId) ?? 0)) {
+    if (tab.openerTabId === undefined || now() < (newWindowDeadlines.get(tab.windowId) ?? 0)) {
       return false;
     }
-    dropExpired(recentTabDeadlines, currentTime);
-    recentTabDeadlines.set(tab.id, currentTime + RECENT_GROUP_WINDOW_MS);
-    return enqueue(tab);
+    const created = { id: tab.id, windowId: tab.windowId, openerTabId: tab.openerTabId, groupId: tab.groupId };
+    // Serialize moves so rapid multi-tab opens land at the rightmost edge in
+    // creation order instead of racing each other.
+    queue = queue.then(() => tryMove(created));
+    return queue;
   }
 
-  // Chrome can assign a newly opened tab to its opener's group just after
-  // onCreated fires; catch that within RECENT_GROUP_WINDOW_MS without undoing
-  // a user dragging a tab into a group later.
-  async function handleUpdated(tabId, changeInfo, tab) {
-    if (changeInfo.groupId === undefined || changeInfo.groupId === TAB_GROUP_ID_NONE) {
-      return false;
-    }
-    const deadline = recentTabDeadlines.get(tabId);
-    recentTabDeadlines.delete(tabId);
-    if (deadline === undefined || now() >= deadline) {
-      return false;
-    }
-    return enqueue(tab);
-  }
-
-  return { handleWindowCreated, handleCreated, handleUpdated };
+  return { handleWindowCreated, handleCreated };
 }

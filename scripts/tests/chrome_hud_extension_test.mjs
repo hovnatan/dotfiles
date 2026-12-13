@@ -2,9 +2,9 @@
 // home/.hammerspoon/chrome_tabs.lua agree on the snapshot's endpoint and fields.
 // Runs under Node from scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { luaConst, luaFieldNames } from './chrome_tabs_contract.mjs';
 import { finish, repo, test } from './node_runner.js';
 
 const { ENDPOINT, SNAPSHOT_VERSION, buildSnapshot } = await import(
@@ -13,7 +13,7 @@ const { ENDPOINT, SNAPSHOT_VERSION, buildSnapshot } = await import(
 // chrome.tabGroups.TAB_GROUP_ID_NONE
 const TAB_GROUP_ID_NONE = -1;
 
-test('picks the first named tab group in tab-strip order regardless of which tab is active', () => {
+test('lists the named tab groups in tab-strip order regardless of which tab is active', () => {
   const groups = [
     { id: 10, title: 'gsuite', collapsed: false },
     { id: 20, title: 'docs', collapsed: false },
@@ -62,7 +62,7 @@ test('picks the first named tab group in tab-strip order regardless of which tab
     activeTabAudible: false,
     anyTabAudible: false,
     activeTabGroup: 'docs',
-    firstGroup: 'gsuite',
+    groups: ['gsuite', 'docs'],
   });
 
   assert.deepEqual(snap.windows[1], {
@@ -74,7 +74,7 @@ test('picks the first named tab group in tab-strip order regardless of which tab
     activeTabTitle: 'New Tab',
     activeTabAudible: false,
     anyTabAudible: true,
-    firstGroup: 'gsuite',
+    groups: ['gsuite'],
   });
   assert.equal('activeTabGroup' in snap.windows[1], false);
 });
@@ -118,7 +118,7 @@ test('skips unnamed or whitespace-only tab groups and handles collapsed groups',
     activeTabTitle: 'Blank Group Tab',
     activeTabAudible: true,
     anyTabAudible: true,
-    firstGroup: 'ops',
+    groups: ['ops'],
   });
   assert.equal('activeTabGroup' in snap.windows[0], false);
 
@@ -131,8 +131,8 @@ test('skips unnamed or whitespace-only tab groups and handles collapsed groups',
     activeTabTitle: 'Only Unnamed',
     activeTabAudible: false,
     anyTabAudible: false,
+    groups: [],
   });
-  assert.equal('firstGroup' in snap.windows[1], false);
 });
 
 test('filters out non-normal windows such as popups and devtools', () => {
@@ -147,26 +147,17 @@ test('filters out non-normal windows such as popups and devtools', () => {
   const snap = buildSnapshot('prof-3', windows, groups, 1700000000200);
   assert.equal(snap.windows.length, 1);
   assert.equal(snap.windows[0].id, 4);
-  assert.equal(snap.windows[0].firstGroup, 'dev');
+  assert.deepEqual(snap.windows[0].groups, ['dev']);
 });
 
 test('the endpoint, version and window fields are those chrome_tabs.lua accepts', () => {
-  const lua = fs.readFileSync(path.join(repo, 'home/.hammerspoon/chrome_tabs.lua'), 'utf8');
-  const luaConst = (name) => {
-    const found = lua.match(new RegExp(`^local ${name} = "?([^"\\n]+)"?$`, 'm'));
-    assert(found, `chrome_tabs.lua has no "local ${name} = ..." line`);
-    return found[1];
-  };
-  assert.equal(ENDPOINT, `http://${luaConst('HOST')}:${luaConst('PORT')}${luaConst('PATH')}`);
+  assert.equal(ENDPOINT, `http://${luaConst('HOST')}:${luaConst('PORT')}${luaConst('SNAPSHOT_PATH')}`);
   assert.equal(String(SNAPSHOT_VERSION), luaConst('SNAPSHOT_VERSION'));
 
-  const table = lua.match(/^local WINDOW_FIELDS = \{\n([^}]*)\}$/m);
-  assert(table, 'chrome_tabs.lua has no WINDOW_FIELDS table');
-  const luaFields = [...table[1].matchAll(/^\s*(\w+) = /gm)].map((found) => found[1]);
   const groups = [{ id: 1, title: 'ops' }];
   const windows = [{ id: 1, tabs: [{ index: 0, active: true, title: 'Grafana', groupId: 1 }] }];
   const sent = Object.keys(buildSnapshot('prof-4', windows, groups).windows[0]);
-  assert.deepEqual(sent.sort(), luaFields.sort());
+  assert.deepEqual(sent.sort(), luaFieldNames('WINDOW_FIELDS'));
 });
 
 finish();

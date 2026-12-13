@@ -6,6 +6,10 @@
 --   Chrome extension (per profile) --POST 127.0.0.1:47891/snapshot--> here
 --   hud_rows.lua --describe(windows)--> window id -> { title, profile, group, media }
 --
+-- chrome_extensions/new_tabs/ posts each thing it does to a tab strip to
+-- /action, and it goes into this log: one timeline of the groups each window
+-- has and of what moved a tab out of one.
+--
 -- A window an extension reported is titled by the first group that extension
 -- gave it, or left alone when it gave none. One no extension reported (none
 -- installed in its profile, or a tie chrome_tabs_match.lua would not guess at)
@@ -21,8 +25,14 @@ local M = {}
 -- scripts/tests/chrome_hud_extension_test.mjs holds the two together.
 local HOST = "127.0.0.1"
 local PORT = 47891
-local PATH = "/snapshot"
-local SNAPSHOT_VERSION = 2
+local SNAPSHOT_PATH = "/snapshot"
+local SNAPSHOT_VERSION = 3
+-- chrome_extensions/new_tabs/action_log.mjs, held to these by
+-- scripts/tests/chrome_new_tabs_extension_action_log_test.mjs.
+local ACTION_PATH = "/action"
+local ACTION_VERSION = 1
+local ACTION_FIELDS = { version = "number", message = "string" }
+local MAX_ACTION_BYTES = 500
 
 -- "or nil" is a field left out when there is nothing to say, never sent empty.
 local SNAPSHOT_FIELDS = { version = "number", profileKey = "string", sentAt = "number", windows = "table" }
@@ -36,7 +46,8 @@ local WINDOW_FIELDS = {
   activeTabAudible = "boolean",
   anyTabAudible = "boolean",
   activeTabGroup = "string or nil",
-  firstGroup = "string or nil",
+  -- Each named tab group once, in tab strip order.
+  groups = "table",
 }
 
 local SETTINGS_KEY = "chrome_tabs.state"
@@ -77,6 +88,16 @@ local function checkFields(tbl, fields, label)
   return true
 end
 
+local function isDenseArray(tbl)
+  local count = #tbl
+  for k in pairs(tbl) do
+    if type(k) ~= "number" or k < 1 or k > count or math.floor(k) ~= k then
+      return false
+    end
+  end
+  return true
+end
+
 -- `data` itself when it is a snapshot, else nil and what is wrong with it.
 function M.validateSnapshot(data)
   local ok, err = checkFields(data, SNAPSHOT_FIELDS, "snapshot")
@@ -84,21 +105,32 @@ function M.validateSnapshot(data)
     return nil, err
   end
   if data.version ~= SNAPSHOT_VERSION then
-    return nil, "unsupported snapshot version: " .. tostring(data.version)
+    return nil,
+      string.format(
+        "unsupported snapshot version: %s from profile %s; reload HUD Tab Groups in that profile's chrome://extensions",
+        tostring(data.version),
+        data.profileKey:sub(1, 8)
+      )
   end
   if data.profileKey == "" then
     return nil, "snapshot.profileKey must be a non-empty string"
   end
-  local count = #data.windows
-  for k in pairs(data.windows) do
-    if type(k) ~= "number" or k < 1 or k > count or math.floor(k) ~= k then
-      return nil, "snapshot.windows must be a dense array"
-    end
+  if not isDenseArray(data.windows) then
+    return nil, "snapshot.windows must be a dense array"
   end
   for i, w in ipairs(data.windows) do
-    ok, err = checkFields(w, WINDOW_FIELDS, string.format("snapshot.windows[%d]", i))
+    local label = string.format("snapshot.windows[%d]", i)
+    ok, err = checkFields(w, WINDOW_FIELDS, label)
     if not ok then
       return nil, err
+    end
+    if not isDenseArray(w.groups) then
+      return nil, label .. ".groups must be a dense array"
+    end
+    for _, group in ipairs(w.groups) do
+      if type(group) ~= "string" or group == "" then
+        return nil, label .. ".groups must hold non-empty strings"
+      end
     end
   end
   return data
@@ -107,7 +139,7 @@ end
 local function summarizeWindows(windows)
   local parts = {}
   for _, w in ipairs(windows) do
-    local tag = w.firstGroup or "-"
+    local tag = #w.groups > 0 and table.concat(w.groups, "+") or "-"
     if w.incognito then
       tag = tag .. "(incog)"
     end
@@ -154,6 +186,25 @@ function M.updateSnapshot(data)
   return snap
 end
 
+-- `data` itself once its message is in the log, else nil and what is wrong
+-- with it.
+function M.logAction(data)
+  local ok, err = checkFields(data, ACTION_FIELDS, "action")
+  if not ok then
+    return nil, err
+  end
+  if data.version ~= ACTION_VERSION then
+    return nil, "unsupported action version: " .. tostring(data.version)
+  end
+  if data.message == "" or #data.message > MAX_ACTION_BYTES or data.message:find("%c") then
+    return nil, string.format("action.message must be one line of 1 to %d bytes", MAX_ACTION_BYTES)
+  end
+  log("new_tabs: %s", data.message)
+  return data
+end
+
+local RECEIVERS = { [SNAPSHOT_PATH] = M.updateSnapshot, [ACTION_PATH] = M.logAction }
+
 local function headerValue(headers, wanted)
   if type(headers) ~= "table" then
     return nil
@@ -173,7 +224,8 @@ local function reject(status, err, fmt, ...)
 end
 
 function M.handleRequest(method, path, headers, body)
-  if path ~= PATH then
+  local receive = RECEIVERS[path]
+  if not receive then
     return reject(404, "not found", "%s %s", tostring(method), tostring(path))
   end
   if method ~= "POST" then
@@ -192,9 +244,9 @@ function M.handleRequest(method, path, headers, body)
   if not ok then
     return reject(400, "invalid json", "invalid JSON body")
   end
-  local snap, err = M.updateSnapshot(decoded)
-  if not snap then
-    return reject(400, "invalid snapshot", "%s", err)
+  local accepted, err = receive(decoded)
+  if not accepted then
+    return reject(400, "invalid body", "%s (%s)", err, origin)
   end
   return '{"ok":true}', 200, JSON_HEADERS
 end
@@ -326,7 +378,14 @@ function M.start()
   end)
   assert(srv:start(), string.format("chrome_tabs: could not start httpserver on %s:%d", HOST, PORT))
   server = srv
-  log("listening on http://%s:%d%s (restored %d profile(s))", HOST, PORT, PATH, M.status().profiles)
+  log(
+    "listening on http://%s:%d%s and %s (restored %d profile(s))",
+    HOST,
+    PORT,
+    SNAPSHOT_PATH,
+    ACTION_PATH,
+    M.status().profiles
+  )
 
   require("shutdown").add(function()
     saveState()

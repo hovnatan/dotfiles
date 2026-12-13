@@ -1,6 +1,6 @@
 # HUD Tab Groups Chrome extension
 
-Manifest V3 extension that reports each Chrome window's first named tab group (in tab
+Manifest V3 extension that reports each Chrome window's named tab groups (in tab
 strip order) and whether any tab is playing audio to Hammerspoon
 (`home/.hammerspoon/chrome_tabs.lua`) over loopback HTTP so the HUD titles a Chrome
 window by its first tab group even when another tab is active and marks audible windows.

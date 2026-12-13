@@ -563,11 +563,11 @@ local function snapshotWindow(opts)
     activeTabAudible = opts.activeTabAudible or false,
     anyTabAudible = opts.anyTabAudible or opts.activeTabAudible or false,
     activeTabGroup = opts.activeTabGroup,
-    firstGroup = opts.firstGroup,
+    groups = opts.groups or {},
   }
 end
 local function snapshot(profileKey, windows, sentAt)
-  return { version = 2, profileKey = profileKey, sentAt = sentAt or 1700000000000, windows = windows }
+  return { version = 3, profileKey = profileKey, sentAt = sentAt or 1700000000000, windows = windows }
 end
 
 M.TYPES = TYPES

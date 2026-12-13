@@ -2,11 +2,11 @@
 // endpoint and fields: scripts/tests/chrome_hud_extension_test.mjs holds the
 // two together.
 export const ENDPOINT = 'http://127.0.0.1:47891/snapshot';
-export const SNAPSHOT_VERSION = 2;
+export const SNAPSHOT_VERSION = 3;
 
 // Build the per-window summary Hammerspoon matches against windowd's Chrome
-// windows. The HUD labels each window with its first named tab group in tab
-// strip order (left to right), regardless of which tab is active.
+// windows. The HUD labels each window with the first of `groups`, its named tab
+// groups in tab strip order (left to right), regardless of which tab is active.
 function buildWindowSummary(win, groupTitlesById) {
   const tabs = [...win.tabs].sort((a, b) => a.index - b.index);
   const activeTab = tabs.find((tab) => tab.active);
@@ -24,10 +24,8 @@ function buildWindowSummary(win, groupTitlesById) {
   if (activeTabGroup) {
     summary.activeTabGroup = activeTabGroup;
   }
-  const firstGroup = tabs.map((tab) => groupTitlesById.get(tab.groupId)).find(Boolean);
-  if (firstGroup) {
-    summary.firstGroup = firstGroup;
-  }
+  const groupIds = new Set(tabs.map((tab) => tab.groupId).filter((groupId) => groupTitlesById.has(groupId)));
+  summary.groups = [...groupIds].map((groupId) => groupTitlesById.get(groupId));
   return summary;
 }
 

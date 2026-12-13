@@ -54,7 +54,8 @@ function makeFakeTabsApi(initialTabs, options = {}) {
   };
 }
 
-const opened = (tab) => ({ openerTabId: 1, pinned: false, ...tab });
+// A tab as onCreated gives it: loose unless Chrome made it in a group.
+const opened = (tab) => ({ openerTabId: 1, pinned: false, groupId: TAB_GROUP_ID_NONE, ...tab });
 
 await test('moves a tab opened from another to the rightmost edge, and leaves rightmost and pinned ones', async () => {
   const env = makeFakeTabsApi([
@@ -63,7 +64,8 @@ await test('moves a tab opened from another to the rightmost edge, and leaves ri
     { id: 3, windowId: 10, index: 2 },
     { id: 4, windowId: 10, index: 3 },
   ]);
-  const mover = createRightmostTabMover(env.api);
+  const actions = [];
+  const mover = createRightmostTabMover(env.api, { onAction: (message) => actions.push(message) });
 
   assert.equal(await mover.handleCreated(opened({ id: 2, windowId: 10, index: 1 })), true);
   assert.deepEqual(
@@ -71,10 +73,12 @@ await test('moves a tab opened from another to the rightmost edge, and leaves ri
     [1, 3, 4, 2],
   );
   assert.deepEqual(env.calls, [{ op: 'move', tabId: 2, index: -1 }]);
+  assert.deepEqual(actions, ['tab 2 (window 10, opener 1): moved to the rightmost edge']);
 
   assert.equal(await mover.handleCreated(opened({ id: 2, windowId: 10, index: 3 })), false);
   assert.equal(await mover.handleCreated(opened({ id: 1, windowId: 10, index: 0, pinned: true })), false);
   assert.equal(env.calls.length, 1);
+  assert.equal(actions.length, 1, 'a tab left where it is, in no group, is no action');
 });
 
 await test('leaves a tab without an opener, and a new window its first tabs', async () => {
@@ -96,14 +100,16 @@ await test('leaves a tab without an opener, and a new window its first tabs', as
   mover.handleWindowCreated({ id: 20 });
   clock = 1010;
   assert.equal(await mover.handleCreated(opened({ id: 22, windowId: 20, index: 1, openerTabId: 21 })), false);
-  assert.equal(await mover.handleUpdated(22, { groupId: 60 }, { id: 22, windowId: 20, groupId: 60 }), false);
   // Another window is not held back by it.
-  assert.equal(await mover.handleCreated(opened({ id: 1, windowId: 10, index: 0, groupId: 50 })), true);
+  assert.equal(await mover.handleCreated(opened({ id: 1, windowId: 10, index: 0, groupId: 50, openerTabId: 2 })), true);
   assert.deepEqual(env.calls, [{ op: 'move', tabId: 1, index: -1 }]);
 
   // Once the window has settled, a link opened in it moves.
   clock = 3500;
-  assert.equal(await mover.handleCreated(opened({ id: 21, windowId: 20, index: 0, openerTabId: 22 })), true);
+  assert.equal(
+    await mover.handleCreated(opened({ id: 21, windowId: 20, index: 0, groupId: 60, openerTabId: 22 })),
+    true,
+  );
   assert.deepEqual(
     env.tabs.filter((t) => t.windowId === 20).map((t) => [t.id, t.groupId]),
     [
@@ -122,10 +128,15 @@ await test('takes a tab opened in a tab group out of it, wherever the group sits
     { id: 2, windowId: 10, index: 2, groupId: 50 },
     { id: 3, windowId: 10, index: 3 },
   ]);
+  const actions = [];
+  const onAction = (message) => actions.push(message);
   assert.equal(
-    await createRightmostTabMover(withLoose.api).handleCreated(opened({ id: 9, windowId: 10, index: 1, groupId: 50 })),
+    await createRightmostTabMover(withLoose.api, { onAction }).handleCreated(
+      opened({ id: 9, windowId: 10, index: 1, groupId: 50 }),
+    ),
     true,
   );
+  assert.deepEqual(actions, ['tab 9 (window 10, opener 1): moved to the rightmost edge, taken out of group 50']);
   assert.deepEqual(
     withLoose.tabs.map((t) => [t.id, t.groupId]),
     [
@@ -166,35 +177,47 @@ await test('takes a tab opened in a tab group out of it, wherever the group sits
     { id: 9, windowId: 10, index: 1, groupId: 50 },
   ]);
   assert.equal(
-    await createRightmostTabMover(last.api).handleCreated(opened({ id: 9, windowId: 10, index: 1, groupId: 50 })),
+    await createRightmostTabMover(last.api, { onAction }).handleCreated(
+      opened({ id: 9, windowId: 10, index: 1, groupId: 50 }),
+    ),
     true,
   );
   assert.deepEqual(last.calls, [{ op: 'ungroup', tabId: 9 }]);
+  assert.equal(actions.at(-1), 'tab 9 (window 10, opener 1): already at the rightmost edge, taken out of group 50');
 });
 
-await test('catches a group assigned just after creation, and keeps a later manual grouping', async () => {
-  let clock = 5000;
-  const env = makeFakeTabsApi([
+await test('leaves a tab Chrome grouped after creating it: a saved group opened from the bookmarks bar', async () => {
+  // As Chrome 160 opens one: each tab is created loose with the tab in front
+  // as its opener, and is in the new group before the mover looks.
+  for (const frontGroup of [TAB_GROUP_ID_NONE, 50]) {
+    const env = makeFakeTabsApi([
+      { id: 1, windowId: 10, index: 0, groupId: frontGroup },
+      { id: 5, windowId: 10, index: 1, groupId: 70 },
+      { id: 6, windowId: 10, index: 2, groupId: 70 },
+      { id: 2, windowId: 10, index: 3 },
+    ]);
+    const actions = [];
+    const mover = createRightmostTabMover(env.api, { onAction: (message) => actions.push(message) });
+    assert.equal(await mover.handleCreated(opened({ id: 5, windowId: 10, index: 1 })), false);
+    assert.equal(await mover.handleCreated(opened({ id: 6, windowId: 10, index: 2 })), false);
+    assert.deepEqual(env.calls, []);
+    assert.deepEqual(actions, [
+      'tab 5 (window 10, opener 1): left alone, its group went from -1 to 70',
+      'tab 6 (window 10, opener 1): left alone, its group went from -1 to 70',
+    ]);
+  }
+
+  // A tab made in a group and dragged out of it before the mover looks.
+  const dragged = makeFakeTabsApi([
     { id: 1, windowId: 10, index: 0, groupId: 50 },
     { id: 9, windowId: 10, index: 1 },
-    { id: 12, windowId: 10, index: 2 },
+    { id: 2, windowId: 10, index: 2 },
   ]);
-  const mover = createRightmostTabMover(env.api, { now: () => clock });
-
-  // Tab 9 opens ungrouped, then Chrome puts it in group 50 100ms later.
-  assert.equal(await mover.handleCreated(opened({ id: 9, windowId: 10, index: 1 })), true);
-  env.tabs.find((t) => t.id === 9).groupId = 50;
-  clock = 5100;
-  assert.equal(await mover.handleUpdated(9, { groupId: 50 }, { id: 9, windowId: 10, groupId: 50 }), true);
-  assert.equal(env.tabs.at(-1).id, 9);
-  assert.equal(env.tabs.at(-1).groupId, TAB_GROUP_ID_NONE);
-
-  // Tab 12 dragged into group 50 after the window stays grouped.
-  assert.equal(await mover.handleCreated(opened({ id: 12, windowId: 10, index: 1 })), true);
-  env.tabs.find((t) => t.id === 12).groupId = 50;
-  clock = 6000;
-  assert.equal(await mover.handleUpdated(12, { groupId: 50 }, { id: 12, windowId: 10, groupId: 50 }), false);
-  assert.equal(env.tabs.find((t) => t.id === 12).groupId, 50);
+  assert.equal(
+    await createRightmostTabMover(dragged.api).handleCreated(opened({ id: 9, windowId: 10, index: 1, groupId: 50 })),
+    false,
+  );
+  assert.deepEqual(dragged.calls, []);
 });
 
 await test('retries a drag lock, ignores closed tabs, keeps rapid opens in order, and reports other errors', async () => {
@@ -252,9 +275,14 @@ await test('retries a drag lock, ignores closed tabs, keeps rapid opens in order
       },
     },
   );
-  const failingMover = createRightmostTabMover(failingEnv.api, { onError: (err) => errors.push(err) });
+  const failed = [];
+  const failingMover = createRightmostTabMover(failingEnv.api, {
+    onError: (err) => errors.push(err),
+    onAction: (message) => failed.push(message),
+  });
   assert.equal(await failingMover.handleCreated(opened({ id: 1, windowId: 20, index: 0 })), false);
   assert.equal(errors.length, 1);
+  assert.deepEqual(failed, ['tab 1 (window 20, opener 1): move failed: Error: unexpected permission failure']);
   assert.equal(await failingMover.handleCreated(opened({ id: 2, windowId: 20, index: 1 })), true);
   assert.deepEqual(
     failingEnv.tabs.map((t) => t.id),

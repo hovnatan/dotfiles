@@ -10,6 +10,11 @@ local chrome = require("chrome")
 
 local M = {}
 
+-- The group a window is labelled by: the first of its named ones in strip order.
+local function firstGroup(ew)
+  return ew.groups[1]
+end
+
 local function windowScore(parsed, ew)
   if ew.incognito ~= parsed.isIncognito then
     return nil
@@ -109,7 +114,7 @@ local function matchBucket(parsedList, extList)
         local j = js[1]
         if not usedE[j] and forcedCount[j] == 1 then
           usedW[i], usedE[j] = true, true
-          matched[parsedList[i].id] = { firstGroup = extList[j].firstGroup, audible = extList[j].anyTabAudible }
+          matched[parsedList[i].id] = { firstGroup = firstGroup(extList[j]), audible = extList[j].anyTabAudible }
           matchedCount = matchedCount + 1
           totalScore = totalScore + bestScore
           progressed = true
@@ -154,9 +159,9 @@ local function matchBucket(parsedList, extList)
           table.sort(compW)
           table.sort(compE)
           local agreed, allAudible = true, true
-          local sharedGroup = extList[compE[1]].firstGroup
+          local sharedGroup = firstGroup(extList[compE[1]])
           for _, j in ipairs(compE) do
-            agreed = agreed and extList[j].firstGroup == sharedGroup
+            agreed = agreed and firstGroup(extList[j]) == sharedGroup
             allAudible = allAudible and extList[j].anyTabAudible
           end
 

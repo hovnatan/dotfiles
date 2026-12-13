@@ -15,3 +15,4 @@ command -v node >/dev/null || {
 }
 node "$REPO/scripts/tests/chrome_new_tabs_extension_links_test.mjs" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_new_tabs_extension_rightmost_test.mjs" "$REPO" "$EVENT_LOG_FILE"
+node "$REPO/scripts/tests/chrome_new_tabs_extension_action_log_test.mjs" "$REPO" "$EVENT_LOG_FILE"

@@ -307,8 +307,8 @@ test("Chrome rows prefer the window's first tab group from chrome_tabs over the 
   })
   local chromeTabs = require("chrome_tabs")
   assert(chromeTabs.updateSnapshot(d.snapshot("work-profile-uuid", {
-    d.snapshotWindow({ id = 1, focused = true, activeTabTitle = "New Tab", firstGroup = "gsuite" }),
-    d.snapshotWindow({ id = 2, activeTabTitle = "Meet - OKRs", activeTabGroup = "docs", firstGroup = "gsuite" }),
+    d.snapshotWindow({ id = 1, focused = true, activeTabTitle = "New Tab", groups = { "gsuite" } }),
+    d.snapshotWindow({ id = 2, activeTabTitle = "Meet - OKRs", activeTabGroup = "docs", groups = { "gsuite" } }),
     d.snapshotWindow({ id = 3, activeTabTitle = "Dashboard" }),
   })))
 
@@ -355,9 +355,9 @@ test("Chrome rows surface recording and audio states as trailing status symbols"
       activeTabAudible = true,
       anyTabAudible = true,
       activeTabGroup = "gsuite",
-      firstGroup = "gsuite",
+      groups = { "gsuite" },
     }),
-    d.snapshotWindow({ id = 2, activeTabTitle = "Roadmap", anyTabAudible = true, firstGroup = "docs" }),
+    d.snapshotWindow({ id = 2, activeTabTitle = "Roadmap", anyTabAudible = true, groups = { "docs" } }),
   })))
 
   mod.open({ x = 800, y = 400 }, CHROME_APP)
