@@ -68,7 +68,7 @@ test('a Row separates tags and detail with bullets in .row-meta', () => {
   assert.equal(tags[1][0].style.width, undefined);
 });
 
-test('Switch header shows s search hint, and startSearch hands off while preserving selection', () => {
+test('Switch shows the search hint and hands off to Search while preserving selection', () => {
   const { hud, ids, doc, messages } = makeEnv();
   hud.render(samplePayload({ switchMode: '⌘⇥' }));
   assert.equal(ids.shell.classList.contains('switching'), true);
@@ -143,7 +143,7 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   assert.deepEqual(messages, []);
   assert.equal(ids['pane-search'].value, '');
   assert.equal(ids['pane-search'].focused, false);
-  assert.equal(ids['pane-hint'].textContent, '4 recent');
+  assert.equal(ids['pane-hint'].textContent, 'still searching');
   assert.equal(ids['pane-body'].querySelectorAll('.row').length, 4);
   assert.equal(doc.dispatch('keydown', { key: 'Escape' }), true);
   assert.deepEqual(messages.pop(), { action: 'cancel' });
@@ -199,7 +199,8 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
   assert.equal(ids.shell.classList.contains('searching'), false);
 
   hud.render(samplePayload({ activePane: 'eye_breaks' }));
-  assert.equal(ids['pane-hint'].textContent, '12m', 'normal header stays clean');
+  assert.equal(ids['pane-title'].textContent, '');
+  assert.equal(ids['pane-hint'].textContent, '');
   assert.equal(ids['pane-footer'].textContent, 'Last idle: 7m (12:05-12:12)', 'eye_breaks footer shown');
   assert.equal(ids['pane-footer'].classList.contains('hidden'), false);
   assert.equal(doc.dispatch('keydown', { key: 's' }), true, 's prevented so it is not typed');
@@ -214,7 +215,7 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
   hud.render(samplePayload({ activePane: 'all_windows' }));
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.equal(ids['pane-search'].value, '');
-  assert.equal(ids['pane-hint'].textContent, '4 recent');
+  assert.equal(ids['pane-hint'].textContent, 'still searching');
   assert.equal(ids['pane-footer'].textContent, '', 'pane without footer clears it');
   assert.equal(ids['pane-footer'].classList.contains('hidden'), true);
 });
@@ -231,7 +232,7 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   // Hovering a rail tile does NOT switch panes while searching.
   const tiles = ids.rail.querySelectorAll('.tile');
   tiles[0].dispatch('mousemove');
-  assert.equal(ids['pane-title'].textContent, 'All Windows');
+  assert.deepEqual(lit(ids), [1]);
   assert.equal(ids.shell.classList.contains('searching'), true);
 
   // Mousedown outside input prevents focus steal; inside input does not.
@@ -249,8 +250,8 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   ids['pane-search'].dispatch('input');
   tiles[0].dispatch('click');
   assert.equal(ids.shell.classList.contains('searching'), false);
-  assert.equal(ids['pane-title'].textContent, 'Ghostty Windows');
-  assert.equal(ids['pane-hint'].textContent, '2 windows');
+  assert.deepEqual(lit(ids), [0]);
+  assert.equal(ids['pane-hint'].textContent, '');
   assert.deepEqual(messages, []);
   assert.equal(ids['pane-body'].querySelectorAll('.row').length, 2);
   doc.dispatch('keydown', { key: 'Enter' });
@@ -262,7 +263,8 @@ test('Search keeps action Tiles one click away and opens Eye Break without start
   hud.render(samplePayload());
   hud.startSearch();
   ids.rail.children[2].dispatch('click');
-  assert.equal(ids['pane-title'].textContent, 'Eye Break');
+  assert.deepEqual(lit(ids), [2]);
+  assert.equal(ids['pane-body'].querySelectorAll('.row-title')[0].textContent, 'Take a Short Break Now');
   assert.deepEqual(messages, []);
   hud.startSearch();
   ids.rail.children[3].dispatch('click');
@@ -344,7 +346,7 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
   assert.deepEqual(messages.pop(), { action: 'run', id: 'eye_break_due' }, 'quick key still fires');
 
   doc.dispatch('keydown', { key: 'b' });
-  assert.deepEqual([lit(ids), ids['pane-title'].textContent, messages.length], [[2], 'Eye Break', 0]);
+  assert.deepEqual([lit(ids), messages.length], [[2], 0]);
   tiles[0].dispatch('click');
   assert.deepEqual(lit(ids), [0]);
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'app_windows', id: '102' }, 'the selected row');

@@ -60,11 +60,11 @@ test("plain middle-click on Ghostty swallows down/drag/up and anchors the select
   eq(d.world.lastPayload.panes.chrome_windows.selected, 0, "non-front Chrome opens on its most recent window")
   eq(#d.world.lastPayload.panes.chrome_windows.rows, 1, "only Chrome windows")
   eq(d.world.lastPayload.panes.app_windows, nil, "no contextual app_windows pane over Ghostty")
-  -- Pointer lands 40 px inside the pane (past the shell, the rail and the gap)
-  -- and vertically centered on row 2 (under the pane's header and padding),
-  -- with both columns top-aligned inside the outer HUD frame.
+  for _, id in ipairs({ "ghostty_windows", "chrome_windows", "all_windows", "eye_breaks" }) do
+    eq(d.world.lastPayload.panes[id].title, nil, id .. " has no heading")
+  end
   local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + 40
-  local anchorY = SHELL_INSET + SIZES.header + SIZES["body-pad"] + 1.5 * SIZES.row
+  local anchorY = SHELL_INSET + 1.5 * SIZES.row
   eq(d.world.frame.x, math.floor(804 - anchorX), "anchored 40px inside pane")
   eq(d.world.frame.y, math.floor(402 - anchorY), "anchored vertically on row 2 middle")
   eq(d.world.frame.h, PANEL_H, "top-aligned panel height")

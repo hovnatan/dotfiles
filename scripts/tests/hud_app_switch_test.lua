@@ -261,7 +261,7 @@ test("Cmd+3 switches over the Slack windows in the contextual app_windows pane",
   holdSwitch("3")
   assert(mod.isOpen(), "HUD open on Cmd+3 hold")
   eq(d.world.lastPayload.activePane, "app_windows", "Cmd+3 opens contextual app_windows")
-  eq(d.world.lastPayload.panes.app_windows.title, "Slack Windows", "pane titled Slack Windows")
+  eq(d.world.lastPayload.panes.app_windows.searchTitle, "Slack Windows", "search names the contextual app")
   eq(d.world.lastPayload.switchMode, "⌘3", "Cmd+3 sets switchMode indicator")
   eq(#d.world.lastPayload.panes.app_windows.rows, 2, "lists both Slack windows")
   eq(d.world.lastPayload.panes.app_windows.selected, 0, "top Slack window selected when not in Slack")

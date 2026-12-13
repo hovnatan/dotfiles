@@ -211,8 +211,10 @@ function initHud(doc, win) {
     if (pane.kind === 'list') {
       state.searchOrigin = { selected: state.selected, scrollTop: paneBodyEl.scrollTop };
       shell.classList.add('searching');
-      paneSearchEl.placeholder = `Search ${pane.title || ''}…`;
+      paneSearchEl.placeholder = `Search ${pane.searchTitle}…`;
       paneSearchEl.focus();
+      // The header Search brings back takes its height from the body: scroll the selection back into view.
+      selectRow(state.selected);
     }
     renderHint();
   }

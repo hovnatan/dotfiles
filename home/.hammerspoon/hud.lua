@@ -4,10 +4,10 @@
 -- focused screen when opened by key (cmd_switcher.lua: Left Command and the
 -- switch keys):
 --
---   [ Ghostty          ]   [ Ghostty Windows                  ]
---   [ Chrome           ]   [   current window                 ]
---   [ All Windows      ]   [ > * previous window (click here) ]
---   [ Eye Break    12m ]   [   older window                   ]
+--   [ Ghostty          ]   [   current window                 ]
+--   [ Chrome           ]   [ > * previous window (click here) ]
+--   [ All Windows      ]   [   older window                   ]
+--   [ Eye Break    12m ]   [                                  ]
 --   [ Microphone  live ]   [                                  ]
 --   [ Clear notif    2 ]   [                                  ]
 --   [ Shortcuts        ]   [                                  ]
@@ -128,7 +128,7 @@ local function eyeBreakPane(st)
   end
   return {
     kind = "list",
-    title = "Eye Break",
+    searchTitle = "Eye Break",
     footer = st.lastIdleLine,
     selected = 0,
     rows = rows,
@@ -167,7 +167,7 @@ end
 local function windowPane(name, windows, rowsOf)
   return {
     kind = "list",
-    title = name .. " Windows",
+    searchTitle = name .. " Windows",
     empty = "No " .. name .. " windows",
     selected = previousRow(windows),
     rows = rowsOf(windows),
@@ -227,7 +227,7 @@ local function buildPayload(app, allWindows)
   local panes = {
     all_windows = {
       kind = "list",
-      title = "All Windows",
+      searchTitle = "All Windows",
       hint = allWindows.searching and "still searching" or nil,
       empty = "No windows listed by windowd",
       selected = previousRow(allWindows),
@@ -295,7 +295,7 @@ local function showPayload(payload, app, point)
   local frame
   if point then
     local sel = payload.panes[payload.activePane].selected or 0
-    local rowMidInPane = SIZES.header + SIZES["body-pad"] + (sel + 0.5) * SIZES.row
+    local rowMidInPane = (sel + 0.5) * SIZES.row
     local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + POINTER_INSET
     local anchorY = SHELL_INSET + rowMidInPane
     frame = { x = math.floor(point.x - anchorX), y = math.floor(point.y - anchorY), w = PANEL_W, h = PANEL_H }

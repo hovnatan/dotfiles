@@ -44,13 +44,13 @@ body {
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 #rail {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(var(--row) - var(--tile));
+  padding-block: calc((var(--row) - var(--tile)) / 2);
   overflow-y: auto;
 }
 #clock {
@@ -218,6 +218,16 @@ body {
   flex: 1 1 auto;
   overflow-y: auto;
   padding: var(--body-pad);
+}
+#shell:not(.searching) .pane-header:has(.pane-title:empty) {
+  order: 1;
+  border: 0;
+  &:has(.pane-hint:empty) {
+    display: none;
+  }
+  & + #pane-body {
+    padding-top: 0;
+  }
 }
 .pane-footer {
   flex: 0 0 auto;

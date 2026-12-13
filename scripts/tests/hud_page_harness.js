@@ -65,8 +65,7 @@ function samplePayload(extra = {}) {
     panes: {
       app_windows: {
         kind: 'list',
-        title: 'Ghostty Windows',
-        hint: '2 windows',
+        searchTitle: 'Ghostty Windows',
         empty: 'No windows for Ghostty',
         selected: 1,
         rows: [
@@ -82,8 +81,8 @@ function samplePayload(extra = {}) {
       },
       all_windows: {
         kind: 'list',
-        title: 'All Windows',
-        hint: '4 recent',
+        searchTitle: 'All Windows',
+        hint: 'still searching',
         empty: 'No windows listed by windowd',
         selected: 1,
         rows: [
@@ -108,8 +107,7 @@ function samplePayload(extra = {}) {
       },
       eye_breaks: {
         kind: 'list',
-        title: 'Eye Break',
-        hint: '12m',
+        searchTitle: 'Eye Break',
         footer: 'Last idle: 7m (12:05-12:12)',
         selected: 0,
         rows: [

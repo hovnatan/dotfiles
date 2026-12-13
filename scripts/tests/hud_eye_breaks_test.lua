@@ -53,7 +53,7 @@ test("a due eye break's Badge takes the tone eye_breaks names: the edge tab's fo
     mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
     local tile = h.tile("eye_breaks")
     eq(tile.badge, "+9m", "the Badge is the minutes overdue")
-    eq(d.world.lastPayload.panes.eye_breaks.hint, nil, "which the pane's header does not repeat")
+    eq(d.world.lastPayload.panes.eye_breaks.hint, nil, "the pane does not repeat the Badge")
     eq(tile.badgeTone, tone, "the Badge's tone is the due break's")
     assert(css:find(".badge." .. tone .. " {", 1, true), "hud.css lacks .badge." .. tone)
   end
@@ -64,7 +64,7 @@ test("an eye break that is not due gives its Tile a neutral Badge with no left d
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
   local eye, mic = h.tile("eye_breaks"), h.tile("mic_mute")
   eq(eye.title, "Eye Break", "idle rail title is Eye Break")
-  eq(d.world.lastPayload.panes.eye_breaks.title, "Eye Break", "pane title is Eye Break")
+  eq(d.world.lastPayload.panes.eye_breaks.searchTitle, "Eye Break", "search names the pane")
   eq(eye.badgeTone, nil, "neutral Badge on idle eye breaks")
   eq(mic.badge, "muted", "a muted mic says so")
   eq(mic.badgeTone, nil, "neutral Badge on muted mic")
