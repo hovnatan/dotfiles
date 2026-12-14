@@ -68,11 +68,11 @@ test('a Row separates tags and detail with bullets in .row-meta', () => {
   assert.equal(tags[1][0].style.width, undefined);
 });
 
-test('Switch shows the search hint and hands off to Search while preserving selection', () => {
+test('Switch shows no hint and hands off to Search while preserving selection', () => {
   const { hud, ids, doc, messages } = makeEnv();
   hud.render(samplePayload({ switchMode: '⌘⇥' }));
   assert.equal(ids.shell.classList.contains('switching'), true);
-  assert.equal(ids['pane-hint'].textContent, '⌘⇥ · s search · release ⌘');
+  assert.equal(ids['pane-hint'].textContent, '');
 
   // Row index 1 (id 201) is initially selected; step to row index 2 (id 102).
   hud.moveSelection(1);

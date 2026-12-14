@@ -197,7 +197,7 @@ function initHud(doc, win) {
     if (state.searchOrigin) {
       paneHintEl.textContent = `${paneRows().length} / ${(pane.rows || []).length}`;
     } else if (state.switchMode) {
-      paneHintEl.textContent = `${state.switchMode} · s search · release ⌘`;
+      paneHintEl.textContent = '';
     } else {
       paneHintEl.textContent = pane.hint || '';
     }

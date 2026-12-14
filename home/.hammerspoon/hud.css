@@ -206,14 +206,6 @@ body {
   color: -apple-system-secondary-label;
   white-space: nowrap;
 }
-#shell.switching .pane-hint {
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--mark-bg);
-  color: var(--mark);
-  font-size: var(--font-sub);
-  font-weight: 600;
-}
 #pane-body {
   flex: 1 1 auto;
   overflow-y: auto;
