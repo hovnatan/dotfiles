@@ -8,6 +8,7 @@
 #   vagrant ssh -c 'cd ~/.dotfiles && scripts/tests/claude_tmux_test.sh'
 #   vagrant ssh -c 'cd ~/.dotfiles && scripts/tests/claude_tmux_reap_test.sh'
 #   vagrant ssh -c 'cd ~/.dotfiles && scripts/tests/rex_reap_test.sh'
+#   vagrant ssh -c 'cd ~/.dotfiles && scripts/tests/claude_rex_test.sh'
 #   vagrant halt                   stop it, disk kept; vagrant destroy -f removes it
 #   vagrant provision --provision-with claude   real claude, see the end of this file
 #
@@ -37,8 +38,8 @@ Vagrant.configure("2") do |config|
   # Why each piece: tmux from the Nix set, as Ubuntu's may make no scope per pane
   # and the checks would pass without testing; Nix installed as README.md says;
   # linger for the user systemd manager the tests start units on; Docker for
-  # test:apt_bundle; Rex for test:rex_reap, alone of the Aptfile (the whole
-  # of it would put Docker's engine over the one above).
+  # test:apt_bundle; Rex for test:rex_reap and test:claude_rex, alone of the
+  # Aptfile (the whole of it would put Docker's engine over the one above).
   #
   # The root volume first takes the whole disk. The box's disk is 64 GB, but
   # Ubuntu's installer gives root half of it (30 GB), and the Nix set does not

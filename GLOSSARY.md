@@ -44,7 +44,8 @@ _Avoid_: Host name (the system's own, a generic `Mac` on a Mac), and the `<name>
 A file for one machine only that is kept in the personal **Private repo**, under
 `machines/<name>/home/`, and linked by the **Install** to the same path under that
 machine's `$HOME`: `~/.ssh/local_config`, `~/.hammerspoon/local_hammerspoon.lua`,
-`~/.config/claude-tmux/remote-control-dir`, `~/.config/dotfiles/machine-name`. An
+`~/.config/claude-tmux/remote-control-dir` (and `claude-rex`'s),
+`~/.config/dotfiles/machine-name`. An
 **Update** carries it, and a reinstall brings it back. On a machine with no directory
 under `machines/`, the same path written by hand is a **Machine-local file**.
 _Avoid_: Machine-local (that one is in no repo)

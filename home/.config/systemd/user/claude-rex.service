@@ -1,0 +1,34 @@
+[Unit]
+Description=Rex session "manager" running the Claude Code manager, seen to at boot
+# rex.socket is how the start reaches the personal Rex server: its first
+# command starts rex.service, which brings the saved sessions back before it
+# answers. Without this unit nothing connects at boot, and the sessions stay
+# saved until someone opens Rex.
+Wants=rex.socket
+After=rex.socket
+
+[Service]
+# See to the manager at boot and return; nothing watches it after. What the
+# start opens, types and leaves alone is the header of
+# scripts/claude_rex_manager_start.sh. The unit goes inactive once start
+# returns, so a later `systemctl --user start claude-rex` runs it again
+# (RemainAfterExit=yes would make that a no-op);
+# `systemctl --user status claude-rex` shows how the last run went, not
+# whether the manager is up (`pgrep -a -x claude` does).
+Type=oneshot
+RemainAfterExit=no
+
+# No login shell here, unlike claude-tmux.service: the terminals belong to
+# rex.service, and each runs the account's login shell itself. The start needs
+# rex (the package's, /usr/bin) and jq (the Nix profile) alone.
+Environment=PATH=%h/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
+# A change to this file reaches a running systemd only through
+# `systemctl --user daemon-reload` (the installer runs it, with Rex's own
+# units: scripts/setup_user_symlinks.d/configs.sh).
+ExecStart=%h/.dotfiles/scripts/claude_rex_manager_start.sh
+
+# No ExecStop: the sessions are the Rex server's, and stopping this unit
+# leaves every one of them.
+
+[Install]
+WantedBy=default.target

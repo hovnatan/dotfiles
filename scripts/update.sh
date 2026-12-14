@@ -206,7 +206,8 @@ main() {
   # systemd runs a unit as it last read it: a pulled change to an installed
   # claude-tmux.service (opt-in, scripts/setup_claude_tmux_service.sh) would
   # otherwise wait for a manual reload, and the next boot would run the old
-  # ExecStart against the new script. Cheap and idempotent.
+  # ExecStart against the new script. Cheap and idempotent. claude-rex.service
+  # needs none here: the installer reloads on every machine with Rex.
   if [ "$(uname)" = Linux ] && [ -e ~/.config/systemd/user/claude-tmux.service ]; then
     echo "--- systemctl --user daemon-reload (claude-tmux.service is installed)"
     systemctl --user daemon-reload || status=1
@@ -233,7 +234,7 @@ main() {
   echo "  tmux:        tmux source-file ~/.config/tmux/tmux.conf"
   [ "$(uname)" = "Darwin" ] && echo "  hammerspoon: hs -c 'hs.reload()'"
   echo "  shells:      exec zsh"
-  [ -e ~/.config/systemd/user/claude-tmux.service ] \
+  [ -e ~/.config/systemd/user/claude-tmux.service ] || [ -e ~/.config/systemd/user/claude-rex.service ] \
     && echo "  claude:      /exit in a session's claude, wait for its shell prompt, then claude --resume <id> -n $(~/.dotfiles/scripts/machine_name.sh)/<name> there, starts it afresh (a new binary, settings, hooks)"
   return "$status"
 }

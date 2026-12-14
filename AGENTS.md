@@ -7,8 +7,9 @@ It is kept short on purpose - every line here is paid on every session.
 
 - `home/` mirrors `$HOME`: entries install at the same relative path under `~`
   (`home/.vimrc` -> `~/.vimrc`). Everything outside `home/` (`scripts/`,
-  `claude_tmux_session/`, `nix/`, `apt/`, `docs/`, `.devcontainer/`, `docker/`,
-  `vagrant/`) is repo tooling that never lands in `$HOME`; executables live in
+  `claude_tmux_session/`, `claude_rex_session/`, `nix/`, `apt/`, `docs/`,
+  `.devcontainer/`, `docker/`, `vagrant/`) is repo tooling that never lands in
+  `$HOME`; executables live in
   `scripts/` and are invoked by absolute path, nothing here is on `PATH`. A script
   only one skill runs sits beside that skill's `SKILL.md` instead
   (`home/.agents/skills/<name>/`), named there by file name alone, its test in
@@ -31,8 +32,9 @@ It is kept short on purpose - every line here is paid on every session.
   `scripts/setup_user_symlinks.d/agents.sh`. Read the
   relevant header before any `nix profile` change, brew install, uninstall
   or cask adopt, or apt install.
-- Changing `scripts/claude_manager_start.sh`, the claude-tmux unit, a tmux
-  hook (`home/.config/tmux/`, the `set-hook` lines) or Rex's reap scripts
+- Changing a manager's start (`scripts/claude_manager_start.sh`,
+  `claude_rex_manager_start.sh`) or its unit, a tmux hook
+  (`home/.config/tmux/`, the `set-hook` lines) or Rex's reap scripts
   (`home/.config/rex/`): extend `scripts/tests/` with the new behaviour;
   changing a claude mod (`home/.claude/mods/`): its own `hooks/*.test.ts`.
   A shell test sources `scripts/tests/lib.sh`

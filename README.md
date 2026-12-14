@@ -20,7 +20,7 @@ Situational policy (remote runs, pushover) lives in skills under
 Everything outside `home/` is repo tooling that never lands in `$HOME`:
 `scripts/` (the executables, invoked by absolute path; a script only one skill
 runs sits in that skill's folder instead), `claude_tmux_session/`,
-`nix/`, `apt/`, `docs/` (handoffs for one-off migrations), `.devcontainer/`,
+`claude_rex_session/`, `nix/`, `apt/`, `docs/` (handoffs for one-off migrations), `.devcontainer/`,
 `docker/`. `scripts/setup_user_symlinks.sh` performs the install and, with its parts
 in `scripts/setup_user_symlinks.d/`, is the authoritative map of what goes where.
 Nothing in this repo is on `PATH`; `~/.local/bin` is the PATH directory.
@@ -257,6 +257,55 @@ sudo loginctl disable-linger $USER     # also stop the user manager at boot
 To leave the manager running, detach (prefix `d`) rather than quitting it.
 Since the manager runs with permissions bypassed from boot, only enable this
 on a machine whose SSH access you trust.
+
+## Claude Code in Rex from boot (VMs)
+
+The same manager, in a Rex session instead of a tmux one: session `manager`
+on the machine's personal Rex server, its window `claude` a shell in
+`~/.dotfiles/claude_rex_session` with Claude Code typed in, permissions
+bypassed. Ask it to open other sessions: per the `rex-session` skill
+(`home/.agents/skills/rex-session/`) it opens a Rex session `<name>` in a folder
+and starts claude there, or resumes a named conversation. Opt-in per machine,
+after `rex server install` and one `claude` run in `~/.dotfiles` to accept the
+trust dialog:
+
+```bash
+bash -x ~/.dotfiles/scripts/setup_claude_rex_service.sh
+```
+
+What differs from the tmux service is who keeps the sessions:
+
+- Rex saves every session and brings them back when its server starts, after a
+  reboot too: windows, folders, and each Claude Code in the conversation it
+  had, with its flags (`--dangerously-skip-permissions` among them). Rex's
+  `SessionStart` hook in `home/.claude/settings.json` is what tells it the
+  conversation. There is nothing like `tmux_server_arrangement.py` to run.
+- `claude-rex.service` only fills in what Rex could not bring back, at boot
+  and on `systemctl --user start claude-rex`: a missing session or window is
+  opened, and a window left at its shell gets its command typed, a new
+  conversation. A window running anything is left alone. It looks only once
+  the server has been up 30 seconds, when a restore has settled.
+  `scripts/claude_rex_manager_start.sh` has the table.
+- The boot start is also what starts the Rex server at boot: `rex.socket`
+  otherwise waits for the first `rex` command.
+
+A Remote Control server in a second window, `remote-control`, works as for
+tmux, with a file of its own: `~/.config/claude-rex/remote-control-dir`, kept
+under `machines/<name>/home/.config/claude-rex/` in the personal private repo.
+Both services name their claude `<machine>/manager` and their server
+`<machine>/remote-control`, so enable one of the two on a machine, or name a
+Remote Control folder for one of them only.
+
+```bash
+rex ls; pgrep -a -x claude             # is it up? (sessions, and claude in them)
+rex capture -s manager -w claude --trim   # what the manager's terminal shows
+systemctl --user start claude-rex      # open or type what is missing
+journalctl --user -u claude-rex        # what the last start did
+rex kill manager                       # stop the manager (until the next start)
+systemctl --user disable claude-rex    # no start at boot any more
+```
+
+To work in a session, open the machine in the Rex app (`rex hosts`).
 
 ## tmux snapshots: sessions back after a reboot
 

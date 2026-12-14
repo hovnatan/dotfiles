@@ -7,8 +7,8 @@
 # lacks. Each runner gets the tools the tests drive from the pinned nixpkgs
 # (nix/flake.lock), and tmux from the flake's own package (nix/tmux.nix), the
 # same builds `dotup` installs on the real machines. Rex, which
-# rex_reap_test.sh runs a server of, comes as it does on those machines too:
-# from the Aptfile, the Brewfile's cask.
+# rex_reap_test.sh and claude_rex_test.sh run a server of, comes as it does on
+# those machines too: from the Aptfile, the Brewfile's cask.
 #
 # The tmux test links ~/.nix-profile into its throwaway HOME, so tmux has to
 # be in the default profile, not a `nix shell`: without it the server runs

@@ -12,6 +12,8 @@
 #   log <text>                       a UTC-stamped line
 #   pass <what> / fail <what>        a PASS or FAIL line; fail counts
 #   until_ok <seconds> <command...>  poll until the command succeeds
+#   unit_value <unit file> <key>     the value of a systemd unit's one
+#                                    <key>= line
 #   find_copy_bash <scratch dir>     COPY_BASH: a bash whose copy runs, for a
 #                                    pane that runs bash under another name
 #   dbus_send_stub <bin dir>         a dbus-send there that records its
@@ -66,6 +68,19 @@ until_ok() {
     sleep 0.1
   done
   return 1
+}
+
+# unit_value <unit file> <key>: the value of the unit file's one <key>= line; a
+# key missing or set twice ends the run, as it would no longer test what
+# systemd runs.
+unit_value() {
+  local v
+  v=$(sed -n "s/^$2=//p" "$1")
+  [ -n "$v" ] && [ "$(wc -l <<<"$v")" -eq 1 ] || {
+    echo "${1##*/} has no single $2= line: '$v'" >&2
+    exit 1
+  }
+  echo "$v"
 }
 
 # find_copy_bash <scratch dir>: COPY_BASH is a bash whose copy runs. A test

@@ -48,18 +48,6 @@ TRANSCRIPTS="$H/.claude/projects/${MANAGER_DIR//[^a-zA-Z0-9]/-}"
 t() { HOME="$H" tmux "$@"; }
 reap() { HOME="$H" "$REPO/home/.config/tmux/reap-panes.sh" "$@"; }
 
-# unit_value <key>: the value of the unit file's one <key>= line; a key missing
-# or set twice ends the run, as it would no longer test what systemd runs.
-unit_value() {
-  local v
-  v=$(sed -n "s/^$1=//p" "$REPO/home/.config/systemd/user/claude-tmux.service")
-  [ -n "$v" ] && [ "$(wc -l <<<"$v")" = 1 ] || {
-    echo "the unit file has no single $1= line: '$v'" >&2
-    exit 1
-  }
-  echo "$v"
-}
-
 # orphan_in <session> [<window to split>] [<tmux command>]: a new pane whose
 # program leaves a job behind (setsid, as a tool's background job is) and then
 # idles; prints "<orphan pid> <pane id>".
@@ -174,7 +162,8 @@ log "work dir $WORK, tmux dir $TMUX_TMPDIR, login shell $LOGIN_SHELL"
 
 # The unit's ExecStart with systemd's %h filled in, and the keys that decide
 # how it runs: a transient unit of those is what systemd runs at boot.
-start_script=$(unit_value ExecStart) || exit 1
+unit_file="$REPO/home/.config/systemd/user/claude-tmux.service"
+start_script=$(unit_value "$unit_file" ExecStart) || exit 1
 start_script=$(sed -n "s/^\/bin\/sh -c '\(.*\)'\$/\1/p" <<<"$start_script")
 [ -n "$start_script" ] || {
   log "ABORT: ExecStart is not /bin/sh -c '...'"
@@ -184,7 +173,7 @@ start_script=$(sed -n "s/^\/bin\/sh -c '\(.*\)'\$/\1/p" <<<"$start_script")
 start_script=${start_script//%h/$H}
 props=()
 for key in Type RemainAfterExit KillMode; do
-  val=$(unit_value "$key") || exit 1
+  val=$(unit_value "$unit_file" "$key") || exit 1
   props+=(-p "$key=$val")
 done
 start_unit() {
