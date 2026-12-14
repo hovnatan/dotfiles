@@ -14,7 +14,8 @@
 #     at /repo                              ~ubuntu/.dotfiles, then runs
 #                                           apt_bundle.sh as ubuntu
 #
-#   arguments     no command, an unknown one, check --yes: status 2
+#   arguments     no command, an unknown one, check --yes, --only with no
+#                 package or one the Aptfile lacks: status 2
 #   bad Aptfile   an unknown entry, a repo without its key, a short repo
 #                 line, an http uri, a bad or repeated package, a pin
 #                 before its repo, repeated, or of a name apt would not
@@ -27,6 +28,9 @@
 #   rival entry   a docker.list naming the same repository: check reports
 #                 it, install refuses and writes nothing; a commented-out
 #                 line is no rival
+#   --only        check and install for rex alone: its repository and pin
+#                 with it, nothing of Docker's; a package no pin ties to
+#                 its repository (docker-ce) brings none, and apt fails
 #   install       --yes: status 0, docker runs, the .sources file names the
 #                 box's codename and architecture, the pinned rex is the
 #                 Rex repository's and not Ubuntu's package of that name,
@@ -118,6 +122,11 @@ bundle frobnicate
 expect 2 "unknown command"
 bundle check --yes
 expect 2 "check --yes"
+bundle check --only
+expect 2 "--only without a package"
+bundle check --only nosuch
+expect 2 "--only a package the Aptfile lacks"
+says "lists no such package" "--only a package the Aptfile lacks: said so"
 
 # --- bad Aptfile ----------------------------------------------------------------
 
@@ -211,6 +220,34 @@ sed -i 's/^/# /' /etc/apt/sources.list.d/docker.list
 bundle check
 says_not "docker.list" "rival entry: a commented-out line is no rival"
 rm /etc/apt/sources.list.d/docker.list
+
+# --- --only ---------------------------------------------------------------------
+
+bundle check --only rex
+expect 1 "--only rex: check on a fresh box"
+says "repo rex: not configured" "--only rex: its repository reported"
+says "apt rex: not installed" "--only rex: the package reported"
+says_not "docker" "--only rex: nothing of Docker's reported"
+says "apt_bundle.sh install --only rex" "--only rex: the fix keeps to it"
+
+bundle install --yes --only docker-ce
+expect 2 "--only docker-ce, which no pin ties to its repository"
+if [ ! -e "$SOURCES" ]; then pass "--only docker-ce: its repository is not written"; else fail "--only docker-ce: $SOURCES was written"; fi
+
+bundle install --yes --only rex
+expect 0 "--only rex: install"
+apt-cache policy rex 2>&1 | grep -A1 -F '***' >"$OUT"
+says "https://pkgs.superlogical.com/rex/apt" "--only rex: rex is the Rex repository's"
+if [ ! -e "$SOURCES" ] && ! command -v docker >/dev/null; then
+  pass "--only rex: nothing of Docker's installed"
+else
+  fail "--only rex: $SOURCES or docker is there"
+fi
+bundle check --only rex
+expect 0 "--only rex: check afterwards"
+says "for rex alone" "--only rex: says what it kept to"
+bundle check
+expect 1 "--only rex: the whole Aptfile is still out of step"
 
 # --- install --------------------------------------------------------------------
 

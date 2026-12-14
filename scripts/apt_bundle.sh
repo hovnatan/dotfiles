@@ -8,6 +8,10 @@
 #                                   changes nothing, needs no root
 #   apt_bundle.sh install [--yes]   add the repositories and install what is
 #                                   missing, through sudo; --yes answers apt
+#   ... --only <package>...         either, for those packages alone: each
+#                                   with its pin and the repository the pin
+#                                   names, and nothing else of the Aptfile
+#                                   (a test box that needs one package)
 #
 #   apt/Aptfile                           apt/keys/<name>.asc
 #     repo <name> <uri> ...                        |
@@ -76,15 +80,25 @@ die() {
 
 # --- arguments ----------------------------------------------------------------
 
+usage="usage: apt_bundle.sh check | install [--yes], either with [--only <package>...]"
 apt_yes=()
-case "$*" in
-  check | install) action=$1 ;;
-  "install --yes")
-    action=install
-    apt_yes=(--yes)
-    ;;
-  *) die "usage: apt_bundle.sh check | install [--yes]" ;;
+only=()
+action=${1:-}
+case $action in
+  check | install) shift ;;
+  *) die "$usage" ;;
 esac
+if [ "$action" = install ] && [ "${1:-}" = --yes ]; then
+  apt_yes=(--yes)
+  shift
+fi
+if [ "${1:-}" = --only ]; then
+  shift
+  [ $# -gt 0 ] || die "--only takes the packages to keep to; $usage"
+  only=("$@")
+  shift $#
+fi
+[ $# -eq 0 ] || die "$usage"
 aptfile=$(cd "$(dirname "$0")/.." && pwd)/apt/Aptfile
 keys_dir=${aptfile%/*}/keys
 
@@ -167,6 +181,28 @@ parse_aptfile() {
       *) die "$aptfile:$n: unknown entry '${words[0]}' (an entry is 'repo ...', 'pin <package> <repo>' or 'apt <package>'): $line" ;;
     esac
   done <"$aptfile"
+}
+
+# keep_only: what was parsed becomes the packages of --only, the pins of
+# those and the repositories the pins name.
+#
+#   --only rex         -> packages=(rex) pins=(rex) repos=(rex)
+#   --only docker-ce   -> packages=(docker-ce) pins=() repos=()
+#
+# A package tied to its repository by no pin, as docker-ce is, brings none:
+# apt then finds it only on a box that has the repository already.
+keep_only() {
+  local name
+  local -a kept_pins=() kept_repos=()
+  for name in "${only[@]}"; do
+    [[ " ${packages[*]} " == *" $name "* ]] || die "--only $name: $aptfile lists no such package"
+    [ -n "${pin_repo[$name]:-}" ] || continue
+    kept_pins+=("$name")
+    [[ " ${kept_repos[*]} " == *" ${pin_repo[$name]} "* ]] || kept_repos+=("${pin_repo[$name]}")
+  done
+  packages=("${only[@]}")
+  pins=("${kept_pins[@]}")
+  repos=("${kept_repos[@]}")
 }
 
 # --- comparing the box with it ------------------------------------------------
@@ -283,7 +319,7 @@ drift_report() {
 }
 
 in_step_line() {
-  echo "in step with $aptfile (packages: ${#packages[@]}, repositories: ${#repos[@]}, pins: ${#pins[@]})"
+  echo "in step with $aptfile${only[*]:+, for ${only[*]} alone} (packages: ${#packages[@]}, repositories: ${#repos[@]}, pins: ${#pins[@]})"
 }
 
 # --- check --------------------------------------------------------------------
@@ -296,7 +332,7 @@ check() {
     return
   fi
   echo "$drift"
-  echo "to bring the box in step: ~/.dotfiles/scripts/apt_bundle.sh install"
+  echo "to bring the box in step: ~/.dotfiles/scripts/apt_bundle.sh install${only[*]:+ --only ${only[*]}}"
   finish 1
 }
 
@@ -373,6 +409,7 @@ install_all() {
 }
 
 parse_aptfile
+[ "${#only[@]}" -eq 0 ] || keep_only
 case $action in
   check) check ;;
   install) install_all ;;
