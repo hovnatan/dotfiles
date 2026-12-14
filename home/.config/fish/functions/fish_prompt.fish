@@ -62,26 +62,29 @@ function fish_prompt --description 'Write out the prompt'
 
     # The machine's name in a block, e.g. " mbp ", on every prompt, past ones
     # included: a landmark to find in the scrollback where each command began
-    # and the last one's output ended. The same over ssh as here. In the tmux
-    # bar's colours (tmux's status.conf, @bar_light / @bar_dark), following the
-    # terminal's light or dark theme, so the prompt and the bar read as one
-    # family; any filled block is enough to scan by. A terminal that does not
-    # report its colours ("unknown") gets the name in plain text.
-    # Tried 2026-11-13 and left: red (the exit status's [127] and the bell's
-    # colour), gruvbox purple (kitschy), inverse video (too heavy). If this
-    # tan proves too faint, one step darker is gruvbox bg3, bdae93. Not a
-    # transient prompt (fish_transient_prompt) either: tried the same day, it
-    # shrank past prompts to "<cwd> % <command>" and took the landmark with it.
-    set -l block
-    switch "$fish_terminal_color_theme"
-        case light
-            set block (set_color -b d5c4a1 3c3836)
-        case dark
-            set block (set_color -b 504945 ebdbb2)
+    # and the last one's output ended. The same over ssh as here. The block is
+    # the terminal's own background a fifth of the way to its foreground, the
+    # name in its foreground: a faint filled block in whatever theme the
+    # terminal has. Asked of the terminal once a shell, and again when fish
+    # sees it turn light or dark; a theme changed within light or within dark
+    # shows in the next shell. A terminal that does not report its colours
+    # ("unknown") gets the name in plain text.
+    # Tried and left: a fixed tan (gruvbox bg2, right in that theme alone),
+    # red (the exit status's [127] and the bell's colour), gruvbox purple
+    # (kitschy), inverse video (too heavy). Not a transient prompt
+    # (fish_transient_prompt) either: it shrank past prompts to
+    # "<cwd> % <command>" and took the landmark with it.
+    if test "$__prompt_block_theme" != "$fish_terminal_color_theme"
+        set -g __prompt_block_theme $fish_terminal_color_theme
+        set -g __prompt_block
+        if contains -- "$fish_terminal_color_theme" light dark
+            set -l colors (string split ' ' -- (~/.dotfiles/scripts/terminal_colors.sh))
+            and set __prompt_block (set_color -b (blend_color $colors 20) $colors[2])
+        end
     end
     set -l prpwd (prompt_pwd)
     set -l host (machine_name)
     set -l gitpr (__fish_git_prompt)
-    echo -n -s $block " $host " $normal ' ' (set_color $color_cwd) $prpwd $normal $gitpr $normal $prompt_status "$mode_str" " "
+    echo -n -s $__prompt_block " $host " $normal ' ' (set_color $color_cwd) $prpwd $normal $gitpr $normal $prompt_status "$mode_str" " "
     echo -n "% "
 end

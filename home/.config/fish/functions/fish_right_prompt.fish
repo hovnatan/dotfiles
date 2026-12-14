@@ -4,7 +4,7 @@ function fish_right_prompt --description 'Write out the prompt'
     # "(.venv)   3m 14.341s   13 Nov 00:18:05 ".
     set -l items
     if set -q VIRTUAL_ENV
-        set -a items (set_color 4B8BBE)"("(basename "$VIRTUAL_ENV")")"(set_color normal)
+        set -a items (set_color blue)"("(basename "$VIRTUAL_ENV")")"(set_color normal)
     end
 
     # The timer is a margin note, so it is quieter than the output beside it:
