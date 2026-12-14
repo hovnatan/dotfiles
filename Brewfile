@@ -66,6 +66,9 @@ cask "libreoffice"
 cask "microsoft-teams"
 cask "postico"
 cask "protonvpn"
+# rex-app -- Rex, Superlogical's terminal with its own multiplexer and
+# persistent sessions; config in home/.config/rex (2026-12-14)
+cask "rex-app"
 cask "superwhisper"
 cask "tailscale-app"
 cask "temurin"

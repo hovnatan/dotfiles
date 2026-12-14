@@ -7,6 +7,8 @@
 # would follow an existing ~/.config/<name> link on a re-run and drop a
 # second link inside the repo directory instead of replacing it.
 ln -sfn ~/.dotfiles/home/.config/ghostty ~/.config/ghostty
+# Rex (key bindings; `rex config reload` applies a change)
+ln -sfn ~/.dotfiles/home/.config/rex ~/.config/rex
 
 # fish. Any fish run before this install leaves a real ~/.config/fish
 # (fish_variables at least), where ln -sfn would drop the link inside; let the
