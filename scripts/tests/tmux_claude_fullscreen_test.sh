@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 #
 # tmux_claude_fullscreen_test.sh -- in a full-screen Claude Code, the keys
-# that read a pane's history are claude's own instead: prefix / is passed on
-# as Ctrl-o /, and Ctrl-u and Ctrl-d as PgUp and PgDn (the @claude_pane,
-# @claude_fullscreen, C-d, C-u and `bind-key /` lines of
-# home/.config/tmux/keys.conf). Anywhere else they are tmux's own. Two
-# throwaway tmux servers, so no live session is touched; about 3 s.
+# that scroll a pane's history are claude's own instead: Ctrl-u and Ctrl-d
+# are passed on as PgUp and PgDn (the @claude_pane, @claude_fullscreen, C-d
+# and C-u lines of home/.config/tmux/keys.conf). Anywhere else they are
+# tmux's own, and prefix / (`bind-key /`) is tmux's search in every pane,
+# that claude's included. Two throwaway tmux servers, so no live session is
+# touched; about 3 s.
 #
 #   outer server (-f /dev/null): stands in for the terminal
 #     its one pane runs a client of
@@ -14,9 +15,8 @@
 #     as the pane's command, noting the code of each byte it is sent
 #
 #   window     named    screen     prefix /        Ctrl-u         Ctrl-d
-#   full       claude   alternate  15 47           PgUp           PgDn
-#                                  (Ctrl-o /)
-#   versioned  2.1.330  alternate  15 47
+#   full       claude   alternate  tmux's search   PgUp           PgDn
+#   versioned  2.1.330  alternate  tmux's search
 #   classic    claude   normal     tmux's search   copy mode,     Delete
 #                                                  nothing sent
 #   other      vim      alternate  tmux's search   Ctrl-u         Ctrl-d
@@ -165,10 +165,10 @@ stand_in other vim alternate
 # --- prefix / -----------------------------------------------------------------
 
 press full C-b /
-passed_on full "15 47" "a full-screen claude: prefix / is passed on as Ctrl-o /"
+searched full "a full-screen claude: prefix / is tmux's search, and claude is sent nothing"
 
 press versioned C-b /
-passed_on versioned "15 47" "a full-screen claude named by its version (macOS): the same"
+searched versioned "a full-screen claude named by its version (macOS): the same"
 
 press classic C-b /
 searched classic "a claude on the normal screen: prefix / is tmux's search, its history holds the conversation"
@@ -179,10 +179,10 @@ searched other "another full-screen program: prefix / is tmux's search"
 # --- Ctrl-u and Ctrl-d --------------------------------------------------------
 
 press full C-u
-passed_on full "15 47 27 91 53 126" "a full-screen claude: Ctrl-u reaches it as PgUp"
+passed_on full "27 91 53 126" "a full-screen claude: Ctrl-u reaches it as PgUp"
 
 press full C-d
-passed_on full "15 47 27 91 53 126 27 91 54 126" "a full-screen claude: Ctrl-d reaches it as PgDn"
+passed_on full "27 91 53 126 27 91 54 126" "a full-screen claude: Ctrl-d reaches it as PgDn"
 
 press classic C-d
 passed_on classic "27 91 51 126" "a claude on the normal screen: Ctrl-d reaches it as Delete"
