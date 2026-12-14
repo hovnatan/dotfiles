@@ -16,7 +16,7 @@
   colorMoved = plain
   mnemonicPrefix = true
   renames = true
-  # Review in nvim 0.12's bundled difftool: side-by-side diff plus a quickfix
+  # Review in nvim's bundled difftool: side-by-side diff plus a quickfix
   # list of changed files (A/M/D), :cnext/:cprev to step, :copen if closed.
   # `git dt` (alias below) is the one to reach for: all files in one nvim.
   #   git dt              working tree (edits on the right save to the checkout)

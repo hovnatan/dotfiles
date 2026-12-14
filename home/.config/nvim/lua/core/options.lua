@@ -1,11 +1,13 @@
-vim.g.loaded_2html_plugin = 1
-vim.g.loaded_getscriptPlugin = 1
 vim.g.loaded_gzip = 1
 vim.g.loaded_netrwPlugin = 1
 vim.g.loaded_spellfile_plugin = 1
 vim.g.loaded_tarPlugin = 1
-vim.g.loaded_vimballPlugin = 1
-vim.g.loaded_zipPlugin = 1
+-- No remote plugins here, so no provider hosts to look for. nixpkgs' nvim
+-- wrapper passed these on the command line; nix/neovim.nix has no wrapper.
+vim.g.loaded_node_provider = 0
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_ruby_provider = 0
 
 vim.opt.compatible = false
 vim.opt.hidden = true
@@ -66,7 +68,6 @@ vim.opt.number = true
 vim.opt.showcmd = true
 vim.opt.ttyfast = true
 vim.opt.startofline = false
-vim.opt.autoread = true
 vim.opt.shortmess = "atIF"
 vim.opt.modeline = true
 vim.opt.modelines = 3
@@ -114,8 +115,6 @@ vim.opt.conceallevel = 0
 vim.opt.fixendofline = true
 vim.opt.completeopt = "menuone,noselect"
 vim.opt.timeoutlen = 1000
-
-vim.g.python3_host_prog = "python3"
 
 vim.o.spelllang = "en_us"
 -- zg adds to the hunspell personal word list in ~/.dotfiles-private, linked

@@ -1,4 +1,4 @@
--- The only plugins, managed by nvim 0.12's built-in vim.pack (:h vim.pack).
+-- The only plugins, managed by nvim's built-in vim.pack (:h vim.pack).
 -- No plugin manager, no lazy-loading layer.
 --
 --   vim.pack.add() --> clone into ~/.local/share/nvim/site/pack/core/opt/
@@ -235,7 +235,7 @@ snacks.toggle.option("background", { off = "light", on = "dark", name = "dark ba
 -- table borders, code block backgrounds, bullets, checkboxes. Off at startup,
 -- so markdown opens raw; ,um (below) turns it on. Insert mode and
 -- the cursor line show the raw text, so editing needs no toggling. It uses
--- the markdown and markdown_inline parsers that ship with nvim 0.12, so no
+-- the markdown and markdown_inline parsers that ship with nvim, so no
 -- nvim-treesitter. While rendering it sets conceallevel=3 in the window,
 -- overriding the global 0 (core/options.lua), and puts it back when off.
 -- No icon plugin is installed, so the language icon above code blocks is off;

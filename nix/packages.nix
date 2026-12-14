@@ -3,9 +3,10 @@
 # it; its header has how to install, apply, bump and check.
 #
 # Curated, not dumped: add packages here by hand, each with a comment saying
-# why it is here and when (flake.nix's header says why). slack-cli and vobsub2srt are built beside this
-# file (slack-cli.nix, vobsub2srt.nix) and handed in by flake.nix.
-{ pkgs, slack-cli, vobsub2srt }:
+# why it is here and when (flake.nix's header says why). slack-cli, vobsub2srt
+# and neovim are built beside this file (slack-cli.nix, vobsub2srt.nix,
+# neovim.nix) and handed in by flake.nix.
+{ pkgs, slack-cli, vobsub2srt, neovim }:
 
 {
   # Every machine: Linux boxes and Macs get the same tools at the
@@ -130,8 +131,9 @@
     pkgs.mediainfo
     # Remote terminal application
     pkgs.mosh
-    # neovim -- fish's EDITOR and its n/tc/jc abbreviations
-    pkgs.neovim
+    # neovim -- fish's EDITOR and its n/tc/jc abbreviations; upstream's
+    # release build, from neovim.nix (2026-12-14)
+    neovim
     # Node 24 LTS: app_web pins 24 (.nvmrc, CI node-version: 24)
     pkgs.nodejs_24
     # Swiss-army knife of markup format conversion

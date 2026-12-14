@@ -3,7 +3,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   group = "highlight_yank",
   pattern = "*",
   callback = function()
-    vim.hl.on_yank({ timeout = 250 })
+    vim.hl.hl_op({ timeout = 250 })
   end,
 })
 
@@ -58,14 +58,7 @@ vim.api.nvim_create_autocmd({ "FocusLost", "BufLeave" }, {
   end,
 })
 
-vim.api.nvim_create_autocmd({ "FocusGained", "BufEnter" }, {
-  pattern = "*",
-  callback = function()
-    vim.cmd("checktime")
-  end,
-})
-
--- pip requirements files that nvim 0.12 leaves as `text` (and so would get the
+-- pip requirements files that nvim leaves as `text` (and so would get the
 -- prose settings below: spell checking every package name, wrapping at 80).
 -- Built in, it knows requirements.txt, requirements-*.txt and *-requirements.txt,
 -- but not requirements_test.txt, and its requirements/*.txt rule is anchored

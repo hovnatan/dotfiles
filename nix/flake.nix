@@ -19,8 +19,8 @@
 # with a comment saying why it is here and when, like the Brewfile. A package
 # installed ad hoc with `nix profile add nixpkgs#foo` is unpinned (it follows
 # whatever the registry resolves that day) and invisible to other machines;
-# move it into that list. slack-cli.nix and vobsub2srt.nix build the two
-# packages nixpkgs cannot supply as they are.
+# move it into that list. slack-cli.nix, vobsub2srt.nix and neovim.nix build
+# the three packages nixpkgs cannot supply as they are.
 #
 #   common ---+--> + linux  -> packages.{x86_64,aarch64}-linux.default
 #             +--> + darwin -> packages.aarch64-darwin.default
@@ -70,9 +70,13 @@
 
           slack-cli = import ./slack-cli.nix { inherit pkgs system; };
           vobsub2srt = import ./vobsub2srt.nix { inherit pkgs; };
-          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt; }) common linux darwin;
+          neovim = import ./neovim.nix { inherit pkgs system; };
+          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt neovim; }) common linux darwin;
         in
         {
+          # On its own for CI's config check (.github/workflows/configs.yml),
+          # which needs this nvim without the rest of the set.
+          inherit neovim;
           default = pkgs.buildEnv {
             name = "dotfiles-packages";
             extraOutputsToInstall = [ "man" ];

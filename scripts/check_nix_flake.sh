@@ -52,9 +52,12 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # on an M-series Mac (2026-11-23).
 # And vobsub2srt-with-tessdata (Mac only): a symlink farm and a makeWrapper
 # script over the substituted vobsub2srt (nix/vobsub2srt.nix), 1 s (2026-11-25).
+# And neovim-bin, Neovim's release binary (nix/neovim.nix): the hash-pinned
+# tarball download and an install that copies it, patching the ELF headers on
+# Linux (2026-12-14).
 # Extend only with a derivation you have checked is trivial, or say here what
 # it costs.
-LOCAL_OK='^(dotfiles-packages|slack-cli-[0-9.]+|slack_cli_[0-9.]+_(linux|macOS)_[a-z0-9]+\.tar\.gz|builder\.pl|hunspell-with-dicts-[0-9.]+|nodejs-[0-9.]+|azure-cli-extensions|zathura-with-plugins-[0-9.]+|mpv-with-scripts-[0-9.]+|vobsub2srt-with-tessdata|lua-[0-9.]+-env|python3\.[0-9]+-azure-cli-[0-9.]+|terraform-[0-9.]+(-go-modules)?|source|vagrant-[0-9.]+|vagrant-spec-[0-9a-f]+|ruby3\.[0-9]+-.+|.+\.gem|Gemfile(\.lock)?|gemfile-and-lockfile)$'
+LOCAL_OK='^(dotfiles-packages|neovim-bin-[0-9.]+|nvim-(linux|macos)-[a-z0-9_]+\.tar\.gz|slack-cli-[0-9.]+|slack_cli_[0-9.]+_(linux|macOS)_[a-z0-9]+\.tar\.gz|builder\.pl|hunspell-with-dicts-[0-9.]+|nodejs-[0-9.]+|azure-cli-extensions|zathura-with-plugins-[0-9.]+|mpv-with-scripts-[0-9.]+|vobsub2srt-with-tessdata|lua-[0-9.]+-env|python3\.[0-9]+-azure-cli-[0-9.]+|terraform-[0-9.]+(-go-modules)?|source|vagrant-[0-9.]+|vagrant-spec-[0-9a-f]+|ruby3\.[0-9]+-.+|.+\.gem|Gemfile(\.lock)?|gemfile-and-lockfile)$'
 
 build=0
 case "${1:-}" in
