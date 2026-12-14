@@ -71,6 +71,20 @@ if [ "$(uname)" = "Darwin" ]; then
   launchctl bootout "gui/$(id -u)/$periodic_label" 2>/dev/null
   launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/"$periodic_label".plist
 
+  # What a closed Rex block left running ends with it
+  # (home/.config/rex/reap-listen.sh, which waits while no Rex server runs).
+  # Reloaded every install, which picks up an edited script. Not without
+  # rex: launchd would start a listener that fails, over and over.
+  rex_reap_label=com.hovnatan.rex-reap
+  if [ -x /opt/homebrew/bin/rex ]; then
+    ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$rex_reap_label".plist ~/Library/LaunchAgents/
+    launchctl bootout "gui/$(id -u)/$rex_reap_label" 2>/dev/null
+    launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/"$rex_reap_label".plist
+  else
+    warn "Rex is not installed yet (cask rex-app in the Brewfile), so nothing ends what its closed blocks leave running:
+       brew bundle --file ~/.dotfiles/Brewfile, then re-run scripts/setup_user_symlinks.sh"
+  fi
+
   # D-Bus session bus, over which scripts/appearance.sh recolours the zathura
   # windows that are open (scripts/macos/dbus_session.sh). Started only if
   # it does not run: zathura joins the bus once, at its start, so a restart

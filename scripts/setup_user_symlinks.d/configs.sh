@@ -9,6 +9,23 @@
 ln -sfn ~/.dotfiles/home/.config/ghostty ~/.config/ghostty
 # Rex (key bindings; `rex config reload` applies a change)
 ln -sfn ~/.dotfiles/home/.config/rex ~/.config/rex
+# What a closed Rex block left running ends with it (reap-listen.sh, beside
+# that config). A Mac's launch agent for it is in macos.sh. On Linux it is a
+# user unit bound to the personal server's, where the rex package
+# (apt/Aptfile) brought that one; restarted beside a running server, which
+# picks up a pulled script.
+if [ "$(uname)" = Linux ] && [ -e /usr/lib/systemd/user/rex.service ]; then
+  mkdir -p ~/.config/systemd/user
+  ln -sfn ~/.dotfiles/home/.config/systemd/user/rex-reap.service ~/.config/systemd/user/rex-reap.service
+  if ! systemctl --user daemon-reload || ! systemctl --user --quiet enable rex-reap.service; then
+    warn "rex-reap.service could not be enabled (systemctl --user, above), so what a closed Rex terminal leaves running stays"
+  elif ! systemctl --user --quiet is-enabled rex.socket && ! systemctl --user --quiet is-enabled rex.service; then
+    warn "Rex's personal server is not run by its systemd unit here, so rex-reap.service has nothing to start beside:
+       rex server install"
+  elif systemctl --user --quiet is-active rex.service && ! systemctl --user restart rex-reap.service; then
+    warn "rex-reap.service did not start; see: systemctl --user status rex-reap.service"
+  fi
+fi
 
 # fish. Any fish run before this install leaves a real ~/.config/fish
 # (fish_variables at least), where ln -sfn would drop the link inside; let the

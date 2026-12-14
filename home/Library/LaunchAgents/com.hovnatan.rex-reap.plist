@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- What a closed Rex block left running ends with it:
+     home/.config/rex/reap-listen.sh follows the Rex server's events, and
+     waits while no server runs. Kept alive: it exits when the server
+     stops; a start a minute at most, should it ever fail at once.
+     Through sh, as launchd expands no $HOME; Nix's profile goes first on
+     PATH for bash 5 and jq, and Homebrew's for rex.
+     Symlinked into ~/Library/LaunchAgents by scripts/setup_user_symlinks.sh. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.hovnatan.rex-reap</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>PATH="$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:$PATH" exec "$HOME/.dotfiles/home/.config/rex/reap-listen.sh"</string>
+  </array>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>60</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

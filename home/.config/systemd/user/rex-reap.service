@@ -1,0 +1,22 @@
+[Unit]
+Description=Ends what a closed Rex terminal left running (home/.config/rex/reap-listen.sh)
+# Beside the personal Rex server, and only then: started with it, through
+# the link `systemctl --user enable` makes in rex.service.wants, and stopped
+# with it. scripts/setup_user_symlinks.d/configs.sh enables it where the rex
+# package is installed.
+BindsTo=rex.service
+After=rex.service
+
+[Service]
+# Nix's profile first, for bash 5 and jq: the user manager's own PATH has
+# neither.
+Environment=PATH=%h/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.dotfiles/home/.config/rex/reap-listen.sh
+# The listener exits 1 when its stream ends with the server still up, and
+# 143 on the TERM of a stop.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=rex.service
