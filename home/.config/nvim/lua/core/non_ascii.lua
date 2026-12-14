@@ -1,6 +1,6 @@
 -- Highlight every non-ASCII character (em dash, smart quote, NBSP, ...) on a
 -- red background, so stray typography stands out in files meant to be plain
--- ASCII. File buffers only (buftype ""): pickers, the explorer and terminals
+-- ASCII. File buffers only (buftype ""): pickers, directory listings and terminals
 -- keep their icons clean, and a big or minified file (filetype "bigfile",
 -- snacks bigfile in plugins.lua) is never scanned. On by default;
 -- plugins.lua maps the ,ua toggle.

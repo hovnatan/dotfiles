@@ -149,3 +149,13 @@ vim.api.nvim_create_autocmd({ "BufReadPost" }, {
     end
   end,
 })
+
+-- A directory listing (the built-in browser, - in core/keymaps.lua) goes
+-- once it is left: left to 'hidden', every folder visited stays in the
+-- buffer list, which <space>b and <S-Tab> then walk through.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "directory",
+  callback = function()
+    vim.bo.bufhidden = "delete"
+  end,
+})

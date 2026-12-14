@@ -25,7 +25,7 @@ vim.pack.add({
   { src = "https://github.com/sindrets/diffview.nvim", version = "main" },
   -- Last tag 2.0.0 trails main by 122 commits (2026-09-24), so follow main.
   { src = "https://github.com/ellisonleao/gruvbox.nvim", version = "main" },
-  -- Only its picker, explorer and bigfile modules are used (setup below). Semver releases, main
+  -- Only its picker and bigfile modules are used (setup below). Semver releases, main
   -- only 11 commits past v2.31.0 (2026-09-27), so stay on 2.x like gitsigns.
   { src = "https://github.com/folke/snacks.nvim", version = vim.version.range("2") },
   -- Markdown rendered in the buffer (setup below). Semver-tagged (v8.14.0 on
@@ -120,9 +120,8 @@ require("diffview").setup({ use_icons = false })
 -- ,gg opens the status tab (leader is ","); plain gg stays "first line".
 vim.keymap.set("n", "<leader>gg", "<cmd>Neogit<cr>", { desc = "Neogit status" })
 
--- snacks.nvim: only the picker, the explorer (a picker in disguise) and
--- bigfile; every other snacks module stays off. The <space> keys are the ones
--- the old telescope setup had (d9d3703e^):
+-- snacks.nvim: only the picker and bigfile; every other snacks module stays
+-- off. The <space> keys are the ones the old telescope setup had (d9d3703e^):
 --
 --   <space>f  smart: open buffers, then recent files, then all files (fd),
 --             frecency-ranked with a cwd bonus (was telescope smart_open)
@@ -144,47 +143,8 @@ snacks.setup({
       files = { hidden = true },
       grep = { hidden = true },
       grep_word = { hidden = true },
-      -- Dotfiles shown like the files picker (this repo is mostly home/.*).
-      -- Git-ignored files are shown too: the tree is for seeing what is on
-      -- disk (e.g. captured logs under a .gitignore'd dir), unlike the
-      -- pickers above, which still skip them. I toggles ignored, H hidden.
-      -- Inside the tree, - goes up a directory as vim-vinegar's did.
-      -- <CR> / l keep the cursor in the tree so several files open in a row;
-      -- snacks' confirm alone jumps into the file (<C-w>l gets there).
-      -- Width is a quarter of the screen, never under 60 columns
-      -- (snacks defaults to a fixed 40, which cut long filenames off): 300
-      -- cols -> 75, 100 cols -> 60. A function, because { width = 0.25,
-      -- min_width = 60 } loses min_width: the sidebar's wrapper box copies
-      -- only width/height (snacks/layout.lua M.new), so 100 cols gave 25.
-      -- <C-w>> widens it for the session, <A-m> maximizes it.
-      explorer = {
-        hidden = true,
-        ignored = true,
-        layout = {
-          layout = {
-            width = function()
-              return math.max(60, math.floor(vim.o.columns * 0.25))
-            end,
-          },
-        },
-        actions = {
-          confirm_stay = { action = { "confirm", "focus_list" }, desc = "Open, stay in tree" },
-        },
-        win = {
-          list = {
-            keys = {
-              ["-"] = "explorer_up",
-              ["<CR>"] = "confirm_stay",
-              ["l"] = "confirm_stay",
-            },
-          },
-        },
-      },
     },
   },
-  -- Also opens on `nvim <dir>` or :e <dir> (netrw itself is off,
-  -- core/options.lua). Deletes go to the system trash.
-  explorer = { enabled = true },
   -- A file over 1 MB, or a minified one (lines over 1000 chars on average),
   -- gets filetype "bigfile" instead of its own, so no ftplugin, syntax or
   -- treesitter loads, and a notification says so. Everything set here is
@@ -258,11 +218,3 @@ snacks.toggle
 -- ,ua: non-ASCII highlight, the feature itself is core/non_ascii.lua.
 local non_ascii = require("core.non_ascii")
 snacks.toggle.new({ name = "non-ASCII highlight", get = non_ascii.enabled, set = non_ascii.set }):map("<leader>ua")
-
--- -: sidebar tree with the current file revealed (vim-vinegar's key, c963f56f).
--- Pressing it outside the tree while it is open closes it; q closes it too.
---   l / <CR> open, cursor stays    h close dir    - / <BS> up    a add (dir/ for a dir)
---   r rename    d delete    c copy    m move    y / p yank and paste files
-vim.keymap.set("n", "-", function()
-  snacks.explorer()
-end, { desc = "File explorer" })
