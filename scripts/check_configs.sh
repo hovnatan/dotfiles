@@ -9,6 +9,8 @@
 #   1. fish   fish -n on every .fish file, and fish_indent --check: the
 #             layout fish's own `funced` and `funcsave` write. Fix a failure
 #             with:  fish_indent -w <file>
+#             home/.config/fish/vendor/ is parsed but exempt from the layout,
+#             as its files are kept as upstream wrote them
 #   2. json   every .json parses; .devcontainer/ is exempt, as the
 #             devcontainer format is JSONC and its comments are deliberate
 #   3. nvim   home/.config/nvim starts clean from an empty data dir, as on a
@@ -54,6 +56,7 @@ n=0
 while IFS= read -r -d '' f; do
   n=$((n + 1))
   fish -n "$f" 2>"$tmp/err" || fail "fish: $f: $(head -n 3 "$tmp/err")"
+  case "$f" in home/.config/fish/vendor/*) continue ;; esac
   fish_indent --check "$f" 2>/dev/null || fail "fish: $f is not fish_indent's layout (fish_indent -w $f)"
 done < <(lint_files '*.fish')
 log "fish: $n files parsed and formatted"
