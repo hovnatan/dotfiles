@@ -3,10 +3,10 @@
 # it; its header has how to install, apply, bump and check.
 #
 # Curated, not dumped: add packages here by hand, each with a comment saying
-# why it is here and when (flake.nix's header says why). slack-cli, vobsub2srt
-# and neovim are built beside this file (slack-cli.nix, vobsub2srt.nix,
-# neovim.nix) and handed in by flake.nix.
-{ pkgs, slack-cli, vobsub2srt, neovim }:
+# why it is here and when (flake.nix's header says why). slack-cli, vobsub2srt,
+# neovim and tmux are built beside this file (slack-cli.nix, vobsub2srt.nix,
+# neovim.nix, tmux.nix) and handed in by flake.nix.
+{ pkgs, slack-cli, vobsub2srt, neovim, tmux }:
 
 {
   # Every machine: Linux boxes and Macs get the same tools at the
@@ -187,8 +187,9 @@
     pkgs.stylua
     # Terraform, for app_backend/deploy_scripts; unfree, see pkgs in flake.nix
     pkgs.terraform
-    # tmux -- latest release; Ubuntu 24.04 ships 3.4
-    pkgs.tmux
+    # tmux -- upstream's latest release, built in tmux.nix; Ubuntu 24.04
+    # ships 3.4
+    tmux
     # tmux-mem-cpu-load -- memory and CPU % for the tmux status bar
     # (home/.config/tmux/status.conf status-right); one binary for macOS and
     # Linux, no plugin manager (2026-11-03)

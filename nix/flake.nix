@@ -19,8 +19,8 @@
 # with a comment saying why it is here and when, like the Brewfile. A package
 # installed ad hoc with `nix profile add nixpkgs#foo` is unpinned (it follows
 # whatever the registry resolves that day) and invisible to other machines;
-# move it into that list. slack-cli.nix, vobsub2srt.nix and neovim.nix build
-# the three packages nixpkgs cannot supply as they are.
+# move it into that list. slack-cli.nix, vobsub2srt.nix, neovim.nix and
+# tmux.nix build the four packages nixpkgs cannot supply as they are.
 #
 #   common ---+--> + linux  -> packages.{x86_64,aarch64}-linux.default
 #             +--> + darwin -> packages.aarch64-darwin.default
@@ -71,12 +71,13 @@
           slack-cli = import ./slack-cli.nix { inherit pkgs system; };
           vobsub2srt = import ./vobsub2srt.nix { inherit pkgs; };
           neovim = import ./neovim.nix { inherit pkgs system; };
-          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt neovim; }) common linux darwin;
+          tmux = import ./tmux.nix { inherit pkgs; };
+          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt neovim tmux; }) common linux darwin;
         in
         {
-          # On its own for CI's config check (.github/workflows/configs.yml),
-          # which needs this nvim without the rest of the set.
-          inherit neovim;
+          # On their own for CI (.github/workflows/configs.yml, tests.yml),
+          # which needs this nvim and this tmux without the rest of the set.
+          inherit neovim tmux;
           default = pkgs.buildEnv {
             name = "dotfiles-packages";
             extraOutputsToInstall = [ "man" ];
