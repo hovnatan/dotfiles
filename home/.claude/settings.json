@@ -167,6 +167,7 @@
   "editorMode": "normal",
   "preferredNotifChannel": "terminal_bell",
   "precomputeCompactionEnabled": true,
+  "switchModelsOnFlag": true,
   "wheelScrollAccelerationEnabled": false,
   "showTurnDuration": true,
   "showMessageTimestamps": true,
