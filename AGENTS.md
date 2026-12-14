@@ -27,7 +27,7 @@ It is kept short on purpose - every line here is paid on every session.
   (pinned by `nix/flake.lock`; setup in README.md); `Brewfile` (repo root)
   holds only the Mac apps; `apt/Aptfile` holds what an Ubuntu box needs from
   apt (daemons such as docker), applied by `scripts/apt_bundle.sh`; the agent
-  CLIs (`claude`, `codex`, `agy`) come from their vendors' installers, run by
+  CLIs (`claude`, `codex`, `agy`, `pi`) come from their vendors' installers, run by
   `scripts/setup_user_symlinks.d/agents.sh`. Read the
   relevant header before any `nix profile` change, brew install, uninstall
   or cask adopt, or apt install.

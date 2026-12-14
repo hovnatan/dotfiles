@@ -86,7 +86,7 @@ precedes `/usr/bin`), but not over `~/.local/bin`: a self-installed `uv`
 there shadows Nix's. Opt-in per machine; set up on vm
 (Ubuntu 24.04, x86_64) on 2026-09-23.
 
-The agent CLIs `claude`, `codex` and `agy` are the exception. Each updates
+The agent CLIs `claude`, `codex`, `agy` and `pi` are the exception. Each updates
 itself, which a copy in the Nix store cannot, so the install fetches it with its
 vendor's installer into `~/.local/bin` when it is missing
 (`scripts/setup_user_symlinks.d/agents.sh`).

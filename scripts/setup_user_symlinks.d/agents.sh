@@ -2,8 +2,8 @@
 #
 # agents.sh -- setup_user_symlinks.sh's part for the coding agents: their
 # global instructions, Claude Code's settings and themes, the skills folder
-# every agent reads, and claude, codex and agy (installed; codex and agy also
-# configured).
+# every agent reads, and claude, codex, agy and pi (installed; codex, agy and
+# pi also configured).
 
 mkdir -p ~/.codex
 
@@ -12,7 +12,8 @@ mkdir -p ~/.codex
 # reads. At user level Claude Code reads only ~/.claude/CLAUDE.md (since
 # v2.1.277 it reads AGENTS.md in projects, never at user level); Codex reads
 # ~/.codex/AGENTS.md; Antigravity (agy, the app, IDE) and Gemini CLI read
-# ~/.gemini/GEMINI.md (Antigravity also reads ~/.gemini/AGENTS.md). Add
+# ~/.gemini/GEMINI.md (Antigravity also reads ~/.gemini/AGENTS.md); pi reads
+# ~/.pi/agent/AGENTS.md. Add
 # ~/.config/opencode/AGENTS.md if opencode is ever installed. The source is
 # not named AGENTS.md: in a project an agent loads every AGENTS.md above the
 # files it reads, so work under home/ got the same instructions a second time.
@@ -25,6 +26,13 @@ mkdir -p ~/.claude
 ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.claude/CLAUDE.md
 ln -sf ~/.dotfiles/home/.claude/settings.json ~/.claude/settings.json
 ln -sf ~/.dotfiles/home/.claude/keybindings.json ~/.claude/keybindings.json
+
+# pi keeps its own install, sessions and auth.json in ~/.pi/agent too, so only
+# these files are links. models.json adds Qwen4 on vLLM at 127.0.0.1:8000: on
+# the GPU box itself, or anywhere else through `ssh -L 8000:127.0.0.1:8000`.
+mkdir -p ~/.pi/agent
+ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.pi/agent/AGENTS.md
+ln -sf ~/.dotfiles/home/.pi/agent/models.json ~/.pi/agent/models.json
 # Claude Code's own idle bell, back on. From 2026-11-19 to 2026-11-20 the
 # session-done mod (home/.claude/mods/session-done/) rang in its place, and
 # turned it off by setting messageIdleNotifThresholdMs in claude's state file
@@ -137,7 +145,7 @@ if [ ! -L ~/.claude/skills ]; then
   done
 fi
 
-# claude, codex and agy -- each from its vendor's installer rather than
+# claude, codex, agy and pi -- each from its vendor's installer rather than
 # nix/flake.nix: the binary it puts in ~/.local/bin updates itself, which a
 # copy in the Nix store cannot. vendor_cli NAME URL DOCS RUN downloads the
 # installer and calls RUN with the folder that holds install.sh.
@@ -172,10 +180,21 @@ codex_install() {
 }
 agy_install() { env HOME="$1" bash "$1/install.sh" --dir "$HOME/.local/bin"; }
 
+# pi installs under ~/.pi/agent/install and links its launcher into the first
+# of ~/.local/bin and a few others found on PATH, so ~/.local/bin goes first.
+# Its stdout goes through cat: on a terminal it ends by offering to start pi,
+# Enter accepts, and pi would replace this script. Its install menu still asks
+# for one key on a terminal.
+pi_install() {
+  env PATH="$HOME/.local/bin:$PATH" sh "$1/install.sh" | cat
+  return "${PIPESTATUS[0]}"
+}
+
 vendor_cli claude https://claude.ai/install.sh https://code.claude.com/docs claude_install
 vendor_cli codex https://chatgpt.com/codex/install.sh https://github.com/openai/codex codex_install
 vendor_cli agy https://antigravity.google/cli/install.sh \
   https://antigravity.google/docs/cli/install agy_install
+vendor_cli pi https://pi.dev/install.sh https://pi.dev pi_install
 
 # codex settings (~/.codex/config.toml): a local file, as Codex and the ChatGPT
 # app keep machine-local state in it; the script's header has the rest.
