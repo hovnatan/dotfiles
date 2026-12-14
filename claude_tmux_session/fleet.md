@@ -1,5 +1,9 @@
 # Fleet VMs
 
+Serving a coding-agent model (Qwen4 on vLLM) on a fleet GPU box, and driving
+it with `pi`: see `model-serving.md` here. Apply the GPU-box prerequisites
+below before its first run.
+
 ## Azure
 
 This file is public, so VM and resource-group names stay out of it; look

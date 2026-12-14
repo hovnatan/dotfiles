@@ -30,6 +30,7 @@ ln -sf ~/.dotfiles/home/.claude/keybindings.json ~/.claude/keybindings.json
 # pi keeps its own install, sessions and auth.json in ~/.pi/agent too, so only
 # these files are links. models.json adds Qwen4 on vLLM at 127.0.0.1:8000: on
 # the GPU box itself, or anywhere else through `ssh -L 8000:127.0.0.1:8000`.
+# The server side of that stack is claude_tmux_session/model-serving.md.
 mkdir -p ~/.pi/agent
 ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.pi/agent/AGENTS.md
 ln -sf ~/.dotfiles/home/.pi/agent/models.json ~/.pi/agent/models.json
