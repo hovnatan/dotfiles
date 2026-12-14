@@ -17,6 +17,10 @@
 #       24.04). Covers a repository with a suite and components that every
 #       box should have; a flat one (suite `/`) or one for some boxes only
 #       (GPU) needs the format extended in scripts/apt_bundle.sh first.
+#   pin <package> <repo>
+#       the package comes from that repo, listed above it, and from no other
+#       source: for a name the distribution also has, at a version that
+#       sorts higher (/etc/apt/preferences.d/<package>).
 #   apt <package>
 #       a package that should be installed.
 #
@@ -54,3 +58,16 @@ apt docker-ce-cli
 apt containerd.io
 apt docker-buildx-plugin
 apt docker-compose-plugin
+
+# rex -- Rex's server, the Linux end of the terminal app on the Mac (cask
+# rex-app in the Brewfile), which reaches it over ssh; the package brings
+# the systemd units, the xterm-rex terminfo and ssh's TERM fallback.
+# Pinned: Ubuntu's universe has an unrelated rex, a Perl automation
+# framework at 1.14, which apt would install instead. Key fingerprint
+# E286 36AC 7190 5C6D DE40  C1ED FAA6 B80F 6413 07A7, signing subkey
+# E032 B88A E0C2 79B9 EA9B  DF27 C003 6366 6EE2 9BCE (expires 2028-09-17:
+# apt-get update fails from then until the rotated key is vendored), as on
+# https://www.superlogical.com/rex/docs/security/post-quantum (2026-12-14)
+repo rex https://pkgs.superlogical.com/rex/apt stable main
+pin rex rex
+apt rex

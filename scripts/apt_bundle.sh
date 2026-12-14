@@ -17,6 +17,13 @@
 #          check:   compared with what install would write
 #          install: written when different, then `apt-get update`
 #
+#     pin <package> <repo>
+#          |
+#          v
+#     /etc/apt/preferences.d/<package>
+#          check:   compared with what install would write
+#          install: written when different, before `apt-get update`
+#
 #     apt <package>
 #          |
 #          v
@@ -97,6 +104,7 @@ arch=$(dpkg --print-architecture)
 
 sources_dir=/etc/apt/sources.list.d
 keyrings_dir=/etc/apt/keyrings
+preferences_dir=/etc/apt/preferences.d
 
 # --- the Aptfile --------------------------------------------------------------
 
@@ -106,10 +114,14 @@ keyrings_dir=/etc/apt/keyrings
 #   repo docker https://download.docker.com/linux/ubuntu {codename} stable
 #     -> repos=(docker)  repo_uri[docker]=https://...  repo_suite[docker]={codename}
 #        repo_components[docker]=stable
+#   pin rex rex
+#     -> pins=(rex)  pin_repo[rex]=rex
 #   apt docker-ce
 #     -> packages=(docker-ce)
 repos=()
 declare -A repo_uri=() repo_suite=() repo_components=()
+pins=()
+declare -A pin_repo=()
 packages=()
 
 parse_aptfile() {
@@ -132,6 +144,18 @@ parse_aptfile() {
         repo_suite[$name]=${words[3]}
         repo_components[$name]=${words[*]:4}
         ;;
+      pin)
+        [ "${#words[@]}" -eq 3 ] || die "$aptfile:$n: pin takes <package> <repo>, got: $line"
+        name=${words[1]}
+        # apt skips a preferences file whose name holds anything but letters,
+        # digits, dots, dashes and underscores, and the file is named for the
+        # package: a name with a + (g++) would be a pin apt never reads.
+        [[ $name =~ ^[a-z0-9][a-z0-9.-]+$ ]] || die "$aptfile:$n: pin: '$name' is not a package name of lower-case letters, digits, dots and dashes"
+        [ -z "${pin_repo[$name]:-}" ] || die "$aptfile:$n: package '$name' is pinned twice"
+        [ -n "${repo_uri[${words[2]}]:-}" ] || die "$aptfile:$n: pin '$name': repo '${words[2]}' is not listed above it"
+        pins+=("$name")
+        pin_repo[$name]=${words[2]}
+        ;;
       apt)
         [ "${#words[@]}" -eq 2 ] || die "$aptfile:$n: apt takes one package name, got: $line"
         name=${words[1]}
@@ -140,7 +164,7 @@ parse_aptfile() {
         [[ " ${packages[*]} " != *" $name "* ]] || die "$aptfile:$n: package '$name' is listed twice"
         packages+=("$name")
         ;;
-      *) die "$aptfile:$n: unknown entry '${words[0]}' (an entry is 'repo ...' or 'apt <package>'): $line" ;;
+      *) die "$aptfile:$n: unknown entry '${words[0]}' (an entry is 'repo ...', 'pin <package> <repo>' or 'apt <package>'): $line" ;;
     esac
   done <"$aptfile"
 }
@@ -181,6 +205,41 @@ repo_drift() {
   fi
 }
 
+# The preferences file of a pin, as install writes it: the package comes from
+# its repo's host and from nowhere else. 1001, above 1000, also lets apt
+# replace a higher version of the name that is already installed; the second
+# record keeps every other source's version from ever being a candidate
+# (unattended-upgrades would take it otherwise). apt uses the first record
+# that matches a version, so their order matters.
+render_pin() {
+  local package=$1 host
+  host=${repo_uri[${pin_repo[$package]}]#https://}
+  host=${host%%/*}
+  cat <<EOF
+Explanation: Written by ~/.dotfiles/scripts/apt_bundle.sh from apt/Aptfile: change
+Explanation: that and run \`apt_bundle.sh install\`, not this file.
+Package: $package
+Pin: origin $host
+Pin-Priority: 1001
+
+Package: $package
+Pin: release *
+Pin-Priority: -1
+EOF
+}
+
+# One line when the box's pin of a package differs from the Aptfile's;
+# nothing when it is in step.
+pin_drift() {
+  local package=$1
+  local file=$preferences_dir/$package
+  if [ ! -e "$file" ]; then
+    echo "pin $package: not configured ($file is missing)"
+  elif ! render_pin "$package" | cmp -s - "$file"; then
+    echo "pin $package: $file differs from the Aptfile's entry"
+  fi
+}
+
 # One line for each other apt source file that lists a repo's uri on a line
 # that is not a comment: an entry somebody made by hand or an installer
 # script left (docker.list from the retired scripts/install_docker.sh). With
@@ -215,13 +274,16 @@ drift_report() {
   for name in "${repos[@]}"; do
     repo_drift "$name"
   done
+  for name in "${pins[@]}"; do
+    pin_drift "$name"
+  done
   rival_report
   mapfile -t missing < <(missing_packages)
   [ "${#missing[@]}" -eq 0 ] || printf 'apt %s: not installed\n' "${missing[@]}"
 }
 
 in_step_line() {
-  echo "in step with $aptfile (packages: ${#packages[@]}, repositories: ${#repos[@]})"
+  echo "in step with $aptfile (packages: ${#packages[@]}, repositories: ${#repos[@]}, pins: ${#pins[@]})"
 }
 
 # --- check --------------------------------------------------------------------
@@ -248,6 +310,13 @@ write_repo() {
   "${as_root[@]}" install -m 0644 "$keys_dir/$name.asc" "$keyrings_dir/$name.asc"
   render_sources "$name" | "${as_root[@]}" install -m 0644 /dev/stdin "$sources_dir/$name.sources"
   say "repo $name: wrote $sources_dir/$name.sources and $keyrings_dir/$name.asc"
+}
+
+write_pin() {
+  local package=$1
+  "${as_root[@]}" install -d -m 0755 "$preferences_dir"
+  render_pin "$package" | "${as_root[@]}" install -m 0644 /dev/stdin "$preferences_dir/$package"
+  say "pin $package: wrote $preferences_dir/$package"
 }
 
 install_all() {
@@ -279,6 +348,9 @@ install_all() {
   local name missing
   for name in "${repos[@]}"; do
     [ -z "$(repo_drift "$name")" ] || write_repo "$name"
+  done
+  for name in "${pins[@]}"; do
+    [ -z "$(pin_drift "$name")" ] || write_pin "$name"
   done
   mapfile -t missing < <(missing_packages)
 

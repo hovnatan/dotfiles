@@ -174,8 +174,10 @@ Gotchas:
 What Nix cannot give an Ubuntu box comes from apt: daemons and whatever else
 has to be wired into the system. The curated list is `apt/Aptfile`, the
 Brewfile's counterpart; today it holds Docker (the engine with its buildx
-and compose plugins, from Docker's own repository). Its header has the
-format, how to add a package or a repository, and the gotchas.
+and compose plugins, from Docker's own repository) and Rex's server (the
+Linux end of the terminal app on the Mac, from Superlogical's repository).
+Its header has the format, how to add a package or a repository, and the
+gotchas.
 
 ```bash
 ~/.dotfiles/scripts/apt_bundle.sh check      # what the Aptfile lists and the box lacks

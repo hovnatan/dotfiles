@@ -5,8 +5,8 @@
 # brings an Ubuntu box in step with apt/Aptfile. Runs the script for real,
 # against the real Aptfile, in a throwaway ubuntu:24.04 container: as a user
 # with sudo, the way it is run on a box. Needs docker with a running daemon
-# and the network (Ubuntu's archive, Docker's repository); about half a
-# minute once the image is pulled, most of it apt installing docker-ce.
+# and the network (Ubuntu's archive, Docker's and Rex's repositories); about
+# half a minute once the image is pulled, most of it apt installing docker-ce.
 #
 #   host                                  container (ubuntu:24.04, as root)
 #   apt_bundle_test.sh  --docker run-->   apt_bundle_test.sh --in-container
@@ -16,21 +16,25 @@
 #
 #   arguments     no command, an unknown one, check --yes: status 2
 #   bad Aptfile   an unknown entry, a repo without its key, a short repo
-#                 line, an http uri, a bad or repeated package: status 2,
-#                 the line named (the copy's Aptfile is overwritten for
-#                 each, then put back)
-#   fresh box     check: status 1, the repo and every package reported
+#                 line, an http uri, a bad or repeated package, a pin
+#                 before its repo, repeated, or of a name apt would not
+#                 read: status 2, the line named (the copy's Aptfile is
+#                 overwritten for each, then put back)
+#   fresh box     check: status 1, the repo, the pin and every package
+#                 reported
 #   no CA certs   with the CA bundle moved aside, install refuses, names
 #                 ca-certificates, writes nothing
 #   rival entry   a docker.list naming the same repository: check reports
 #                 it, install refuses and writes nothing; a commented-out
 #                 line is no rival
 #   install       --yes: status 0, docker runs, the .sources file names the
-#                 box's codename and architecture, check is 0, the run is
-#                 in the event log
+#                 box's codename and architecture, the pinned rex is the
+#                 Rex repository's and not Ubuntu's package of that name,
+#                 check is 0, the run is in the event log
 #   again         a second install does nothing, runs no apt-get
-#   drift         an edited .sources file, a replaced key and a removed
-#                 package are each reported by check and repaired by install
+#   drift         an edited .sources file, a replaced key, an edited pin
+#                 and a removed package are each reported by check and
+#                 repaired by install
 #
 # Exit 0 = all passed; a failed check prints the output it looked at.
 
@@ -69,6 +73,7 @@ BUNDLE="$U/.dotfiles/scripts/apt_bundle.sh"
 OUT=/tmp/out
 SOURCES=/etc/apt/sources.list.d/docker.sources
 KEY=/etc/apt/keyrings/docker.asc
+PIN=/etc/apt/preferences.d/rex
 
 # bundle <args>: apt_bundle.sh as the ubuntu user; output in $OUT, status in $rc
 bundle() {
@@ -144,6 +149,21 @@ bundle check
 expect 2 "package listed twice"
 says "Aptfile:2: package 'docker-ce' is listed twice" "package listed twice: line named"
 
+aptfile 'pin rex rex'
+bundle check
+expect 2 "pin before its repo"
+says "repo 'rex' is not listed above it" "pin before its repo: said so"
+
+DOCKER_REPO='repo docker https://download.docker.com/linux/ubuntu noble stable'
+aptfile "$DOCKER_REPO" 'pin docker-ce docker' 'pin docker-ce docker'
+bundle check
+expect 2 "package pinned twice"
+says "Aptfile:3: package 'docker-ce' is pinned twice" "package pinned twice: line named"
+
+aptfile "$DOCKER_REPO" 'pin g++ docker'
+bundle check
+expect 2 "pin of a name apt would not read"
+
 cp /repo/apt/Aptfile "$U/.dotfiles/apt/Aptfile"
 
 # --- fresh box ------------------------------------------------------------------
@@ -152,6 +172,7 @@ bundle check
 expect 1 "fresh box: check"
 says "repo docker: not configured" "fresh box: repo reported"
 says "repo docker: signing key $KEY is missing" "fresh box: key reported"
+says "pin rex: not configured" "fresh box: pin reported"
 n=$(grep -c '^apt .*: not installed$' "$OUT")
 if [ "$n" -eq "$n_packages" ]; then
   pass "fresh box: all $n_packages packages reported"
@@ -205,12 +226,21 @@ says "Architectures: $(dpkg --print-architecture)" "install: .sources names the 
 says "Signed-By: $KEY" "install: .sources names the key"
 if cmp -s "$KEY" "$U/.dotfiles/apt/keys/docker.asc"; then pass "install: key is the vendored one"; else fail "install: $KEY differs from the vendored key"; fi
 
+# Ubuntu's universe has a rex of its own at a higher version, which is what
+# apt installs without the pin: the line under the installed version (***)
+# names where it came from.
+cp "$PIN" "$OUT"
+says "Pin: origin pkgs.superlogical.com" "install: the pin names the repository's host"
+apt-cache policy rex 2>&1 | grep -A1 -F '***' >"$OUT"
+says "https://pkgs.superlogical.com/rex/apt" "install: rex is the Rex repository's, not Ubuntu's"
+
 bundle check
 expect 0 "install: check afterwards"
 says "in step with" "install: check says in step"
 
 cat "$U"/.dotfiles/.logs/*_apt_bundle/events.log >"$OUT" 2>&1
 says "repo docker: wrote $SOURCES" "install: event log has the repo"
+says "pin rex: wrote $PIN" "install: event log has the pin"
 says "apt-get install docker-ce" "install: event log has the install"
 
 # --- again ----------------------------------------------------------------------
@@ -224,6 +254,7 @@ says_not "apt-get update" "again: no apt-get run"
 
 echo '# edited by hand' >>"$SOURCES"
 echo 'not a key' >"$KEY"
+echo 'Explanation: edited by hand' >>"$PIN"
 apt-get remove -y -q docker-compose-plugin >"$OUT" 2>&1 || {
   fail "apt-get remove docker-compose-plugin"
   exit 1
@@ -232,6 +263,7 @@ bundle check
 expect 1 "drift: check"
 says "$SOURCES differs from the Aptfile's entry" "drift: edited .sources reported"
 says "$KEY differs from" "drift: replaced key reported"
+says "$PIN differs from the Aptfile's entry" "drift: edited pin reported"
 says "apt docker-compose-plugin: not installed" "drift: removed package reported"
 n=$(grep -c '^apt .*: not installed$' "$OUT")
 if [ "$n" -eq 1 ]; then pass "drift: only the removed package reported"; else fail "drift: $n packages reported, expected 1"; fi
