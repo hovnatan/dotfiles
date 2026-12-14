@@ -9,7 +9,7 @@ local M = {}
 -- 0.5 px Retina hairline borders, and HUD_ROWS whole rows.
 local HUD_ROWS = 8
 M.hud = {
-  paneW = 596,
+  paneW = 540,
   -- A Tile's SF Symbol, in points: about its title's size, inside tile-icon.
   symbolPt = 17,
   -- A Row's trailing state symbol, in points, inside row-status.
