@@ -12,9 +12,9 @@ rex.bind("shift+cmd+k", "session.switch")
 -- they are Ghostty's own tabs there.
 rex.bind("ctrl+cmd+j", "session.previous")
 rex.bind("ctrl+cmd+k", "session.next")
--- Ctrl-M is Enter, as on any terminal: `rex send-key ctrl+m` delivers no
--- byte to a pane (Rex 1.0.1), where Enter delivers CR.
-rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
+-- Off, so programs get Ctrl-M as its own key. fish's prompt still takes it as
+-- Enter; zsh's gets no byte for it (`rex send-key ctrl+m`, Rex 1.0.1).
+-- rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
 -- Copy mode's / searches up and ? down, as in tmux
 -- (home/.config/tmux/keys.conf). Rex's docs do not name the mode its
 -- copy-mode keys are in: "copy" was found by trying it (Rex for Mac 1.0.0).
