@@ -2,7 +2,8 @@
 -- hud_rows.lua, wired into hud.lua): a Ghostty title's leading "(<machine>) "
 -- stripped into a tag, or an Emblem where the machine has a color; a Chrome
 -- title's profile suffix stripped into an Emblem
--- and its first named tab group promoted to the row title.
+-- and its first named tab group promoted to the row title. A Rex window's
+-- row is hud_rex_test.lua's.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")

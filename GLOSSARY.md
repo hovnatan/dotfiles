@@ -89,22 +89,24 @@ _Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 **Row**:
 A selectable item in a list: in a **Pane** of the **HUD**, such as a window or an
 eye-break choice, or in a **Picker**. A Chrome window's is titled by the window's first
-named tab group (`gsuite`) when it has one, not by its tab's title. Live window states
+named tab group (`gsuite`) when it has one, not by its tab's title, and a Rex window's by
+its session (`dotfiles`). Live window states
 sit as a trailing symbol on the right: an amber bell for a Ghostty bell, a red camera
 or mic for a recording Chrome window, and a neutral speaker for one playing audio.
 _Avoid_: Item, entry, option
 
 **Tag**:
 A word under the title in a window's **Row** saying where the window belongs when its app
-alone does not: a Ghostty window's **Machine name** (`mbp`), where the machine has no
-**Emblem**.
+alone does not: a Ghostty or Rex window's **Machine name** (`mbp`), where the machine has
+no **Emblem**. A Rex window's is the label in Rex of the host its session is on, so a host
+is labelled there by its **Machine name**.
 _Avoid_: Label, badge, pill, chip
 
 **Emblem**:
 A letter on a colored band across the lower part of a **Row**'s icon, saying what a
 **Tag** says where the answer has a color of its own: a Chrome window's profile, as `W`
 for `work`, `P` for `personal` or any other profile's initial, on the color picked for
-that profile's theme in Chrome (gray where it has none); a Ghostty window's
+that profile's theme in Chrome (gray where it has none); a Ghostty or Rex window's
 **Machine name**, as its initial (`M` for `mbp`), on the color the Mac's
 **Per-machine file** `~/.hammerspoon/local_hammerspoon.lua` gives that machine
 (`machine_colors`).

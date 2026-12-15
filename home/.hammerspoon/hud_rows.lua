@@ -6,6 +6,9 @@
 --   Ghostty  strip leading "🔔 " into a trailing amber bell symbol, strip
 --            "(<machine>) " into an Emblem where the machine has a color or a
 --            tag where it has none, and unwrap "[<session>]"
+--   Rex      cut "<tab's title> - <session>" down to the session, and mark
+--            it with its machine as a Ghostty window is, the machine being
+--            rex_sessions.lua's to say
 --   Slack    strip trailing " - Slack"
 --   Zathura  strip folder prefix down to the filename
 --
@@ -17,6 +20,7 @@ local chromeTabs = require("chrome_tabs")
 local ghostty = require("ghostty")
 local hudIcons = require("hud_icons")
 local localCfg = require("local_config")
+local rex = require("rex")
 local slack = require("slack")
 local uiTheme = require("ui_theme")
 
@@ -49,8 +53,19 @@ for machine, color in pairs(localCfg.machine_colors or {}) do
   MACHINE_EMBLEMS[machine] = emblem
 end
 
--- `symbols` is hud_symbols.lua's, which draws a Row's trailing status symbol.
-function M.new(symbols)
+-- The Emblem of the one machine in `machines`; nil for one with no color, or
+-- for several a window may be on, and those in a tag on `tags`.
+local function machineMark(machines, tags)
+  local emblem = #machines == 1 and MACHINE_EMBLEMS[machines[1]] or nil
+  if not emblem and #machines > 0 then
+    table.insert(tags, { text = table.concat(machines, " / ") })
+  end
+  return emblem
+end
+
+-- `symbols` is hud_symbols.lua's, which draws a Row's trailing status symbol;
+-- `rexSessions` is rex_sessions.lua's.
+function M.new(symbols, rexSessions)
   local function newStatus(symbol, tone, text)
     local key = symbols.draw("row-symbol:", symbol, uiTheme.hud.statusSymbolPt, uiTheme.hud.sizes["row-status"])
     return { symbol = key, tone = tone, text = text }
@@ -77,12 +92,15 @@ function M.new(symbols)
       elseif w.appBundleId == ghostty.BUNDLE_ID then
         local machine, bell
         title, machine, bell = ghostty.parseWindowTitle(w.title)
-        emblem = machine and MACHINE_EMBLEMS[machine]
-        if machine and not emblem then
-          table.insert(tags, { text = machine })
-        end
+        emblem = machineMark({ machine }, tags)
         if bell then
           status = STATUSES.bell
+        end
+      elseif w.appBundleId == rex.BUNDLE_ID then
+        local session = rex.sessionOfTitle(title)
+        if session then
+          title = session
+          emblem = machineMark(rexSessions.machines(session), tags)
         end
       elseif w.appBundleId == slack.BUNDLE_ID then
         title = title:match("^(.+) %- Slack$") or title

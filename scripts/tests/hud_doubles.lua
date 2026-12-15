@@ -345,6 +345,9 @@ local function stubHs()
       frontmostApplication = function()
         return M.world.frontApp
       end,
+      pathForBundleID = function(bundle)
+        return M.world.appPaths[bundle]
+      end,
     },
     execute = function(cmd)
       table.insert(M.world.execs, cmd)

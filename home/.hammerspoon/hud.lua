@@ -75,7 +75,8 @@ end)
 
 local hudSymbols = require("hud_symbols").new(fail, log)
 local hudRail = require("hud_rail").new(fail, hudSymbols)
-local hudRows = require("hud_rows").new(hudSymbols)
+local rexSessions = require("rex_sessions").new(fail, guarded, log)
+local hudRows = require("hud_rows").new(hudSymbols, rexSessions)
 
 local SYSTEM = hs.axuielement.systemWideElement()
 
@@ -314,6 +315,7 @@ local function showPayload(payload, app, point)
     return string.format("pane=%s, target=%s", payload.activePane, app and tostring(app.bundle) or "none")
   end)
   appIcons.flush()
+  rexSessions.flush()
 end
 
 local function openAt(point, targetApp)
