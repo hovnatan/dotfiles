@@ -245,7 +245,7 @@ sed -i.bak '$d' "$H/.config/zathura/gruvbox-dark" # the map line from above
 rm "$H/bin/zathura"
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
-grep -hE "^(set-hook -g client-(dark|light)-theme(\[[0-9]+\])? |set-option -g @(dim|bar)_|set-option -gF status-style |set-option -s theme |if-shell -F '#\{==:#\{client_theme\})" \
+grep -hE "^(set-hook -g client-(dark|light)-theme(\[[0-9]+\])? |set-option -g @(dim|bar)_(dark|light) |set-option -gF status-style |set-option -s theme |if-shell -F '#\{==:#\{client_theme\})" \
   "$REPO/home/.config/tmux/theme.conf" "$REPO/home/.config/tmux/status.conf" >"$WORK/hooks.conf"
 if [ "$(wc -l <"$WORK/hooks.conf")" -eq 16 ]; then
   pass "tmux: theme.conf and status.conf have the sixteen theme lines"
