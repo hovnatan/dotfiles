@@ -107,7 +107,7 @@ rex.action({
     -- Per cent, where the preferences hold a fraction (0.5).
     rex.client.queue("client.setting.interface.active_panes.active_border_opacity", { value = 50 })
     rex.client.queue("client.setting.interface.splits_focus.focus_follows_mouse", { value = false })
-    rex.client.queue("client.setting.interface.tabs.shell_icon_theme", { value = "theme" })
+    rex.client.queue("client.setting.interface.tabs.shell_icon_theme", { value = "default" })
     rex.client.queue("client.setting.interface.tabs.color", { value = "always" })
     rex.client.queue("client.setting.interface.tabs.count", { value = 4 })
     -- fish reads no POSIX startup files, so a login zsh runs first for its
