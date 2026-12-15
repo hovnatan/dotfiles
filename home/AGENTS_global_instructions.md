@@ -149,10 +149,9 @@ repo-relative `path:line` is fine for citing source code inside the repo we
 are both working in.
 
 Claude Code folds a reply's prose at 90 columns, and the fold is a real
-newline, so a path cut by it comes out broken when copied. Put each path I am
-meant to open or `cd` to on its own line, flush left with no list indent, so no
-words around it can push it into the fold. A path longer than about 85
-characters goes as its folder on one line and the file names under it.
+newline, so a path cut by it comes out broken when copied. Code blocks are not
+folded: put each path I am meant to open or `cd` to in a fenced code block, one
+path per line, whole, however long it is.
 
 # Markdown: lint what you write
 
