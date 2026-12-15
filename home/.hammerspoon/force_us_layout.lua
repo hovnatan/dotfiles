@@ -2,6 +2,7 @@
 -- becomes the active app.
 local appWatcher = require("app_watcher")
 local ghostty = require("ghostty")
+local rex = require("rex")
 local M = {}
 
 local US_SOURCE_ID = "com.apple.keylayout.US"
@@ -9,6 +10,7 @@ local US_SOURCE_ID = "com.apple.keylayout.US"
 -- renamable (and WhatsApp shows why they cannot be trusted at all).
 local FORCE_US_APPS = {
   [ghostty.BUNDLE_ID] = true,
+  [rex.BUNDLE_ID] = true,
   ["com.microsoft.VSCode"] = true,
   -- The viewer helper, not the com.hovnatan.zathura launcher: the windows
   -- belong to the helper (scripts/macos/build_zathura_app.sh).
