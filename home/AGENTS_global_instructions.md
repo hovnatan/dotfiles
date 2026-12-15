@@ -103,6 +103,15 @@ trade. The same goes for your own long tasks - surface a finding when you
 have it instead of holding everything for the final report, unless the task's
 output contract is a single structured payload.
 
+# Background waits: always able to end
+
+A loop that waits for a job ends on more than success: it also exits when the
+job has died or a time limit passes, and prints which of the three it was. A
+loop that only looks for a "done" line runs forever once the job crashes or is
+stopped. When you stop a job, stop its waiters and log mirrors in the same
+step. Before telling me nothing is running, check the session's own background
+tasks, not only `ps`.
+
 # Writing: the Minto pyramid
 
 Shape anything longer than a few lines that I will read as a Minto pyramid:

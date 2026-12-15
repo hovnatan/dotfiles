@@ -89,6 +89,11 @@ placed by the Observability rule in the global instructions (most specific
 owning folder). Timestamp `YYYYMMDD_HHMMSS` in UTC. Tell me the local path
 once the first refresh lands.
 
+The loop ends with the job: once the remote pid from the launch step is gone,
+it copies one last time and exits. An ssh that fails says nothing about the
+job, so it keeps trying then, up to its lifetime. If you stop the job or the
+box yourself, stop the mirror too.
+
 ## Remote shutdown: stop a box only when nobody is using it
 
 A box is often shared: other sessions run their own jobs there, under
