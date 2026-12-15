@@ -72,7 +72,7 @@ end
 local WINDOWS = {
   rexWindow(401, "Review PR - dotfiles"),
   rexWindow(402, "fish ~ - backend"),
-  rexWindow(403, "(mbp) fish: ~/work - shared"),
+  rexWindow(403, "fish: ~/work - shared"),
   rexWindow(404, "Settings - Panes"),
 }
 
@@ -101,7 +101,7 @@ test("a Rex window is titled by its session, and one that shows no session keeps
   local rex = require("rex")
   for raw, session in pairs({
     ["Review PR - dotfiles"] = "dotfiles",
-    ["(mbp) fish: ~/work - a.b - dotfiles"] = "dotfiles",
+    ["fish: ~/work - a.b - dotfiles"] = "dotfiles",
     [" - dotfiles"] = "dotfiles",
     ["Settings - my session"] = false,
     ["Settings - Panes"] = false,

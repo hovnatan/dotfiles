@@ -38,22 +38,7 @@ vim.opt.title = true
 -- both). Not %M: it also marks a buffer that cannot be edited with "-", so
 -- Neogit's status read "nvim: NeogitStatus -" in the tmux bar (until
 -- 2026-11-13), a flag about nothing you can act on.
-local title = "nvim: %t%{&modified ? ' +' : ''}"
--- The title leads with the machine nvim runs on, as the fish and zsh titles
--- do, "(<machine>) nvim: ...": nvim's own title replaces theirs, so without
--- it a remote nvim tab read like one on this machine. The name is what
--- scripts/machine_name.sh prints, asked once here; a name it refuses stops
--- this file with its message. Not inside tmux: there the title names the
--- window in the bar, every window there is on this machine, and tmux's
--- set-titles-string (with its own lead) titles the terminal.
-if not vim.env.TMUX then
-  local asked = vim.system({ vim.fn.expand("~/.dotfiles/scripts/machine_name.sh") }, { text = true }):wait()
-  if asked.code ~= 0 then
-    error("the title has no machine to lead with: " .. vim.trim(asked.stderr))
-  end
-  title = "(" .. vim.trim(asked.stdout) .. ") " .. title
-end
-vim.opt.titlestring = title
+vim.opt.titlestring = "nvim: %t%{&modified ? ' +' : ''}"
 vim.opt.ruler = true
 -- The default statusline renders this, so the total line count needs no
 -- custom statusline: "123/4567,12" (line/total,column). No %P: the total

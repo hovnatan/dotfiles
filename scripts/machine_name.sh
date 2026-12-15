@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # machine_name.sh -- print this machine's name, the one its prompt, its
-# titles, its claude sessions and its phone notifications show:
+# tmux bar, its claude sessions and its phone notifications show:
 #
 #   claude session   mbp/eye-breaks   (<machine>/<tmux session>)
 #   notification     CC: mbp/eye-breaks
-#   terminal title   (mbp) [eye-breaks] in tmux, (mbp) fish: ~/x outside it
+#   tmux bar         (mbp) [eye-breaks]
+#   fish prompt      mbp ~/x %
 #
 # The rule, in order:
 #
@@ -16,16 +17,10 @@
 # private repo, under machines/<name>/home/.config/dotfiles/, since this repo
 # is public and names no machine.
 #
-# Each title asks this script once and keeps the answer: tmux as its config
-# loads (@machine, for the title and the bar), zsh at a shell's first title
-# (home/.zshrc.shared), nvim at its start (core/options.lua). fish alone
-# reads the file itself, by the same rule and with builtins
+# tmux asks this script once, as its config loads (@machine, for the bar).
+# fish alone reads the file itself, by the same rule and with builtins
 # (machine_name.fish): its prompt asks at every line, in every pane. It
 # shows what it finds; this script is the one that checks it.
-#
-# The Mac's HUD reads the name back out of a Ghostty window's title to tag
-# the window with its machine (home/.hammerspoon/hud_rows.lua). ghostty.lua
-# there matches the name by the pattern below: change the two together.
 #
 # Every login shell asks as well (home/.profile.shared), for the name
 # Claude Code makes up for a session with none: "mbp-enumerated-harbor" in

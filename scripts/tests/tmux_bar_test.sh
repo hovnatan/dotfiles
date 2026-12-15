@@ -16,7 +16,7 @@
 #                                        HOME); closing a middle window
 #                                        renumbers the rest
 #   a machine name of two words, the  -> the line stops with the reason,
-#   config's naming line run again       the title is "[<session>]" alone
+#   config's naming line run again       the bar has "[<session>]" alone
 #   a session of a 40-column name     -> the title cut to 32 columns (an
 #                                        80-column client) and "...", the
 #                                        clock still drawn
@@ -80,11 +80,12 @@ until_ok 5 grep -aqE "$want" "$WORK/screen" \
   && pass "the bar draws '$(grep -aoE "$want" "$WORK/screen" | tail -1)' on the right, the machine's name first" \
   || fail "the bar never drew '$want'; screen: $(tr -c '[:print:]' ' ' <"$WORK/screen" | grep -o '[a-z]* [0-9.]*% [^E]*' | tail -2)"
 title() { tw display -p -t =w: '#{T:set-titles-string}'; }
-[ "$(title)" = "(box) [w]" ] && pass "the terminal's title is '$(title)'" || fail "the terminal's title is '$(title)', not '(box) [w]'"
+[ "$(title)" = "[w]" ] && pass "the terminal's title is '$(title)'" || fail "the terminal's title is '$(title)', not '[w]'"
+bar_title() { tw display -p -t =w: '#{T:@bar_title}'; }
 
 # The config's naming line, run again as a reload runs it: a name the script
 # refuses stops the line with the script's reason, and on a server that has
-# no name yet (the option unset, as at its start) the title is the session
+# no name yet (the option unset, as at its start) the bar has the session
 # alone. The name put right, the same line brings the lead back.
 grep -E "^run-shell -E 'name=.*machine_name\.sh" "$REPO/home/.config/tmux/status.conf" >"$WORK/name.conf"
 [ "$(wc -l <"$WORK/name.conf" | tr -d ' ')" = 1 ] || fail "status.conf has no one line that names the machine"
@@ -92,13 +93,13 @@ tw set -gu @machine
 echo "two words" >"$NAME_FILE"
 out=$(tw source-file "$WORK/name.conf" 2>&1)
 rc=$?
-[ "$rc" -ne 0 ] && [[ "$out" == *"$NAME_FILE holds 'two words'"* ]] && [ "$(title)" = "[w]" ] \
-  && pass "a machine name of two words stops the naming line and says why; the title is '[w]'" \
-  || fail "a machine name of two words: exit $rc, title '$(title)', output: $out"
+[ "$rc" -ne 0 ] && [[ "$out" == *"$NAME_FILE holds 'two words'"* ]] && [ "$(bar_title)" = "[w]" ] \
+  && pass "a machine name of two words stops the naming line and says why; the bar has '[w]'" \
+  || fail "a machine name of two words: exit $rc, the bar has '$(bar_title)', output: $out"
 echo box >"$NAME_FILE"
-out=$(tw source-file "$WORK/name.conf" 2>&1) && [ "$(title)" = "(box) [w]" ] \
-  && pass "the name put right, the naming line leads the title with it again" \
-  || fail "after the name was put right: title '$(title)', output: $out"
+out=$(tw source-file "$WORK/name.conf" 2>&1) && [ "$(bar_title)" = "(box) [w]" ] \
+  && pass "the name put right, the naming line leads the bar's title with it again" \
+  || fail "after the name was put right: the bar has '$(bar_title)', output: $out"
 
 # A long session name gives way, not the clock: tmux trims status-right from
 # its end, so a name left whole would cut the date off instead. The 32

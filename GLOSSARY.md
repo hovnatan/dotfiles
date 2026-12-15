@@ -27,8 +27,8 @@ reinstall of the machine loses it.
 _Avoid_: Private (that means the **Private repo**), per-machine (that one is in a repo)
 
 **Machine name**:
-The short name a machine goes by wherever it is shown: prompts, terminal titles and the
-tmux bar (`(<machine>) [<session>]`), claude sessions (`<machine>/<session>`, and
+The short name a machine goes by wherever it is shown: fish's prompt, the tmux bar
+(`(<machine>) [<session>]`), claude sessions (`<machine>/<session>`, and
 `<machine>-<two words>` where Claude Code makes a name up), phone notifications. It is
 the line of the **Per-machine file** `~/.config/dotfiles/machine-name` where there is
 one, else the host name up to its first dot; `scripts/machine_name.sh` prints it. A

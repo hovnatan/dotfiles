@@ -8,7 +8,7 @@ M.BUNDLE_ID = "com.superlogical.rex"
 -- label>" and has no setting for it, so a label holding " - " comes back as
 -- its last part, and a tab titled "Settings" hides its session:
 --   "Review PR - dotfiles"                -> "dotfiles"
---   "(mbp) fish: ~/work - a.b - dotfiles" -> "dotfiles"
+--   "fish: ~/work - a.b - dotfiles" -> "dotfiles"
 --   "Settings - Panes"                    -> nil (the app's settings window)
 --   "Rex Diagnostics"                     -> nil
 function M.sessionOfTitle(title)

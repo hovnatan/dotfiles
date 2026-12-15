@@ -1,4 +1,4 @@
-function machine_name --description 'Short name of this machine, as the prompt and titles show it'
+function machine_name --description 'Short name of this machine, as the prompt shows it'
     # The rule of scripts/machine_name.sh, which says what the file is for:
     # the one line of ~/.config/dotfiles/machine-name ("mbp"), else the host
     # name up to its first dot ("vm.internal" -> "vm"). Read here with

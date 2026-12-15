@@ -12,7 +12,7 @@
 #     @bell_marker, status-right, status-right-length,
 #     window-status-current-style)
 #     session t, window "tab", prefix C-b (tmux's default),
-#     title "(box) [t]", status-stats.sh stood in for: "cpu  1%  mem  2%"
+#     @bar_title "(box) [t]", status-stats.sh stood in for: "cpu  1%  mem  2%"
 #
 #   keys go in with the outer's send-keys, and the inner's bar is read back
 #   off the outer's pane, attributes included (capture-pane -e). With <R>
@@ -74,7 +74,7 @@ chmod +x "$WORK/.dotfiles/home/.config/tmux/status-stats.sh"
 # --- the two servers ----------------------------------------------------------
 
 inner -f /dev/null new-session -d -s t -n tab -x 120 -y 6
-inner set-option -g set-titles-string '(box) [t]'
+inner set-option -g @bar_title '(box) [t]'
 if inner source-file "$WORK/bar.conf" 2>"$WORK/out"; then
   pass "$("$TMUX_BIN" -V) takes the lines"
 else

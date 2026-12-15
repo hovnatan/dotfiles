@@ -5,15 +5,13 @@
 # scripts/setup_user_symlinks.sh. Whenever session state changes, agy pipes
 # its JSON state payload to stdin and sets the terminal title (OSC 0/2) to
 # stdout. Inside tmux that title names the window (home/.config/tmux/status.conf,
-# automatic-rename-format); outside tmux the machine name leads it, matching
-# fish_title.fish:
+# automatic-rename-format):
 #
-#   in tmux        agy: Review mpv commit      (idle)
-#                  * agy: Review mpv commit    (working / tool_use)
-#                  ? agy: Review mpv commit    (reviewing / authenticating)
-#                  ! agy: Review mpv commit    (error)
-#                  agy: .dotfiles              (before a conversation title exists)
-#   outside tmux   (<machine>) agy: Review mpv commit
+#   agy: Review mpv commit      (idle)
+#   * agy: Review mpv commit    (working / tool_use)
+#   ? agy: Review mpv commit    (reviewing / authenticating)
+#   ! agy: Review mpv commit    (error)
+#   agy: .dotfiles              (before a conversation title exists)
 #
 # Nothing is written to an event log: this is a pure formatter run on every
 # agent state transition, like home/.config/tmux/status-stats.sh.
@@ -66,11 +64,6 @@ if [ -n "$label" ]; then
   out="${prefix}agy: ${label}"
 else
   out="${prefix}agy"
-fi
-
-if [ -z "${TMUX:-}" ]; then
-  machine=$("$(dirname "$0")/machine_name.sh")
-  out="(${machine}) ${out}"
 fi
 
 printf '%s\n' "$out"

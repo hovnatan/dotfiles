@@ -85,7 +85,7 @@ tw() { env -i HOME="$H" PATH="$SERVER_PATH" TERM=xterm-256color "$TMUX_BIN" -S "
 status_of() { tw display -p -t "$1": '#{status}' 2>&1; }
 current() { tw display -p -t "$1": '#{window_index}'; }
 mkfifo "$WORK/keys"
-# The machine's name, which the title and the bar lead with
+# The machine's name, which the bar shows before the session
 # (scripts/machine_name.sh, asked as the config loads). A fixed short one,
 # not this machine's host name: the bar cuts the title at 32 columns here,
 # and GitHub's macOS runners are named like "iad20-fj920-<uuid>-<hex>" (70
