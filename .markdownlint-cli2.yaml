@@ -5,6 +5,10 @@ globs:
 # Skip what git ignores (.venv/, .logs/, ...), so a local run lints the same
 # set as CI's clean checkout.
 gitignore: true
+# Rex's own skill, as `rex skill setup` writes it: kept byte for byte, so
+# that Rex takes it for its own and rewrites it when its stub changes.
+ignores:
+  - home/.agents/skills/rex/SKILL.md
 config:
   # The rules live in one place, shared with every project that has no config.
   extends: home/.config/markdownlint/.markdownlint.yaml
