@@ -29,26 +29,28 @@ Control and a phone notification show, across machines. `<machine>` is what
    rex ls --json | jq --arg n <name> 'any(.sessions[]; .label == $n)'
    ```
 
-2. Create it, and type claude into its shell. Name the terminal by its id:
-   a command with no target acts on the terminal you run in.
+2. Create it, and type claude into its shell. Name the terminal by its
+   session and its id: a command with no target acts on the terminal you run
+   in, and one run from a Rex terminal looks for an id in that terminal's own
+   session unless `-s` names another.
 
    ```bash
    rex new <name> --cwd <folder> --window claude
    block=$(rex block ls -s <name> -q --short=false)
-   rex send -b "$block" "claude -n $(~/.dotfiles/scripts/machine_name.sh)/<name>"
-   rex send-key -b "$block" enter
+   rex send -s <name> -b "$block" "claude -n $(~/.dotfiles/scripts/machine_name.sh)/<name>"
+   rex send-key -s <name> -b "$block" enter
    ```
 
    `-n` is the one flag: `~/.claude/settings.json` starts every claude with
    Remote Control on, the agent view off and auto permission mode. Add
    `--dangerously-skip-permissions` when I asked for permissions bypassed in
    so many words, and only then.
-3. Read the terminal, `rex capture -b "$block" --trim`, until it shows
-   claude's empty prompt box. A folder claude has not opened before stops at
-   a trust prompt instead, whose default is `No, exit`. Answer yes
-   (`rex send-key -b "$block" down`, then `enter`) for a folder I named in
-   the request; for any other, ask me first: trusting a folder lets its own
-   settings and hooks run on this machine.
+3. Read the terminal, `rex capture -s <name> -b "$block" --trim`, until it
+   shows claude's empty prompt box. A folder claude has not opened before
+   stops at a trust prompt instead, whose default is `No, exit`. Answer yes
+   (`rex send-key -s <name> -b "$block" down`, then `enter`) for a folder I
+   named in the request; for any other, ask me first: trusting a folder lets
+   its own settings and hooks run on this machine.
 
 Done when the terminal shows the prompt box and you have told me the
 session's name.
