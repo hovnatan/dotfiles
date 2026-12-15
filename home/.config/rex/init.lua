@@ -33,6 +33,12 @@ rex.action({
     -- Glass draws each pane as a translucent material, which dulled the
     -- theme's background (#fbf1c7 came out #f2eaca).
     rex.client.queue("client.setting.interface.appearance.style", { value = "classic" })
+    -- No title row over each pane; fish's prompt already shows the directory.
+    rex.client.queue("client.setting.interface.panes.headers", { value = "hidden" })
+    -- As little frame as Rex allows: its tighter pane surface and spacing, and
+    -- no coloured edge on the focused pane, which the others dimming still tells.
+    rex.client.queue("client.setting.interface.panes.density", { value = "compact" })
+    rex.client.queue("client.setting.interface.active_panes.active_border", { value = false })
     -- fish reads no POSIX startup files, so a login zsh runs first for its
     -- environment (Nix, Homebrew, ~/.profile) and execs fish, the last command
     -- of its -c. No quotes: how Rex splits this string is not documented.
