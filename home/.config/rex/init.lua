@@ -12,6 +12,9 @@ rex.bind("shift+cmd+k", "session.switch")
 -- they are Ghostty's own tabs there.
 rex.bind("ctrl+cmd+j", "session.previous")
 rex.bind("ctrl+cmd+k", "session.next")
+-- Ctrl-M is Enter, as on any terminal: `rex send-key ctrl+m` delivers no
+-- byte to a pane (Rex 1.0.1), where Enter delivers CR.
+rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
 
 -- What home/.config/ghostty/config sets for Ghostty. Rex keeps these in the
 -- app's own settings and has no setting for them in this file, so actions
