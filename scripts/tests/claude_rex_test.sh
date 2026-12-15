@@ -8,12 +8,10 @@
 #   "manager": window claude, and window remote-control where a folder is
 #   named for it, each a shell with its command typed
 #
-# The server is the test's own, on a socket of its own (`rex server start`),
-# with a throwaway HOME that holds the repo at ~/.dotfiles and a stub claude
-# first on PATH, so no real claude starts and nothing of a live server is
-# looked at. The stub is a copy of bash named claude, idle on a FIFO; it
-# reports nothing to Rex, so a restarted server brings its windows back as
-# shells, the case the start script is for. For the other case, a claude Rex
+# The server is the test's own (rex_lib.sh), with a stub claude first on PATH,
+# so no real claude starts. The stub is a copy of bash named claude, idle on a
+# FIFO; it reports nothing to Rex, so a restarted server brings its windows
+# back as shells, the case the start script is for. For the other case, a claude Rex
 # resumes itself, a `detect` resume rule in the test server's config stands in
 # for the report a real Claude Code makes.
 #
@@ -21,26 +19,12 @@
 
 set -uo pipefail
 
-for cmd in rex jq python3; do
-  command -v "$cmd" >/dev/null || {
-    echo "${0##*/}: $cmd not on PATH (rex: apt/Aptfile or the Brewfile; the rest: nix/packages.nix)" >&2
-    exit 1
-  }
-done
-
-# shellcheck source=scripts/tests/lib.sh
-. "$(dirname "$0")/lib.sh"
-WORK=$(mktemp -d)
-H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/clauderex.XXXXXX)
-EP="unix://$SOCKDIR/s.sock"
+# shellcheck source=scripts/tests/rex_lib.sh
+. "$(dirname "$0")/rex_lib.sh"
+need jq python3
 MANAGER_DIR="$H/.dotfiles/claude_rex_session"
 RC_FILE="$H/.config/claude-rex/remote-control-dir"
-mkdir -p "$H/.dotfiles" "$H/.local/bin" "$H/.config/dotfiles" "$H/.config/claude-rex" "$WORK/state" "$WORK/idle" "$WORK/rc"
-for e in "$REPO"/* "$REPO"/.[!.]*; do
-  [ "${e##*/}" = .logs ] || ln -s "$e" "$H/.dotfiles/"
-done
+mkdir -p "$H/.local/bin" "$H/.config/dotfiles" "$H/.config/claude-rex" "$WORK/idle" "$WORK/rc"
 echo box >"$H/.config/dotfiles/machine-name"
 : >"$WORK/init.lua"
 mkfifo "$WORK/idle/never"
@@ -64,8 +48,6 @@ chmod +x "$H/.local/bin/claude"
 P="$H/.local/bin:$(dirname "$COPY_BASH")"
 for cmd in rex jq python3; do P="$P:$(dirname "$(command -v "$cmd")")"; done
 P="$P:/usr/bin:/bin"
-clean() { env -i HOME="$H" PATH="$P" TERM=xterm-256color "$@"; }
-rx() { clean rex -S "$EP" --autostart=false "$@"; }
 # What the unit runs, with systemd's %h filled in.
 unit_exec=$(unit_value "$REPO/home/.config/systemd/user/claude-rex.service" ExecStart) || exit 1
 start() { clean REX_SERVER="$EP" CLAUDE_REX_SETTLE=3 "${unit_exec//%h/$H}" >"$WORK/start.out" 2>&1; }
@@ -101,22 +83,12 @@ type_in() {
   rx send "${@:1:$#-1}" "${!#}"
   rx send-key "${@:1:$#-1}" enter
 }
-serve() {
-  clean rex -S "$EP" server start --state-dir "$WORK/state" --config "$WORK/init.lua" >/dev/null
-  until_ok 10 rx server status >/dev/null 2>&1
-}
 restart_server() {
   rx server stop >/dev/null
-  serve || fail "the server did not come back at $EP"
+  serve --config "$WORK/init.lua"
 }
 
-cleanup() {
-  rx server stop --discard >/dev/null 2>&1
-  kill_stubs # a failure leaves them
-  rm -rf "$SOCKDIR"
-  drop_work
-}
-trap cleanup EXIT
+own_cleanup() { kill_stubs; } # a failure leaves them
 
 # --- before anything opens ------------------------------------------------------
 
@@ -126,10 +98,7 @@ rc=$?
   && pass "with no Rex server the start fails, and names the way to one" \
   || fail "with no Rex server: exit $rc, output: $(cat "$WORK/start.out")"
 
-serve || {
-  fail "no Rex server came up at $EP"
-  exit 1
-}
+serve --config "$WORK/init.lua"
 
 # The stub must be the claude a shell in a Rex terminal finds, or the start
 # below would run a real one, permissions bypassed.

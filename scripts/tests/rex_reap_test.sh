@@ -7,9 +7,7 @@
 #   a block closes -> rex events -> reap-listen.sh -> reap-blocks.sh -> its
 #                                   (home/.config/rex/)                 job ended
 #
-# The server is the test's own, on a socket of its own, with a throwaway HOME
-# that holds the repo at ~/.dotfiles, so the logs land there and nothing of a
-# live server is looked at.
+# The server is the test's own (rex_lib.sh), started
 #   Linux  in a transient unit that delegates its cgroup as rex.service does;
 #          needs a user systemd manager:
 #            XDG_RUNTIME_DIR=/run/user/$(id -u) scripts/tests/rex_reap_test.sh
@@ -19,26 +17,13 @@
 
 set -uo pipefail
 
-for cmd in rex jq tmux python3; do
-  command -v "$cmd" >/dev/null || {
-    echo "${0##*/}: $cmd not on PATH (rex: apt/Aptfile or the Brewfile; the rest: nix/packages.nix)" >&2
-    exit 1
-  }
-done
-
-# shellcheck source=scripts/tests/lib.sh
-. "$(dirname "$0")/lib.sh"
+# shellcheck source=scripts/tests/rex_lib.sh
+. "$(dirname "$0")/rex_lib.sh"
+need jq tmux python3
 OS=$(uname)
-WORK=$(mktemp -d)
-H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/rexreap.XXXXXX)
-EP="unix://$SOCKDIR/s.sock"
 EP2="unix://$SOCKDIR/s2.sock"
 UNIT="rex-reap-test-$$"
-mkdir -p "$H/.dotfiles" "$WORK/state" "$WORK/state2"
-ln -s "$REPO/home" "$H/.dotfiles/home"
-ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
+mkdir "$WORK/state2"
 : >"$WORK/init.lua"
 mkfifo "$WORK/never"
 
@@ -51,8 +36,6 @@ P="$P:/usr/bin:/bin"
 REX_BIN=$(command -v rex)
 TMUX_SOCK="$SOCKDIR/tmux"
 
-clean() { env -i HOME="$H" PATH="$P" "$@"; }
-rx() { clean rex -S "$EP" --autostart=false "$@"; }
 rx2() { clean rex -S "$EP2" --autostart=false "$@"; }
 reap() { clean "$H/.dotfiles/home/.config/rex/reap-blocks.sh" "$@" 2>&1; }
 reap_log() { cat "$H"/.dotfiles/.logs/*_rex_reap/events.log 2>/dev/null; }
@@ -86,30 +69,23 @@ stop_listening() {
   listener=""
 }
 
-cleanup() {
+own_cleanup() {
   [ -n "${listener:-}" ] && kill "$listener" 2>/dev/null
   clean tmux -S "$TMUX_SOCK" kill-server 2>/dev/null
-  rx server stop >/dev/null 2>&1
   rx2 server stop >/dev/null 2>&1
   [ "$OS" = Linux ] && systemctl --user stop "$UNIT" 2>/dev/null
   pkill -f -- "^$COPY_BASH -c read -r -t ($(seq $((BASE + 1)) $((BASE + 7)) | paste -sd '|' -)) " # a failure leaves them
-  rm -rf "$SOCKDIR"
-  drop_work
 }
-trap cleanup EXIT
 
 if [ "$OS" = Linux ]; then
   systemd-run --user --quiet --collect --unit="$UNIT" -p Type=notify -p NotifyAccess=main \
     -p KillMode=mixed -p Delegate=yes -p DelegateSubgroup=server \
     -E REX_CGROUP_DELEGATED=1 -E HOME="$H" -E PATH="$P" \
     "$REX_BIN" server run --listen "$EP" --state-dir "$WORK/state" --restore=false --config "$WORK/init.lua"
+  await_server
 else
-  clean rex -S "$EP" server start --state-dir "$WORK/state" --restore=false --config "$WORK/init.lua" >/dev/null
+  serve --restore=false --config "$WORK/init.lua"
 fi
-until_ok 10 rx server status >/dev/null 2>&1 || {
-  fail "no Rex server came up at $EP"
-  exit 1
-}
 
 # --- with the listener: each way a block closes ---------------------------------
 
