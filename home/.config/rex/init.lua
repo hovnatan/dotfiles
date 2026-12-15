@@ -21,6 +21,57 @@ rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
 rex.bind("copy//", "pane.copy_mode.search", { direction = "backward" })
 rex.bind("copy/shift+/", "pane.copy_mode.search", { direction = "forward" })
 
+-- Ctrl-U / Ctrl-D, as in tmux (home/.config/tmux/keys.conf). A full-screen
+-- claude scrolls its conversation by them: it gets PgUp and PgDn. One drawing
+-- on the normal screen gets Delete for Ctrl-D, whose second press would quit
+-- it. At a prompt Ctrl-U opens copy mode half a page up, where both keys move
+-- by that step already. Any other program gets the key itself.
+local function terminal(method, args)
+  return assert(rex.block.call("com.superlogical.terminal", method, args))
+end
+
+-- By argv[0]: on macOS the process is named after its binary, a version.
+local function runs_claude()
+  local foreground = terminal("process").foreground
+  return foreground ~= nil and (foreground.argv0 or ""):match("[^/]*$") == "claude"
+end
+
+local function full_screen()
+  return terminal("modes").screen == "alternate"
+end
+
+-- An action, where Ctrl-D is a function: only an action can have the app open
+-- copy mode (Rex 1.0.1), and only a function can decline its key, so this one
+-- sends Ctrl-U on itself.
+rex.action({
+  name = "scroll_up",
+  title = "Scroll Up Half a Page",
+  repeats = true,
+  run = function(ctx)
+    if not full_screen() then
+      rex.client.queue("pane.copy_mode.enter")
+      rex.client.queue("pane.copy_mode.move", { to = "half_page_up" })
+    elseif runs_claude() then
+      terminal("write", { data = "\27[5~" })
+    else
+      local key = { key = "key_u", mods = "ctrl", unshifted_codepoint = ("u"):byte(), action = "press" }
+      assert(rex.call("block.event", {
+        session_id = ctx.session_id,
+        block_id = ctx.block_id,
+        event = { type = "key", payload = key },
+      }))
+    end
+  end,
+})
+rex.bind("ctrl+u", "scroll_up")
+
+rex.bind("ctrl+d", function()
+  if runs_claude() then
+    terminal("write", { data = full_screen() and "\27[6~" or "\27[3~" })
+    return true
+  end
+end)
+
 -- What home/.config/ghostty/config sets for Ghostty, and Rex's own look. Rex
 -- keeps these in the app's own settings and has no setting for them in this
 -- file, so actions write them, run from the command palette once a Mac. From
