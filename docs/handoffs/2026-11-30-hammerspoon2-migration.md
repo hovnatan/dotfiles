@@ -51,7 +51,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `scripts/appearance.sh`, `scripts/macos/night_shift.swift`, `scripts/prune_logs.sh` | Keep as-is | External scripts; unchanged |
 | `eye_breaks_core.lua`, `ghostty_rshot_core.lua` | Mechanical port | Pure logic; port directly to JS + `node --test` (or `bun test`) |
 | `event_log.lua`, `failure.lua`, `local_config.lua`, `app_watcher.lua`, `chrome.lua`, `pushover.lua` | Small port | Shared glue; `failure.lua` moves alerts to `hs.ui` |
-| `force_us_layout.lua`, `appearance.lua`, `mpv_night_shift.lua` | Easy port | `hs.keycodes`, `hs.distributednotifications`, `hs.caffeinate`, `hs.task` |
+| `appearance.lua`, `mpv_night_shift.lua` | Easy port | `hs.distributednotifications`, `hs.caffeinate`, `hs.task` |
 | `display_wake.lua` | Port + verify | Holder filter ports directly; needs v2's `hs.caffeinate.currentAssertions` (check 6) |
 | `url_dispatcher.lua` | Port + verify | Verify `hs.urlevent` default HTTP handler and set `Hammerspoon 2.app` as default browser when cutting over |
 | `mic_mute.lua` | Port + verify | Verify `hs.audiodevice` per-device mute/volume watchers and hotplug callbacks; port pill to `hs.ui` or `hs.canvas` |
@@ -59,6 +59,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `panel.lua`, `picker`, `shortcuts` (+ `.html`) | Redesign on `hs.ui` | Replace the WKWebView panel with a SwiftUI one; verify fullscreen Space overlay without Space switching |
 | `eye_breaks.lua`, `menubar_pill.lua` | Redesign UI | Keep `eye_breaks_core`; port badge, break overlay, and menu-bar pills to `hs.ui` / `hs.canvas`; verify `hs.caffeinate.sessionProperties` |
 | `dock_cycle.lua` | Verify `hs.ax` first | Depends on `hs.ax.on(dockList, selectedChildrenChanged, ...)` and `hs.eventtap` on left click |
+| `force_us_layout.lua` | Verify `hs.ax` first | Depends on `hs.ax.on` for a focused-window change in `com.apple.campo` (the Spotlight panel) and `hs.keycodes` |
 | `clear_notifications.lua` | Verify `hs.ax` first | Depends on `element.actionNames()`, `element.performAction()`, and AX timeout |
 | `middle_menu.lua` + `.html` | Verify `hs.ax` first | `hs.ax.elementAtPosition()` with bounded timeout inside middle-click tap; panel as `panel.lua` |
 | `cmd_switcher.lua` | Port + verify | Verify an `hs.eventtap` on `keyDown` swallows `⌘⇥` ahead of macOS's own switcher and sees `flagsChanged` for the `⌘` release; shows the HUD through `middle_menu` |
@@ -73,7 +74,8 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 1. **`hs.ax` timeouts & Dock observer:** does `hs.ax` expose per-element messaging
    timeouts (`AXUIElementSetMessagingTimeout`, needed by `middle_menu` and
    `clear_notifications`), and does `hs.ax.on` fire `selectedChildrenChanged` on
-   the Dock's `AXList` element?
+   the Dock's `AXList` element, and a focused-window change on the application
+   element of `com.apple.campo` (`force_us_layout`)?
 2. **`hs.ui` over fullscreen Spaces:** can an `hs.ui` floating panel appear over a
    fullscreen Ghostty Space (`fullScreenAuxiliary` / `moveToActiveSpace`), take
    keyboard focus, and return focus cleanly on pick/Esc without switching Spaces?
@@ -98,13 +100,14 @@ verify each of these live via `hs2 --no-prompt` or `hs.docs.show()`:
 ## Suggested migration order
 
 1. **Wave 1 (foundation + low-risk):** `event_log`, `failure`, `local_config`,
-   `app_watcher`, `chrome`, `pushover`, `force_us_layout`, `appearance`,
-   `mpv_night_shift`. Comment each out in `home/.hammerspoon/init.lua` as it moves.
+   `app_watcher`, `chrome`, `pushover`, `appearance`, `mpv_night_shift`.
+   Comment each out in `home/.hammerspoon/init.lua` as it moves.
 2. **Wave 2 (`hs.ui` modules):** `panel` + `picker` + `shortcuts` (SwiftUI),
    `menubar_pill`, `eye_breaks` + `eye_breaks_core` + `display_wake`, `mic_mute`,
    `ghostty_rshot`.
 3. **Wave 3 (`hs.ax` + default browser):** `clear_notifications`, `middle_menu`,
-   `windowd`, `cmd_switcher`, `dock_cycle`, `url_dispatcher`.
+   `windowd`, `cmd_switcher`, `dock_cycle`, `force_us_layout`,
+   `url_dispatcher`.
 4. **Wave 4 (cutover):** retire `home/.hammerspoon/`, switch `Brewfile` from
    `hammerspoon` to `hammerspoon2`, wire `~/.config/Hammerspoon2` in
    `scripts/setup_user_symlinks.sh`, and update `scripts/update.sh` (`hs2`).

@@ -1,40 +1,60 @@
--- Switch to the U.S. English keyboard whenever an app in FORCE_US_APPS
--- becomes the active app.
+-- Switch to the U.S. English keyboard whenever the Spotlight panel
+-- (Cmd-Space) opens. Apps need no such help: macOS remembers the layout of
+-- each (System Settings > Keyboard > Input Sources, "Automatically switch to
+-- a document's input source"), but the panel takes the front app's.
 local appWatcher = require("app_watcher")
-local ghostty = require("ghostty")
-local rex = require("rex")
-local M = {}
+
+local log = require("event_log").new("force_us_layout", { console = false })
+local _, guarded = require("failure").new("force_us_layout", log)
 
 local US_SOURCE_ID = "com.apple.keylayout.US"
--- Keyed by bundle ID like the other modules: app names are localized and
--- renamable (and WhatsApp shows why they cannot be trusted at all).
-local FORCE_US_APPS = {
-  [ghostty.BUNDLE_ID] = true,
-  [rex.BUNDLE_ID] = true,
-  ["com.microsoft.VSCode"] = true,
-  -- The viewer helper, not the com.hovnatan.zathura launcher: the windows
-  -- belong to the helper (scripts/macos/build_zathura_app.sh).
-  ["com.hovnatan.zathura.viewer"] = true,
-  -- Siri AI and the system Siri. Not the Cmd-Space panel, though campo owns
-  -- it: it opens without activating campo, so no activated event fires.
-  ["com.apple.campo"] = true,
-  ["com.apple.Siri"] = true,
-}
+-- Siri AI, which owns the Spotlight panel too.
+local CAMPO = "com.apple.campo"
 
-local function forceUSLayout(app)
-  if app and FORCE_US_APPS[app:bundleID()] and hs.keycodes.currentSourceID() ~= US_SOURCE_ID then
-    hs.keycodes.currentSourceID(US_SOURCE_ID)
+local observer, campoPid
+
+local function useUSLayout()
+  local current = hs.keycodes.currentSourceID()
+  if current == US_SOURCE_ID then
+    return
   end
+  if not hs.keycodes.currentSourceID(US_SOURCE_ID) then
+    error("macOS refused the layout " .. US_SOURCE_ID .. "; is it enabled in System Settings > Keyboard?")
+  end
+  log("U.S. layout, was %s", current)
 end
 
--- Kept in the module table so the watcher is not garbage-collected.
-M.watcher = appWatcher.on(function(_, eventType, app)
+-- The Spotlight panel opens without activating campo, so no activated event
+-- fires; campo focusing a window is the one sign of it. An observer hears
+-- one process only, and no launch event comes for an agent app like campo,
+-- so a restarted one is looked for at each app switch.
+local function followCampo()
+  local campo = hs.application.applicationsForBundleID(CAMPO)[1]
+  if not campo then
+    log("%s is not running; looking again at the next app switch", CAMPO)
+    return
+  end
+  local pid = campo:pid()
+  if pid == campoPid then
+    return
+  end
+  if observer then
+    observer:stop()
+  end
+  observer = hs.axuielement.observer.new(pid)
+  observer:callback(function()
+    guarded(useUSLayout)
+  end)
+  observer:addWatcher(hs.axuielement.applicationElement(campo), "AXFocusedWindowChanged")
+  observer:start()
+  campoPid = pid
+  log("watching %s (pid %d)", CAMPO, pid)
+end
+
+appWatcher.on(function(_, eventType)
   if eventType == hs.application.watcher.activated then
-    forceUSLayout(app)
+    guarded(followCampo)
   end
 end)
 
--- Apply on load in case one of the apps is already frontmost.
-forceUSLayout(hs.application.frontmostApplication())
-
-return M
+guarded(followCampo)
