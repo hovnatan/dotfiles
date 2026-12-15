@@ -133,13 +133,51 @@ rex.action({
 })
 
 -- extrakto, as prefix Tab is in tmux (home/.config/tmux/keys.conf): fzf in a
--- floating pane over the words, paths and URLs of the tab's panes. Enter
--- inserts into the pane it was opened from, Tab copies. The plugin is built
--- by nix/rex-extrakto.nix, and this file fails to load, naming the path, on
--- a machine whose Nix profile lacks it. mode "dev" runs the helpers beside
--- the plugin's Lua and never downloads a release in their place.
-local extrakto = dofile(os.getenv("HOME") .. "/.nix-profile/share/rex-plugins/rex-extrakto/init.lua")
-extrakto.setup({ mode = "dev", scope = "tab", bind = false })
-rex.bind("shift+cmd+f", "rex_extrakto")
--- Whole lines of the focused pane alone.
-rex.bind("alt+shift+cmd+e", "rex_extrakto_lines")
+-- floating pane over the words, paths and URLs on the tab's panes, with the
+-- tmux one's keys (extrakto_help.md). The picker runs where the session is,
+-- so sh finds it and its tools (nix/packages.nix) under that machine's HOME,
+-- which this file, read on the Mac, does not know. login = false: a login
+-- start takes HOME from the user database, not from the server.
+local extrakto_picker = [[PATH="$HOME/.nix-profile/bin:${REX_BIN_DIR:+$REX_BIN_DIR:}$PATH"
+exec python3 -S "$HOME/.dotfiles/home/.config/rex/extrakto_rex.py" "$1"]]
+
+local function is_extrakto(block_id)
+  for _, window in ipairs(assert(rex.session.view({})).windows) do
+    for _, layer in ipairs(window.layers) do
+      for _, block in ipairs(layer.blocks) do
+        if block.block_id == block_id then
+          return block.label == "extrakto"
+        end
+      end
+    end
+  end
+  return false
+end
+
+rex.action({
+  name = "extrakto",
+  title = "Extract Terminal Text",
+  description = "Search the words, paths, URLs and lines on screen: Enter inserts, Tab copies.",
+  run = function(ctx)
+    if is_extrakto(ctx.block_id) then
+      assert(rex.call("block.close", { session_id = ctx.session_id, block_id = ctx.block_id }))
+      return
+    end
+    assert(rex.session.new_layer({
+      bounds = { 0.05, 0.05, 0.9, 0.9 },
+      focus = true,
+      layout = {
+        block = {
+          flavor = "com.superlogical.terminal.shell",
+          label = "extrakto",
+          options = {
+            shell = "none",
+            login = false,
+            command = { "/bin/sh", "-c", extrakto_picker, "sh", ctx.block_id },
+          },
+        },
+      },
+    }))
+  end,
+})
+rex.bind("shift+cmd+f", "extrakto")

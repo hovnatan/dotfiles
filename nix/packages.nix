@@ -4,10 +4,9 @@
 #
 # Curated, not dumped: add packages here by hand, each with a comment saying
 # why it is here and when (flake.nix's header says why). slack-cli, vobsub2srt,
-# neovim, tmux and rex-extrakto are built beside this file (slack-cli.nix,
-# vobsub2srt.nix, neovim.nix, tmux.nix, rex-extrakto.nix) and handed in by
-# flake.nix.
-{ pkgs, slack-cli, vobsub2srt, neovim, tmux, rex-extrakto }:
+# neovim and tmux are built beside this file (slack-cli.nix, vobsub2srt.nix,
+# neovim.nix, tmux.nix) and handed in by flake.nix.
+{ pkgs, slack-cli, vobsub2srt, neovim, tmux }:
 
 {
   # Every machine: Linux boxes and Macs get the same tools at the
@@ -153,11 +152,6 @@
     pkgs.python3
     # Rsync for cloud storage
     pkgs.rclone
-    # rex-extrakto -- extrakto for Rex, as home/.config/tmux/extrakto is for
-    # tmux: fzf over a tab's words, paths and URLs, loaded by
-    # home/.config/rex/init.lua from share/rex-plugins; built in
-    # rex-extrakto.nix (2026-12-15)
-    rex-extrakto
     # ripgrep -- rg; defaults in home/.config/ripgrep/rc
     pkgs.ripgrep
     # rsync 3.x; Apple's /usr/bin/rsync is openrsync

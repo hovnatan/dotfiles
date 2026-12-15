@@ -19,8 +19,8 @@
 # with a comment saying why it is here and when, like the Brewfile. A package
 # installed ad hoc with `nix profile add nixpkgs#foo` is unpinned (it follows
 # whatever the registry resolves that day) and invisible to other machines;
-# move it into that list. slack-cli.nix, vobsub2srt.nix, neovim.nix, tmux.nix
-# and rex-extrakto.nix build the five packages nixpkgs cannot supply as they are.
+# move it into that list. slack-cli.nix, vobsub2srt.nix, neovim.nix and
+# tmux.nix build the four packages nixpkgs cannot supply as they are.
 #
 #   common ---+--> + linux  -> packages.{x86_64,aarch64}-linux.default
 #             +--> + darwin -> packages.aarch64-darwin.default
@@ -72,8 +72,7 @@
           vobsub2srt = import ./vobsub2srt.nix { inherit pkgs; };
           neovim = import ./neovim.nix { inherit pkgs system; };
           tmux = import ./tmux.nix { inherit pkgs; };
-          rex-extrakto = import ./rex-extrakto.nix { inherit pkgs; };
-          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt neovim tmux rex-extrakto; }) common linux darwin;
+          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt neovim tmux; }) common linux darwin;
         in
         {
           # On their own for CI (.github/workflows/configs.yml, tests.yml),
