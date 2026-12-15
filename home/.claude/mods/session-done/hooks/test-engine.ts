@@ -1,7 +1,6 @@
 // The engine the mod's tests run it on, and their fixtures: engine() stands
 // for the machine's environment, the clock, the event log, tmux_watched.sh's
 // answers and Pushover, and keeps what the mod asked of each.
-// register.test.ts and push.test.ts import what they use.
 
 import type { TestBody } from 'claude-code/testing';
 import { mock } from 'claude-code/testing';
@@ -26,6 +25,8 @@ export const BROKEN: Look = [3, 'tmux: protocol version mismatch (client 8, serv
 // No answer in the time it is given: the call rejects.
 export const HUNG: Look = [-1, ''];
 
+type Focus = 'focused' | 'blurred' | 'unknown';
+
 type Engine = {
   // The answers of `pane`, in the order asked; the last one repeats.
   looks?: Look[];
@@ -37,8 +38,10 @@ type Engine = {
   sessionGone?: true;
 };
 
-// A claude outside tmux: the rule alone, and no push to wait for.
+// A claude outside tmux and Rex: the rule alone, and no push to wait for.
 export const BARE: Engine = { env: { TMUX: '' } };
+// A claude in a Rex pane.
+export const REX: Engine = { env: { TMUX: '', REX_BLOCK: 'block:01a2' } };
 
 // engine(on, {...}) -> { log, toasts, posts, ran, clock }: the events handed
 // to the event log (less the log's name and "bench 4f1c9a2e", which every
@@ -51,6 +54,7 @@ export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const posts: string[] = [];
   const ran: string[] = [];
   const looks = [...(how.looks ?? [NOBODY])];
+  let focus: Focus = 'unknown';
 
   const clock = mock.clock(on, { now: 1_000_000 });
   mock.env(on, {
@@ -87,6 +91,9 @@ export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
       }
       case 'tmux_watched.sh session-name':
         return how.sessionGone ? exited(2) : exited(0, 'backend');
+      case 'rex':
+        if (e.init?.timeoutMs !== 3000) throw new Error('Rex asked with no 3 s limit');
+        return how.sessionGone ? exited(4) : exited(0, '{"session_id":"session:01a2","label":"backend"}');
       case 'machine_name.sh':
         return exited(0, 'mbp');
       case 'event_log_note.sh': {
@@ -128,12 +135,19 @@ export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   });
   on('session.id', () => ({ value: SESSION.session_id }));
   on('session.cwd', () => ({ value: SESSION.cwd }));
+  on('state.get', { plugin: 'engine', key: 'focus' }, () => ({ value: { value: focus, version: 1 } }));
   on('classic.Stop', () => ({}));
   on('turn.start', (_, e) => ({ turnId: e.turnId }));
   on('prompt.submit', (_, e) => ({ text: e.text }));
   on('turn.complete', (_, e) => ({ text: e.answer }));
 
-  return { log, toasts, posts, ran, clock };
+  // engine.focus from here on. Its change is an event no test can raise, so
+  // what register.ts does on a focus-in is not played: a prompt is the input.
+  const setFocus = (value: Focus) => {
+    focus = value;
+  };
+
+  return { log, toasts, posts, ran, clock, setFocus };
 };
 
 type Engine$ = Parameters<TestBody>[0];
@@ -171,8 +185,9 @@ export const SHELL = { id: 'bq2x', type: 'shell', status: 'pending', description
 export const BUILD = { id: 'bz7k', type: 'shell', status: 'running', description: 'build' };
 export const WAKEUP = { id: 'c1', schedule: '31 2 20 11 *', recurring: false, prompt: '/loop check the run' };
 export const DONE = 'stop: done';
-export const ARMED = 'push: unwatched, waiter armed (debounce 600s; no client attached)';
-export const OUTSIDE = 'push: none, not in tmux';
+export const armed = (said: string) => `push: unwatched, waiter armed (debounce 600s; ${said})`;
+export const ARMED = armed('no client attached');
+export const OUTSIDE = 'push: none, not in tmux or Rex';
 // notDone('monitor'): the line of a turn's end that those tasks hold back.
 export const notDone = (tasks: string) => `stop: not done, background tasks running (${tasks}), no push`;
 // held(): the line of an end that shells alone hold, and quiet(): the line

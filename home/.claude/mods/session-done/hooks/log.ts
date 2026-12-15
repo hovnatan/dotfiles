@@ -1,5 +1,4 @@
-// The mod's way to the day's event log and to the person's screen, for the
-// two files beside it.
+// The mod's way to the day's event log and to the person's screen.
 //
 // In the files register.ts imports, whatever takes `$` is a function
 // declaration, never an arrow in a const: the engine follows `$` past an

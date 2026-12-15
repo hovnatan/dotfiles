@@ -1,7 +1,7 @@
 // session-done -- push to the person's phone when a session is waiting for
 // them and nobody is looking: its turn ended with nothing left that will
 // start the next one (the rule is below), and no terminal showed claude's
-// tmux pane for ten minutes after (push.ts).
+// tmux or Rex pane for ten minutes after (push.ts, watched.ts).
 //
 // The bell is not this mod's: Claude Code rings its own, a minute after
 // every turn end (its `idle_prompt` notification). For a day this mod rang
@@ -102,9 +102,10 @@
 //            background_tasks or session_crons, a reason not known here, a
 //            bad CLAUDE_SESSION_QUIET_SECONDS
 //   quiet    no turn for N s, taken for waiting | FAILED
-//   push     none (not in tmux | no pushover config | watched now | session or
-//            pane gone) | unwatched, waiter armed | sent | FAILED (no
-//            $TMUX_PANE, tmux failing or hung, a bad debounce, Pushover refusing)
+//   push     none (not in tmux or Rex | no pushover config | watched now |
+//            session or pane gone) | unwatched, waiter armed | sent | FAILED
+//            (no $TMUX_PANE, tmux failing or hung, a bad debounce, Pushover
+//            refusing)
 //   wait     seen | session or claude's pane gone | FAILED
 //   prompt   user replied, pending push cancelled
 //   turn     started with no prompt | a task-notification started one |
@@ -118,6 +119,7 @@
 import type { EngineInterface, PromptOrigin, Register, TurnCompleteReason } from 'claude-code';
 import { fail, note, seconds, words } from './log';
 import { armPush, cancelPush } from './push';
+import { heardInput } from './watched';
 
 // The prompts that are the person's own, by where the engine says each came
 // from: typed at the terminal (or a follow-up to a click there), sent over
@@ -272,6 +274,13 @@ async function holdQuiet($: EngineInterface, on: string): Promise<void> {
 }
 
 export const register: Register = (on) => {
+  // The person came to this terminal: how watched.ts knows it in Rex.
+  on('state.set', { plugin: 'engine', key: 'focus' }, async ($, e, next) => {
+    if (e.value === 'focused') await heardInput($);
+
+    return next(e);
+  });
+
   // The mark that this mod is running, for loaded-check.sh beside this
   // folder: a SessionStart hook of settings.json, which Claude Code runs
   // beneath this one, inside next(e). It warns the person where the mark is
@@ -298,10 +307,12 @@ export const register: Register = (on) => {
   });
 
   // The person's prompt draws the line between servers and work: the
-  // shells the last turn left were there before it. Nothing is run here, a
-  // prompt is not held up.
-  on('prompt.submit', (_, e, next) => {
+  // shells the last turn left were there before it. Nothing is waited for
+  // here, a prompt is not held up.
+  on('prompt.submit', ($, e, next) => {
     if (IS_PERSONS[e.origin.kind]) servers = lastShells;
+    // One over Remote Control is the person too, but not at this terminal.
+    if (e.origin.kind === 'composer') void heardInput($);
     // Submitted while the session was idle, it starts the next turn.
     if (e.turnId === undefined) startedBy = e.origin.kind;
 

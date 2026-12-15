@@ -4,7 +4,7 @@
 #
 #   tmux_watched.sh [-S <socket>] pane <pane id>
 #       is this pane on somebody's screen?   asked by the session-done mod,
-#       for its phone push (home/.claude/mods/session-done/hooks/push.ts)
+#       for its phone push (home/.claude/mods/session-done/hooks/watched.ts)
 #   tmux_watched.sh [-S <socket>] session <session id>
 #       is anybody on this session, at any of its windows?   asked by
 #       home/.config/tmux/bell-elsewhere.sh, for the bell marker on the bars
@@ -28,6 +28,9 @@
 #     "pts/1 focused, input 3s ago, on window 2 (the pane's is 0)"
 #     "pts/1 focused, input 3s ago, the pane's window zoomed onto another pane"
 #     "no client attached"
+#
+# Rex has no clients to ask: watched.ts beside push.ts judges a Rex pane by the
+# same rule and the same setting. Change it in both.
 #
 # One rule, two widths. The two callers want different things and may
 # disagree about one moment, rightly:
