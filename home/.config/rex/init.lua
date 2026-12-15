@@ -60,3 +60,15 @@ rex.action({
     rex.client.queue("client.setting.themes.dark.palette", { value = "Gruvbox Dark" })
   end,
 })
+
+-- extrakto, as prefix Tab is in tmux (home/.config/tmux/keys.conf): fzf in a
+-- floating pane over the words, paths and URLs of the tab's panes. Enter
+-- inserts into the pane it was opened from, Tab copies. The plugin is built
+-- by nix/rex-extrakto.nix, and this file fails to load, naming the path, on
+-- a machine whose Nix profile lacks it. mode "dev" runs the helpers beside
+-- the plugin's Lua and never downloads a release in their place.
+local extrakto = dofile(os.getenv("HOME") .. "/.nix-profile/share/rex-plugins/rex-extrakto/init.lua")
+extrakto.setup({ mode = "dev", scope = "tab", bind = false })
+rex.bind("shift+cmd+f", "rex_extrakto")
+-- Whole lines of the focused pane alone.
+rex.bind("alt+shift+cmd+e", "rex_extrakto_lines")

@@ -57,9 +57,17 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # Linux (2026-12-14).
 # And tmux (nix/tmux.nix), nixpkgs' package compiled from a newer release's
 # source: 21 s on an M-series Mac (2026-12-14).
+# And rex-extrakto (nix/rex-extrakto.nix), not in nixpkgs: a Rust build of
+# three small helpers with the substituted toolchain, and before it the
+# hash-pinned download of its crates (-vendor-staging) and their unpacking
+# (-vendor), 18 s in all on an M-series Mac. nixpkgs' crate fetcher brings its
+# own tools, none a compile: two Python scripts (fetch-cargo-vendor-util,
+# replace-workspace-values), the lint each is written through (pythoncheck.sh)
+# and the symlink farm of the Python that runs them (python3-<version>-env)
+# (2026-12-15).
 # Extend only with a derivation you have checked is trivial, or say here what
 # it costs.
-LOCAL_OK='^(dotfiles-packages|neovim-bin-[0-9.]+|nvim-(linux|macos)-[a-z0-9_]+\.tar\.gz|tmux-[0-9.]+[a-z]?|slack-cli-[0-9.]+|slack_cli_[0-9.]+_(linux|macOS)_[a-z0-9]+\.tar\.gz|builder\.pl|hunspell-with-dicts-[0-9.]+|nodejs-[0-9.]+|azure-cli-extensions|zathura-with-plugins-[0-9.]+|mpv-with-scripts-[0-9.]+|vobsub2srt-with-tessdata|lua-[0-9.]+-env|python3\.[0-9]+-azure-cli-[0-9.]+|terraform-[0-9.]+(-go-modules)?|source|vagrant-[0-9.]+|vagrant-spec-[0-9a-f]+|ruby3\.[0-9]+-.+|.+\.gem|Gemfile(\.lock)?|gemfile-and-lockfile)$'
+LOCAL_OK='^(dotfiles-packages|neovim-bin-[0-9.]+|nvim-(linux|macos)-[a-z0-9_]+\.tar\.gz|tmux-[0-9.]+[a-z]?|rex-extrakto-[0-9.]+-unstable-[0-9-]+(-vendor(-staging)?)?|fetch-cargo-vendor-util|replace-workspace-values|pythoncheck\.sh|python3-[0-9.]+-env|slack-cli-[0-9.]+|slack_cli_[0-9.]+_(linux|macOS)_[a-z0-9]+\.tar\.gz|builder\.pl|hunspell-with-dicts-[0-9.]+|nodejs-[0-9.]+|azure-cli-extensions|zathura-with-plugins-[0-9.]+|mpv-with-scripts-[0-9.]+|vobsub2srt-with-tessdata|lua-[0-9.]+-env|python3\.[0-9]+-azure-cli-[0-9.]+|terraform-[0-9.]+(-go-modules)?|source|vagrant-[0-9.]+|vagrant-spec-[0-9a-f]+|ruby3\.[0-9]+-.+|.+\.gem|Gemfile(\.lock)?|gemfile-and-lockfile)$'
 
 build=0
 case "${1:-}" in
