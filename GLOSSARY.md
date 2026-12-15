@@ -125,7 +125,7 @@ _Avoid_: Cheatsheet, keymap overlay, help menu
 
 **Switch**:
 Going to another window with Command held: from the first Command-Tab (every window),
-Command-backtick (the windows of the app in front), Command-1 (Ghostty windows),
+Command-backtick (the windows of the app in front), Command-1 (Rex windows),
 Command-2 (Chrome windows), or Command-3 (Slack windows) until Command comes up, the
 **HUD** showing the list meanwhile if the hold lasts.
 _Avoid_: Switcher

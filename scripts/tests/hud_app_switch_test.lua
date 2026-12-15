@@ -8,18 +8,18 @@ local d = require("hud_doubles")
 local eq, loadMod, lastAsked, say, flick, holdSwitch, releaseOn, test =
   h.eq, h.loadMod, h.lastAsked, h.say, h.flick, h.holdSwitch, h.releaseOn, h.test
 local cmdDown, cmdUp, press, recentWindows = d.cmdDown, d.cmdUp, d.press, d.recentWindows
-local HAMMERSPOON_APP, GHOSTTY_APP, CHROME_APP, SLACK_APP = d.HAMMERSPOON_APP, d.GHOSTTY_APP, d.CHROME_APP, d.SLACK_APP
+local HAMMERSPOON_APP, REX_APP, CHROME_APP, SLACK_APP = d.HAMMERSPOON_APP, d.REX_APP, d.CHROME_APP, d.SLACK_APP
 local ZATHURA_APP, viewerWindow, VIEWER_WINDOWS = d.ZATHURA_APP, d.viewerWindow, d.VIEWER_WINDOWS
 
-test("Cmd+` opens Ghostty, Chrome, or contextual app_windows over a 1-window 3rd app", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+test("Cmd+` opens Rex, Chrome, or contextual app_windows over a 1-window 3rd app", function()
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch("`")
   assert(mod.isOpen(), "HUD open")
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "Cmd+` over Ghostty opens ghostty_windows")
+  eq(d.world.lastPayload.activePane, "rex_windows", "Cmd+` over Rex opens rex_windows")
   eq(d.world.lastPayload.switchMode, "⌘`", "Cmd+` sets switchMode indicator")
-  eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window (id 102) selected")
-  releaseOn("ghostty_windows", "102")
-  assert(lastAsked() == "focus 102", "focused 2nd Ghostty window")
+  eq(d.world.lastPayload.panes.rex_windows.selected, 1, "2nd Rex window (id 102) selected")
+  releaseOn("rex_windows", "102")
+  assert(lastAsked() == "focus 102", "focused 2nd Rex window")
 
   local twoChromes = {
     { id = 201, title = "Docs", appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = 0 },
@@ -83,12 +83,12 @@ test("Cmd+` after a break started from the HUD is over the app the HUD was up ov
     { action = "run", id = "eye_break_due" },
     { action = "pick", pane = "eye_breaks", id = "short" },
   }) do
-    local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-    mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+    local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+    mod.open({ x = 800, y = 400 }, REX_APP)
     say(start)
     holdSwitch("`")
-    eq(d.world.lastPayload.activePane, "ghostty_windows", "over the app the HUD was up over")
-    eq(#d.world.lastPayload.panes.ghostty_windows.rows, 2, "its windows")
+    eq(d.world.lastPayload.activePane, "rex_windows", "over the app the HUD was up over")
+    eq(#d.world.lastPayload.panes.rex_windows.rows, 2, "its windows")
   end
 end)
 
@@ -144,9 +144,9 @@ test("a Zathura title that is no path is shown as it is", function()
 end)
 
 test("Tab during Cmd+` switches the open HUD to All Windows, then steps there", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, windows = recentWindows(101, 201, 102) })
+  local mod = loadMod({ frontApp = REX_APP, windows = recentWindows(101, 201, 102) })
   holdSwitch("`")
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "starts on the app")
+  eq(d.world.lastPayload.activePane, "rex_windows", "starts on the app")
   d.world.showTimer = nil
   eq(press("tab"), true, "Tab swallowed")
   d.world.listTimer.fire()
@@ -162,18 +162,18 @@ test("Tab during Cmd+` switches the open HUD to All Windows, then steps there", 
 end)
 
 test("backtick during Cmd+Tab returns to the original app's windows", function()
-  loadMod({ frontApp = GHOSTTY_APP, windows = recentWindows(101, 201, 102) })
+  loadMod({ frontApp = REX_APP, windows = recentWindows(101, 201, 102) })
   holdSwitch("tab")
   eq(press("`"), true, "backtick swallowed")
   d.world.listTimer.fire()
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "backtick switches lists")
+  eq(d.world.lastPayload.activePane, "rex_windows", "backtick switches lists")
   eq(d.world.lastPayload.switchMode, "⌘`", "indicator follows backtick")
-  releaseOn("ghostty_windows", "102")
+  releaseOn("rex_windows", "102")
   eq(lastAsked(), "focus 102", "release commits the app window")
 end)
 
 test("releasing Cmd immediately after Tab during Cmd+` picks the previous window across apps", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, windows = recentWindows(101, 201, 102) })
+  local mod = loadMod({ frontApp = REX_APP, windows = recentWindows(101, 201, 102) })
   holdSwitch("`")
   eq(press("tab"), true, "Tab swallowed")
   cmdUp()
@@ -182,28 +182,28 @@ test("releasing Cmd immediately after Tab during Cmd+` picks the previous window
   assert(not mod.isOpen(), "release closes the HUD")
 end)
 
-test("Cmd+1 from Chrome switches over the Ghostty windows, from the most recent", function()
+test("Cmd+1 from Chrome switches over the Rex windows, from the most recent", function()
   local windows = recentWindows(201, 101, 202, 102)
 
   local mod = loadMod({ frontApp = CHROME_APP, underPid = 20, windows = windows })
   flick("1")
   assert(not mod.isOpen(), "no HUD on Cmd+1 flick")
-  eq(lastAsked(), "focus 101", "a flick focuses the most recent Ghostty window")
+  eq(lastAsked(), "focus 101", "a flick focuses the most recent Rex window")
 
   mod = loadMod({ frontApp = CHROME_APP, underPid = 20, windows = windows })
   holdSwitch("1")
   assert(mod.isOpen(), "HUD open on Cmd+1 hold")
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "Cmd+1 opens ghostty_windows from Chrome")
+  eq(d.world.lastPayload.activePane, "rex_windows", "Cmd+1 opens rex_windows from Chrome")
   eq(d.world.lastPayload.switchMode, "⌘1", "Cmd+1 sets switchMode indicator")
-  eq(d.world.lastPayload.panes.ghostty_windows.selected, 0, "most recent Ghostty window selected when not in Ghostty")
+  eq(d.world.lastPayload.panes.rex_windows.selected, 0, "most recent Rex window selected when not in Rex")
   eq(press("1"), true, "2nd 1 steps forward")
-  eq(d.world.scripts[#d.world.scripts], "moveSelection(...[1])", "steps forward inside ghostty_windows")
-  releaseOn("ghostty_windows", "102")
-  eq(lastAsked(), "focus 102", "focused stepped Ghostty window")
+  eq(d.world.scripts[#d.world.scripts], "moveSelection(...[1])", "steps forward inside rex_windows")
+  releaseOn("rex_windows", "102")
+  eq(lastAsked(), "focus 102", "focused stepped Rex window")
 
   loadMod({ frontApp = CHROME_APP, underPid = 20, windows = windows })
   flick("1", { "cmd", "shift" })
-  eq(lastAsked(), "focus 102", "Shift+Cmd+1 picks least recent Ghostty window")
+  eq(lastAsked(), "focus 102", "Shift+Cmd+1 picks least recent Rex window")
 end)
 
 test("a numbered key over its own app in front starts from the 2nd window, as Cmd+` does", function()
@@ -215,14 +215,14 @@ test("a numbered key over its own app in front starts from the 2nd window, as Cm
   releaseOn("chrome_windows", "202")
   eq(lastAsked(), "focus 202", "focused 2nd Chrome window")
 
-  loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = recentWindows(101, 201, 102, 202) })
+  loadMod({ frontApp = REX_APP, underPid = 10, windows = recentWindows(101, 201, 102, 202) })
   holdSwitch("1")
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "Cmd+1 in Ghostty opens ghostty_windows")
-  eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window selected when Ghostty is current")
+  eq(d.world.lastPayload.activePane, "rex_windows", "Cmd+1 in Rex opens rex_windows")
+  eq(d.world.lastPayload.panes.rex_windows.selected, 1, "2nd Rex window selected when Rex is current")
 end)
 
 test("another numbered key mid-hold turns the open HUD to its app's windows", function()
-  loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = recentWindows(101, 201, 102, 202) })
+  loadMod({ frontApp = REX_APP, underPid = 10, windows = recentWindows(101, 201, 102, 202) })
   holdSwitch("1")
   eq(press("2"), true, "2 during Cmd+1 switch swallowed")
   d.world.listTimer.fire()
@@ -235,7 +235,7 @@ end)
 
 test("another numbered key while the HUD's render is in flight turns it with no delay", function()
   local mod = loadMod({
-    frontApp = GHOSTTY_APP,
+    frontApp = REX_APP,
     underPid = 10,
     windows = recentWindows(101, 201, 102, 202),
     deferRender = true,
@@ -252,12 +252,12 @@ end)
 test("Cmd+3 switches over the Slack windows in the contextual app_windows pane", function()
   local windows = recentWindows(101, 301, 302)
 
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = windows })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, windows = windows })
   flick("3")
   assert(not mod.isOpen(), "no HUD on Cmd+3 flick")
   eq(lastAsked(), "focus 301", "a flick focuses the most recent Slack window")
 
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = windows })
+  mod = loadMod({ frontApp = REX_APP, underPid = 10, windows = windows })
   holdSwitch("3")
   assert(mod.isOpen(), "HUD open on Cmd+3 hold")
   eq(d.world.lastPayload.activePane, "app_windows", "Cmd+3 opens contextual app_windows")
@@ -267,7 +267,7 @@ test("Cmd+3 switches over the Slack windows in the contextual app_windows pane",
   eq(d.world.lastPayload.panes.app_windows.selected, 0, "top Slack window selected when not in Slack")
   eq(press("escape"), true, "Esc swallowed")
   assert(not mod.isOpen(), "HUD closed on Esc")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "restored Ghostty, not Slack")
+  eq(d.world.activated[1], "com.superlogical.rex", "restored Rex, not Slack")
 
   loadMod({ frontApp = SLACK_APP, underPid = 30, windows = recentWindows(301, 101, 302) })
   holdSwitch("3")

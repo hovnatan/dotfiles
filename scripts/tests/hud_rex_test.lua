@@ -119,6 +119,7 @@ test("a Rex window is titled by its session, and one that shows no session keeps
   eq(shown(rows()[3]), "shared | - | ", "the machine a tab's title names is the tab's, not the session's")
   eq(shown(rows()[4]), "Settings - Panes | - | ", "the settings window keeps its title")
   eq(rows()[1].app, "Rex", "carries appName for Search")
+  eq(shown(d.world.lastPayload.panes.rex_windows.rows[1]), "dotfiles | - | ", "and so in Rex's own Pane")
 end)
 
 test("no Rex server is asked while no window shows a Rex session", function()

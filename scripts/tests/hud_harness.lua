@@ -29,8 +29,8 @@ local ICON_DIMS = string.format("%dx%d", SIZES.icon, SIZES.icon)
 
 local d = require("hud_doubles")
 d.note = note
-local cmdDown, cmdUp, press, stubHs, GHOSTTY_APP, CHROME_APP, SLACK_APP, DEFAULT_WINDOWS =
-  d.cmdDown, d.cmdUp, d.press, d.stubHs, d.GHOSTTY_APP, d.CHROME_APP, d.SLACK_APP, d.DEFAULT_WINDOWS
+local cmdDown, cmdUp, press, stubHs, REX_APP, CHROME_APP, SLACK_APP, DEFAULT_WINDOWS =
+  d.cmdDown, d.cmdUp, d.press, d.stubHs, d.REX_APP, d.CHROME_APP, d.SLACK_APP, d.DEFAULT_WINDOWS
 
 local function loadMod(opts)
   opts = opts or {}
@@ -50,8 +50,8 @@ local function loadMod(opts)
     missingIcons = opts.missingIcons,
     interfaceStyle = opts.interfaceStyle == nil and "Dark" or opts.interfaceStyle,
     windows = opts.windows or DEFAULT_WINDOWS,
-    appsByPid = { [10] = GHOSTTY_APP, [20] = CHROME_APP, [30] = SLACK_APP },
-    frontApp = opts.frontApp or GHOSTTY_APP,
+    appsByPid = { [10] = REX_APP, [20] = CHROME_APP, [30] = SLACK_APP },
+    frontApp = opts.frontApp or REX_APP,
     underPid = opts.underPid == nil and 10 or opts.underPid,
     axError = opts.axError,
     focusFail = opts.focusFail or false,

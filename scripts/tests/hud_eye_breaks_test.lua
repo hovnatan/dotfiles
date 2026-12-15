@@ -6,11 +6,11 @@ package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .
 local h = require("hud_harness")
 local d = require("hud_doubles")
 local eq, loadMod, say, test = h.eq, h.loadMod, h.say, h.test
-local GHOSTTY_APP, CHROME_APP = d.GHOSTTY_APP, d.CHROME_APP
+local REX_APP, CHROME_APP = d.REX_APP, d.CHROME_APP
 
 test("eye-break rows name short or long in the title and give the length in the detail", function()
   local mod = loadMod({
-    frontApp = GHOSTTY_APP,
+    frontApp = REX_APP,
     underPid = 10,
     eyeStatus = {
       title = "(+5m)",
@@ -23,7 +23,7 @@ test("eye-break rows name short or long in the title and give the length in the 
       stopped = false,
     },
   })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   local rows = d.world.lastPayload.panes.eye_breaks.rows
   eq(rows[1].title, "Start Due Short Break", "due row names short/long in title")
   eq(rows[1].detail, "30s · 5m overdue", "due row puts duration in subline")
@@ -37,7 +37,7 @@ test("a due eye break's Badge takes the tone eye_breaks names: the edge tab's fo
   local css = assert(io.open(arg[1] .. "/home/.hammerspoon/hud.css")):read("a")
   for _, tone in ipairs({ "red", "purple" }) do
     local mod = loadMod({
-      frontApp = GHOSTTY_APP,
+      frontApp = REX_APP,
       underPid = 10,
       eyeStatus = {
         title = "+9m",
@@ -50,7 +50,7 @@ test("a due eye break's Badge takes the tone eye_breaks names: the edge tab's fo
         stopped = false,
       },
     })
-    mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+    mod.open({ x = 800, y = 400 }, REX_APP)
     local tile = h.tile("eye_breaks")
     eq(tile.badge, "+9m", "the Badge is the minutes overdue")
     eq(d.world.lastPayload.panes.eye_breaks.hint, nil, "the pane does not repeat the Badge")
@@ -60,16 +60,16 @@ test("a due eye break's Badge takes the tone eye_breaks names: the edge tab's fo
 end)
 
 test("an eye break that is not due gives its Tile a neutral Badge with no left dot, as a muted mic does", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = true })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, micMuted = true })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   local eye, mic = h.tile("eye_breaks"), h.tile("mic_mute")
   eq(eye.title, "Eye Break", "idle rail title is Eye Break")
   eq(d.world.lastPayload.panes.eye_breaks.searchTitle, "Eye Break", "search names the pane")
   eq(eye.badgeTone, nil, "neutral Badge on idle eye breaks")
   eq(mic.badge, "muted", "a muted mic says so")
   eq(mic.badgeTone, nil, "neutral Badge on muted mic")
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, micMuted = false })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod = loadMod({ frontApp = REX_APP, underPid = 10, micMuted = false })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   local liveMic = h.tile("mic_mute")
   eq(liveMic.badge, "live", "a live mic says so")
   eq(liveMic.badgeTone, nil, "neutral Badge on a live mic too")
@@ -82,7 +82,7 @@ end)
 
 test("picking eye_breaks snooze dispatches through eye_breaks and restores front app", function()
   local mod = loadMod({ frontApp = CHROME_APP, underPid = 20 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   say({ action = "pick", pane = "eye_breaks", id = "snooze" })
   eq(d.world.actions[1], "eye_snooze", "eye_breaks.snooze called")
   eq(d.world.activated[1], "com.google.Chrome", "the app in front is restored after snooze")

@@ -105,7 +105,7 @@ test("Ghostty windows strip machine prefix into a tag and unwrap tmux brackets w
     },
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  for _, paneName in ipairs({ "ghostty_windows", "all_windows" }) do
+  for _, paneName in ipairs({ "app_windows", "all_windows" }) do
     local rows = d.world.lastPayload.panes[paneName].rows
     eq(rows[1].title, "eye-breaks", paneName .. " strips local machine prefix and tmux brackets")
     eq(#rows[1].tags, 1, paneName .. " carries machine tag alone (no tmux or current tag)")
@@ -144,7 +144,7 @@ test("a Ghostty window of a machine given a color carries it as an Emblem, any o
     },
   })
   mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  for _, paneName in ipairs({ "ghostty_windows", "all_windows" }) do
+  for _, paneName in ipairs({ "app_windows", "all_windows" }) do
     local rows = d.world.lastPayload.panes[paneName].rows
     local function shown(i)
       local e, tags = rows[i].emblem, {}
@@ -397,7 +397,7 @@ test("an opening matches the Chrome windows to their tab groups once, for all it
     return describe(windows)
   end
   mod.open({ x = 800, y = 400 }, CHROME_APP)
-  eq(calls, 1, "one match for the Ghostty, Chrome, Slack and All Windows panes")
+  eq(calls, 1, "one match for the Rex, Chrome, Slack and All Windows panes")
 end)
 
 test("Slack windows strip trailing ' - Slack' while leaving bare 'Slack' alone", function()

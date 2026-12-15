@@ -14,8 +14,8 @@ local h = require("hud_harness")
 local d = require("hud_doubles")
 local eq, uiTheme, SIZES, SHELL_INSET, PANEL_H, ICON_DIMS, loadMod, say, test =
   h.eq, h.uiTheme, h.SIZES, h.SHELL_INSET, h.PANEL_H, h.ICON_DIMS, h.loadMod, h.say, h.test
-local TYPES, makeMouseEvent, GHOSTTY_APP, CHROME_APP, SLACK_APP, VIEWER_WINDOWS =
-  d.TYPES, d.makeMouseEvent, d.GHOSTTY_APP, d.CHROME_APP, d.SLACK_APP, d.VIEWER_WINDOWS
+local TYPES, makeMouseEvent, REX_APP, CHROME_APP, SLACK_APP, VIEWER_WINDOWS =
+  d.TYPES, d.makeMouseEvent, d.REX_APP, d.CHROME_APP, d.SLACK_APP, d.VIEWER_WINDOWS
 
 -- `|` stands before the Tile that starts a group.
 local function assertRailOrder(windows)
@@ -41,8 +41,8 @@ local function assertRailKeysUnique()
   assert(not seen[quick.key], "quick key " .. quick.key .. " does not collide with rail keys")
 end
 
-test("plain middle-click on Ghostty swallows down/drag/up and anchors the selected row under the pointer", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+test("plain middle-click on Rex swallows down/drag/up and anchors the selected row under the pointer", function()
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   assert(d.world.tapRunning, "tap started")
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseDown, { x = 800, y = 400 })), true, "down swallowed")
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseDragged, { x = 804, y = 402 })), true, "drag swallowed")
@@ -52,15 +52,15 @@ test("plain middle-click on Ghostty swallows down/drag/up and anchors the select
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD open")
   eq(d.world.alpha, 0, "transparent until painted")
-  assertRailOrder("ghostty_windows chrome_windows")
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "default pane for Ghostty")
-  eq(d.world.lastPayload.colors.mark, uiTheme.palette("dark").mark, "dark palette mark over Ghostty")
-  eq(d.world.lastPayload.panes.ghostty_windows.selected, 1, "2nd Ghostty window pre-selected (0-based)")
-  eq(#d.world.lastPayload.panes.ghostty_windows.rows, 2, "only Ghostty windows")
+  assertRailOrder("rex_windows chrome_windows")
+  eq(d.world.lastPayload.activePane, "rex_windows", "default pane for Rex")
+  eq(d.world.lastPayload.colors.mark, uiTheme.palette("dark").mark, "dark palette mark over Rex")
+  eq(d.world.lastPayload.panes.rex_windows.selected, 1, "2nd Rex window pre-selected (0-based)")
+  eq(#d.world.lastPayload.panes.rex_windows.rows, 2, "only Rex windows")
   eq(d.world.lastPayload.panes.chrome_windows.selected, 0, "non-front Chrome opens on its most recent window")
   eq(#d.world.lastPayload.panes.chrome_windows.rows, 1, "only Chrome windows")
-  eq(d.world.lastPayload.panes.app_windows, nil, "no contextual app_windows pane over Ghostty")
-  for _, id in ipairs({ "ghostty_windows", "chrome_windows", "all_windows", "eye_breaks" }) do
+  eq(d.world.lastPayload.panes.app_windows, nil, "no contextual app_windows pane over Rex")
+  for _, id in ipairs({ "rex_windows", "chrome_windows", "all_windows", "eye_breaks" }) do
     eq(d.world.lastPayload.panes[id].title, nil, id .. " has no heading")
   end
   local anchorX = SHELL_INSET + SIZES["rail-w"] + SIZES.gap + 40
@@ -73,7 +73,7 @@ test("plain middle-click on Ghostty swallows down/drag/up and anchors the select
   eq(d.world.alpha, 1, "revealed on painted")
 
   for _, point in ipairs({ { x = 40, y = 40 }, { x = 1880, y = 1040 } }) do
-    mod.open(point, GHOSTTY_APP)
+    mod.open(point, REX_APP)
     eq(d.world.frame.x, math.floor(point.x - anchorX), "horizontal anchor at x=" .. point.x)
     eq(d.world.frame.y, math.floor(point.y - anchorY), "vertical anchor at y=" .. point.y)
   end
@@ -84,23 +84,23 @@ test("single-window app falls back to all_windows pane with row 2 selected", fun
   mod.open({ x = 800, y = 400 }, SLACK_APP)
   eq(d.world.lastPayload.activePane, "all_windows", "single-window app falls back to all_windows")
   eq(d.world.lastPayload.panes.all_windows.selected, 1, "2nd overall window selected")
-  assertRailOrder("app_windows ghostty_windows chrome_windows")
+  assertRailOrder("app_windows rex_windows chrome_windows")
   eq(h.tile("app_windows").title, "Slack", "single-window app leads the Rail")
   eq(#d.world.lastPayload.panes.app_windows.rows, 1, "Slack pane holds its one window")
 
-  -- Ghostty is no exception.
-  local oneGhostty = {
-    { id = 101, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 0 },
+  -- Rex is no exception.
+  local oneRex = {
+    { id = 101, title = "vm/api", appBundleId = "com.superlogical.rex", appName = "Rex", lastFocusOrder = 0 },
     { id = 201, title = "Docs", appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = 1 },
   }
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = oneGhostty })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(d.world.lastPayload.activePane, "all_windows", "Ghostty with one window opens on all_windows too")
-  eq(#d.world.lastPayload.panes.ghostty_windows.rows, 1, "ghostty_windows still holds its 1 window")
+  mod = loadMod({ frontApp = REX_APP, underPid = 10, windows = oneRex })
+  mod.open({ x = 800, y = 400 }, REX_APP)
+  eq(d.world.lastPayload.activePane, "all_windows", "Rex with one window opens on all_windows too")
+  eq(#d.world.lastPayload.panes.rex_windows.rows, 1, "rex_windows still holds its 1 window")
 
   -- No windows at all: falls back to all_windows (empty list).
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, windows = {} })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod = loadMod({ frontApp = REX_APP, underPid = 10, windows = {} })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(d.world.lastPayload.activePane, "all_windows", "empty window list opens on all_windows")
 end)
 
@@ -108,13 +108,13 @@ test("multi-window 3rd app leads the Rail and opens on its own pane", function()
   local mod = loadMod({ frontApp = d.ZATHURA_APP, underPid = 40, windows = VIEWER_WINDOWS })
   mod.open({ x = 800, y = 400 }, d.ZATHURA_APP)
   eq(d.world.lastPayload.activePane, "app_windows", "defaults to contextual app_windows")
-  assertRailOrder("app_windows ghostty_windows chrome_windows")
+  assertRailOrder("app_windows rex_windows chrome_windows")
   eq(h.tile("app_windows").title, "Zathura", "contextual tile is titled after the app")
   eq(h.tile("app_windows").key, "w", "contextual tile takes w")
-  for _, id in ipairs({ "app_windows", "ghostty_windows", "chrome_windows", "all_windows" }) do
+  for _, id in ipairs({ "app_windows", "rex_windows", "chrome_windows", "all_windows" }) do
     eq(h.tile(id).badge, nil, id .. " tile carries no count badge")
   end
-  eq(d.world.lastPayload.panes.ghostty_windows.hint, nil, "Ghostty pane carries no count hint")
+  eq(d.world.lastPayload.panes.rex_windows.hint, nil, "Rex pane carries no count hint")
   eq(d.world.lastPayload.panes.app_windows.hint, nil, "contextual pane carries no count hint")
   assertRailKeysUnique()
 end)
@@ -125,16 +125,16 @@ test("plain middle-click in Chrome opens HUD immediately on release", function()
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseUp, { x = 600, y = 300 })), true, "up swallowed in Chrome")
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened in Chrome")
-  assertRailOrder("chrome_windows ghostty_windows")
+  assertRailOrder("chrome_windows rex_windows")
 end)
 
 test("Window panes carry app icons keyed per appearance, each encoded and sent once", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(
-    d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
-    "dark:com.mitchellh.ghostty",
-    "Ghostty windows rows reference dark icon key"
+    d.world.lastPayload.panes.rex_windows.rows[1].icon,
+    "dark:com.superlogical.rex",
+    "Rex windows rows reference dark icon key"
   )
   eq(
     d.world.lastPayload.panes.chrome_windows.rows[1].icon,
@@ -143,7 +143,7 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
   )
   eq(
     d.world.lastPayload.panes.all_windows.rows[1].icon,
-    "dark:com.mitchellh.ghostty",
+    "dark:com.superlogical.rex",
     "All windows rows reference dark icon key"
   )
   eq(
@@ -156,10 +156,10 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
     "fallback:com.google.Chrome",
     "Chrome row carries fallback key until app_icons.swift finishes"
   )
-  eq(#d.world.iconLookups, 3, "each unique bundle encoded once despite 2 Ghostty windows")
+  eq(#d.world.iconLookups, 3, "each unique bundle encoded once despite 2 Rex windows")
   eq(
-    d.world.lastPayload.icons["fallback:com.mitchellh.ghostty"],
-    "data:image/png;base64,dark:com.mitchellh.ghostty:" .. ICON_DIMS,
+    d.world.lastPayload.icons["fallback:com.superlogical.rex"],
+    "data:image/png;base64,dark:com.superlogical.rex:" .. ICON_DIMS,
     "fallback Retina PNG at the row icon's size"
   )
   eq(
@@ -174,37 +174,33 @@ test("Window panes carry app icons keyed per appearance, each encoded and sent o
   )
 
   -- Second open in the same appearance: neither re-encoded nor resent.
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(#d.world.iconLookups, 3, "no new icon lookups on second open")
   eq(d.world.lastPayload.icons, nil, "already-sent icons are not resent")
 
   -- Switching appearance before app_icons.swift finishes switches row icon keys
   -- to light and reuses the already-sent fallback without resending.
   d.world.interfaceStyle = false
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  eq(
-    d.world.lastPayload.panes.ghostty_windows.rows[1].icon,
-    "light:com.mitchellh.ghostty",
-    "Ghostty rows switch to light key"
-  )
-  eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.mitchellh.ghostty", "rows switch to light key")
+  mod.open({ x = 800, y = 400 }, REX_APP)
+  eq(d.world.lastPayload.panes.rex_windows.rows[1].icon, "light:com.superlogical.rex", "Rex rows switch to light key")
+  eq(d.world.lastPayload.panes.all_windows.rows[1].icon, "light:com.superlogical.rex", "rows switch to light key")
   eq(#d.world.iconLookups, 3, "fallback icon is encoded once per bundle")
   eq(d.world.lastPayload.icons, nil, "already-sent fallback icons are not resent on appearance switch")
   d.world.interfaceStyle = "Dark"
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(#d.world.iconLookups, 3, "switching back to dark uses cached icons")
   eq(d.world.lastPayload.icons, nil, "fallback icons stay cached on the page")
 
   -- A new app appears: only its icon is encoded and sent.
   d.world.windows = VIEWER_WINDOWS
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(#d.world.iconLookups, 4, "only the newly seen bundle is encoded")
   eq(
     d.world.lastPayload.icons["fallback:com.hovnatan.zathura.viewer"],
     "data:image/png;base64,dark:com.hovnatan.zathura.viewer:" .. ICON_DIMS,
     "new app fallback icon sent"
   )
-  eq(d.world.lastPayload.icons["fallback:com.mitchellh.ghostty"], nil, "previously sent icon omitted")
+  eq(d.world.lastPayload.icons["fallback:com.superlogical.rex"], nil, "previously sent icon omitted")
 end)
 
 test("Option+middle-click strips alt and passes native middle-click through", function()
@@ -223,7 +219,7 @@ test("Option+middle-click strips alt and passes native middle-click through", fu
 end)
 
 test("Cmd+middle-click passes through untouched with flags preserved", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   local down = makeMouseEvent(TYPES.otherMouseDown, { x = 500, y = 500 }, { flags = { "cmd" } })
   eq(d.world.onMouse(down), false, "Cmd+middle passes through")
   assert(down:getFlags().cmd, "cmd flag preserved")
@@ -232,7 +228,7 @@ end)
 
 test("rail actions close immediately, restore focus, and run target module", function()
   local mod = loadMod({
-    frontApp = GHOSTTY_APP,
+    frontApp = REX_APP,
     underPid = 10,
     micMuted = true,
     eyeStatus = {
@@ -247,7 +243,7 @@ test("rail actions close immediately, restore focus, and run target module", fun
       stopped = false,
     },
   })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   local eye, mic, notifications = h.tile("eye_breaks"), h.tile("mic_mute"), h.tile("clear_notifications")
   eq(eye.pane, "eye_breaks", "overdue break tile opens the eye break pane")
   eq(eye.title, "Eye Break", "due short break title drops redundant 'due'")
@@ -264,29 +260,29 @@ test("rail actions close immediately, restore focus, and run target module", fun
 
   say({ action = "run", id = "mic_mute" })
   assert(not mod.isOpen(), "closed immediately after mic toggle")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
   eq(d.world.actions[1], "mic_toggle", "mic_mute.toggle called")
 
   d.world.activated = {}
   d.world.actions = {}
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   say({ action = "run", id = "clear_notifications" })
   assert(not mod.isOpen(), "closed after clear_notifications")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
   eq(d.world.actions[1], "clear_notif", "clear_notifications.clearAll called")
 
   d.world.activated = {}
   d.world.actions = {}
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   say({ action = "run", id = "eye_break_due" })
   assert(not mod.isOpen(), "closed after eye_break_due")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored under the break screen")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored under the break screen")
   eq(d.world.actions[1], "eye_due", "eye_breaks.dueBreakNow called")
 end)
 
 test("a Tile with nothing to count carries no Badge, and only Mic keeps a subline", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, banners = {}, windows = {} })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, banners = {}, windows = {} })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   for _, tile in ipairs(d.world.lastPayload.rail) do
     if tile.id == "mic_mute" then
       eq(tile.sub, "MacBook Mic", "mic tile keeps its device name subline")
@@ -294,49 +290,49 @@ test("a Tile with nothing to count carries no Badge, and only Mic keeps a sublin
       eq(tile.sub, nil, tile.title .. " tile has no filler subline")
     end
   end
-  for _, id in ipairs({ "ghostty_windows", "chrome_windows", "all_windows", "clear_notifications" }) do
+  for _, id in ipairs({ "rex_windows", "chrome_windows", "all_windows", "clear_notifications" }) do
     eq(h.tile(id).badge, nil, id .. " has nothing to count")
   end
 end)
 
 test("picking window focuses via windowd and restores previous app if focus fails", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  say({ action = "pick", pane = "ghostty_windows", id = "102" })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, REX_APP)
+  say({ action = "pick", pane = "rex_windows", id = "102" })
   assert(not mod.isOpen(), "closed after pick")
   eq(#d.world.activated, 0, "did not reactivate previous on success")
   assert(h.lastAsked() == "focus 102", "windowd asked to focus")
 
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   say({ action = "pick", pane = "chrome_windows", id = "201" })
   assert(not mod.isOpen(), "closed after Chrome pick")
   assert(h.lastAsked() == "focus 201", "windowd asked to focus Chrome window")
 
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, focusFail = true })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
-  say({ action = "pick", pane = "ghostty_windows", id = "102" })
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "restored previous app on focus failure")
+  mod = loadMod({ frontApp = REX_APP, underPid = 10, focusFail = true })
+  mod.open({ x = 800, y = 400 }, REX_APP)
+  say({ action = "pick", pane = "rex_windows", id = "102" })
+  eq(d.world.activated[1], "com.superlogical.rex", "restored previous app on focus failure")
   assert(#d.world.alerts == 1, "failure alerted")
 end)
 
 test("middle-click while open closes HUD and restores focus; focus loss does not reactivate", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   assert(mod.isOpen(), "open")
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseDown, { x = 800, y = 400 })), true, "down swallowed while open")
   eq(d.world.onMouse(makeMouseEvent(TYPES.otherMouseUp, { x = 800, y = 400 })), true, "up swallowed while open")
   assert(not mod.isOpen(), "closed on middle-click")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
 
   d.world.activated = {}
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   d.world.onWindow("focusChange", nil, false)
   assert(not mod.isOpen(), "closed on focus loss")
   eq(#d.world.activated, 0, "no reactivation on focus loss")
 end)
 
 test("a toast takes the HUD palette for the appearance; its tone sets fill and border", function()
-  loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  loadMod({ frontApp = REX_APP, underPid = 10 })
   local toast = require("toast")
 
   local dark = uiTheme.palette("dark")
@@ -346,7 +342,7 @@ test("a toast takes the HUD palette for the appearance; its tone sets fill and b
   eq(d.world.alertStyle.strokeColor.hex, dark["shell-edge"], "dark edge border")
   eq(d.world.alertStyle.textColor.hex, dark.fg, "dark fg text")
 
-  toast.show("over Ghostty", { tone = "accent" })
+  toast.show("over Rex", { tone = "accent" })
   eq(d.world.alertStyle.fillColor.hex, dark["mark-bg"], "dark accent tinted fill")
   eq(d.world.alertStyle.strokeColor.hex, dark.mark, "dark accent border")
 

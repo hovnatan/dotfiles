@@ -16,10 +16,10 @@ local eq, PANEL_W, PANEL_H, loadMod, say, holdSwitch, releaseOn, test =
   h.eq, h.PANEL_W, h.PANEL_H, h.loadMod, h.say, h.holdSwitch, h.releaseOn, h.test
 local TYPES, makeMouseEvent, makeKeyEvent, KEYCODES, cmdDown, cmdUp, press =
   d.TYPES, d.makeMouseEvent, d.makeKeyEvent, d.KEYCODES, d.cmdDown, d.cmdUp, d.press
-local GHOSTTY_APP, DEFAULT_WINDOWS = d.GHOSTTY_APP, d.DEFAULT_WINDOWS
+local REX_APP, DEFAULT_WINDOWS = d.REX_APP, d.DEFAULT_WINDOWS
 
 test("single Left Command tap toggles HUD centered immediately on release", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   assert(d.world.keyTapRunning, "keyTap started")
 
   eq(cmdDown(), false, "down never swallowed")
@@ -40,11 +40,11 @@ test("single Left Command tap toggles HUD centered immediately on release", func
   cmdUp()
   d.world.listTimer.fire()
   assert(not mod.isOpen(), "closed on second single Left Cmd tap")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
 end)
 
 test("Left Command chords, long holds, and Right Command do not open HUD", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   -- Left Cmd + C
   cmdDown()
   press("c")
@@ -74,7 +74,7 @@ test("Left Command chords, long holds, and Right Command do not open HUD", funct
 end)
 
 test("Cmd+Tab held shows All windows after the delay; the page gets the steps and the release", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   -- DEFAULT_WINDOWS sorted by lastFocusOrder: 101 (0), 201 (1), 102 (2), 301 (3)
   eq(cmdDown(), false, "cmd down passes")
   eq(press("tab"), true, "Cmd+Tab swallowed")
@@ -111,7 +111,7 @@ test("Cmd+Tab held shows All windows after the delay; the page gets the steps an
 end)
 
 test("Cmd+Tab with the HUD already up turns it to the switch at once", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   d.world.onMouse(makeMouseEvent(TYPES.otherMouseDown, { x = 700, y = 400 }))
   d.world.onMouse(makeMouseEvent(TYPES.otherMouseUp, { x = 700, y = 400 }))
   d.world.listTimer.fire()
@@ -131,7 +131,7 @@ end)
 
 test("a Cmd+Tab flick focuses directly, with no HUD", function()
   -- Cmd up before the list has come.
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   eq(cmdUp(), false, "cmd up")
@@ -140,7 +140,7 @@ test("a Cmd+Tab flick focuses directly, with no HUD", function()
   assert(h.lastAsked() == "focus 201", "focused 2nd window (201) directly")
 
   -- Cmd up after the list, within the delay; two steps on.
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   press("tab")
   d.world.listTimer.fire()
@@ -154,14 +154,14 @@ test("a Cmd+Tab flick focuses directly, with no HUD", function()
 end)
 
 test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cmd release", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   assert(mod.isOpen(), "HUD open")
 
   local askedBefore = #d.world.asked
   eq(press("escape"), true, "Esc swallowed")
   assert(not mod.isOpen(), "HUD closed on Esc")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
 
   d.world.listTimer = nil
   cmdUp()
@@ -169,7 +169,7 @@ test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cm
   eq(#d.world.asked, askedBefore, "windowd was not asked")
 
   -- Esc within the delay: no HUD comes.
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   press("tab")
   d.world.listTimer.fire()
@@ -179,7 +179,7 @@ test("Cmd+Tab then Esc cancels switch and restores focus without switching on Cm
 end)
 
 test("Esc while the list is on its way ends the switch: no HUD comes", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   d.world.duringAsk = function()
@@ -192,14 +192,14 @@ test("Esc while the list is on its way ends the switch: no HUD comes", function(
 end)
 
 test("with no window current a flick goes to the first row, and back from it to the last", function()
-  loadMod({ frontApp = GHOSTTY_APP, underPid = 10, noCurrent = true })
+  loadMod({ frontApp = REX_APP, underPid = 10, noCurrent = true })
   cmdDown()
   press("tab")
   cmdUp()
   d.world.listTimer.fire()
   eq(h.lastAsked(), "focus 101", "the most recent window")
 
-  loadMod({ frontApp = GHOSTTY_APP, underPid = 10, noCurrent = true })
+  loadMod({ frontApp = REX_APP, underPid = 10, noCurrent = true })
   cmdDown()
   press("tab", { "cmd", "shift" })
   cmdUp()
@@ -208,7 +208,7 @@ test("with no window current a flick goes to the first row, and back from it to 
 end)
 
 test("a window list that fails ends the switch: later keys pass through", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, listFail = true })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, listFail = true })
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   d.world.listTimer.fire()
@@ -220,23 +220,23 @@ test("a window list that fails ends the switch: later keys pass through", functi
 end)
 
 test("Cmd release brings forward a window, and nothing else", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   releaseOn("chrome_windows", "201")
   assert(not mod.isOpen(), "closed on a Chrome window row")
   assert(h.lastAsked() == "focus 201", "the Chrome window comes forward")
 
   -- No row selected (e.g. an empty pane): closed, focus given back.
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   local askedBefore = #d.world.asked
   releaseOn(nil, nil)
   assert(not mod.isOpen(), "closed with nothing selected")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
   eq(#d.world.asked, askedBefore, "windowd was not asked")
 
   -- An eye-break choice is not run by letting go of a key.
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   releaseOn("eye_breaks", "snooze")
   assert(not mod.isOpen(), "closed on an eye-break row")
@@ -244,7 +244,7 @@ test("Cmd release brings forward a window, and nothing else", function()
 end)
 
 test("a pick by mouse ends the switch while Cmd is still down", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   say({ action = "pick", pane = "all_windows", id = "301" })
   assert(not mod.isOpen(), "closed on the pick")
@@ -259,7 +259,7 @@ test("a pick by mouse ends the switch while Cmd is still down", function()
 end)
 
 test("Cmd release while render() is still in flight cancels the HUD and focuses directly", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, deferRender = true })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, deferRender = true })
   holdSwitch()
   assert(not mod.isOpen(), "render() is still in flight so HUD is not open yet")
   assert(d.world.finishRender, "render callback queued")
@@ -277,24 +277,24 @@ test("Cmd release while render() is still in flight cancels the HUD and focuses 
 end)
 
 test("a flick with the HUD open whose window does not come forward gives the keyboard back", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, focusFail = true })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, focusFail = true })
+  mod.open({ x = 800, y = 400 }, REX_APP)
 
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   cmdUp()
   d.world.listTimer.fire()
   assert(not mod.isOpen(), "HUD closed")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
   eq(#d.world.alerts, 1, "failure alerted")
 end)
 
 test("a reload with the HUD up gives the keyboard back", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   _G.hs.shutdownCallback()
   assert(not mod.isOpen(), "closed")
-  eq(d.world.activated[1], "com.mitchellh.ghostty", "previous app restored")
+  eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
   eq(d.world.deleted, 1, "webview deleted")
 end)
 

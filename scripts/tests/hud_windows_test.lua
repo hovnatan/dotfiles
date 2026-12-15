@@ -5,11 +5,11 @@ package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .
 local h = require("hud_harness")
 local d = require("hud_doubles")
 local eq, loadMod, test = h.eq, h.loadMod, h.test
-local GHOSTTY_APP = d.GHOSTTY_APP
+local REX_APP = d.REX_APP
 
 test("with no window current each list opens on its first row", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, noCurrent = true })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, noCurrent = true })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   local panes = d.world.lastPayload.panes
   for _, row in ipairs(panes.all_windows.rows) do
     eq(row.detail, "", "no row of All windows carries detail")
@@ -18,28 +18,28 @@ test("with no window current each list opens on its first row", function()
     end
   end
   eq(panes.all_windows.selected, 0, "All windows opens on its first row")
-  eq(panes.ghostty_windows.selected, 0, "Ghostty windows too")
+  eq(panes.rex_windows.selected, 0, "Rex windows too")
   eq(panes.chrome_windows.selected, 0, "Chrome windows too")
 end)
 
 test("a list from a daemon still searching says so in the pane's hint", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(d.world.lastPayload.panes.all_windows.hint, nil, "a list that is whole carries no count hint")
 
-  mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, searching = true })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod = loadMod({ frontApp = REX_APP, underPid = 10, searching = true })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(d.world.lastPayload.panes.all_windows.hint, "still searching", "a list that may grow")
 end)
 
 test("an open overtaken by another while windowd is asked leaves the other's HUD as it is", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   d.world.duringAsk = function()
     mod.toggle("a Left Command tap")
     assert(mod.isOpen(), "the HUD the tap opened")
     d.world.lastPayload = nil
   end
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  mod.open({ x = 800, y = 400 }, REX_APP)
   eq(d.world.lastPayload, nil, "nothing rendered over the HUD the tap opened")
   assert(mod.isOpen(), "that HUD is still up")
 end)

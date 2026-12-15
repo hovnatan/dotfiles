@@ -506,21 +506,22 @@ local function stubHs()
   }
 end
 
-local GHOSTTY_APP = makeApp(10, "com.mitchellh.ghostty", "Ghostty")
+local REX_APP = makeApp(10, "com.superlogical.rex", "Rex")
+local GHOSTTY_APP = makeApp(50, "com.mitchellh.ghostty", "Ghostty")
 local CHROME_APP = makeApp(20, "com.google.Chrome", "Google Chrome")
 local SLACK_APP = makeApp(30, "com.tinyspeck.slackmacgap", "Slack")
 
 local DEFAULT_WINDOWS = {
-  { id = 101, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 0 },
-  { id = 102, title = "~/.dotfiles", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 2 },
+  { id = 101, title = "vm/api", appBundleId = "com.superlogical.rex", appName = "Rex", lastFocusOrder = 0 },
+  { id = 102, title = "~/.dotfiles", appBundleId = "com.superlogical.rex", appName = "Rex", lastFocusOrder = 2 },
   { id = 201, title = "Docs", appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = 1 },
   { id = 301, title = "Slack", appBundleId = "com.tinyspeck.slackmacgap", appName = "Slack", lastFocusOrder = 3 },
 }
 
--- Windows by id, the most recently focused first: 1xx are Ghostty's, 2xx
+-- Windows by id, the most recently focused first: 1xx are Rex's, 2xx
 -- Chrome's and 3xx Slack's.
 local APP_OF_HUNDRED = {
-  { bundle = "com.mitchellh.ghostty", name = "Ghostty" },
+  { bundle = "com.superlogical.rex", name = "Rex" },
   { bundle = "com.google.Chrome", name = "Google Chrome" },
   { bundle = "com.tinyspeck.slackmacgap", name = "Slack" },
 }
@@ -548,7 +549,7 @@ local function viewerWindow(id, lastFocusOrder)
 end
 local VIEWER_WINDOWS = {
   viewerWindow(503, 0),
-  { id = 101, title = "[vm/api]", appBundleId = "com.mitchellh.ghostty", appName = "Ghostty", lastFocusOrder = 1 },
+  { id = 101, title = "vm/api", appBundleId = "com.superlogical.rex", appName = "Rex", lastFocusOrder = 1 },
   viewerWindow(501, 2),
   viewerWindow(502, 3),
 }
@@ -586,6 +587,7 @@ M.makeApp = makeApp
 M.HAMMERSPOON_APP = HAMMERSPOON_APP
 M.viewDouble = viewDouble
 M.stubHs = stubHs
+M.REX_APP = REX_APP
 M.GHOSTTY_APP = GHOSTTY_APP
 M.CHROME_APP = CHROME_APP
 M.SLACK_APP = SLACK_APP

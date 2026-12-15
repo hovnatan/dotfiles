@@ -7,10 +7,10 @@ package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .
 local h = require("hud_harness")
 local d = require("hud_doubles")
 local eq, loadMod, holdSwitch, test = h.eq, h.loadMod, h.holdSwitch, h.test
-local cmdDown, cmdUp, press, GHOSTTY_APP = d.cmdDown, d.cmdUp, d.press, d.GHOSTTY_APP
+local cmdDown, cmdUp, press, REX_APP = d.cmdDown, d.cmdUp, d.press, d.REX_APP
 
 test("s while Switch HUD is open ends Switch, calls startSearch, and keeps HUD open on Cmd release", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   assert(mod.isOpen(), "HUD open in Switch")
   local askedBefore = #d.world.asked
@@ -30,7 +30,7 @@ test("s while Switch HUD is open ends Switch, calls startSearch, and keeps HUD o
 end)
 
 test("s during SHOW_DELAY cancels the delay and opens the HUD, told to enter Search", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   d.world.listTimer.fire()
@@ -54,7 +54,7 @@ test("s during SHOW_DELAY cancels the delay and opens the HUD, told to enter Sea
 end)
 
 test("s before the window list returns opens the HUD for Search, though Cmd comes up before the list", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   eq(press("s"), true, "Cmd+S swallowed before list()")
@@ -70,7 +70,7 @@ test("s before the window list returns opens the HUD for Search, though Cmd come
 end)
 
 test("Cmd let go before the window list returns commits, though s follows before the list", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   eq(press("tab"), true, "Cmd+Tab swallowed")
   eq(cmdUp(), false, "Cmd released before list() returns")
@@ -83,20 +83,20 @@ test("Cmd let go before the window list returns commits, though s follows before
   eq(#d.world.scripts, 0, "the page is told nothing")
 end)
 
-test("Cmd+` then s opens Search on ghostty_windows, and Shift+Cmd+S is accepted", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+test("Cmd+` then s opens Search on rex_windows, and Shift+Cmd+S is accepted", function()
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   cmdDown()
   eq(press("`", { "cmd", "shift" }), true, "Shift+Cmd+` swallowed")
   d.world.listTimer.fire()
   eq(press("s", { "cmd", "shift" }), true, "Shift+Cmd+S swallowed")
   d.world.listTimer.fire()
   assert(mod.isOpen(), "HUD opened")
-  eq(d.world.lastPayload.activePane, "ghostty_windows", "opened on ghostty_windows")
+  eq(d.world.lastPayload.activePane, "rex_windows", "opened on rex_windows")
   eq(d.world.scripts[#d.world.scripts], "startSearch()", "page told to enter Search")
 end)
 
 test("Ctrl+Cmd+S and Option+Cmd+S do not trigger Search during Switch", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
   holdSwitch()
   local scriptsBefore = #d.world.scripts
 
@@ -107,7 +107,7 @@ test("Ctrl+Cmd+S and Option+Cmd+S do not trigger Search during Switch", function
 end)
 
 test("s while render() is still in flight queues startSearch and prevents Cmd release from cancelling", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10, deferRender = true })
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10, deferRender = true })
   holdSwitch()
   assert(not mod.isOpen(), "render() still in flight")
   assert(d.world.finishRender, "render callback queued")
@@ -127,8 +127,8 @@ test("s while render() is still in flight queues startSearch and prevents Cmd re
 end)
 
 test("Shortcuts pane registers HUD rail, search, and navigation keys under HUD group", function()
-  local mod = loadMod({ frontApp = GHOSTTY_APP, underPid = 10 })
-  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
+  mod.open({ x = 800, y = 400 }, REX_APP)
   local byKey = {}
   for _, g in ipairs(d.world.lastPayload.panes.shortcuts.groups) do
     if g.name == "HUD" then
@@ -137,7 +137,7 @@ test("Shortcuts pane registers HUD rail, search, and navigation keys under HUD g
       end
     end
   end
-  for _, key in ipairs({ "B", "E", "M", "G", "C", "W", "A", "N", "/ / ?", "S" }) do
+  for _, key in ipairs({ "B", "E", "M", "R", "C", "W", "A", "N", "/ / ?", "S" }) do
     assert(byKey[key], "HUD group lists shortcut " .. key)
   end
   assert(byKey["S"]:find("Search", 1, true), "S describes Search")

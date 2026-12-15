@@ -29,8 +29,8 @@
 -- and the switch's keys are read in the same one.
 local windowdMod = require("windowd")
 local chrome = require("chrome")
-local ghostty = require("ghostty")
 local hud = require("hud")
+local rex = require("rex")
 local shortcuts = require("shortcuts_registry")
 local slack = require("slack")
 
@@ -50,7 +50,7 @@ local ESC_KEY = keycode("escape")
 local SEARCH_KEY = keycode("s")
 -- The apps with a switch key of their own: ⌘ and the digit of their place.
 local NUMBERED_APPS = {
-  { bundle = ghostty.BUNDLE_ID, name = "Ghostty" },
+  { bundle = rex.BUNDLE_ID, name = "Rex" },
   { bundle = chrome.BUNDLE_ID, name = "Chrome" },
   { bundle = slack.BUNDLE_ID, name = "Slack" },
 }

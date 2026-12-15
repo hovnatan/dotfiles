@@ -4,7 +4,7 @@
 -- focused screen when opened by key (cmd_switcher.lua: Left Command and the
 -- switch keys):
 --
---   [ Ghostty          ]   [   current window                 ]
+--   [ Rex              ]   [   current window                 ]
 --   [ Chrome           ]   [ > * previous window (click here) ]
 --   [ All Windows      ]   [   older window                   ]
 --   [ Eye Break    12m ]   [                                  ]
@@ -25,9 +25,9 @@ local windowdMod = require("windowd")
 local chrome = require("chrome")
 local clearNotif = require("clear_notifications")
 local eyeBreaks = require("eye_breaks")
-local ghostty = require("ghostty")
 local micMute = require("mic_mute")
 local panel = require("panel")
+local rex = require("rex")
 local shortcuts = require("shortcuts_registry")
 local uiTheme = require("ui_theme")
 
@@ -155,7 +155,7 @@ end
 -- Apps whose windows have a Tile and Pane of their own whatever app is in
 -- front. Any other app in front gets "app_windows", keyed w.
 local PINNED = {
-  { pane = "ghostty_windows", bundle = ghostty.BUNDLE_ID, key = "g", name = "Ghostty" },
+  { pane = "rex_windows", bundle = rex.BUNDLE_ID, key = "r", name = "Rex" },
   { pane = "chrome_windows", bundle = chrome.BUNDLE_ID, key = "c", name = "Chrome" },
 }
 
