@@ -3,7 +3,7 @@
 # See to the Claude Code manager in a Rex session "manager" at boot (once:
 # nothing restarts it after; claude-rex.service says why). Its window starts in
 # ~/.dotfiles/claude_rex_session, whose AGENTS.md sends it to the rex-session
-# skill (home/.agents/skills/) for how to start and resume the other Claude
+# skill (.claude/skills/ in there) for how to start and resume the other Claude
 # Code sessions on demand. The Rex counterpart of setup_claude_tmux_service.sh;
 # opt-in per machine -- not part of setup_user_symlinks.sh.
 #

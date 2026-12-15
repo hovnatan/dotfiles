@@ -74,7 +74,9 @@ ln -sfn ~/.dotfiles/home/.claude/themes ~/.claude/themes
 #                             recursive ~/.agents/skills scan
 #
 # Where each skill comes from (keep this the only place that says so):
-#   own       home/.agents/skills/<name>/, written here.
+#   own       home/.agents/skills/<name>/, written here. A manager's own
+#             skill is in its folder instead, not linked:
+#             claude_{rex,tmux}_session/.claude/skills/.
 #   plugin    mattpocock-skills@mattpocock, from the author's own marketplace
 #             (mattpocock/skills), both declared in home/.claude/settings.json;
 #             its skills resolve by bare name (/grill-me, /tdd, /retro, ...).

@@ -194,10 +194,11 @@ Starts a manager tmux session `manager` at boot: Claude Code with
 permissions bypassed, started in `~/.dotfiles/claude_tmux_session`. Nothing
 watches it after: a manager that quits leaves its shell at a prompt, the
 session up, until you bring it back (below). Ask it (e.g. over Remote Control) to open
-other sessions: per the `tmux-session` skill (`home/.agents/skills/tmux-session/`, which
-any claude on any machine follows, not the manager alone) it opens a tmux session `<name>`
-in a folder and starts claude there, or resumes a named conversation, in auto permission
-mode (permissions bypassed only on explicit request).
+other sessions: per the `tmux-session` skill
+(`claude_tmux_session/.claude/skills/tmux-session/`, which only a claude started in
+that folder has) it opens a tmux session `<name>` in a folder and starts claude
+there, or resumes a named conversation, in auto permission mode (permissions
+bypassed only on explicit request).
 `/resume` and `/rename` are yours from there. No session is
 recreated when it exits, and the service's restarts and stops leave every
 session alone. Opt-in per machine:
@@ -264,8 +265,9 @@ The same manager, in a Rex session instead of a tmux one: session `manager`
 on the machine's personal Rex server, its window `claude` a shell in
 `~/.dotfiles/claude_rex_session` with Claude Code typed in, permissions
 bypassed. Ask it to open other sessions: per the `rex-session` skill
-(`home/.agents/skills/rex-session/`) it opens a Rex session `<name>` in a folder
-and starts claude there, or resumes a named conversation. Opt-in per machine,
+(`claude_rex_session/.claude/skills/rex-session/`, which only a claude started in
+that folder has) it opens a Rex session `<name>` in a folder and starts claude
+there, or resumes a named conversation. Opt-in per machine,
 after `rex server install` and one `claude` run in `~/.dotfiles` to accept the
 trust dialog:
 
