@@ -198,6 +198,36 @@ test("a cancelled command is terminated quietly and cleans up temp files", funct
   eq(events(), "", "events")
 end)
 
+-- In Hammerspoon a task or a timer the job holds is never collected, nor the
+-- job with it (task_runner.lua says why); the doubles, plain tables, cannot
+-- show that, only that the job lets go.
+test("a job holds its task and its timer while it runs, and neither once it has ended", function()
+  local function held(job)
+    return string.format("task %s, timer %s", job.task ~= nil, job.timer ~= nil)
+  end
+  local ends = {
+    ["the command exits"] = function(_, task)
+      exit(task, 0, "out", "")
+    end,
+    ["it writes what is not UTF-8"] = function(_, task)
+      exit(task, 0, "mouse\xa8rest", "")
+    end,
+    ["it runs past its timeout"] = function()
+      world.timer.fire()
+    end,
+    ["it is cancelled"] = function(job)
+      job.cancel()
+    end,
+  }
+  for how, finish in pairs(ends) do
+    local job, task = start()
+    eq(held(job), "task true, timer true", "running, before " .. how)
+    finish(job, task)
+    eq(job.running, false, "ended: " .. how)
+    eq(held(job), "task false, timer false", "after " .. how)
+  end
+end)
+
 scenario = "summary"
 note("%d failed", failures)
 os.exit(failures == 0 and 0 or 1)

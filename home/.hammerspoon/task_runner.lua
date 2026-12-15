@@ -14,7 +14,10 @@
 -- terminated), or writes what is not UTF-8 is given up: aborted() runs, then
 -- fail() names it; done never runs. Keep the job while it runs: it holds the
 -- task and its timer, which Hammerspoon collects, unfinished, once nothing
--- references them.
+-- references them. A job that has ended lets go of both: Hammerspoon keeps a
+-- task's and a timer's callback until the object is collected, and these
+-- callbacks hold the job, so a job still holding them was never collected,
+-- nor anything its done() holds.
 local M = {}
 
 -- Capture stdout and stderr to private temp files instead of hs.task's pipe:
@@ -40,8 +43,12 @@ function M.new(fail, guarded)
       os.remove(outPath)
       os.remove(errPath)
     end
+    local function letGo()
+      job.task, job.timer = nil, nil
+    end
     local function giveUp(why)
       job.running = false
+      letGo()
       cleanup()
       if opts.aborted then
         opts.aborted()
@@ -62,6 +69,7 @@ function M.new(fail, guarded)
         return
       end
       job.timer:stop()
+      letGo()
       local out = readAndRemove(outPath)
       local err = readAndRemove(errPath)
       if shellErr == nil or not utf8.len(out) or not utf8.len(err) then
@@ -88,6 +96,7 @@ function M.new(fail, guarded)
         job.running = false
         job.timer:stop()
         job.task:terminate()
+        letGo()
         cleanup()
       end
     end
