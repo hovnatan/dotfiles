@@ -107,6 +107,9 @@
     (pkgs.hunspell.withDicts (dicts: [ dicts.en_US ]))
     # Tools and libraries to manipulate images in select formats
     pkgs.imagemagick
+    # jless -- pager for JSON: folds, searches and copies paths in a
+    # file too big to read as jq's output (2026-12-15)
+    pkgs.jless
     # jq -- JSON on the command line; setup_workspace.sh reads
     # devcontainer.json with it
     pkgs.jq
