@@ -15,6 +15,10 @@ ln -sfn ~/.dotfiles/home/.config/rex ~/.config/rex
 # (apt/Aptfile) brought that one; restarted beside a running server, which
 # picks up a pulled script.
 if [ "$(uname)" = Linux ] && [ -e /usr/lib/systemd/user/rex.service ]; then
+  # The package's entry is in /usr/share/terminfo, where Nix's programs do not
+  # look: without this one, tmux in a Rex terminal stops at "missing or
+  # unsuitable terminal: xterm-rex".
+  rex terminfo setup --entry-only || warn "xterm-rex is not in ~/.terminfo (rex terminfo setup, above), so Nix's tmux does not run in a Rex terminal"
   mkdir -p ~/.config/systemd/user
   ln -sfn ~/.dotfiles/home/.config/systemd/user/rex-reap.service ~/.config/systemd/user/rex-reap.service
   if ! systemctl --user daemon-reload || ! systemctl --user --quiet enable rex-reap.service; then
