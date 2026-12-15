@@ -21,10 +21,10 @@ rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
 rex.bind("copy//", "pane.copy_mode.search", { direction = "backward" })
 rex.bind("copy/shift+/", "pane.copy_mode.search", { direction = "forward" })
 
--- What home/.config/ghostty/config sets for Ghostty. Rex keeps these in the
--- app's own settings and has no setting for them in this file, so actions
--- write them, run from the command palette once a Mac. From outside the app
--- (`rex do`) they need Remote Control on in its settings.
+-- What home/.config/ghostty/config sets for Ghostty, and Rex's own look. Rex
+-- keeps these in the app's own settings and has no setting for them in this
+-- file, so actions write them, run from the command palette once a Mac. From
+-- outside the app (`rex do`) they need Remote Control on in its settings.
 rex.action({
   name = "ghostty_settings",
   title = "Apply Ghostty Settings",
@@ -38,15 +38,27 @@ rex.action({
     -- Ghostty draws the theme's colours as they are: sRGB, no contrast correction.
     rex.client.queue("client.setting.terminal.colors.contrast", { value = false })
     rex.client.queue("client.setting.terminal.colors.display_p3", { value = false })
+    -- window-padding-x and -y, in points. window-padding-color stays Rex's
+    -- own: Ghostty's is there for the tmux bar, and Rex has none.
+    rex.client.queue("client.setting.interface.pane_padding.horizontal", { value = 12 })
+    rex.client.queue("client.setting.interface.pane_padding.vertical", { value = 6 })
     -- Glass draws each pane as a translucent material, which dulled the
     -- theme's background (#fbf1c7 came out #f2eaca).
     rex.client.queue("client.setting.interface.appearance.style", { value = "classic" })
-    -- No title row over each pane; fish's prompt already shows the directory.
-    rex.client.queue("client.setting.interface.panes.headers", { value = "hidden" })
-    -- As little frame as Rex allows: its tighter pane surface and spacing, and
-    -- no coloured edge on the focused pane, which the others dimming still tells.
+    -- The rest of the look was chosen in the app's Settings and read back
+    -- from its preferences, the actions being write-only:
+    -- `defaults read com.superlogical.rex` (Workspace.* there).
+    rex.client.queue("client.setting.interface.toolbar.auto_hide_toolbar", { value = "always_show" })
     rex.client.queue("client.setting.interface.panes.density", { value = "compact" })
-    rex.client.queue("client.setting.interface.active_panes.active_border", { value = false })
+    rex.client.queue("client.setting.interface.panes.headers", { value = "on_hover" })
+    rex.client.queue("client.setting.interface.active_panes.active_border", { value = true })
+    rex.client.queue("client.setting.interface.active_panes.active_border_color", { value = "accent" })
+    -- Per cent, where the preferences hold a fraction (0.5).
+    rex.client.queue("client.setting.interface.active_panes.active_border_opacity", { value = 50 })
+    rex.client.queue("client.setting.interface.splits_focus.focus_follows_mouse", { value = false })
+    rex.client.queue("client.setting.interface.tabs.shell_icon_theme", { value = "theme" })
+    rex.client.queue("client.setting.interface.tabs.color", { value = "always" })
+    rex.client.queue("client.setting.interface.tabs.count", { value = 4 })
     -- fish reads no POSIX startup files, so a login zsh runs first for its
     -- environment (Nix, Homebrew, ~/.profile) and execs fish, the last command
     -- of its -c. No quotes: how Rex splits this string is not documented.
