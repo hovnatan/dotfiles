@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-from extrakto import Extrakto, get_lines
+from extrakto import pick
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 HELP_PATH = os.path.join(SCRIPT_DIR, "HELP.md")
@@ -110,53 +110,6 @@ def get_option(option: str) -> str:
     if option_value:
         return option_value
     return DEFAULT_OPTIONS.get(option, "")
-
-
-def fzf_sel(command: list[str], data: str) -> list[str]:
-    """Run fzf on newline-delimited data and return its output lines."""
-    proc = subprocess.Popen(  # noqa: S603 - configured fzf_tool with our flags
-        command,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=None,
-    )
-    stdout, _ = proc.communicate(data.encode("utf-8") + b"\n")
-    res = stdout.decode("utf-8").split("\n")
-    return res[:-1]
-
-
-def get_cap(sel_filter: str, data: str) -> str:
-    """Extract deduplicated candidate strings for the active filter."""
-    extrakto = None
-    res: list[str] = []
-    run_list: list[str] = []
-    alt = get_option("@extrakto_alt")
-    prefix_name = get_option("@extrakto_prefix_name")
-
-    if sel_filter == "all":
-        extrakto = Extrakto(
-            alt=alt != "none",
-            prefix_name=prefix_name != "none",
-        )
-        run_list = extrakto.all()
-    elif sel_filter == "line":
-        res += get_lines(data)
-    else:
-        extrakto = Extrakto(
-            alt=alt == "any",
-            prefix_name=prefix_name == "any",
-        )
-        run_list = [sel_filter]
-
-    if extrakto is not None:
-        for name in run_list:
-            res += extrakto[name].filter(data)
-
-    if not res:
-        res = ["NO MATCH - use a different filter"]
-
-    res.reverse()
-    return "\n".join(dict.fromkeys(res))
 
 
 def _get_wsl_clip_executable() -> str:
@@ -376,15 +329,6 @@ class ExtraktoPlugin:
         ]
         return ", ".join(part for part in parts if part is not None)
 
-    def _format_selection(self, sel_filter: str, selection: list[str]) -> str:
-        if (self.prefix_name == "all" and sel_filter == "all") or (
-            self.prefix_name == "any"
-        ):
-            selection = [next(iter(s.split(": ", 1)[1:2]), s) for s in selection]
-        if sel_filter in ("all", "line"):
-            return "\n".join(selection)
-        return " ".join(selection)
-
     def _handle_key(self, key: str, text: str, sel_filter: str) -> str | None:
         next_filter: str | None = None
         if key == self.copy_key:
@@ -444,28 +388,22 @@ class ExtraktoPlugin:
                 .replace(":clip_mode:", self.clip_mode)
                 .replace("ctrl-", "^")
             )
-            fzf_cmd = [
-                self.fzf_tool,
-                "--multi",
-                "--print-query",
-                f"--query={query}",
-                f"--header={header}",
-                "--expect=ctrl-c,ctrl-g,esc",
-                f"--expect={expect_keys}",
-                "--tiebreak=index",
-                f"--layout={self.fzf_layout}",
-                "--no-info",
-            ]
             try:
-                query, key, *selection = fzf_sel(
-                    fzf_cmd,
-                    get_cap(sel_filter, self.capture_panes()),
+                query, key, text = pick(
+                    self.fzf_tool,
+                    sel_filter,
+                    self.capture_panes(),
+                    query=query,
+                    header=header,
+                    keys=expect_keys,
+                    alt=self.alt,
+                    prefix_name=self.prefix_name,
+                    layout=self.fzf_layout,
                 )
             except Exception:  # noqa: BLE001 - keep popup error visible and copyable
                 import traceback  # noqa: PLC0415 - error path only
 
                 msg = (
-                    f"{fzf_cmd}\n"
                     f"{traceback.format_exc()}\n"
                     "error: unable to extract - check/report errors above\n"
                     "If fzf is not found you need to set the fzf path in options."
@@ -476,7 +414,6 @@ class ExtraktoPlugin:
                     self.copy(msg)
                 sys.exit(0)
 
-            text = self._format_selection(sel_filter, selection)
             next_filter = self._handle_key(key, text, sel_filter)
             if next_filter is None:
                 return 0

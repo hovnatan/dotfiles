@@ -1,12 +1,11 @@
-#!/usr/bin/env python3
 """Extract words, paths, URLs, and lines from terminal plaintext."""
 
 # MIT LICENSE sits beside this file; os.path is kept over pathlib (~15 ms import).
-# ruff: noqa: CPY001, PTH111, PTH118, PTH120
+# ruff: noqa: INP001, CPY001, PTH111, PTH118, PTH120
 
 import os
 import re
-import sys
+import subprocess
 from configparser import ConfigParser, SectionProxy
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
@@ -15,7 +14,7 @@ MIN_LENGTH_DEFAULT = 5
 
 
 class ExtraktoError(Exception):
-    """Raised when extrakto configuration or filter lookup is invalid."""
+    """Raised for an invalid configuration or filter, or a failed fzf run."""
 
 
 class Extrakto:
@@ -24,7 +23,6 @@ class Extrakto:
     def __init__(
         self,
         *,
-        min_length: int | None = None,
         alt: bool = False,
         prefix_name: bool = False,
     ) -> None:
@@ -43,7 +41,6 @@ class Extrakto:
             msg = "extrakto.conf incomplete, path and url must exist"
             raise ExtraktoError(msg)
 
-        self.min_length = min_length
         self.alt = alt
         self.prefix_name = prefix_name
 
@@ -90,11 +87,7 @@ class FilterDef:
         self.lstrip = sect.get("lstrip", "")
         self.rstrip = sect.get("rstrip", "")
         self.alt = [sect[f"alt{i}"] for i in range(2, 10) if f"alt{i}" in sect]
-        self.min_length = (
-            extrakto.min_length
-            if extrakto.min_length is not None
-            else sect.getint("min_length", MIN_LENGTH_DEFAULT)
-        )
+        self.min_length = sect.getint("min_length", MIN_LENGTH_DEFAULT)
 
     def _append(self, res: list[str], name: str, value: str) -> None:
         if self.extrakto.prefix_name:
@@ -126,119 +119,74 @@ class FilterDef:
         return res
 
 
-def get_lines(
-    text: str,
-    *,
-    min_length: int = MIN_LENGTH_DEFAULT,
-    prefix_name: bool = False,
-) -> list[str]:
+def get_lines(text: str) -> list[str]:
     """Return stripped non-short lines from text."""
-    lines: list[str] = []
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if len(line) >= min_length:
-            lines.append("line: " + line if prefix_name else line)
-    return lines
+    lines = (line.strip() for line in text.splitlines())
+    return [line for line in lines if len(line) >= MIN_LENGTH_DEFAULT]
 
 
-def _parse_args() -> object:
-    from argparse import ArgumentParser  # noqa: PLC0415 - CLI only
-
-    parser = ArgumentParser(description="Extracts tokens from plaintext.")
-    parser.add_argument(
-        "--name",
-        action="store_true",
-        help="prefix filter name in the output",
-    )
-    parser.add_argument(
-        "-w",
-        "--words",
-        action="store_true",
-        help='extract "word" tokens',
-    )
-    parser.add_argument("-l", "--lines", action="store_true", help="extract lines")
-    parser.add_argument(
-        "--all",
-        action="store_true",
-        help="extract using all filters defined in extrakto.conf",
-    )
-    parser.add_argument(
-        "-a",
-        "--add",
-        action="append",
-        default=[],
-        help="add custom filter",
-    )
-    parser.add_argument(
-        "-p",
-        "--paths",
-        action="store_true",
-        help="short for -a=path",
-    )
-    parser.add_argument(
-        "-u",
-        "--urls",
-        action="store_true",
-        help="short for -a=url",
-    )
-    parser.add_argument(
-        "--alt",
-        action="store_true",
-        help=(
-            "return alternate variants for each match "
-            "(e.g. https://example.com and example.com)"
-        ),
-    )
-    parser.add_argument("-r", "--reverse", action="store_true", help="reverse output")
-    parser.add_argument("-m", "--min-length", help="minimum token length", type=int)
-    parser.add_argument(
-        "--warn-empty",
-        action="store_true",
-        help="warn if result is empty",
-    )
-    return parser.parse_args()
+def _candidates(sel_filter: str, data: str, *, alt: str, prefix_name: str) -> str:
+    """Extract deduplicated candidate strings for the filter, newest first."""
+    if sel_filter == "line":
+        res = get_lines(data)
+    elif sel_filter == "all":
+        extrakto = Extrakto(alt=alt != "none", prefix_name=prefix_name != "none")
+        res = [item for name in extrakto.all() for item in extrakto[name].filter(data)]
+    else:
+        extrakto = Extrakto(alt=alt == "any", prefix_name=prefix_name == "any")
+        res = extrakto[sel_filter].filter(data)
+    res = res or ["NO MATCH - use a different filter"]
+    return "\n".join(dict.fromkeys(reversed(res)))
 
 
-def main() -> None:
-    """Run extrakto as a CLI reading stdin and printing matches."""
-    args = _parse_args()
-    run_list = [
-        *(["word"] if args.words else []),
-        *(["path"] if args.paths else []),
-        *(["url"] if args.urls else []),
-        *args.add,
+def _format_selection(sel_filter: str, selection: list[str], prefix_name: str) -> str:
+    """Join the picked candidates into one text, without the filter names."""
+    if (prefix_name == "all" and sel_filter == "all") or prefix_name == "any":
+        selection = [item.split(": ", 1)[-1] for item in selection]
+    return ("\n" if sel_filter in ("all", "line") else " ").join(selection)
+
+
+def pick(  # noqa: PLR0913 - one fzf run
+    fzf: str,
+    sel_filter: str,
+    data: str,
+    *,
+    query: str,
+    header: str,
+    keys: str,
+    alt: str = "all",
+    prefix_name: str = "all",
+    layout: str = "default",
+) -> tuple[str, str, str]:
+    """Run fzf once over what the filter finds in the data.
+
+    Shared by extrakto_plugin.py (tmux) and home/.config/rex/extrakto_rex.py
+    (Rex). Returns the query as fzf left it, the key that ended it and the
+    picked text. alt and prefix_name are @extrakto_alt and
+    @extrakto_prefix_name: "all", "any" or "none".
+    """
+    command = [
+        fzf,
+        "--multi",
+        "--print-query",
+        f"--query={query}",
+        f"--header={header}",
+        "--expect=ctrl-c,ctrl-g,esc",
+        f"--expect={keys}",
+        "--tiebreak=index",
+        f"--layout={layout}",
+        "--no-info",
     ]
-
-    res: list[str] = []
-    # Terminal output can contain invalid UTF-8 bytes.
-    text = sys.stdin.buffer.read().decode("utf-8", "ignore")
-
-    extrakto = Extrakto(
-        min_length=args.min_length,
-        alt=args.alt,
-        prefix_name=args.name,
+    candidates = _candidates(sel_filter, data, alt=alt, prefix_name=prefix_name)
+    proc = subprocess.run(  # noqa: S603 - the configured fzf with our flags
+        command,
+        input=candidates.encode("utf-8") + b"\n",
+        stdout=subprocess.PIPE,
+        check=False,
     )
-    if args.all:
-        run_list = extrakto.all()
-
-    if args.lines:
-        res += get_lines(text, min_length=args.min_length, prefix_name=args.name)
-
-    for name in run_list:
-        res += extrakto[name].filter(text)
-
-    if res:
-        if args.reverse:
-            res.reverse()
-        for item in dict.fromkeys(res):
-            print(item)  # noqa: T201
-    elif args.warn_empty:
-        print("NO MATCH - use a different filter")  # noqa: T201
-
-
-if __name__ == "__main__":
     try:
-        main()
-    except ExtraktoError as exc:
-        print(exc, file=sys.stderr)  # noqa: T201
-        sys.exit(1)
+        query, key, *selection = proc.stdout.decode("utf-8").split("\n")[:-1]
+    except ValueError as exc:
+        msg = f"{command} printed no query and key: exit {proc.returncode}"
+        raise ExtraktoError(msg) from exc
+    return query, key, _format_selection(sel_filter, selection, prefix_name)

@@ -9,11 +9,11 @@ Extrakto uses fzf. You only need to type a few keys to find your selection with 
     the all selection (see extrakto.conf).
   - *line*, select full lines
 
-- Press *ctrl-g* to change the grab area (see *grab_key* and configuration)
-  - *full*, everything from the current pane
-  - *window full*, everything from all panes in this window
-  - *recent*, everything visible with a few lines from the history (current pane)
-  - *window recent*, everything visible with a few lines from the history (window)
+- Press *ctrl-g* to change the grab area (*grab_key*). Each pane gives what is visible
+  and a few lines from the history:
+  - *window recent*, all panes in this window
+  - *session recent*, all panes in this session
+  - *server recent*, all panes of every session
 
 - Press *ctrl-t* to change to the next clipboard mode (*clip_mode_key*)
   - *bg/fg*: copy to system clipboard using your configured clipboard tool
@@ -26,9 +26,9 @@ Extrakto uses fzf. You only need to type a few keys to find your selection with 
 
 Actions that use the current selection:
 
-- Press *tab* to insert the selection into the active tmux pane (*insert_key*).
+- Press *enter* to insert the selection into the active tmux pane (*insert_key*).
 
-- Press *enter* to copy the selection to the clipboard (*copy_key*).
+- Press *tab* to copy the selection to the clipboard (*copy_key*).
 
 - Press *ctrl-o* to pass the selection to the *open* command of your OS (*open_key*). \
   For example if you select a URL this will open the browser.
@@ -38,5 +38,5 @@ Actions that use the current selection:
   extrakto will send the command to launch the editor to your active pane.
 
 The keys and other options are `DEFAULT_OPTIONS` in `extrakto_plugin.py`, each set
-with `set-option -g` in tmux.conf. The filters are in `extrakto.conf`; add your own
+with `set-option -g` in keys.conf. The filters are in `extrakto.conf`; add your own
 in `~/.config/extrakto/extrakto.conf`.
