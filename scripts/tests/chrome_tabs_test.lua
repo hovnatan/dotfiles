@@ -8,7 +8,7 @@ local eq, test = h.eq, h.test
 local match = require("chrome_tabs_match")
 
 local function matchWindows(windows, profiles, bindings)
-  return match.match(match.parse(windows), profiles, bindings)
+  return match.match(match.parse(windows), profiles, bindings, {})
 end
 
 local makeWindow, makeSnapshot = d.snapshotWindow, d.snapshot
@@ -335,10 +335,11 @@ test("start configures loopback httpserver, restores saved state, and stops on s
   mod.start()
   eq(#world.servers, 1, "second start does not create another server")
 
+  local writes = world.settingsWrites
   assert(mod.updateSnapshot(makeSnapshot("prof-late", { makeWindow({ activeTabTitle = "Late" }) }, 1700000004000)))
-  eq(world.settingsWrites, nil, "nothing written before shutdown")
+  eq(world.settingsWrites, writes, "a snapshot alone is not written before shutdown")
   _G.hs.shutdownCallback()
-  eq(world.settingsWrites, 1, "shutdown writes the state once")
+  eq(world.settingsWrites, writes + 1, "shutdown writes the state once")
   assert(world.settings["chrome_tabs.state"].profiles["prof-late"], "with the snapshots that came since the load")
   eq(srv.stopped, true, "shutdown stops httpserver")
   eq(prevStopped, true, "previous shutdown callback chained")

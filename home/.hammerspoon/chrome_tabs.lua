@@ -15,9 +15,10 @@
 -- installed in its profile, or a tie chrome_tabs_match.lua would not guess at)
 -- is titled by the group of its tab in front, which its title carries. One
 -- Chrome gives no title for gets its tab's title and its profile from here too.
--- Snapshots and the profile bindings learned from them outlive a reload in
--- hs.settings, written at shutdown and when a binding is learned: a snapshot
--- changes with every tab switch, and a write is about 2 ms (2026-12-09).
+-- Snapshots, and the profile bindings and window links learned from them
+-- (chrome_tabs_match.lua), outlive a reload in hs.settings, written at shutdown
+-- and when one is learned: a snapshot changes with every tab switch, and a
+-- write is about 2 ms (2026-12-09).
 local match = require("chrome_tabs_match")
 
 local M = {}
@@ -50,13 +51,14 @@ local WINDOW_FIELDS = {
   -- Each named tab group once, in tab strip order.
   groups = "table",
 }
+-- One of chrome_tabs_match.lua's links.
+local LINK_FIELDS = { window = "number", profile = "string or nil" }
 
 local SETTINGS_KEY = "chrome_tabs.state"
 local MAX_BODY_BYTES = 1024 * 1024
 local PROFILE_TTL_MS = 7 * 24 * 3600 * 1000
--- An extension loaded anew sends under a new profileKey, and the one it had
--- stays until its snapshot is PROFILE_TTL_MS old. The newest few are kept, which
--- also bounds chrome_tabs_match.lua's search over every pairing of them.
+-- The newest few are kept, which also bounds chrome_tabs_match.lua's search over
+-- every pairing of them.
 local MAX_PROFILES = 6
 local JSON_HEADERS = { ["Content-Type"] = "application/json" }
 
@@ -65,7 +67,7 @@ log, M.logDir = require("event_log").new("chrome_tabs", { console = false })
 local fail, guarded = require("failure").new("chrome_tabs", log)
 
 local server = nil
-local state = { profiles = {}, bindings = {} }
+local state = { profiles = {}, bindings = {}, links = {} }
 local loggedNotes = ""
 
 local function checkFields(tbl, fields, label)
@@ -171,6 +173,25 @@ local function pruneProfiles()
   end
 end
 
+-- An extension installed anew sends under a new profileKey. The old one's
+-- snapshot, which has a window of `snap`'s, is out of date from then on.
+local function replaceOldKey(snap)
+  local ids = {}
+  for _, w in ipairs(snap.windows) do
+    ids[w.id] = true
+  end
+  for pk, old in pairs(state.profiles) do
+    for _, w in ipairs(pk ~= snap.profileKey and old.windows or {}) do
+      if ids[w.id] then
+        log("profile %s sends as %s now", pk:sub(1, 8), snap.profileKey:sub(1, 8))
+        state.bindings[snap.profileKey] = state.bindings[snap.profileKey] or state.bindings[pk]
+        state.profiles[pk], state.bindings[pk] = nil, nil
+        break
+      end
+    end
+  end
+end
+
 function M.updateSnapshot(data)
   local snap, err = M.validateSnapshot(data)
   if not snap then
@@ -178,6 +199,7 @@ function M.updateSnapshot(data)
   end
   local prev = state.profiles[snap.profileKey]
   state.profiles[snap.profileKey] = snap
+  replaceOldKey(snap)
   pruneProfiles()
   -- The tab in front changes far more often than the groups do.
   local groups = summarizeWindows(snap.windows)
@@ -258,17 +280,26 @@ end
 -- nil). A recording shows over sound, as in Chrome's own title.
 function M.describe(windows)
   local parsed = match.parse(windows)
-  local matches, learned, notes = match.match(parsed, state.profiles, state.bindings)
+  local matches, learned, notes, links =
+    match.match(parsed, state.profiles, state.bindings, state.links, windows.searching)
 
-  local bound = false
+  local news = false
   for pk, bucket in pairs(learned) do
     if state.bindings[pk] ~= bucket then
       state.bindings[pk] = bucket
-      bound = true
+      news = true
       log("bound profile %s -> %q", pk:sub(1, 8), bucket)
     end
   end
-  if bound then
+  for id, link in pairs(links) do
+    local known = state.links[id]
+    if not known or known.window ~= link.window or known.profile ~= link.profile then
+      news = true
+      log("linked window %s -> Chrome's %d", id, link.window)
+    end
+  end
+  state.links = links
+  if news then
     saveState()
   end
 
@@ -307,6 +338,7 @@ function M.status()
     profiles = profileCount,
     windows = windowCount,
     bindings = state.bindings,
+    links = state.links,
   }
 end
 
@@ -350,7 +382,15 @@ local function restoreState()
       corrupt(string.format("binding %s is invalid", tostring(pk)))
     end
   end
-  state = { profiles = saved.profiles, bindings = saved.bindings }
+  -- None in a state saved before 2026-12-16.
+  local links = saved.links or {}
+  for id, link in pairs(links) do
+    local ok, err = checkFields(link, LINK_FIELDS, "link")
+    if type(id) ~= "string" or not ok then
+      corrupt(string.format("link %s is invalid (%s)", tostring(id), tostring(err or "its id must be a string")))
+    end
+  end
+  state = { profiles = saved.profiles, bindings = saved.bindings, links = links }
   pruneProfiles()
 end
 

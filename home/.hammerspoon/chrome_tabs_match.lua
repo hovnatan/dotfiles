@@ -5,8 +5,20 @@
 -- does not expose profile names. Matching therefore binds each extension
 -- profileKey to a macOS profile suffix 1-to-1 using all windows in that profile,
 -- prefers the bindings it is handed, and refuses to guess on a tie between
--- windows with different firstGroups. A window Chrome gives no title for is
--- found by elimination (matchUntitled).
+-- windows with different firstGroups.
+--
+-- A title says which window is which only while it is there (Chrome gives a
+-- window an empty one at times, for minutes on end: seen 2026-12-16, in full
+-- screen, cause unknown), is no other window's too, and is the snapshot's still.
+-- So what a title has settled is kept as a link, by the two window ids, and
+-- titles are matched only among the windows no link holds for:
+--
+--   "101" -> { window = 1665400825, profile = "Alice (alice@work.example)" }
+--   windowd's id        the extension's, and the profile its title named
+--
+-- Chrome numbers its windows from one counter for all profiles, which goes on
+-- over its restarts (components/sessions/core/session_id_generator.cc), so an
+-- id never comes to mean another window.
 local chrome = require("chrome")
 
 local M = {}
@@ -18,7 +30,7 @@ end
 
 -- What a match says of a window found to be the extension's `ew`.
 local function matchEntry(ew)
-  return { firstGroup = firstGroup(ew), audible = ew.anyTabAudible, reported = ew }
+  return { firstGroup = firstGroup(ew), audible = ew.anyTabAudible }
 end
 
 local function windowScore(parsed, ew)
@@ -59,6 +71,31 @@ local function windowScore(parsed, ew)
   return score
 end
 
+-- The links titles leave no doubt of: in each, either window is the only one the
+-- other could be, whatever their scores.
+local function certainLinks(sides)
+  local links = {}
+  for _, side in ipairs(sides) do
+    -- The one window each could be; false once there are two.
+    local candidate, claimant = {}, {}
+    for _, p in ipairs(side.windows) do
+      for _, ew in ipairs(side.reported) do
+        if windowScore(p, ew) then
+          candidate[p] = candidate[p] == nil and ew
+          claimant[ew] = claimant[ew] == nil and p
+        end
+      end
+    end
+    for p, ew in pairs(candidate) do
+      if ew and claimant[ew] then
+        links[tostring(p.id)] = { window = ew.id, profile = p.profile }
+      end
+    end
+  end
+  return links
+end
+
+-- Returns the matches by window id, how many and their score, and what to log.
 local function matchBucket(parsedList, extList)
   local nW, nE = #parsedList, #extList
   local scores = {}
@@ -208,7 +245,9 @@ end
 
 -- Which bucket (macOS profile suffix) each profileKey's windows are matched
 -- against, and which of those pairings to remember as bindings. Every pairing
--- is tried: chrome_tabs.lua keeps the profiles few.
+-- is tried: chrome_tabs.lua keeps the profiles few. A bound one is tried even
+-- where no title matches: titles that are all ties may be none once the linked
+-- windows are set aside.
 local function assignProfiles(profileKeys, bucketKeys, pairMetrics, bindings)
   local best = { count = -1, score = -1, solutions = {} }
   local usedBucket = {}
@@ -232,7 +271,7 @@ local function assignProfiles(profileKeys, bucketKeys, pairMetrics, bindings)
     local pk = profileKeys[idx]
     for _, bk in ipairs(bucketKeys) do
       local m = pairMetrics[pk][bk]
-      if not usedBucket[bk] and m.count > 0 then
+      if not usedBucket[bk] and (m.count > 0 or bindings[pk] == bk) then
         usedBucket[bk] = true
         current[pk] = bk
         search(idx + 1, countSum + m.count, scoreSum + m.score, boundSum + (bindings[pk] == bk and 1 or 0))
@@ -281,92 +320,34 @@ local function assignProfiles(profileKeys, bucketKeys, pairMetrics, bindings)
   return agreedAssignments(mostBound), agreedAssignments(best.solutions)
 end
 
--- The profileKey whose snapshot speaks for each bucket: the one matched to it,
--- else of those bound to it the one heard from last (an extension loaded anew
--- sends under a new key, and the snapshot of its old one stays a while).
-local function reporters(profiles, assigned, bindings)
-  local keyOf = {}
-  for pk, snap in pairs(profiles) do
-    local bucket = assigned[pk] or bindings[pk]
-    if bucket then
-      local other = keyOf[bucket]
-      if not other or assigned[pk] or (not assigned[other] and snap.sentAt > profiles[other].sentAt) then
-        keyOf[bucket] = pk
-      end
+-- All links that hold now, and the set of reported windows they take: `certain`,
+-- and of the old `links` those it does not contradict, of windows both sides
+-- still have. `partial` is set while windowd's list may lack some.
+local function relink(links, certain, parsed, reportedById, partial)
+  local linked, listed = {}, {}
+  for _, link in pairs(certain) do
+    linked[link.window] = true
+  end
+  for _, p in ipairs(parsed) do
+    listed[tostring(p.id)] = true
+  end
+  for key, link in pairs(links) do
+    if not certain[key] and not linked[link.window] and reportedById[link.window] and (listed[key] or partial) then
+      certain[key], linked[link.window] = link, true
     end
   end
-  return keyOf
+  return certain, linked
 end
 
--- Whether windowd's window `p`, which no title matched, could be `left`, a
--- reported one left over. A titled window could be any of its profile's (its
--- tab switched since the snapshot), or of a profile not known yet.
-local function couldBe(p, left)
-  if p.isUntitled then
-    return p.isFullscreen == left.window.fullscreen and p.isMinimized == left.window.minimized
-  end
-  return left.profile == nil or left.profile == p.bucket
-end
-
--- Chrome gives a window an empty title at times, for minutes on end (seen
--- 2026-12-16, in full screen, cause unknown), and windowd then lists it under
--- the app's name. Such a window is the one reported window left over:
---
---   windowd               reported
---   "Mail - ... - Home"   "Mail"      matched by title
---   "Google Chrome"       "Standup"   what is left on both sides
---
--- Only where each is the only one the other could be. Returns the matches to
--- add to `matches`, and what to log.
-local function matchUntitled(parsed, profiles, assigned, bindings, matches)
-  local used = {}
-  for _, entry in pairs(matches) do
-    used[entry.reported] = true
-  end
-
-  local keyOf, leftover = reporters(profiles, assigned, bindings), {}
-  for pk, snap in pairs(profiles) do
-    local bucket = assigned[pk] or bindings[pk]
-    -- Else a newer key has taken this one's place.
-    if not bucket or keyOf[bucket] == pk then
-      for _, ew in ipairs(snap.windows) do
-        if not used[ew] then
-          table.insert(leftover, { window = ew, profile = ew.incognito and "Incognito" or bucket })
-        end
-      end
+-- Those of `windows` whose id is not in `taken`.
+local function without(windows, taken)
+  local left = {}
+  for _, w in ipairs(windows) do
+    if not taken[w.id] then
+      table.insert(left, w)
     end
   end
-
-  local candidates, claims = {}, {}
-  for _, p in ipairs(parsed) do
-    if not matches[p.id] then
-      candidates[p] = {}
-      for _, left in ipairs(leftover) do
-        if couldBe(p, left) then
-          table.insert(candidates[p], left)
-          claims[left] = (claims[left] or 0) + 1
-        end
-      end
-    end
-  end
-
-  local matched, notes = {}, {}
-  for _, p in ipairs(parsed) do
-    if p.isUntitled then
-      local left = candidates[p][1]
-      if #candidates[p] == 1 and claims[left] == 1 then
-        local entry = matchEntry(left.window)
-        entry.title, entry.profile = left.window.activeTabTitle, left.profile
-        matched[p.id] = entry
-      else
-        table.insert(
-          notes,
-          string.format("no title for window %d, and %d reported window(s) it could be", p.id, #candidates[p])
-        )
-      end
-    end
-  end
-  return matched, notes
+  return left
 end
 
 -- windowd's Chrome windows, each with what its title says of it.
@@ -394,17 +375,18 @@ function M.parse(windows)
   return parsed
 end
 
--- M.parse's windows against `profiles` (profileKey -> snapshot):
---   matches  window id -> { firstGroup = <name or nil>, audible = <boolean>,
---            reported = <the extension's window> }, for each window one was
---            found for; with its `title` and `profile` (or nil) too where
---            windowd had no title
+-- M.parse's windows against `profiles` (profileKey -> snapshot), given the
+-- `bindings` and `links` remembered from earlier calls; `partial` as relink's:
+--   matches  window id -> { firstGroup = <name or nil>, audible = <boolean> },
+--            for each window an extension window was found for; with its tab's
+--            `title` and its `profile` (or nil) too where windowd had no title
 --   learned  profileKey -> profile suffix, the pairings that hold without
---            `bindings` (those remembered from earlier calls)
---   notes    what to log: the ties it would not guess at
-function M.match(parsed, profiles, bindings)
-  local regularBuckets = {}
-  local incognitoWindows = {}
+--            `bindings`
+--   notes    what to log: the ties it would not guess at, and the windows with
+--            no title and no link
+--   links    all to remember now
+function M.match(parsed, profiles, bindings, links, partial)
+  local regularBuckets, incognitoWindows = {}, {}
   for _, p in ipairs(parsed) do
     if p.isIncognito then
       table.insert(incognitoWindows, p)
@@ -414,17 +396,13 @@ function M.match(parsed, profiles, bindings)
     end
   end
 
-  local regularExt = {}
-  local incognitoExt = {}
+  local regularExt, incognitoExt, reportedById = {}, {}, {}
   local profileKeys = {}
   for pk, snap in pairs(profiles) do
     local reg = {}
     for _, ew in ipairs(snap.windows) do
-      if ew.incognito then
-        table.insert(incognitoExt, ew)
-      else
-        table.insert(reg, ew)
-      end
+      reportedById[ew.id] = ew
+      table.insert(ew.incognito and incognitoExt or reg, ew)
     end
     if #reg > 0 then
       regularExt[pk] = reg
@@ -439,41 +417,50 @@ function M.match(parsed, profiles, bindings)
   end
   table.sort(bucketKeys)
 
-  local matches, learned, notes = {}, {}, {}
-  local function take(bucketMatches, bucketNotes)
-    for id, entry in pairs(bucketMatches) do
+  local pairMetrics = {}
+  for _, pk in ipairs(profileKeys) do
+    pairMetrics[pk] = {}
+    for _, bk in ipairs(bucketKeys) do
+      local _, count, score = matchBucket(regularBuckets[bk], regularExt[pk])
+      pairMetrics[pk][bk] = { count = count, score = score }
+    end
+  end
+  local assigned, learned = assignProfiles(profileKeys, bucketKeys, pairMetrics, bindings)
+
+  -- The windows that may be one another's.
+  local sides = { { windows = incognitoWindows, reported = incognitoExt } }
+  for _, pk in ipairs(profileKeys) do
+    if assigned[pk] then
+      table.insert(sides, { windows = regularBuckets[assigned[pk]], reported = regularExt[pk] })
+    end
+  end
+
+  local linked
+  links, linked = relink(links, certainLinks(sides), parsed, reportedById, partial)
+  local matches, notes = {}, {}
+  for _, p in ipairs(parsed) do
+    local link = links[tostring(p.id)]
+    if link then
+      local ew = reportedById[link.window]
+      local entry = matchEntry(ew)
+      if p.isUntitled then
+        entry.title, entry.profile = ew.activeTabTitle, link.profile
+      end
+      matches[p.id] = entry
+    elseif p.isUntitled then
+      table.insert(notes, string.format("no title for window %d, nor was it known before", p.id))
+    end
+  end
+
+  for _, side in ipairs(sides) do
+    local matched, _, _, sideNotes = matchBucket(without(side.windows, matches), without(side.reported, linked))
+    for id, entry in pairs(matched) do
       matches[id] = entry
     end
-    for _, note in ipairs(bucketNotes) do
-      table.insert(notes, note)
-    end
+    table.move(sideNotes, 1, #sideNotes, #notes + 1, notes)
   end
 
-  local assigned = {}
-  if #profileKeys > 0 and #bucketKeys > 0 then
-    local pairMetrics = {}
-    for _, pk in ipairs(profileKeys) do
-      pairMetrics[pk] = {}
-      for _, bk in ipairs(bucketKeys) do
-        local matched, count, score, bucketNotes = matchBucket(regularBuckets[bk], regularExt[pk])
-        pairMetrics[pk][bk] = { matched = matched, count = count, score = score, notes = bucketNotes }
-      end
-    end
-
-    assigned, learned = assignProfiles(profileKeys, bucketKeys, pairMetrics, bindings)
-    for pk, bk in pairs(assigned) do
-      take(pairMetrics[pk][bk].matched, pairMetrics[pk][bk].notes)
-    end
-  end
-
-  if #incognitoWindows > 0 and #incognitoExt > 0 then
-    local incMatches, _, _, incNotes = matchBucket(incognitoWindows, incognitoExt)
-    take(incMatches, incNotes)
-  end
-
-  take(matchUntitled(parsed, profiles, assigned, bindings, matches))
-
-  return matches, learned, notes
+  return matches, learned, notes, links
 end
 
 return M
