@@ -31,6 +31,9 @@ vim.pack.add({
   -- Markdown rendered in the buffer (setup below). Semver-tagged (v8.14.0 on
   -- 2026-11-13), so stay on 8.x like gitsigns.
   { src = "https://github.com/MeanderingProgrammer/render-markdown.nvim", version = vim.version.range("8") },
+  -- Parsers nvim does not bundle (setup in core/treesitter.lua). The tags are of the
+  -- old plugin; main is its rewrite for nvim 0.12 and later.
+  { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" },
 }, {
   -- The lockfile already pins what gets installed, so a fresh machine
   -- installs without asking (a prompt would also hang a headless nvim).
@@ -45,7 +48,7 @@ vim.pack.add({
 -- Italics for comments and markdown *emphasis* only: gruvbox also slants
 -- every string by default, so italic meant two unrelated things, and strings
 -- are common enough that much of the code leaned (until 2026-11-13).
-require("gruvbox").setup({ italic = { strings = false } })
+require("gruvbox").setup({ italic = { strings = false, folds = false } })
 vim.cmd.colorscheme("gruvbox")
 
 -- gitsigns: hunks against the index, shown with the defaults - bars in the

@@ -3,7 +3,8 @@
 # `configs` check, which the pre-push hook runs too. fish comes from the pinned
 # nixpkgs (nix/flake.lock) and nvim from the flake's own package
 # (nix/neovim.nix), the builds dotup installs, so CI parses with the same
-# versions the machines run; git and python3 are the runner's.
+# versions the machines run; tree-sitter, for nvim's parsers, is pinned there too;
+# git, python3 and cc are the runner's.
 name: configs
 on:
   push:
@@ -20,6 +21,7 @@ jobs:
             experimental-features = nix-command flakes
       - name: scripts/check.sh configs
         run: |
-          nix shell --inputs-from "path:$PWD/nix" nixpkgs#fish "path:$PWD/nix#neovim" \
+          nix shell --inputs-from "path:$PWD/nix" nixpkgs#fish nixpkgs#tree-sitter \
+            "path:$PWD/nix#neovim" \
             --command bash -c \
             "fish --version && nvim --version | head -1 && scripts/check.sh configs"

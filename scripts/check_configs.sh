@@ -14,7 +14,8 @@
 #   2. json   every .json parses; .devcontainer/ is exempt, as the
 #             devcontainer format is JSONC and its comments are deliberate
 #   3. nvim   home/.config/nvim starts clean from an empty data dir, as on a
-#             new machine: vim.pack installs the locked plugins, no error
+#             new machine: vim.pack installs the locked plugins,
+#             nvim-treesitter builds its parsers, no error
 #             message is left in v:errmsg, and nvim-pack-lock.json is unchanged
 #             (a rewrite means the plugin specs and the lockfile disagree).
 #             It starts in an empty throwaway HOME and outside tmux, as
@@ -23,8 +24,8 @@
 # Files are read as scripts/lib/lint_files.sh picks them.
 #
 # Usage: scripts/check_configs.sh      (exit 0 = all passed)
-# Needs fish (with fish_indent), nvim, git and python3 on PATH (all in
-# nix/flake.nix).
+# Needs fish (with fish_indent), nvim, tree-sitter, git and python3 (all in
+# nix/flake.nix) and cc on PATH.
 
 set -uo pipefail
 
@@ -33,7 +34,7 @@ cd "$REPO" || exit 1
 # shellcheck source=scripts/lib/lint_files.sh
 . scripts/lib/lint_files.sh
 
-for tool in fish fish_indent nvim git python3; do
+for tool in fish fish_indent nvim tree-sitter git python3; do
   command -v "$tool" >/dev/null \
     || {
       echo "check_configs.sh: $tool not on PATH (it comes from nix/flake.nix: run dotup)" >&2

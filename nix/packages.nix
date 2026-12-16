@@ -201,6 +201,9 @@
     # (home/.config/tmux/keys.conf, prefix f): Rust binary, no plugin
     # manager (2026-11-27)
     pkgs.tmuxPlugins.tmux-thumbs
+    # tree-sitter -- builds nvim-treesitter's parsers
+    # (home/.config/nvim/lua/core/treesitter.lua) (2026-12-15)
+    pkgs.tree-sitter
     # typescript -- tsc, the type check of the claude mods
     # (home/.claude/mods/, scripts/tests/claude_mods_test.sh) (2026-11-19)
     pkgs.typescript

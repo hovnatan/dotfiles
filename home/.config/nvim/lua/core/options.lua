@@ -30,7 +30,10 @@ vim.opt.wildignorecase = true
 -- nothing that space did not.
 -- Past the end of the buffer, blank lines instead of a column of "~": empty
 -- space says "no more lines" as well.
-vim.opt.fillchars:append({ eob = " " })
+vim.opt.fillchars:append({ eob = " ", fold = " " })
+-- A closed fold is drawn as its first line, highlighted, with no dots after it:
+-- core/fold_marks.lua says that it is one.
+vim.opt.foldtext = ""
 vim.opt.ls = 2
 vim.opt.title = true
 -- "nvim: <file name>", and " +" while it has unsaved changes, e.g.
@@ -48,7 +51,13 @@ vim.opt.ruler = true
 -- draws the ruler in the command line) it sets the ruler's width. Keep it
 -- as a leading %-NN( with no dot: "%-18.(" is not read as a width, and the
 -- 17-column default cut the line number off, "<8/236,1".
-vim.opt.rulerformat = "%-20(%l/%L,%c%V%)"
+--
+-- After them, in a file with folds: "▾3", the cursor is three folds deep, and "≤2",
+-- folds are open down to level 2 ('foldlevel': zr, zm, zM and zR change it). Not shown
+-- at the level a file opens with, everything open.
+vim.opt.rulerformat = "%-20(%l/%L,%c%V"
+  .. "%( %{foldlevel('.') > 0 ? '▾' .. foldlevel('.') : ''}%)"
+  .. "%( %{&foldlevel < &foldlevelstart ? '≤' .. &foldlevel : ''}%)%)"
 vim.opt.number = true
 vim.opt.showcmd = true
 vim.opt.ttyfast = true
