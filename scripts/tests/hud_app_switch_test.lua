@@ -1,6 +1,6 @@
 -- The switches of cmd_switcher.lua over one app's windows, and hud.lua, against
 -- Hammerspoon doubles: Cmd+` over the app in front (Zathura's viewers are one
--- app), the numbered keys over theirs, and another switch key pressed mid-hold.
+-- app), and another switch key pressed mid-hold.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
@@ -38,6 +38,7 @@ test("Cmd+` opens Rex, Chrome, or contextual app_windows over a 1-window 3rd app
   assert(mod.isOpen(), "HUD open over 1-window Slack")
   eq(d.world.lastPayload.activePane, "app_windows", "opens contextual app_windows")
   eq(#d.world.lastPayload.panes.app_windows.rows, 1, "holds Slack's 1 window")
+  eq(d.world.lastPayload.panes.app_windows.searchTitle, "Slack Windows", "search names the app")
   releaseOn("app_windows", "301")
   assert(lastAsked() == "focus 301", "focused Slack window")
 end)
@@ -97,10 +98,7 @@ test("flicking Cmd+` on a 0-window app while HUD is open closes the HUD", functi
   mod.open({ x = 800, y = 400 }, SLACK_APP)
   assert(mod.isOpen(), "HUD open")
 
-  cmdDown()
-  eq(press("`"), true, "Cmd+` swallowed")
-  cmdUp()
-  d.world.listTimer.fire()
+  flick("`")
   assert(not mod.isOpen(), "HUD closed after 0-window flick")
   eq(d.world.activated[1], "com.tinyspeck.slackmacgap", "previous app restored")
 end)
@@ -182,99 +180,15 @@ test("releasing Cmd immediately after Tab during Cmd+` picks the previous window
   assert(not mod.isOpen(), "release closes the HUD")
 end)
 
-test("Cmd+1 from Chrome switches over the Rex windows, from the most recent", function()
-  local windows = recentWindows(201, 101, 202, 102)
-
-  local mod = loadMod({ frontApp = CHROME_APP, underPid = 20, windows = windows })
-  flick("1")
-  assert(not mod.isOpen(), "no HUD on Cmd+1 flick")
-  eq(lastAsked(), "focus 101", "a flick focuses the most recent Rex window")
-
-  mod = loadMod({ frontApp = CHROME_APP, underPid = 20, windows = windows })
-  holdSwitch("1")
-  assert(mod.isOpen(), "HUD open on Cmd+1 hold")
-  eq(d.world.lastPayload.activePane, "rex_windows", "Cmd+1 opens rex_windows from Chrome")
-  eq(d.world.lastPayload.switchMode, "⌘1", "Cmd+1 sets switchMode indicator")
-  eq(d.world.lastPayload.panes.rex_windows.selected, 0, "most recent Rex window selected when not in Rex")
-  eq(press("1"), true, "2nd 1 steps forward")
-  eq(d.world.scripts[#d.world.scripts], "moveSelection(...[1])", "steps forward inside rex_windows")
-  releaseOn("rex_windows", "102")
-  eq(lastAsked(), "focus 102", "focused stepped Rex window")
-
-  loadMod({ frontApp = CHROME_APP, underPid = 20, windows = windows })
-  flick("1", { "cmd", "shift" })
-  eq(lastAsked(), "focus 102", "Shift+Cmd+1 picks least recent Rex window")
-end)
-
-test("a numbered key over its own app in front starts from the 2nd window, as Cmd+` does", function()
-  loadMod({ frontApp = CHROME_APP, underPid = 20, windows = recentWindows(201, 101, 202, 102) })
-  holdSwitch("2")
-  eq(d.world.lastPayload.activePane, "chrome_windows", "Cmd+2 opens chrome_windows")
-  eq(d.world.lastPayload.switchMode, "⌘2", "Cmd+2 sets switchMode indicator")
-  eq(d.world.lastPayload.panes.chrome_windows.selected, 1, "2nd Chrome window selected when Chrome is current")
-  releaseOn("chrome_windows", "202")
-  eq(lastAsked(), "focus 202", "focused 2nd Chrome window")
-
-  loadMod({ frontApp = REX_APP, underPid = 10, windows = recentWindows(101, 201, 102, 202) })
-  holdSwitch("1")
-  eq(d.world.lastPayload.activePane, "rex_windows", "Cmd+1 in Rex opens rex_windows")
-  eq(d.world.lastPayload.panes.rex_windows.selected, 1, "2nd Rex window selected when Rex is current")
-end)
-
-test("another numbered key mid-hold turns the open HUD to its app's windows", function()
-  loadMod({ frontApp = REX_APP, underPid = 10, windows = recentWindows(101, 201, 102, 202) })
-  holdSwitch("1")
-  eq(press("2"), true, "2 during Cmd+1 switch swallowed")
-  d.world.listTimer.fire()
-  eq(d.world.lastPayload.activePane, "chrome_windows", "switched live to chrome_windows")
-  eq(d.world.lastPayload.switchMode, "⌘2", "switchMode updated to Cmd+2")
-  eq(d.world.lastPayload.panes.chrome_windows.selected, 0, "top Chrome window selected")
-  releaseOn("chrome_windows", "201")
-  eq(lastAsked(), "focus 201", "focused top Chrome window")
-end)
-
-test("another numbered key while the HUD's render is in flight turns it with no delay", function()
-  local mod = loadMod({
-    frontApp = REX_APP,
-    underPid = 10,
-    windows = recentWindows(101, 201, 102, 202),
-    deferRender = true,
-  })
-  holdSwitch("1")
+test("Tab while the HUD's render is in flight turns it with no delay", function()
+  local mod = loadMod({ frontApp = REX_APP, windows = recentWindows(101, 201, 102), deferRender = true })
+  holdSwitch("`")
   assert(not mod.isOpen(), "render() is still in flight")
   d.world.showTimer = nil
-  eq(press("2"), true, "2 during the render swallowed")
+  eq(press("tab"), true, "Tab during the render swallowed")
   d.world.listTimer.fire()
   eq(d.world.showTimer, nil, "no SHOW_DELAY for the switch that took over")
-  eq(d.world.lastPayload.activePane, "chrome_windows", "rendered again on chrome_windows")
-end)
-
-test("Cmd+3 switches over the Slack windows in the contextual app_windows pane", function()
-  local windows = recentWindows(101, 301, 302)
-
-  local mod = loadMod({ frontApp = REX_APP, underPid = 10, windows = windows })
-  flick("3")
-  assert(not mod.isOpen(), "no HUD on Cmd+3 flick")
-  eq(lastAsked(), "focus 301", "a flick focuses the most recent Slack window")
-
-  mod = loadMod({ frontApp = REX_APP, underPid = 10, windows = windows })
-  holdSwitch("3")
-  assert(mod.isOpen(), "HUD open on Cmd+3 hold")
-  eq(d.world.lastPayload.activePane, "app_windows", "Cmd+3 opens contextual app_windows")
-  eq(d.world.lastPayload.panes.app_windows.searchTitle, "Slack Windows", "search names the contextual app")
-  eq(d.world.lastPayload.switchMode, "⌘3", "Cmd+3 sets switchMode indicator")
-  eq(#d.world.lastPayload.panes.app_windows.rows, 2, "lists both Slack windows")
-  eq(d.world.lastPayload.panes.app_windows.selected, 0, "top Slack window selected when not in Slack")
-  eq(press("escape"), true, "Esc swallowed")
-  assert(not mod.isOpen(), "HUD closed on Esc")
-  eq(d.world.activated[1], "com.superlogical.rex", "restored Rex, not Slack")
-
-  loadMod({ frontApp = SLACK_APP, underPid = 30, windows = recentWindows(301, 101, 302) })
-  holdSwitch("3")
-  eq(d.world.lastPayload.activePane, "app_windows", "Cmd+3 in Slack opens app_windows")
-  eq(d.world.lastPayload.panes.app_windows.selected, 1, "2nd Slack window selected when Slack is current")
-  releaseOn("app_windows", "302")
-  eq(lastAsked(), "focus 302", "focused 2nd Slack window")
+  eq(d.world.lastPayload.activePane, "all_windows", "rendered again on all_windows")
 end)
 
 h.finish()

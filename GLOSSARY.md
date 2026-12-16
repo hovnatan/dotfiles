@@ -124,9 +124,8 @@ A read-only **Pane** in the **HUD** listing every active desktop shortcut and tr
 _Avoid_: Cheatsheet, keymap overlay, help menu
 
 **Switch**:
-Going to another window with Command held: from the first Command-Tab (every window),
-Command-backtick (the windows of the app in front), Command-1 (Rex windows),
-Command-2 (Chrome windows), or Command-3 (Slack windows) until Command comes up, the
+Going to another window with Command held: from the first Command-Tab (every window)
+or Command-backtick (the windows of the app in front) until Command comes up, the
 **HUD** showing the list meanwhile if the hold lasts.
 _Avoid_: Switcher
 

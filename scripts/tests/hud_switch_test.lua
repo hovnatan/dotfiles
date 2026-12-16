@@ -12,8 +12,8 @@
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
 local d = require("hud_doubles")
-local eq, PANEL_W, PANEL_H, loadMod, say, holdSwitch, releaseOn, test =
-  h.eq, h.PANEL_W, h.PANEL_H, h.loadMod, h.say, h.holdSwitch, h.releaseOn, h.test
+local eq, PANEL_W, PANEL_H, loadMod, say, flick, holdSwitch, releaseOn, test =
+  h.eq, h.PANEL_W, h.PANEL_H, h.loadMod, h.say, h.flick, h.holdSwitch, h.releaseOn, h.test
 local TYPES, makeMouseEvent, makeKeyEvent, KEYCODES, cmdDown, cmdUp, press =
   d.TYPES, d.makeMouseEvent, d.makeKeyEvent, d.KEYCODES, d.cmdDown, d.cmdUp, d.press
 local REX_APP, DEFAULT_WINDOWS = d.REX_APP, d.DEFAULT_WINDOWS
@@ -132,10 +132,7 @@ end)
 test("a Cmd+Tab flick focuses directly, with no HUD", function()
   -- Cmd up before the list has come.
   local mod = loadMod({ frontApp = REX_APP, underPid = 10 })
-  cmdDown()
-  eq(press("tab"), true, "Cmd+Tab swallowed")
-  eq(cmdUp(), false, "cmd up")
-  d.world.listTimer.fire()
+  flick()
   eq(d.world.showTimer, nil, "no HUD scheduled")
   assert(h.lastAsked() == "focus 201", "focused 2nd window (201) directly")
 
@@ -193,17 +190,11 @@ end)
 
 test("with no window current a flick goes to the first row, and back from it to the last", function()
   loadMod({ frontApp = REX_APP, underPid = 10, noCurrent = true })
-  cmdDown()
-  press("tab")
-  cmdUp()
-  d.world.listTimer.fire()
+  flick()
   eq(h.lastAsked(), "focus 101", "the most recent window")
 
   loadMod({ frontApp = REX_APP, underPid = 10, noCurrent = true })
-  cmdDown()
-  press("tab", { "cmd", "shift" })
-  cmdUp()
-  d.world.listTimer.fire()
+  flick("tab", { "cmd", "shift" })
   eq(h.lastAsked(), "focus 301", "the least recent window")
 end)
 
@@ -280,10 +271,7 @@ test("a flick with the HUD open whose window does not come forward gives the key
   local mod = loadMod({ frontApp = REX_APP, underPid = 10, focusFail = true })
   mod.open({ x = 800, y = 400 }, REX_APP)
 
-  cmdDown()
-  eq(press("tab"), true, "Cmd+Tab swallowed")
-  cmdUp()
-  d.world.listTimer.fire()
+  flick()
   assert(not mod.isOpen(), "HUD closed")
   eq(d.world.activated[1], "com.superlogical.rex", "previous app restored")
   eq(#d.world.alerts, 1, "failure alerted")

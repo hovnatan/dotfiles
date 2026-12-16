@@ -117,9 +117,6 @@ local KEYCODES = {
   down = 125,
   c = 8,
   s = 1,
-  ["1"] = 18,
-  ["2"] = 19,
-  ["3"] = 20,
 }
 
 -- What the key tap answers (true: swallowed) to Left Command going down and
@@ -518,12 +515,11 @@ local DEFAULT_WINDOWS = {
   { id = 301, title = "Slack", appBundleId = "com.tinyspeck.slackmacgap", appName = "Slack", lastFocusOrder = 3 },
 }
 
--- Windows by id, the most recently focused first: 1xx are Rex's, 2xx
--- Chrome's and 3xx Slack's.
+-- Windows by id, the most recently focused first: 1xx are Rex's and
+-- 2xx Chrome's.
 local APP_OF_HUNDRED = {
   { bundle = "com.superlogical.rex", name = "Rex" },
   { bundle = "com.google.Chrome", name = "Google Chrome" },
-  { bundle = "com.tinyspeck.slackmacgap", name = "Slack" },
 }
 local function recentWindows(...)
   local windows = {}

@@ -212,11 +212,11 @@ local function holdSwitch(key)
   d.world.showTimer.fire()
 end
 
--- Cmd+`key` let go of before the list has come, which then comes.
+-- Cmd+Tab (or `key`) let go of before the list has come, which then comes.
 local function flick(key, flags)
   cmdDown()
-  eq(press(key, flags), true, "the switch key is swallowed")
-  cmdUp()
+  eq(press(key or "tab", flags), true, "the switch key is swallowed")
+  eq(cmdUp(), false, "cmd up passes")
   d.world.listTimer.fire()
 end
 

@@ -7,13 +7,11 @@
 --   ⌘` / ⇧⌘`              the same over the windows of the app in front.
 --                         Zathura's viewers, each a process of its own, are
 --                         one app here: windowd lists them by bundle id
---   ⌘1 … / ⇧⌘1 …          the same over the windows of one app, whatever is
---                         in front (NUMBERED_APPS)
 --
 -- A switch runs from its first key to ⌘ coming up:
 --
 --   ⌘⇥ --> windowd's list is asked for, off the tap; the row after the window
---          in front is stepped to (the 1st, of an app that is not in front)
+--          in front is stepped to
 --     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
 --     else, or at once if the HUD is up already --> the HUD, on that row. Its
 --              page owns the selection from here: repeating the key or ↓ steps
@@ -28,11 +26,8 @@
 -- Not an hs.hotkey: ⌘ tapped alone and ⌘ coming up are seen by a tap only,
 -- and the switch's keys are read in the same one.
 local windowdMod = require("windowd")
-local chrome = require("chrome")
 local hud = require("hud")
-local rex = require("rex")
 local shortcuts = require("shortcuts_registry")
-local slack = require("slack")
 
 local M = {}
 
@@ -48,23 +43,13 @@ end
 local LEFT_CMD = keycode("cmd")
 local ESC_KEY = keycode("escape")
 local SEARCH_KEY = keycode("s")
--- The apps with a switch key of their own: ⌘ and the digit of their place.
-local NUMBERED_APPS = {
-  { bundle = rex.BUNDLE_ID, name = "Rex" },
-  { bundle = chrome.BUNDLE_ID, name = "Chrome" },
-  { bundle = slack.BUNDLE_ID, name = "Slack" },
-}
 
--- The windows each switch key steps through (all, or those of `app`, which
--- is the one in front where the key names none), and what the HUD shows as
--- held.
+-- The windows each switch key steps through (all, or those of the app in
+-- front), and what the HUD shows as held.
 local SWITCH_KEYS = {
   [keycode("tab")] = { scope = "all", held = "⌘⇥" },
   [keycode("`")] = { scope = "app", held = "⌘`" },
 }
-for n, app in ipairs(NUMBERED_APPS) do
-  SWITCH_KEYS[keycode(tostring(n))] = { scope = "app", app = app, held = "⌘" .. n }
-end
 local STEP_KEYS = { [keycode("down")] = 1, [keycode("up")] = -1 }
 local CMD_MAX_HOLD = 0.30 -- seconds; longer holds do not count as a tap
 
@@ -86,7 +71,7 @@ local cmdDownAt = nil
 --   immediate    it took over from a switch the HUD had, so the HUD turns to
 --                it with no SHOW_DELAY, that one's render in flight or not
 --   list, index  the pane's windows and the one stepped to, once listed
---   app          the key's app, else the one in front when list() ran
+--   app          the one in front when list() ran
 --   allWindows   windowd.allWindows() from list()
 --   showTimer    shows the HUD after SHOW_DELAY
 --   shown        the HUD has it, and its page the selection
@@ -175,7 +160,7 @@ local function list(sw)
   if switch ~= sw then
     return
   end
-  local app = sw.key.app or hud.appInFront()
+  local app = hud.appInFront()
   local allWindows = windowd.allWindows()
   -- Esc or another switch key may have come while the daemon was asked.
   if switch ~= sw then
@@ -370,12 +355,5 @@ shortcuts.register({
   keys = "⌘` / ⇧⌘`",
   desc = "Switch app windows (HUD)",
 })
-for n, app in ipairs(NUMBERED_APPS) do
-  shortcuts.register({
-    group = "Global",
-    keys = string.format("⌘%d / ⇧⌘%d", n, n),
-    desc = "Switch " .. app.name .. " windows (HUD)",
-  })
-end
 
 return M
