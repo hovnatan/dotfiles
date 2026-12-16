@@ -140,9 +140,9 @@ if [ "$(uname)" = "Darwin" ]; then
   defaults write com.google.Chrome NSUserKeyEquivalents -dict-add \
     "Select Previous Tab" "@j" "Select Next Tab" "@k" "Jump to Selection" "@^j"
 
-  # The apps Homerow leaves alone. Its Shift-Cmd-K moves a tab in Rex
-  # (home/.config/rex/init.lua). The whole list is written: add an app here,
-  # as one added in Homerow's settings lasts until the next install.
+  # The apps Homerow shows no labels in; its shortcuts do not reach them
+  # either (3.0.0). The whole list is written: add an app here, as one added
+  # in Homerow's settings lasts until the next install.
   # If a running Homerow does not follow, restart it.
   defaults write com.superultra.Homerow disabled-bundle-paths -array \
     /Applications/iTerm.app /Applications/Rex.app /Applications/AltTab.app /Applications/Ghostty.app

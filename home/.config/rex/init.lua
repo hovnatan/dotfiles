@@ -3,14 +3,15 @@
 -- app's own settings, which the actions below write.
 
 -- Cmd-J / Cmd-K: previous / next tab, as they are the previous / next tmux
--- window in Ghostty (home/.config/ghostty/config), and with Shift the tab
--- itself moves. Cmd-K is Rex's session picker by default, so that moves to
--- Shift-Cmd-O.
+-- window in Ghostty (home/.config/ghostty/config). Cmd-K is Rex's session
+-- picker by default, so that moves to Shift-Cmd-O.
 rex.bind("cmd+j", "client.tab.previous")
 rex.bind("cmd+k", "client.tab.next")
-rex.bind("shift+cmd+j", "client.tab.move.backward")
-rex.bind("shift+cmd+k", "client.tab.move.forward")
 rex.bind("shift+cmd+o", "session.switch")
+-- Alt-Shift-J / Alt-Shift-K: the tab itself moves. Not Shift-Cmd: Homerow
+-- (3.0.0) has both of those and keeps them from an app it ignores too.
+rex.bind("alt+shift+j", "client.tab.move.backward")
+rex.bind("alt+shift+k", "client.tab.move.forward")
 -- Ctrl-Cmd-J / Ctrl-Cmd-K: one level out, the previous / next session, as
 -- they are Ghostty's own tabs there.
 rex.bind("ctrl+cmd+j", "session.previous")
