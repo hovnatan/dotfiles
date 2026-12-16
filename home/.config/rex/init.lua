@@ -208,8 +208,9 @@ rex.action({
 -- The rest of tmux's prefix keys (home/.config/tmux/keys.conf), under the same
 -- Ctrl-A. Not the same as there: tabs count from 1, x does not ask
 -- (Shift-Cmd-T reopens the pane), l goes back through the panes last used
--- instead of between two tabs, S hides the sidebar, and Ctrl-S lists what
--- programs report to Rex, where it went to the next bell.
+-- instead of between two tabs, S hides the sidebar, and Ctrl-S has the
+-- sidebar list the tabs whose programs report to Rex, where it went to the next
+-- bell (not pane.view_activity: the app, 1.0.0, refuses it as not available).
 -- A string and not a function that binds: `rex keymap` and Rex's warnings
 -- name the line that calls rex.bind.
 local prefix = "ctrl+a>"
@@ -235,7 +236,7 @@ rex.bind(prefix .. "z", "pane.zoom")
 rex.bind(prefix .. "x", "pane.close")
 
 rex.bind(prefix .. "s", "session.switch")
-rex.bind(prefix .. "ctrl+s", "pane.view_activity")
+rex.bind(prefix .. "ctrl+s", "client.sidebar.activity.toggle")
 rex.bind(prefix .. "w", "pane.go_to")
 rex.bind(prefix .. "shift+c", "session.new")
 
