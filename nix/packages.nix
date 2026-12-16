@@ -229,10 +229,6 @@
     # releases (2026-10-07)
     pkgs.yamlfmt
     pkgs.yamllint
-    # yt-dlp -- downloads video and audio from YouTube and many other
-    # sites; merges the streams with the ffmpeg it brings. On the Mac
-    # mpv already pulls it in, so it adds nothing there (2026-12-16)
-    pkgs.yt-dlp
   ];
 
   # Linux only.
@@ -271,6 +267,11 @@
     # (scripts/macos/nix_apps.sh). Mac only: the Linux boxes are
     # headless (2026-11-23)
     pkgs.mpv
+    # yt-dlp -- downloads video and audio from YouTube and many other
+    # sites; merges the streams with the ffmpeg it brings. mpv already
+    # pulls it in, so it adds nothing here. Mac only: not needed on the
+    # Linux boxes (2026-12-16)
+    pkgs.yt-dlp
     # scantailor-advanced -- cleans up scanned pages before they
     # become a PDF or DjVu: splits spreads, deskews, crops to the
     # content, sets margins, writes black-and-white or mixed TIFFs.
