@@ -13,19 +13,8 @@ end
 
 local makeWindow, makeSnapshot = d.snapshotWindow, d.snapshot
 
-local function makeWindowdChrome(opts)
-  return {
-    id = opts.id,
-    title = opts.title,
-    appBundleId = "com.google.Chrome",
-    appName = "Google Chrome",
-    isMinimized = opts.isMinimized or false,
-    isFullscreen = opts.isFullscreen or false,
-    isCurrent = opts.isCurrent or false,
-  }
-end
-
-local loadFresh = require("chrome_tabs_doubles").loadFresh
+local doubles = require("chrome_tabs_doubles")
+local loadFresh, makeWindowdChrome = doubles.loadFresh, doubles.makeWindowdChrome
 
 test("validateSnapshot accepts valid payload and rejects unknown fields or bad types", function()
   local mod = loadFresh()

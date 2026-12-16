@@ -1,6 +1,6 @@
--- A fresh chrome_tabs.lua over a fake `hs` for chrome_tabs_test.lua and
--- chrome_tabs_action_test.lua: the module, and the `world` it acted on (its
--- log lines, hs.settings, the httpservers it made).
+-- A fresh chrome_tabs.lua over a fake `hs` for the chrome_tabs_*_test.lua: the
+-- module, and the `world` it acted on (its log lines, hs.settings, the
+-- httpservers it made).
 local note = require("hud_harness").note
 
 local function loadFresh(opts)
@@ -97,4 +97,17 @@ local function loadFresh(opts)
   return require("chrome_tabs"), world
 end
 
-return { loadFresh = loadFresh }
+-- A Chrome window as windowd lists it.
+local function makeWindowdChrome(opts)
+  return {
+    id = opts.id,
+    title = opts.title,
+    appBundleId = "com.google.Chrome",
+    appName = "Google Chrome",
+    isMinimized = opts.isMinimized or false,
+    isFullscreen = opts.isFullscreen or false,
+    isCurrent = opts.isCurrent or false,
+  }
+end
+
+return { loadFresh = loadFresh, makeWindowdChrome = makeWindowdChrome }

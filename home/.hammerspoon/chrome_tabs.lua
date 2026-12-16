@@ -13,7 +13,8 @@
 -- A window an extension reported is titled by the first group that extension
 -- gave it, or left alone when it gave none. One no extension reported (none
 -- installed in its profile, or a tie chrome_tabs_match.lua would not guess at)
--- is titled by the group of its tab in front, which its title carries.
+-- is titled by the group of its tab in front, which its title carries. One
+-- Chrome gives no title for gets its tab's title and its profile from here too.
 -- Snapshots and the profile bindings learned from them outlive a reload in
 -- hs.settings, written at shutdown and when a binding is learned: a snapshot
 -- changes with every tab switch, and a write is about 2 ms (2026-12-09).
@@ -282,16 +283,12 @@ function M.describe(windows)
 
   local described = {}
   for _, window in ipairs(parsed) do
-    local reported = matches[window.id]
-    local group = window.activeGroup
-    if reported then
-      group = reported.firstGroup
-    end
+    local found = matches[window.id] or { firstGroup = window.activeGroup }
     described[window.id] = {
-      title = window.title,
-      profile = window.profile,
-      group = group,
-      media = window.media or (reported and reported.audible and "audio") or nil,
+      title = found.title or window.title,
+      profile = found.profile or window.profile,
+      group = found.firstGroup,
+      media = window.media or (found.audible and "audio") or nil,
     }
   end
   return described
