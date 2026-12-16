@@ -1,6 +1,7 @@
 -- Run scripts/appearance.sh when macOS turns light or dark, so Claude Code's
--- theme and zathura turn with it. This module only says when: what follows
--- the appearance, and how, is the script's, which also runs by hand and at
+-- theme and zathura turn with it, here and on the hosts Rex connects to
+-- (appearance_hosts.lua). This module only says when: what follows the
+-- appearance, and how, is the script's, which also runs by hand and at
 -- install.
 --
 --   AppleInterfaceThemeChangedNotification     load      wake from sleep
@@ -11,6 +12,7 @@
 --                                 |
 --                 mode = the appearance now; the one applied? --> done
 --                                 |
+--                 appearance_hosts.lua push(<mode>)
 --                 scripts/appearance.sh <mode>   (own process)
 --                                 |
 --                 exit 0: applied = mode        else: alert and raise
@@ -31,6 +33,7 @@ local log
 log, M.logDir = require("event_log").new("appearance")
 local fail, guarded = require("failure").new("appearance", log)
 local runTask = require("task_runner").new(fail, guarded)
+local hosts = require("appearance_hosts").new(fail, guarded, log)
 
 M.applied = nil -- "light" | "dark": what the script last set; nil until it has
 M.why = nil -- what asked for the pass under way, for the log
@@ -53,6 +56,7 @@ local function apply()
     return
   end
   log("%s -> %s (%s)", tostring(M.applied), wanted, M.why)
+  guarded(hosts.push, wanted)
 
   M.job = runTask({
     path = SCRIPT,

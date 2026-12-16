@@ -130,7 +130,9 @@ part macos
 # A Mac is asked for its appearance, and Hammerspoon keeps the links in step
 # from then on (home/.hammerspoon/appearance.lua). Linux cannot be asked, so
 # the links are made once, dark; from then on they follow the terminal
-# attached to tmux (home/.config/tmux/theme.conf), or `scripts/appearance.sh light`.
+# attached to tmux (home/.config/tmux/theme.conf), the Mac whose Rex has this
+# machine as a host (home/.hammerspoon/appearance_hosts.lua), or
+# `scripts/appearance.sh light`.
 if [ "$(uname)" = "Darwin" ]; then
   ~/.dotfiles/scripts/appearance.sh >/dev/null || warn "scripts/appearance.sh failed (message above)"
 elif [ ! -L ~/.claude/themes/gruvbox.json ] || [ ! -L ~/.config/zathura/theme ]; then

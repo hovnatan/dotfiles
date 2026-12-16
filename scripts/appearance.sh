@@ -9,7 +9,9 @@
 #
 #   home/.hammerspoon/appearance.lua     home/.config/tmux/theme.conf hooks      by hand,
 #   (macOS: the switch, load, wake)      (the attached terminal's    install
-#                     \                   theme; reaches over ssh)     /
+#   and appearance_hosts.lua, over       theme; reaches over ssh)     /
+#   ssh, for the hosts Rex connects to           |                   /
+#                     \                          |                  /
 #                      v                          v                   v
 #                                  appearance.sh <mode>
 #                                   |                |

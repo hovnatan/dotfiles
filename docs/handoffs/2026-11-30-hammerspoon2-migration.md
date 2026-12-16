@@ -51,7 +51,7 @@ audit, module-by-module migration map, and open API checks for when work resumes
 | `scripts/appearance.sh`, `scripts/macos/night_shift.swift`, `scripts/prune_logs.sh` | Keep as-is | External scripts; unchanged |
 | `eye_breaks_core.lua`, `ghostty_rshot_core.lua` | Mechanical port | Pure logic; port directly to JS + `node --test` (or `bun test`) |
 | `event_log.lua`, `failure.lua`, `local_config.lua`, `app_watcher.lua`, `chrome.lua`, `pushover.lua` | Small port | Shared glue; `failure.lua` moves alerts to `hs.ui` |
-| `appearance.lua`, `mpv_night_shift.lua` | Easy port | `hs.distributednotifications`, `hs.caffeinate`, `hs.task` |
+| `appearance.lua`, `appearance_hosts.lua`, `mpv_night_shift.lua` | Easy port | `hs.distributednotifications`, `hs.caffeinate`, `hs.task` |
 | `display_wake.lua` | Port + verify | Holder filter ports directly; needs v2's `hs.caffeinate.currentAssertions` (check 6) |
 | `url_dispatcher.lua` | Port + verify | Verify `hs.urlevent` default HTTP handler and set `Hammerspoon 2.app` as default browser when cutting over |
 | `mic_mute.lua` | Port + verify | Verify `hs.audiodevice` per-device mute/volume watchers and hotplug callbacks; port pill to `hs.ui` or `hs.canvas` |

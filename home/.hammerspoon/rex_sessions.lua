@@ -36,11 +36,8 @@ local rex = require("rex")
 local M = {}
 
 local MACHINE_NAME = os.getenv("HOME") .. "/.dotfiles/scripts/machine_name.sh"
--- Hammerspoon's PATH lacks Homebrew's bin, which links to this.
-local CLI_IN_APP = "/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
 local REFRESH = 600
--- Seconds rex gives a server to answer, and task_runner gives rex.
-local SERVER_WAIT, TIMEOUT = 5, 15
+local TIMEOUT = 15 -- seconds; rex gives a server 5 (rex.args)
 
 function M.new(fail, guarded, log)
   local runTask = require("task_runner").new(fail, guarded)
@@ -84,16 +81,8 @@ function M.new(fail, guarded, log)
     table.insert(round.jobs, job)
   end
 
-  local function rexArgs(...)
-    return { "--autostart=false", "--timeout", SERVER_WAIT .. "s", ... }
-  end
-
-  local function listIn(label, out, key)
-    local ok, decoded = pcall(hs.json.decode, out)
-    if not ok or type(decoded) ~= "table" or type(decoded[key]) ~= "table" then
-      giveUp(string.format("%s wrote no %s: %s", label, key, out:sub(1, 120)))
-    end
-    return decoded[key]
+  local function must(list, why)
+    return list or giveUp(why)
   end
 
   local function finish()
@@ -121,10 +110,10 @@ function M.new(fail, guarded, log)
   end
 
   local function askServer(server)
-    local args = server.host and rexArgs("-S", server.host, "ls", "--json") or rexArgs("ls", "--json")
+    local args = server.host and rex.args("-S", server.host, "ls", "--json") or rex.args("ls", "--json")
     local label = server.host and ("rex -S " .. server.host .. " ls") or "rex ls"
     run(round.cli, args, label, function(out)
-      for _, session in ipairs(out and listIn(label, out, "sessions") or {}) do
+      for _, session in ipairs(out and must(rex.listIn(label, out, "sessions")) or {}) do
         if type(session.label) ~= "string" then
           giveUp(label .. " lists a session with no label")
         end
@@ -138,17 +127,13 @@ function M.new(fail, guarded, log)
   end
 
   local function askServers()
-    run(round.cli, rexArgs("hosts", "--json"), "rex hosts", function(out)
+    run(round.cli, rex.args("hosts", "--json"), "rex hosts", function(out)
       round.servers = { { machine = thisMachine, labels = {} } }
-      for _, entry in ipairs(listIn("rex hosts", out, "hosts")) do
-        local host = type(entry.host) == "table" and entry.host.label
-        if type(host) ~= "string" then
-          giveUp("rex hosts lists a host with no label: " .. hs.inspect(entry))
-        end
-        if host == "" then
-          log("rex sessions: a host with no label is not asked: %s", hs.inspect(entry.host.endpoints))
+      for _, host in ipairs(must(rex.hostsIn(out))) do
+        if host.label == "" then
+          log("rex sessions: a host with no label is not asked: %s", hs.inspect(host.endpoints))
         else
-          table.insert(round.servers, { machine = host, host = host, labels = {} })
+          table.insert(round.servers, { machine = host.label, host = host.label, labels = {} })
         end
       end
       round.waiting = #round.servers
@@ -159,12 +144,12 @@ function M.new(fail, guarded, log)
   end
 
   local function start(labels)
-    local app = hs.application.pathForBundleID(rex.BUNDLE_ID)
-    if not app then
+    local cli = rex.cli()
+    if not cli then
       fail("a Rex window is listed, but macOS knows no app " .. rex.BUNDLE_ID)
     end
     startedAt = hs.timer.secondsSinceEpoch()
-    round = { jobs = {}, shown = labels, cli = app .. CLI_IN_APP }
+    round = { jobs = {}, shown = labels, cli = cli }
     if thisMachine then
       askServers()
       return
