@@ -24,6 +24,16 @@ rex.bind("ctrl+cmd+k", "session.next")
 -- copy-mode keys are in: "copy" was found by trying it (Rex for Mac 1.0.0).
 rex.bind("copy//", "pane.copy_mode.search", { direction = "backward" })
 rex.bind("copy/shift+/", "pane.copy_mode.search", { direction = "forward" })
+-- And its Y: the selection, pasted at the cursor.
+rex.action({
+  name = "yank_and_paste",
+  title = "Copy the Selection and Paste It",
+  run = function()
+    rex.client.queue("pane.copy_mode.yank")
+    rex.client.queue("pane.paste")
+  end,
+})
+rex.bind("copy/shift+y", "yank_and_paste")
 
 -- Ctrl-U / Ctrl-D, as in tmux (home/.config/tmux/keys.conf). A full-screen
 -- claude scrolls its conversation by them: it gets PgUp and PgDn. One drawing
@@ -198,7 +208,8 @@ rex.action({
 -- The rest of tmux's prefix keys (home/.config/tmux/keys.conf), under the same
 -- Ctrl-A. Not the same as there: tabs count from 1, x does not ask
 -- (Shift-Cmd-T reopens the pane), l goes back through the panes last used
--- instead of between two tabs, and S hides the sidebar.
+-- instead of between two tabs, S hides the sidebar, and Ctrl-S lists what
+-- programs report to Rex, where it went to the next bell.
 -- A string and not a function that binds: `rex keymap` and Rex's warnings
 -- name the line that calls rex.bind.
 local prefix = "ctrl+a>"
@@ -224,6 +235,7 @@ rex.bind(prefix .. "z", "pane.zoom")
 rex.bind(prefix .. "x", "pane.close")
 
 rex.bind(prefix .. "s", "session.switch")
+rex.bind(prefix .. "ctrl+s", "pane.view_activity")
 rex.bind(prefix .. "w", "pane.go_to")
 rex.bind(prefix .. "shift+c", "session.new")
 

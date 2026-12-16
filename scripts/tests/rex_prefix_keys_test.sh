@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# rex_prefix_keys_test.sh -- the Ctrl-A keys of home/.config/rex/init.lua on a
-# real Rex server with no app attached: that the config has no error, that the
-# keys whose spelling is not plain are bound, and that Ctrl-A / asks the app
-# for copy mode and then the search, which fails with no app to do it. Needs
-# rex; ~1 s.
+# rex_prefix_keys_test.sh -- the Ctrl-A keys of home/.config/rex/init.lua, and
+# copy mode's Y, on a real Rex server with no app attached: that the config has
+# no error, that the keys whose spelling is not plain are bound, and that
+# Ctrl-A / and Y each ask the app for their two steps, which fails with no app
+# to do them. Needs rex; ~1 s.
 #
 # Not checked: a misspelled action of the app's, which a server takes as it is.
 #
@@ -29,11 +29,19 @@ bound ctrl+a pane.send_key
 bound 'shift+\' pane.split.right
 bound / search_history
 
+grep -qF "copy/shift+y yank_and_paste " "$WORK/keymap" && pass "copy mode's Y is yank_and_paste" \
+  || fail "copy mode's Y is not yank_and_paste: $(grep -F copy/ "$WORK/keymap")"
+
 rx new prompt --shell none -- cat >/dev/null
-out=$(rx "do" -s prompt search_history 2>&1)
-case $out in
-  *"2 client actions were not delivered: no client"*) pass "Ctrl-A / asks the app for copy mode and the search" ;;
-  *) fail "Ctrl-A /: '$out'" ;;
-esac
+asks_twice() {
+  local out
+  out=$(rx "do" -s prompt "$1" 2>&1)
+  case $out in
+    *"2 client actions were not delivered: no client"*) pass "$2" ;;
+    *) fail "$1: '$out'" ;;
+  esac
+}
+asks_twice search_history "Ctrl-A / asks the app for copy mode and the search"
+asks_twice yank_and_paste "Y asks the app to copy and to paste"
 
 finish
