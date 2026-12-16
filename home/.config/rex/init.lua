@@ -185,3 +185,55 @@ rex.action({
   end,
 })
 rex.bind("shift+cmd+f", "extrakto")
+
+rex.action({
+  name = "search_history",
+  title = "Search Up the History",
+  run = function()
+    rex.client.queue("pane.copy_mode.enter")
+    rex.client.queue("pane.copy_mode.search", { direction = "backward" })
+  end,
+})
+
+-- The rest of tmux's prefix keys (home/.config/tmux/keys.conf), under the same
+-- Ctrl-A. Not the same as there: tabs count from 1, x does not ask
+-- (Shift-Cmd-T reopens the pane), l goes back through the panes last used
+-- instead of between two tabs, and S hides the sidebar.
+-- A string and not a function that binds: `rex keymap` and Rex's warnings
+-- name the line that calls rex.bind.
+local prefix = "ctrl+a>"
+
+rex.bind(prefix .. "ctrl+a", "pane.send_key", { key = "ctrl+a" })
+
+rex.bind(prefix .. "c", "client.tab.new")
+rex.bind(prefix .. "n", "client.tab.next")
+rex.bind(prefix .. "p", "client.tab.previous")
+for i = 1, 9 do
+  rex.bind(prefix .. i, "client.tab.goto", { index = i })
+end
+
+rex.bind(prefix .. "shift+\\", "pane.split.right") -- |
+rex.bind(prefix .. "-", "pane.split.down")
+rex.bind(prefix .. "left", "pane.focus.left")
+rex.bind(prefix .. "right", "pane.focus.right")
+rex.bind(prefix .. "up", "pane.focus.up")
+rex.bind(prefix .. "down", "pane.focus.down")
+rex.bind(prefix .. "o", "pane.focus_next")
+rex.bind(prefix .. "l", "client.navigate.back")
+rex.bind(prefix .. "z", "pane.zoom")
+rex.bind(prefix .. "x", "pane.close")
+
+rex.bind(prefix .. "s", "session.switch")
+rex.bind(prefix .. "w", "pane.go_to")
+rex.bind(prefix .. "shift+c", "session.new")
+
+rex.bind(prefix .. "[", "pane.copy_mode.enter")
+rex.bind(prefix .. "/", "search_history")
+rex.bind(prefix .. "]", "pane.paste")
+rex.bind(prefix .. "k", "com.superlogical.terminal.clear")
+rex.bind(prefix .. "tab", "extrakto")
+
+rex.bind(prefix .. "shift+s", "client.sidebar.toggle")
+rex.bind(prefix .. "shift+;", "client.palette.toggle") -- :
+rex.bind(prefix .. "r", "client.config.reload")
+rex.bind(prefix .. "shift+/", "client.key_hints.show") -- ?
