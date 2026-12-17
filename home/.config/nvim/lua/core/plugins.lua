@@ -116,7 +116,9 @@ require("gitsigns").setup({
 -- its merge-base; h on a log commit diffs it to HEAD. Without diffview the
 -- popup only offers "paths". `git dt` (home/.config/git/config.shared) still
 -- does the same review from the shell; :DiffviewOpen main... works too.
-require("neogit").setup({})
+-- The marks of core/fold_marks.lua, closed then open, in Neogit's sign column.
+local fold_signs = { "▸", "▾" }
+require("neogit").setup({ signs = { section = fold_signs, item = fold_signs, hunk = fold_signs } })
 -- No icon plugin is installed, and with icons on diffview warns about the
 -- missing nvim-web-devicons each time a view opens.
 require("diffview").setup({ use_icons = false })
