@@ -229,6 +229,11 @@
     # releases (2026-10-07)
     pkgs.yamlfmt
     pkgs.yamllint
+    # yazi -- terminal file manager in ranger's three columns with vim
+    # keys: previews (images too, by the terminal's own graphics), and
+    # fd, rg, fzf and zoxide searches from inside it. ~89 MiB beside
+    # this set, half of it resvg for SVG previews (2026-12-17)
+    pkgs.yazi
   ];
 
   # Linux only.
