@@ -1,0 +1,9 @@
+# Yazi asks the terminal for its background at start and takes the flavor that
+# matches, so scripts/appearance.sh has nothing to do here.
+#
+# flavors/ is vendored as upstream wrote it, less its README and preview:
+#   gruvbox-dark   github.com/bennyyip/gruvbox-dark.yazi  71b03f6a3821 (2026-10-14)
+#   gruvbox-light  github.com/Sh00Fly/gruvbox-light.yazi  607dad36fa84 (2026-06-10)
+[flavor]
+dark = "gruvbox-dark"
+light = "gruvbox-light"

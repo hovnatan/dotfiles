@@ -1,0 +1,5 @@
+[preview]
+# An image is drawn only once the cursor has rested on it this long, so holding
+# j/k past images sends none of them (1-2 MB each, slow over ssh). 100 is the
+# most yazi takes: a higher value fails the whole file.
+image_delay = 100
