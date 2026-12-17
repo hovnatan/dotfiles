@@ -82,7 +82,8 @@ if ! env -u TMUX HOME="$tmp/home" \
   XDG_CONFIG_HOME="$REPO/home/.config" XDG_DATA_HOME="$data/data" \
   XDG_STATE_HOME="$data/state" XDG_CACHE_HOME="$data/cache" \
   nvim --headless -c 'if v:errmsg != "" | cquit | endif' -c 'qall!' >"$tmp/nvim.log" 2>&1; then
-  fail "nvim: startup reported an error: $(grep -v '^vim.pack' "$tmp/nvim.log" | head -n 5)"
+  fail "nvim: startup reported an error:
+$(cat "$tmp/nvim.log")"
 elif ! git diff --quiet -- "$lock"; then
   fail "nvim: vim.pack rewrote $lock (plugin specs in core/plugins.lua and the lockfile disagree); git diff it"
 else
