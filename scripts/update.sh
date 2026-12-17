@@ -15,6 +15,7 @@
 #                              Ubuntu only: Aptfile drift report (advisory)
 #                              apply the pinned Nix package set (if installed)
 #                              macOS only: copy its apps where Spotlight looks
+#                              put nvim's plugins at their pins (if nvim is there)
 #                                                                  v
 #                              reminders: tmux, Hammerspoon, open shells
 #
@@ -185,6 +186,15 @@ nix_apply() {
   esac
 }
 
+# Put nvim's plugins at the commits nvim-pack-lock.json pins. After
+# nix_apply, which brings the nvim, git and tree-sitter this runs on. A
+# machine without nvim uses plain vim by design.
+nvim_plugins_apply() {
+  command -v nvim >/dev/null || return 0
+  echo "--- nvim plugins (nvim-pack-lock.json)"
+  nvim -l ~/.dotfiles/scripts/nvim_plugins.lua 2>&1 | sed 's/^/  /'
+}
+
 main() {
   update_repo ~/.dotfiles
 
@@ -228,6 +238,7 @@ main() {
     apt_drift || status=1
   fi
   nix_apply || status=1
+  nvim_plugins_apply || status=1
 
   # Nothing running re-reads its config on its own; say what to poke.
   echo "--- reload as needed"

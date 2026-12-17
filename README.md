@@ -45,8 +45,9 @@ It fast-forwards `~/.dotfiles` (and the private repos `~/.dotfiles-private` and
 range, re-runs `setup_user_symlinks.sh` so new files get linked (and a missing
 agent CLI installed; see "Nix packages"), reports
 Brewfile drift (macOS) or Aptfile drift (Ubuntu; see "Apt packages"), applies
-the pinned Nix package set (where Nix is installed; see "Nix packages"), and
-lists what to reload (tmux, Hammerspoon, open shells). Dirty tracked files are
+the pinned Nix package set (where Nix is installed; see "Nix packages"), puts
+nvim's plugins at the commits in `nvim-pack-lock.json` (where nvim is installed),
+and lists what to reload (tmux, Hammerspoon, open shells). Dirty tracked files are
 stashed around the pull and popped after; a pop conflict stops the run with the
 paths listed and the stash kept. Local commits not on origin make it refuse:
 push or rebase them first. The installer is safe to re-run; anything that needs

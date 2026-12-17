@@ -10,7 +10,8 @@
 -- Nothing ever updates on its own: every machine gets the locked commits,
 -- and only an explicit update moves them:
 --   :lua vim.pack.update()   review the changelog buffer; :w applies, :q aborts
---   then commit nvim-pack-lock.json so the other machines follow
+--   then commit nvim-pack-lock.json: dotup puts the other machines at it
+--   (scripts/nvim_plugins.lua), as nvim's start only installs what is missing
 -- `version` only steers what an update may move to.
 
 vim.pack.add({
