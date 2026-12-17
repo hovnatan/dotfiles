@@ -180,7 +180,7 @@ test('the newest prompt is drawn first', async ($, on) => {
   expect(drawn.indexOf('and what is the status now?')).toBeLessThan(drawn.indexOf('can you run the tests again?'));
 });
 
-test('what I did not type, or is too short to hold grammar, is not checked', async ($, on) => {
+test('what I did not type, or is too short, is not checked', async ($, on) => {
   const { asked, clock } = engine(on, { answer: TWO_SLIPS });
 
   await typed($, clock, PROMPT, 'sdk');
