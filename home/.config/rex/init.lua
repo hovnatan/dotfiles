@@ -107,6 +107,8 @@ rex.action({
     -- own: Ghostty's is there for the tmux bar, and Rex has none.
     rex.client.queue("client.setting.interface.pane_padding.horizontal", { value = 12 })
     rex.client.queue("client.setting.interface.pane_padding.vertical", { value = 6 })
+    -- copy-on-select
+    rex.client.queue("client.setting.terminal.selection.copy_on_select", { value = true })
     -- Glass draws each pane as a translucent material, which dulled the
     -- theme's background (#fbf1c7 came out #f2eaca).
     rex.client.queue("client.setting.interface.appearance.style", { value = "classic" })
