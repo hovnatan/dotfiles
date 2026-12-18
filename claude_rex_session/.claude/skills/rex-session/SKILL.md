@@ -6,7 +6,7 @@ description: "Claude Code sessions in Rex: one opened in a folder, or a named co
 # Rex session: claude in a session of its own
 
 A **session** here is a Rex session on this machine's personal server,
-named for the work, whose window `claude` is a plain shell with `claude`
+named for the work, whose one window is a plain shell with `claude`
 typed into it. You open it; I take it from there, in the Rex app or over
 Remote Control, with `/resume`, `/rename` and the rest.
 
@@ -35,7 +35,7 @@ Control and a phone notification show, across machines. `<machine>` is what
    session unless `-s` names another.
 
    ```bash
-   rex new <name> --cwd <folder> --window claude
+   rex new <name> --cwd <folder>
    block=$(rex block ls -s <name> -q --short=false)
    rex send -s <name> -b "$block" "claude -n $(~/.dotfiles/scripts/machine_name.sh)/<name>"
    rex send-key -s <name> -b "$block" enter
