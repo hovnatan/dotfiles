@@ -7,3 +7,7 @@
 [flavor]
 dark = "gruvbox-dark"
 light = "gruvbox-light"
+[icon]
+# No icon per folder name (Desktop, Downloads, .git, ...): every folder takes
+# the plain one. Empty here replaces the list of the flavor and of the preset.
+dirs = []
