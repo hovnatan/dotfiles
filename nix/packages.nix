@@ -190,6 +190,20 @@
     pkgs.stylua
     # Terraform, for app_backend/deploy_scripts; unfree, see pkgs in flake.nix
     pkgs.terraform
+    # texliveSmall -- TeX Live (lualatex) for the resume repo's build
+    # (build.sh): fontspec, hyperref and the tagged-PDF
+    # packages (tagpdf, pdfmanagement-testphase, latex-lab). The smallest
+    # prebuilt set that has them: texliveBasic lacks
+    # pdfmanagement-testphase, and a hand-picked texlive.withPackages
+    # would save ~150 MiB of 601 but builds locally on every machine
+    # (2026-12-21)
+    pkgs.texliveSmall
+    # latexindent -- formats the resume repo's LaTeX sources (rewraps
+    # bullet text; build.sh runs it first). Separate from texliveSmall,
+    # which does not ship it. `.out` by name: the package installs no
+    # output by default. Its bin wrapper builds locally, in about a
+    # second (LOCAL_OK in scripts/check_nix_flake.sh) (2026-12-21)
+    pkgs.texlivePackages.latexindent.out
     # tmux -- upstream's latest release, built in tmux.nix; Ubuntu 24.04
     # ships 3.4
     tmux
@@ -207,17 +221,16 @@
     # typescript -- tsc, the type check of the claude mods
     # (home/.claude/mods/, scripts/tests/claude_mods_test.sh) (2026-11-19)
     pkgs.typescript
-    # Markup-based typesetting system
-    pkgs.typst
-    # typstyle -- Typst formatter; the resume repo checks it in CI
-    # (.github/workflows/build.yml) at the version pinned here (2026-11-12)
-    pkgs.typstyle
     # unzip, xz, zstd -- archive tools; macOS has no xz or zstd
     pkgs.unzip
     pkgs.xz
     pkgs.zstd
     # Extremely fast Python package installer and resolver
     pkgs.uv
+    # verapdf -- PDF/A and PDF/UA validator (Java, 357 MiB with its
+    # JRE); the resume repo's build checks each PDF against PDF/UA-1
+    # with it (build.sh) (2026-12-21)
+    pkgs.verapdf
     # vim -- EDITOR in home/.profile.shared
     pkgs.vim
     # Internet file retriever

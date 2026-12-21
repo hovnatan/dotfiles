@@ -113,7 +113,7 @@ on PATH wins):
 dscl . -read ~ UserShell    # must not be /opt/homebrew/bin/bash before bash goes
 brew autoremove --dry-run   # see the Brewfile header: uninstall autoremoves deps
 brew uninstall azure-cli bash duti gh googleworkspace-cli htop hunspell imagemagick \
-  lftp mas media-info mosh node pandoc poppler rclone rsync shellcheck tmux typst uv wget
+  lftp mas media-info mosh node pandoc poppler rclone rsync shellcheck tmux uv wget
 ```
 
 On a machine that had rustup from its curl installer (`~/.cargo/bin/rustup`),
