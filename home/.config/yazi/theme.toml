@@ -8,6 +8,10 @@
 dark = "gruvbox-dark"
 light = "gruvbox-light"
 [icon]
-# No icon per folder name (Desktop, Downloads, .git, ...): every folder takes
-# the plain one. Empty here replaces the list of the flavor and of the preset.
+# No icon per folder name (Desktop, Downloads, .git, ...), per file name
+# (.bashrc, Makefile, ...) or per extension: a folder takes the plain folder
+# icon and a file the plain file one. Empty here replaces the list of the
+# flavor and of the preset.
 dirs = []
+files = []
+exts = []
