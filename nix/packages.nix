@@ -201,8 +201,10 @@
     # latexindent -- formats the resume repo's LaTeX sources (rewraps
     # bullet text; build.sh runs it first). Separate from texliveSmall,
     # which does not ship it. `.out` by name: the package installs no
-    # output by default. Its bin wrapper builds locally, in about a
-    # second (LOCAL_OK in scripts/check_nix_flake.sh) (2026-12-21)
+    # output by default. The program comes from the cache; the
+    # derivation that bundles it with its tex files and docs is not
+    # cached and builds locally in under a second (LOCAL_OK in
+    # scripts/check_nix_flake.sh) (2026-12-21)
     pkgs.texlivePackages.latexindent.out
     # tmux -- upstream's latest release, built in tmux.nix; Ubuntu 24.04
     # ships 3.4
