@@ -1,6 +1,6 @@
 ---
 name: remote-run
-description: "Remote machine work over ssh: sync code and inputs to the box, launch a job there, mirror its logs back. Load before the first ssh, rsync or scp that runs, benchmarks or trains anything on another machine, and before stopping, deallocating or rebooting one."
+description: "Remote machine work over ssh: sync code and inputs to the box, launch a job there, mirror its logs back. Load before the first ssh, rsync or scp that runs, benchmarks or trains anything on another machine, and before upgrading, stopping, deallocating or rebooting one."
 ---
 
 # Remote runs
@@ -44,11 +44,32 @@ travels.
 
 The toolchain is part of the sync: match `--version` for the tools the run
 invokes - interpreter, package manager, container runtime, accelerator
-stack - and give the box the user config `~/.dotfiles` links under
-`~/.config`; without it every tool runs on different defaults (uv without
-`exclude-newer` rewrote a committed lockfile on every `uv run`). A file the
-remote regenerates is drift: fix the cause there, never sync the rewrite
-back.
+stack - and give the box the same user-level config for each; without it
+every tool runs on different defaults (uv without `exclude-newer` rewrote
+a committed lockfile on every `uv run`). A file the remote regenerates is
+drift: fix the cause there, never sync the rewrite back.
+
+Report pending upgrades of the box's own packages (apt, a Nix profile; not
+the project's dependencies) with the sync, once per box per session, and
+ask whether to upgrade; the question does not hold the launch. Let the box
+do the counting, through a login shell as in the launch, with the lines
+for the managers it has:
+
+    timeout 300 ssh remote bash -l <<'EOF'
+    apt-get -s upgrade | awk '/^Inst/ { n++; s += /-security/ }
+      END { print n+0, "apt upgrades,", s+0, "security" }'
+    test -e /var/run/reboot-required && echo "reboot required"
+    nix profile upgrade --all --dry-run 2>&1 |
+      awk -F"'" '!/^upgrading/ || $4 != $6'
+    EOF
+
+The Nix dry run prints `upgrading` for every entry, so the filter keeps
+those whose `from` and `to` URLs differ, the pending ones; it fetches each
+flake that moved, hence minutes of guard, not 30 s. Upgrade only on my
+yes, on a box the shutdown check below finds idle: a `systemctl
+daemon-reload` from a package script can kill CUDA in running containers,
+and numbers from before and after an upgrade no longer compare. After one,
+match the toolchain versions again.
 
 Then prove the sync with git on both sides (rsync's own exit already
 covers what it sent; do not re-run it with `-n`): `git rev-parse HEAD; git
