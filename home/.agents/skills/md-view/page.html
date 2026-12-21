@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<!--
+  page.html: pandoc template of md_view.sh. pandoc embeds page.js, so the page is one file.
+
+  The type follows Butterick's Practical Typography: body text 15-25 px, line
+  spacing 120-145%, 45-90 characters a line, headings a little larger than
+  the text, no underlines, tables without cell borders, their figures
+  tabular. The fonts are ones macOS ships (Charter, Avenir Next, SF Mono), so
+  nothing is downloaded.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$pagetitle$</title>
+<style>
+:root {
+  --fg: #222; --bg: #fdfdfb; --muted: #6b6b6b; --line: #d9d9d4; --fold: #f1f1ec; --code: #f1f1ec; --link: #1a4f8b;
+  --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+  --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  /* How far a fold's text stands in from its heading. */
+  --indent: 1.1rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fg: #dcdcd6; --bg: #16171a; --muted: #93938c; --line: #34363b; --fold: #1f2126; --code: #22242a; --link: #8ab4e8; }
+}
+html { font-size: 19px; background: var(--bg); }
+body {
+  margin: 3rem auto 6rem; padding: 0 2rem; max-width: 64ch;
+  font-family: var(--serif); line-height: 1.4; color: var(--fg);
+  font-kerning: normal; font-variant-ligatures: common-ligatures;
+  text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
+}
+p, ul, ol, blockquote, pre { margin: 0 0 .75em; }
+li { margin: .2em 0; }
+ul, ol { padding-left: 1.4em; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: .15em; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.2; margin: 1.6em 0 .5em; }
+h1 { font-size: 1.55rem; margin-top: 0; margin-bottom: .9em; }
+h2 { font-size: 1.2rem; }
+h3 { font-size: 1.05rem; }
+h4, h5, h6 { font-size: 1rem; }
+img { max-width: 100%; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 1.6em 0; }
+code { font-family: var(--mono); font-size: .82em; background: var(--code); padding: .05em .3em; border-radius: 3px; }
+pre { background: var(--code); padding: .8em 1em; border-radius: 4px; overflow-x: auto; line-height: 1.35; }
+pre code { background: none; padding: 0; }
+blockquote, div.note, div.tip, div.important, div.warning, div.caution {
+  margin-left: 0; padding-left: 1em; border-left: 2px solid var(--line); color: var(--muted);
+}
+div.title p { font: 600 .76rem var(--sans); margin-bottom: .3em; }
+
+/* A table is as wide as its cells ask, up to the window, and centred in the window when that is wider than
+   the text. --inset is how far the folds around it have moved its column's left edge in: taking it off the
+   right as well (min-width) and off the shift (left) makes the window's centre the box's own, so one no
+   wider than the text still starts where the text does. */
+table {
+  --inset: calc(var(--level, 0) * var(--indent));
+  border-collapse: collapse; display: block; overflow-x: auto; margin: 1em 0 1.4em;
+  width: max-content; min-width: calc(100% - var(--inset)); max-width: min(calc(100vw - 4rem), 1400px);
+  position: relative; left: calc(50% - var(--inset) / 2); transform: translateX(-50%);
+  font-family: var(--sans); font-size: .76rem; line-height: 1.35; font-variant-numeric: tabular-nums lining-nums;
+}
+/* Only a cell fold.lua found long may wrap, and only when the table is short of room. The longest kind
+   keeps a width of its own, or the others would squeeze it into a strip. */
+th, td {
+  border: 0; border-bottom: 1px solid var(--line); padding: .42em 1.1em .42em 0;
+  vertical-align: top; text-align: left; white-space: nowrap;
+}
+.wraps, .prose { white-space: normal; }
+.prose { min-width: 20em; }
+th { font-weight: 600; border-bottom: 1.5px solid var(--fg); vertical-align: bottom; }
+tbody:last-child tr:last-child td, tfoot tr:last-child td { border-bottom: 0; }
+table code { font-size: .92em; }
+/* A column heading sorts by its column. The mark's room is always kept, so a sort moves no column. */
+thead th { cursor: pointer; user-select: none; }
+thead th::after { content: "\2002▲"; font-size: .75em; color: var(--muted); opacity: 0; }
+thead th:hover::after { opacity: .45; }
+thead th[aria-sort]::after { opacity: 1; }
+thead th[aria-sort="descending"]::after { content: "\2002▼"; }
+
+/* A fold: closed it is its heading, shaded, with a mark after it, as nvim draws one. */
+details.fold { margin: .3em 0; }
+details.fold[open] { margin: .9em 0 1.4em; }
+details.fold > summary { list-style: none; cursor: pointer; border-radius: 4px; padding: .22em .6em; margin-left: -.6em; }
+details.fold[open] > summary { margin-bottom: .6em; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary > * { display: inline; margin: 0; }
+details.fold > summary > *::after { content: "\2002▾"; color: var(--muted); font-weight: normal; font-size: .8em; }
+details.fold:not([open]) > summary > *::after { content: "\2002▸"; }
+details.fold:not([open]) > summary, details.fold > summary:hover { background: var(--fold); }
+.fold-body { padding-left: var(--indent); }
+
+/* The help. Its id has a dot, which no heading's id has, so a section named "Help" cannot take it. */
+.help-button {
+  position: fixed; right: 1rem; bottom: 1rem; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  border: 1px solid var(--line); background: var(--fold); color: var(--muted); font: 600 .85rem var(--sans); cursor: pointer;
+}
+.help-button:hover { color: var(--fg); }
+.help-popup {
+  inset: auto 1rem 3.4rem auto; margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .14); padding: .9rem 1.1rem; font: .72rem/1.5 var(--sans); color: var(--fg);
+}
+.help-popup h2 { font: 600 .78rem var(--sans); margin: 0 0 .5em; }
+.help-popup dl + h2 { margin-top: .9em; }
+.help-popup dl { display: grid; grid-template-columns: 4.5em auto; gap: .15em 1.1em; margin: 0; }
+.help-popup dt { font-family: var(--mono); font-size: .92em; white-space: nowrap; }
+.help-popup dd { margin: 0; }
+.help-popup p { margin: .7em 0 0; color: var(--muted); }
+</style>
+<script src="$assets$/page.js"></script>
+</head>
+<body>
+$body$
+<button class="help-button" popovertarget="md-view.help" title="Shortcuts">?</button>
+<div class="help-popup" id="md-view.help" popover>
+  <h2>Folds</h2>
+  <dl>
+    <dt>click</dt><dd>open or close the heading clicked</dd>
+    <dt>zM</dt><dd>close all</dd>
+    <dt>zR</dt><dd>open all</dd>
+    <dt>zr</dt><dd>open one level deeper</dd>
+    <dt>zm</dt><dd>close the deepest open level</dd>
+    <dt>za</dt><dd>toggle the section under the pointer</dd>
+    <dt>zo / zc</dt><dd>open / close it</dd>
+    <dt>zO</dt><dd>open it and everything inside</dd>
+    <dt>?</dt><dd>this help; Esc closes it</dd>
+  </dl>
+  <h2>Tables</h2>
+  <dl>
+    <dt>click</dt><dd>a column heading sorts by it: up, down, then as written</dd>
+    <dt>▲ ▼</dt><dd>the column the rows are in order of, as written too</dd>
+  </dl>
+  <p class="help-level"></p>
+</div>
+</body>
+</html>
