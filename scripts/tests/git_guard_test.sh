@@ -77,6 +77,27 @@ expect ask '\git push -f'
 expect ask 'sudo git push -f'
 expect ask 'env GIT_TRACE=1 git push --force'
 expect ask '(cd repo && git push -f)'
+# A value of git's own options that is quoted, substituted or escaped:
+expect ask 'git -C "/tmp/my repo" push --force origin main'
+expect ask "git -C '/tmp/my repo' push --force"
+expect ask 'git -C /tmp/my\ repo push --force'
+expect ask 'git -C ~/"my repo"/"a b" push --force'
+expect ask 'git -C "$(pwd)" push --force'
+expect ask 'git -C $(git rev-parse --show-toplevel) push --force'
+expect ask 'git -C "$(git -C "my repo" rev-parse --show-toplevel)" push --force'
+expect ask 'git -C "$(dirname "$(realpath "$f")")" push --force'
+expect ask 'git -C `pwd` push --force'
+expect ask 'git --git-dir="/tmp/my repo/.git" push --force'
+expect ask 'git -c user.name="A B" -C "my repo" push origin +main'
+expect ask "bash -c \"git -C 'my repo' push --force\""
+expect ask 'bash -c "git -C \"my repo\" push --force"'
+expect ask 'echo "$(git -C "my repo" push --force)"'
+expect ask $'git push \\\n  --force origin main'
+# Flags git takes shortened, and --prune, which deletes remote refs:
+expect ask 'git push --forc origin main'
+expect ask 'git push --mir backup'
+expect ask 'git push --del origin old'
+expect ask 'git push --prune origin'
 
 # --- everything else runs unprompted ---------------------------------------
 expect allow 'git push'
@@ -88,6 +109,11 @@ expect allow 'git status'
 expect allow 'git commit -m "push -f is never ok"'
 expect allow 'git log --format=%d -- push'
 expect allow 'git fetch origin +refs/heads/*:refs/remotes/origin/*'
+expect allow 'git -C "my repo" push origin main'
+expect allow 'git -C "$(git rev-parse --show-toplevel)" push -u origin feature'
+expect allow 'git -C "my repo" commit -m "push -f is never ok"'
+expect allow 'git push --follow-tags --progress origin main'
+expect allow $'git push \\\n  origin main'
 expect allow 'ls -la'
 
 # --- fail closed: no jq on PATH -------------------------------------------
