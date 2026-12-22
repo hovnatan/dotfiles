@@ -11,10 +11,6 @@
   },
   "permissions": {
     "allow": [
-      "Bash(git log *)",
-      "Bash(git status *)",
-      "Bash(git diff *)",
-      "Bash(git show *)",
       "Bash(tmux list-*)",
       "Bash(tmux show-*)",
       "Bash(tmux display-message *)",
@@ -22,7 +18,8 @@
       "Bash(tmux info *)"
     ],
     "deny": [
-      "Read(//**/.env)"
+      "Read(//**/.env)",
+      "Read(//**/.env.*)"
     ],
     "defaultMode": "auto"
   },
@@ -185,7 +182,5 @@
   "showMessageTimestamps": true,
   "remoteControlAtStartup": true,
   "inputNeededNotifEnabled": true,
-  "agentPushNotifEnabled": true,
-  "skipAutoPermissionPrompt": true,
-  "voiceEnabled": false
+  "agentPushNotifEnabled": true
 }
