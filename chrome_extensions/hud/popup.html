@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Window sets</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <search>
+        <label for="query">Open in this window</label>
+        <input
+          id="query"
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="rows"
+          aria-expanded="false"
+          placeholder="Find a set"
+          autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          autofocus
+        />
+        <div id="rows" role="listbox" aria-label="Sets"></div>
+        <p id="empty" role="status"></p>
+      </search>
+      <form id="save">
+        <label for="name">Save this window as</label>
+        <div class="field">
+          <input
+            id="name"
+            name="name"
+            type="text"
+            placeholder="Name"
+            aria-describedby="hint"
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="60"
+            required
+          />
+          <button id="submit" type="submit">Save</button>
+        </div>
+        <p id="hint"></p>
+      </form>
+      <p id="error" role="alert"></p>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

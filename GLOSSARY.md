@@ -99,12 +99,18 @@ _Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 
 **Row**:
 A selectable item in a list: in a **Pane** of the **HUD**, such as a window or an
-eye-break choice, or in a **Picker**. A Chrome window's is titled by the window's first
-named tab group (`gsuite`) when it has one, not by its tab's title, and a Rex window's by
-its session (`dotfiles`). Live window states
+eye-break choice, or in a **Picker**. A Chrome window's is titled by the name it was
+given in Chrome (Window > Name Window: `gsuite`) when it has one, else by its tab's
+title, and a Rex window's by its session (`dotfiles`). Live window states
 sit as a trailing symbol on the right: an amber bell for a Ghostty bell, a red camera
 or mic for a recording Chrome window, and a neutral speaker for one playing audio.
 _Avoid_: Item, entry, option
+
+**Window set**:
+The tabs a named Chrome window opens with: a folder of that name (`gsuite`) in the
+`Windows` folder on the bookmarks bar, opened and saved from the popup of
+`chrome_extensions/hud/`.
+_Avoid_: Tab group, session, workspace
 
 **Tag**:
 A word under the title in a window's **Row** saying where the window belongs when its app

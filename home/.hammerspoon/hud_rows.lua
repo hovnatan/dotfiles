@@ -86,7 +86,7 @@ function M.new(symbols, rexSessions)
       local title, tags, emblem, status = w.title, {}, nil, nil
       if w.appBundleId == chrome.BUNDLE_ID then
         local info = chromeInfo[w.id]
-        title = info.group or info.title
+        title = info.title
         emblem = info.profile and chromeProfileEmblem(info.profile)
         status = STATUSES[info.media]
       elseif w.appBundleId == ghostty.BUNDLE_ID then

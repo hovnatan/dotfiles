@@ -2,7 +2,7 @@
 -- hud_rows.lua, wired into hud.lua): a Ghostty title's leading "(<machine>) "
 -- stripped into a tag, or an Emblem where the machine has a color; a Chrome
 -- title's profile suffix stripped into an Emblem
--- and its first named tab group promoted to the row title. A Rex window's
+-- and its tab group marker dropped. A Rex window's
 -- row is hud_rex_test.lua's.
 -- Runs under plain Lua in CI on Linux and macOS.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
@@ -235,16 +235,20 @@ test("Chrome windows strip suffix and carry their profile as an Emblem in its Ch
   eq(rows[1].detail, "", "current carries no detail text")
   eq(rows[2].title, "Inbox - Gmail", "other profile tab title stripped")
   eq(rows[3].title, "Docs", "personal tab title stripped")
-  eq(rows[4].title, "gsuite", "Chrome pane replaces window title with the tab group")
+  eq(rows[4].title, "Meet - OKRs", "Chrome pane drops the tab group")
   eq(rows[4].status.symbol, "row-symbol:video.fill", "grouped Meet call keeps its recording symbol")
   eq(rows[4].status.tone, "red", "recording symbol is red")
-  eq(rows[5].title, "ops", "Chrome pane promotes Chrome's own marker to the title")
+  eq(rows[5].title, "How tabs work - Part of group docs - Chrome Help", "Chrome pane drops Chrome's own marker alone")
   eq(rows[5].status, nil, "quiet Chrome window carries no status")
 
   local allRows = d.world.lastPayload.panes.all_windows.rows
   eq(allRows[1].detail, "", "All windows drops app name and carries no current detail")
-  eq(allRows[4].title, "gsuite", "All windows replaces window title with the tab group")
-  eq(allRows[5].title, "ops", "All windows promotes Chrome's own marker to the title")
+  eq(allRows[4].title, "Meet - OKRs", "All windows drops the tab group")
+  eq(
+    allRows[5].title,
+    "How tabs work - Part of group docs - Chrome Help",
+    "All windows drops Chrome's own marker alone"
+  )
 
   for paneName, list in pairs({ chrome_windows = rows, all_windows = allRows }) do
     local function emblem(i)
@@ -254,7 +258,7 @@ test("Chrome windows strip suffix and carry their profile as an Emblem in its Ch
     eq(emblem(1), "work #0b57d0 #ffffff", paneName .. ": the work profile, white on its dark color")
     eq(emblem(2), "GuestName #636366 #ffffff", paneName .. ": a profile Chrome does not record, gray under its name")
     eq(emblem(3), "personal #fcdbc9 #000000", paneName .. ": the default profile, black on its pale color")
-    eq(emblem(4), "work #0b57d0 #ffffff", paneName .. ": a window titled by its tab group")
+    eq(emblem(4), "work #0b57d0 #ffffff", paneName .. ": a window with a tab group in front")
     eq(emblem(5), nil, paneName .. ": a title naming no profile")
     for i = 1, 5 do
       eq(#list[i].tags, 0, paneName .. ": the profile is no tag, row " .. i)
@@ -262,72 +266,24 @@ test("Chrome windows strip suffix and carry their profile as an Emblem in its Ch
   end
 end)
 
-test("Chrome rows prefer the window's first tab group from chrome_tabs over the active tab's group", function()
+test("a Chrome window given a name is titled by it, whatever tab is in front", function()
+  local function chromeWin(id, title)
+    return { id = id, title = title, appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = id }
+  end
   local mod = loadMod({
     frontApp = CHROME_APP,
     underPid = 20,
-    localConfig = { work_chrome_profile = "Profile 1", default_chrome_profile = "Default" },
-    chromeLocalState = {
-      profile = {
-        info_cache = {
-          ["Profile 1"] = { name = "alice@work.example" },
-          ["Default"] = { name = "alice@personal.example" },
-        },
-      },
-    },
     windows = {
-      {
-        id = 211,
-        title = "New Tab - Google Chrome - Alice (alice@work.example)",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 0,
-      },
-      {
-        id = 212,
-        title = "Meet - OKRs - Part of group docs - Google Chrome - Alice (alice@work.example)",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 1,
-      },
-      {
-        id = 213,
-        title = "Dashboard - Google Chrome - Alice (alice@work.example)",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 2,
-      },
-      {
-        id = 214,
-        title = "Calendar - Part of group home - Google Chrome - Alice (alice@personal.example)",
-        appBundleId = "com.google.Chrome",
-        appName = "Google Chrome",
-        lastFocusOrder = 3,
-      },
+      chromeWin(211, "backend - Google Chrome - Alice (alice@work.example)"),
+      chromeWin(212, "calls - Part of group docs - Camera recording - Google Chrome - Alice (alice@work.example)"),
     },
   })
-  local chromeTabs = require("chrome_tabs")
-  assert(chromeTabs.updateSnapshot(d.snapshot("work-profile-uuid", {
-    d.snapshotWindow({ id = 1, focused = true, activeTabTitle = "New Tab", groups = { "gsuite" } }),
-    d.snapshotWindow({ id = 2, activeTabTitle = "Meet - OKRs", activeTabGroup = "docs", groups = { "gsuite" } }),
-    d.snapshotWindow({ id = 3, activeTabTitle = "Dashboard" }),
-  })))
-
   mod.open({ x = 800, y = 400 }, CHROME_APP)
   for _, paneName in ipairs({ "chrome_windows", "all_windows" }) do
     local rows = d.world.lastPayload.panes[paneName].rows
-
-    eq(rows[1].title, "gsuite", paneName .. " uses first tab group as title for ungrouped active tab")
-    eq(rows[1].emblem.text, "work", paneName .. " work profile Emblem")
-
-    eq(rows[2].title, "gsuite", paneName .. " uses first tab group as title even when active tab is in another group")
-    eq(rows[2].emblem.text, "work", paneName .. " keeps profile Emblem")
-
-    eq(rows[3].title, "Dashboard", paneName .. " keeps active tab title when window has no tab group")
-    eq(rows[3].emblem.text, "work", paneName .. " work profile Emblem")
-
-    eq(rows[4].title, "home", paneName .. " promotes active tab's group to title when profile is unreported")
-    eq(rows[4].emblem.text, "personal", paneName .. " personal profile Emblem")
+    eq(rows[1].title, "backend", paneName .. ": the name")
+    eq(rows[2].title, "calls", paneName .. ": without the group of the tab in front")
+    eq(rows[2].status.text, "recording", paneName .. ": its status kept")
   end
 end)
 
@@ -355,10 +311,8 @@ test("Chrome rows surface recording and audio states as trailing status symbols"
       activeTabTitle = "Meet - OKRs",
       activeTabAudible = true,
       anyTabAudible = true,
-      activeTabGroup = "gsuite",
-      groups = { "gsuite" },
     }),
-    d.snapshotWindow({ id = 2, activeTabTitle = "Roadmap", anyTabAudible = true, groups = { "docs" } }),
+    d.snapshotWindow({ id = 2, activeTabTitle = "Roadmap", anyTabAudible = true }),
   })))
 
   mod.open({ x = 800, y = 400 }, CHROME_APP)
@@ -376,19 +330,19 @@ test("Chrome rows surface recording and audio states as trailing status symbols"
     return string.format("%s | %s", row.title, s and (s.symbol .. " " .. (s.tone or "-") .. " " .. s.text) or "-")
   end
   local rows = payload.panes.chrome_windows.rows
-  eq(stateOf(rows[1]), "gsuite | row-symbol:video.fill red recording", "camera+mic recording wins over audio")
+  eq(stateOf(rows[1]), "Meet - OKRs | row-symbol:video.fill red recording", "camera+mic recording wins over audio")
   eq(stateOf(rows[2]), "Photo | row-symbol:video.fill red recording", "camera recording stripped to video symbol")
   eq(stateOf(rows[3]), "Huddle | row-symbol:mic.fill red recording", "mic recording stripped to mic symbol")
   eq(stateOf(rows[4]), "Lo-fi | row-symbol:speaker.wave.2.fill - audio", "active audio stripped to speaker symbol")
   eq(stateOf(rows[5]), "Spotify - Pinned | row-symbol:speaker.wave.2.fill - audio", "pinned audio stripped cleanly")
   eq(stateOf(rows[6]), "YouTube - Audio muted | -", "muted tab shows no audio symbol")
-  eq(stateOf(rows[7]), "docs | row-symbol:speaker.wave.2.fill - audio", "background tab audio shown on grouped window")
+  eq(stateOf(rows[7]), "Roadmap | row-symbol:speaker.wave.2.fill - audio", "background tab audio shown")
 
   mod.open({ x = 800, y = 400 }, CHROME_APP)
   eq(d.world.lastPayload.icons, nil, "row status symbols are sent once")
 end)
 
-test("an opening matches the Chrome windows to their tab groups once, for all its panes", function()
+test("an opening matches the Chrome windows to the reported ones once, for all its panes", function()
   local mod = loadMod({ frontApp = CHROME_APP, underPid = 20 })
   local chromeTabs = require("chrome_tabs")
   local describe, calls = chromeTabs.describe, 0

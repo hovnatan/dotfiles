@@ -2,9 +2,7 @@
 // what it sends, which failures it retries and which it lets out. Runs under
 // Node from scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { finish, repo, test } from './node_runner.js';
+import { finish, loadHudModule, test } from './node_runner.js';
 
 const timers = [];
 globalThis.setTimeout = (fn, ms) => {
@@ -59,21 +57,25 @@ let getAllWindows = async () => [{ id: 1, type: 'normal', state: 'normal', focus
 globalThis.chrome = {
   runtime: area(),
   tabs: area(),
-  tabGroups: area({ query: async () => [] }),
   windows: area({ getAll: () => getAllWindows() }),
   alarms: area({ get: async () => undefined, create: async () => {} }),
-  storage: { local: { get: async () => ({ profileKey: 'prof-test' }), set: async () => {} } },
+  storage: {
+    local: { get: async () => ({ profileKey: 'prof-test' }), set: async () => {} },
+    session: area({ get: async (defaults) => defaults }),
+  },
+  action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {}, setTitle: async () => {} },
 };
 
 const requests = [];
-let answer = async () => ({ ok: true });
+let answer = async () => ({ ok: true, json: async () => ({}) });
 globalThis.fetch = (url, init) => {
   requests.push({ url, body: JSON.parse(init.body) });
   return answer();
 };
 
-const { ENDPOINT } = await import(pathToFileURL(path.join(repo, 'chrome_extensions/hud/snapshot.mjs')).href);
-await import(pathToFileURL(path.join(repo, 'chrome_extensions/hud/background.js')).href);
+const { ADDRESS } = await loadHudModule('hammerspoon.mjs');
+const { SNAPSHOT_PATH } = await loadHudModule('snapshot.mjs');
+await loadHudModule('background.js');
 await settle();
 
 await test('a tab event sends one snapshot after the debounce', async () => {
@@ -81,7 +83,7 @@ await test('a tab event sends one snapshot after the debounce', async () => {
   chrome.tabs.onActivated.fire({});
   assert.deepEqual(await runTimers(), [50]);
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, ENDPOINT);
+  assert.equal(requests[0].url, ADDRESS + SNAPSHOT_PATH);
   assert.equal(requests[0].body.profileKey, 'prof-test');
   assert.deepEqual(
     requests[0].body.windows.map((w) => w.id),
@@ -102,7 +104,7 @@ await test('an unreachable Hammerspoon is tried again after 2 s and 5 s, then le
 
 await test('a snapshot that cannot be built is an error, not a retry, and the next event still sends', async () => {
   requests.length = 0;
-  answer = async () => ({ ok: true });
+  answer = async () => ({ ok: true, json: async () => ({}) });
   const working = getAllWindows;
   getAllWindows = async () => {
     throw new Error('windows unavailable');

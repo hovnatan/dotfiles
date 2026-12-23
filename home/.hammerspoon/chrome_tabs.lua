@@ -1,20 +1,19 @@
--- Chrome tab-group and audio snapshots pushed by chrome_extensions/hud/ over
--- loopback HTTP so the HUD can title each Chrome window with its first named
--- tab group even when another tab is active, and mark windows playing sound in
--- any tab.
+-- Snapshots of Chrome's windows pushed by chrome_extensions/hud/ over loopback
+-- HTTP, so the HUD can mark windows playing sound in any tab, not the one in
+-- front alone, and knows a window Chrome gives no title for.
 --
 --   Chrome extension (per profile) --POST 127.0.0.1:47891/snapshot--> here
---   hud_rows.lua --describe(windows)--> window id -> { title, profile, group, media }
+--   hud_rows.lua --describe(windows)--> window id -> { title, profile, media }
 --
--- chrome_extensions/new_tabs/ posts each thing it does to a tab strip to
--- /action, and it goes into this log: one timeline of the groups each window
--- has and of what moved a tab out of one.
+-- The hud extension opens a set of tabs as a window of a given name, or brings
+-- forward the one that has it (window_sets.mjs), and has the names read, and
+-- sets one, at /names and /names/result.
 --
--- A window an extension reported is titled by the first group that extension
--- gave it, or left alone when it gave none. One no extension reported (none
--- installed in its profile, or a tie chrome_tabs_match.lua would not guess at)
--- is titled by the group of its tab in front, which its title carries. One
--- Chrome gives no title for gets its tab's title and its profile from here too.
+-- A window's title is its name where it was given one (Window > Name Window),
+-- else its tab's, and Chrome gives windowd that itself. The names are read here
+-- (chrome_names.lua) only to find a named window among the reported ones, whose
+-- tab titles are all the extension knows: when an opening leaves windows over,
+-- for the next one.
 -- Snapshots, and the profile bindings and window links learned from them
 -- (chrome_tabs_match.lua), outlive a reload in hs.settings, written at shutdown
 -- and when one is learned: a snapshot changes with every tab switch, and a
@@ -28,15 +27,17 @@ local M = {}
 local HOST = "127.0.0.1"
 local PORT = 47891
 local SNAPSHOT_PATH = "/snapshot"
-local SNAPSHOT_VERSION = 3
--- chrome_extensions/new_tabs/action_log.mjs, held to these by
--- scripts/tests/chrome_new_tabs_extension_action_log_test.mjs.
-local ACTION_PATH = "/action"
-local ACTION_VERSION = 1
-local ACTION_FIELDS = { version = "number", message = "string" }
-local MAX_ACTION_BYTES = 500
+local SNAPSHOT_VERSION = 4
+-- chrome_extensions/hud/window_names.mjs, held to these by
+-- scripts/tests/chrome_hud_window_names_test.mjs.
+local NAMES_PATH = "/names"
+local NAMES_RESULT_PATH = "/names/result"
+local NAMES_VERSION = 2
+-- "or nil" is a field left out when there is nothing to say.
+local NAMES_FIELDS = { version = "number", window = "number or nil", name = "string or nil" }
+local NAMES_RESULT_FIELDS = { version = "number", ticket = "number" }
+local MAX_NAME_BYTES = 200
 
--- "or nil" is a field left out when there is nothing to say, never sent empty.
 local SNAPSHOT_FIELDS = { version = "number", profileKey = "string", sentAt = "number", windows = "table" }
 local WINDOW_FIELDS = {
   id = "number",
@@ -47,9 +48,6 @@ local WINDOW_FIELDS = {
   activeTabTitle = "string",
   activeTabAudible = "boolean",
   anyTabAudible = "boolean",
-  activeTabGroup = "string or nil",
-  -- Each named tab group once, in tab strip order.
-  groups = "table",
 }
 -- One of chrome_tabs_match.lua's links.
 local LINK_FIELDS = { window = "number", profile = "string or nil" }
@@ -65,10 +63,13 @@ local JSON_HEADERS = { ["Content-Type"] = "application/json" }
 local log
 log, M.logDir = require("event_log").new("chrome_tabs", { console = false })
 local fail, guarded = require("failure").new("chrome_tabs", log)
+local names = require("chrome_names").new(log, fail, guarded)
 
 local server = nil
 local state = { profiles = {}, bindings = {}, links = {} }
 local loggedNotes = ""
+-- The windows left over that the names were last read for.
+local namesReadFor = nil
 
 local function checkFields(tbl, fields, label)
   if type(tbl) ~= "table" then
@@ -80,12 +81,8 @@ local function checkFields(tbl, fields, label)
     end
   end
   for key, kind in pairs(fields) do
-    local value = tbl[key]
-    if not kind:find(type(value), 1, true) then
+    if not kind:find(type(tbl[key]), 1, true) then
       return nil, string.format("%s.%s must be a %s", label, key, kind)
-    end
-    if value == "" and kind == "string or nil" then
-      return nil, string.format("%s.%s must be a non-empty string when present", label, key)
     end
   end
   return true
@@ -110,7 +107,7 @@ function M.validateSnapshot(data)
   if data.version ~= SNAPSHOT_VERSION then
     return nil,
       string.format(
-        "unsupported snapshot version: %s from profile %s; reload HUD Tab Groups in that profile's chrome://extensions",
+        "unsupported snapshot version: %s from profile %s; reload HUD Windows in that profile's chrome://extensions",
         tostring(data.version),
         data.profileKey:sub(1, 8)
       )
@@ -127,28 +124,16 @@ function M.validateSnapshot(data)
     if not ok then
       return nil, err
     end
-    if not isDenseArray(w.groups) then
-      return nil, label .. ".groups must be a dense array"
-    end
-    for _, group in ipairs(w.groups) do
-      if type(group) ~= "string" or group == "" then
-        return nil, label .. ".groups must hold non-empty strings"
-      end
-    end
   end
   return data
 end
 
-local function summarizeWindows(windows)
-  local parts = {}
+local function listWindows(windows)
+  local ids = {}
   for _, w in ipairs(windows) do
-    local tag = #w.groups > 0 and table.concat(w.groups, "+") or "-"
-    if w.incognito then
-      tag = tag .. "(incog)"
-    end
-    table.insert(parts, tag)
+    table.insert(ids, w.id .. (w.incognito and "(incog)" or ""))
   end
-  return table.concat(parts, ", ")
+  return table.concat(ids, ", ")
 end
 
 local function saveState()
@@ -201,32 +186,71 @@ function M.updateSnapshot(data)
   state.profiles[snap.profileKey] = snap
   replaceOldKey(snap)
   pruneProfiles()
-  -- The tab in front changes far more often than the groups do.
-  local groups = summarizeWindows(snap.windows)
-  if not prev or summarizeWindows(prev.windows) ~= groups then
-    log("snapshot profile=%s windows=%d [%s]", snap.profileKey:sub(1, 8), #snap.windows, groups)
+  -- The tab in front changes far more often than the windows do.
+  local listed = listWindows(snap.windows)
+  if not prev or listWindows(prev.windows) ~= listed then
+    log("snapshot profile=%s windows=%d [%s]", snap.profileKey:sub(1, 8), #snap.windows, listed)
   end
   return snap
 end
 
--- `data` itself once its message is in the log, else nil and what is wrong
--- with it.
-function M.logAction(data)
-  local ok, err = checkFields(data, ACTION_FIELDS, "action")
+local function checkNamesRequest(data, fields, label)
+  local ok, err = checkFields(data, fields, label)
+  if ok and data.version ~= NAMES_VERSION then
+    return nil, string.format("unsupported %s version: %s", label, tostring(data.version))
+  end
+  return ok, err
+end
+
+-- Starts a read of the window names, once it has given window `window` the name
+-- `name` where those are sent. It takes a moment, and an answer cannot wait: the
+-- ticket is for asking after it.
+local function askNames(data)
+  local ok, err = checkNamesRequest(data, NAMES_FIELDS, "names")
   if not ok then
     return nil, err
   end
-  if data.version ~= ACTION_VERSION then
-    return nil, "unsupported action version: " .. tostring(data.version)
+  local id, name = data.window, data.name
+  if id == nil and name == nil then
+    return { ok = true, ticket = names.ask() }
   end
-  if data.message == "" or #data.message > MAX_ACTION_BYTES or data.message:find("%c") then
-    return nil, string.format("action.message must be one line of 1 to %d bytes", MAX_ACTION_BYTES)
+  if not math.tointeger(id) then
+    return nil, "names.window must be a window id"
   end
-  log("new_tabs: %s", data.message)
-  return data
+  if not name or name == "" or #name > MAX_NAME_BYTES or name:find("%c") then
+    return nil, string.format("a window's name must be one line of 1 to %d bytes", MAX_NAME_BYTES)
+  end
+  return { ok = true, ticket = names.ask({ id = math.tointeger(id), name = name }) }
 end
 
-local RECEIVERS = { [SNAPSHOT_PATH] = M.updateSnapshot, [ACTION_PATH] = M.logAction }
+local function tellNames(data)
+  local ok, err = checkNamesRequest(data, NAMES_RESULT_FIELDS, "names result")
+  if not ok then
+    return nil, err
+  end
+  local outcome = names.outcome(data.ticket)
+  if not outcome then
+    return { ok = true, ended = false }
+  end
+  local windows = {}
+  for id, name in pairs(names.byId) do
+    table.insert(windows, { id = id, name = name })
+  end
+  return { ok = true, ended = true, error = outcome.error, windows = windows }
+end
+
+local function takeSnapshot(data)
+  local snap, err = M.updateSnapshot(data)
+  return snap and { ok = true }, err
+end
+
+-- Each takes the decoded body and returns the answer, or nil and what is wrong
+-- with it.
+local RECEIVERS = {
+  [SNAPSHOT_PATH] = takeSnapshot,
+  [NAMES_PATH] = askNames,
+  [NAMES_RESULT_PATH] = tellNames,
+}
 
 local function headerValue(headers, wanted)
   if type(headers) ~= "table" then
@@ -243,7 +267,7 @@ end
 
 local function reject(status, err, fmt, ...)
   log("http rejected (%d): %s", status, string.format(fmt, ...))
-  return string.format('{"ok":false,"error":"%s"}', err), status, JSON_HEADERS
+  return hs.json.encode({ ok = false, error = err }), status, JSON_HEADERS
 end
 
 function M.handleRequest(method, path, headers, body)
@@ -267,21 +291,25 @@ function M.handleRequest(method, path, headers, body)
   if not ok then
     return reject(400, "invalid json", "invalid JSON body")
   end
-  local accepted, err = receive(decoded)
-  if not accepted then
-    return reject(400, "invalid body", "%s (%s)", err, origin)
+  local answer, err = receive(decoded)
+  if not answer then
+    return reject(400, err, "%s (%s)", err, origin)
   end
-  return '{"ok":true}', 200, JSON_HEADERS
+  return hs.json.encode(answer), 200, JSON_HEADERS
 end
 
--- Each of windowd's Chrome `windows` by id: its tab's `title` and `profile`
--- suffix (or nil) as chrome.parseWindowTitle reads them, the tab `group` to
--- title it by (or nil) and its `media` state ("camera", "mic", "audio" or
--- nil). A recording shows over sound, as in Chrome's own title.
+-- Each of windowd's Chrome `windows` by id: its `title` and `profile` suffix
+-- (or nil) as chrome.parseWindowTitle reads them and its `media` state
+-- ("camera", "mic", "audio" or nil). A recording shows over sound, as in
+-- Chrome's own title.
 function M.describe(windows)
   local parsed = match.parse(windows)
-  local matches, learned, notes, links =
-    match.match(parsed, state.profiles, state.bindings, state.links, windows.searching)
+  local matches, learned, notes, links, leftOver =
+    match.match(parsed, state.profiles, names.byId, state.bindings, state.links, windows.searching)
+  if leftOver and (leftOver ~= namesReadFor or names.error) then
+    namesReadFor = leftOver
+    names.ask()
+  end
 
   local news = false
   for pk, bucket in pairs(learned) do
@@ -314,11 +342,10 @@ function M.describe(windows)
 
   local described = {}
   for _, window in ipairs(parsed) do
-    local found = matches[window.id] or { firstGroup = window.activeGroup }
+    local found = matches[window.id] or {}
     described[window.id] = {
       title = found.title or window.title,
       profile = found.profile or window.profile,
-      group = found.firstGroup,
       media = window.media or (found.audible and "audio") or nil,
     }
   end
@@ -416,11 +443,12 @@ function M.start()
   assert(srv:start(), string.format("chrome_tabs: could not start httpserver on %s:%d", HOST, PORT))
   server = srv
   log(
-    "listening on http://%s:%d%s and %s (restored %d profile(s))",
+    "listening on http://%s:%d%s, %s and %s (restored %d profile(s))",
     HOST,
     PORT,
     SNAPSHOT_PATH,
-    ACTION_PATH,
+    NAMES_PATH,
+    NAMES_RESULT_PATH,
     M.status().profiles
   )
 

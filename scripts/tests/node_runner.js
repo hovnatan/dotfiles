@@ -3,6 +3,8 @@
 // a test file ends with finish().
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const repo = process.argv[2];
 const logPath = process.argv[3];
@@ -46,4 +48,6 @@ function finish() {
   note('ALL PASSED');
 }
 
-module.exports = { repo, test, finish };
+const loadHudModule = (file) => import(pathToFileURL(path.join(repo, 'chrome_extensions/hud', file)).href);
+
+module.exports = { repo, test, finish, loadHudModule };

@@ -4,8 +4,8 @@
 -- Chrome's extension API exposes its own window ids, not macOS CGWindowIDs, and
 -- does not expose profile names. Matching therefore binds each extension
 -- profileKey to a macOS profile suffix 1-to-1 using all windows in that profile,
--- prefers the bindings it is handed, and refuses to guess on a tie between
--- windows with different firstGroups.
+-- prefers the bindings it is handed, and of windows that tie says only what
+-- holds for each of them.
 --
 -- A title says which window is which only while it is there (Chrome gives a
 -- window an empty one at times, for minutes on end: seen 2026-12-16, in full
@@ -23,14 +23,14 @@ local chrome = require("chrome")
 
 local M = {}
 
--- The group a window is labelled by: the first of its named ones in strip order.
-local function firstGroup(ew)
-  return ew.groups[1]
-end
-
--- What a match says of a window found to be the extension's `ew`.
-local function matchEntry(ew)
-  return { firstGroup = firstGroup(ew), audible = ew.anyTabAudible }
+-- The extension's window `ew` with the `title` Chrome shows for it: the name it
+-- was given, else its tab's.
+local function withTitle(ew, names)
+  local titled = { title = names[ew.id] or ew.activeTabTitle }
+  for field, value in pairs(ew) do
+    titled[field] = value
+  end
+  return titled
 end
 
 local function windowScore(parsed, ew)
@@ -38,21 +38,16 @@ local function windowScore(parsed, ew)
     return nil
   end
   local score
-  if parsed.title == ew.activeTabTitle then
+  if parsed.title == ew.title then
     score = 100
-  elseif ew.activeTabTitle ~= "" and parsed.title:sub(1, #ew.activeTabTitle + 3) == ew.activeTabTitle .. " - " then
-    -- The tab states chrome.parseWindowTitle leaves on the tab's own title
-    -- (" - Pinned", " - Audio muted").
+  elseif ew.title ~= "" and parsed.title:sub(1, #ew.title + 3) == ew.title .. " - " then
+    -- The tab states chrome.parseWindowTitle leaves on the title (" - Pinned",
+    -- " - Audio muted").
     score = 50
   else
     return nil
   end
 
-  if parsed.activeGroup ~= nil and ew.activeTabGroup == parsed.activeGroup then
-    score = score + 30
-  elseif parsed.activeGroup == nil and ew.activeTabGroup == nil then
-    score = score + 10
-  end
   if parsed.isMinimized == ew.minimized then
     score = score + 20
   end
@@ -95,152 +90,74 @@ local function certainLinks(sides)
   return links
 end
 
+-- Those of `windows` whose id is not in `taken`.
+local function without(windows, taken)
+  local left = {}
+  for _, w in ipairs(windows) do
+    if not taken[w.id] then
+      table.insert(left, w)
+    end
+  end
+  return left
+end
+
+-- Best score first. Windows that tie are matched where there is a reported one
+-- for each, as audible only when every one they tie for is.
 -- Returns the matches by window id, how many and their score, and what to log.
-local function matchBucket(parsedList, extList)
-  local nW, nE = #parsedList, #extList
-  local scores = {}
-  for i = 1, nW do
-    scores[i] = {}
-    for j = 1, nE do
-      scores[i][j] = windowScore(parsedList[i], extList[j])
-    end
-  end
-
-  local usedW, usedE = {}, {}
-  local matched = {}
-  local matchedCount, totalScore = 0, 0
-  local notes = {}
-
+local function matchBucket(windows, reported)
+  local matched, matchedCount, totalScore, notes = {}, 0, 0, {}
   while true do
-    local bestScore = nil
-    for i = 1, nW do
-      if not usedW[i] then
-        for j = 1, nE do
-          if not usedE[j] and scores[i][j] and (bestScore == nil or scores[i][j] > bestScore) then
-            bestScore = scores[i][j]
-          end
+    local best, bestW, bestE
+    for _, p in ipairs(windows) do
+      for _, ew in ipairs(reported) do
+        local score = windowScore(p, ew)
+        if score and (not best or score > best) then
+          best, bestW, bestE = score, p, ew
         end
       end
     end
-    if not bestScore then
-      break
+    if not best then
+      return matched, matchedCount, totalScore, notes
     end
 
-    local wAdj, eAdj = {}, {}
-    for i = 1, nW do
-      if not usedW[i] then
-        for j = 1, nE do
-          if not usedE[j] and scores[i][j] == bestScore then
-            wAdj[i] = wAdj[i] or {}
-            table.insert(wAdj[i], j)
-            eAdj[j] = eAdj[j] or {}
-            table.insert(eAdj[j], i)
-          end
-        end
+    -- The windows that tie at `best`, and the reported ones they tie for.
+    local tiedW, tiedE, allAudible = {}, {}, true
+    for _, p in ipairs(windows) do
+      if windowScore(p, bestE) == best then
+        table.insert(tiedW, p)
+      end
+    end
+    for _, ew in ipairs(reported) do
+      if windowScore(bestW, ew) == best then
+        table.insert(tiedE, ew)
+        allAudible = allAudible and ew.anyTabAudible
       end
     end
 
-    -- First take any window with a single candidate at bestScore that no other
-    -- single-candidate window also demands exclusively.
-    local forcedCount = {}
-    for i, js in pairs(wAdj) do
-      if #js == 1 then
-        local j = js[1]
-        forcedCount[j] = (forcedCount[j] or 0) + 1
+    local takenW, takenE = {}, {}
+    for i, p in ipairs(tiedW) do
+      takenW[p.id] = true
+      if tiedE[i] then
+        takenE[tiedE[i].id] = true
+      end
+      if #tiedW <= #tiedE then
+        matched[p.id] = { audible = allAudible }
+        matchedCount, totalScore = matchedCount + 1, totalScore + best
       end
     end
-
-    local progressed = false
-    for i = 1, nW do
-      local js = wAdj[i]
-      if js and #js == 1 and not usedW[i] then
-        local j = js[1]
-        if not usedE[j] and forcedCount[j] == 1 then
-          usedW[i], usedE[j] = true, true
-          matched[parsedList[i].id] = matchEntry(extList[j])
-          matchedCount = matchedCount + 1
-          totalScore = totalScore + bestScore
-          progressed = true
-        end
-      end
+    if #tiedW > #tiedE then
+      table.insert(
+        notes,
+        string.format(
+          "ambiguous match for %d Chrome window(s) titled %q against %d extension window(s)",
+          #tiedW,
+          bestW.title,
+          #tiedE
+        )
+      )
     end
-
-    if not progressed then
-      -- Only tied components remain at bestScore. Resolve a component only when
-      -- every candidate agrees on the same firstGroup and there are enough
-      -- candidates for every window; otherwise leave the component unmatched
-      -- rather than risk attaching the wrong group label.
-      local seenW, seenE = {}, {}
-      for startW = 1, nW do
-        if wAdj[startW] and not seenW[startW] then
-          local compW, compE = {}, {}
-          local queue = { { kind = "w", idx = startW } }
-          seenW[startW] = true
-          local head = 1
-          while head <= #queue do
-            local item = queue[head]
-            head = head + 1
-            if item.kind == "w" then
-              table.insert(compW, item.idx)
-              for _, j in ipairs(wAdj[item.idx]) do
-                if not seenE[j] then
-                  seenE[j] = true
-                  table.insert(queue, { kind = "e", idx = j })
-                end
-              end
-            else
-              table.insert(compE, item.idx)
-              for _, i in ipairs(eAdj[item.idx]) do
-                if not seenW[i] then
-                  seenW[i] = true
-                  table.insert(queue, { kind = "w", idx = i })
-                end
-              end
-            end
-          end
-
-          table.sort(compW)
-          table.sort(compE)
-          local agreed, allAudible = true, true
-          local sharedGroup = firstGroup(extList[compE[1]])
-          for _, j in ipairs(compE) do
-            agreed = agreed and firstGroup(extList[j]) == sharedGroup
-            allAudible = allAudible and extList[j].anyTabAudible
-          end
-
-          if agreed and #compW <= #compE then
-            for k = 1, #compW do
-              local i, j = compW[k], compE[k]
-              usedW[i], usedE[j] = true, true
-              local entry = matchEntry(extList[j])
-              entry.audible = allAudible
-              matched[parsedList[i].id] = entry
-              matchedCount = matchedCount + 1
-              totalScore = totalScore + bestScore
-            end
-          else
-            for _, i in ipairs(compW) do
-              usedW[i] = true
-            end
-            for _, j in ipairs(compE) do
-              usedE[j] = true
-            end
-            table.insert(
-              notes,
-              string.format(
-                "ambiguous match for %d Chrome window(s) titled %q against %d extension window(s)",
-                #compW,
-                parsedList[compW[1]].title,
-                #compE
-              )
-            )
-          end
-        end
-      end
-    end
+    windows, reported = without(windows, takenW), without(reported, takenE)
   end
-
-  return matched, matchedCount, totalScore, notes
 end
 
 -- Which bucket (macOS profile suffix) each profileKey's windows are matched
@@ -315,7 +232,7 @@ local function assignProfiles(profileKeys, bucketKeys, pairMetrics, bindings)
   end
 
   -- Keep only assignments shared by every optimal solution so tied profiles
-  -- never steal each other's labels; learn only bindings unambiguous without
+  -- never take each other's windows; learn only bindings unambiguous without
   -- relying on remembered history.
   return agreedAssignments(mostBound), agreedAssignments(best.solutions)
 end
@@ -339,29 +256,17 @@ local function relink(links, certain, parsed, reportedById, partial)
   return certain, linked
 end
 
--- Those of `windows` whose id is not in `taken`.
-local function without(windows, taken)
-  local left = {}
-  for _, w in ipairs(windows) do
-    if not taken[w.id] then
-      table.insert(left, w)
-    end
-  end
-  return left
-end
-
 -- windowd's Chrome windows, each with what its title says of it.
 function M.parse(windows)
   local parsed = {}
   for _, w in ipairs(windows) do
     if w.appBundleId == chrome.BUNDLE_ID then
-      local title, profile, activeGroup, media = chrome.parseWindowTitle(w.title)
+      local title, profile, media = chrome.parseWindowTitle(w.title)
       table.insert(parsed, {
         id = w.id,
         title = title,
         profile = profile,
         bucket = profile or "",
-        activeGroup = activeGroup,
         -- What windowd has for a window with no title is the app's name.
         isUntitled = w.title == "" or w.title == w.appName,
         isIncognito = profile == "Incognito",
@@ -376,16 +281,19 @@ function M.parse(windows)
 end
 
 -- M.parse's windows against `profiles` (profileKey -> snapshot), given the
--- `bindings` and `links` remembered from earlier calls; `partial` as relink's:
---   matches  window id -> { firstGroup = <name or nil>, audible = <boolean> },
---            for each window an extension window was found for; with its tab's
---            `title` and its `profile` (or nil) too where windowd had no title
+-- `names` of Chrome's windows by its own ids, and the `bindings` and `links`
+-- remembered from earlier calls; `partial` as relink's:
+--   matches  window id -> { audible = <boolean> }, for each window an extension
+--            window was found for; with its `title` and its `profile` (or nil)
+--            too where windowd had no title
 --   learned  profileKey -> profile suffix, the pairings that hold without
 --            `bindings`
 --   notes    what to log: the ties it would not guess at, and the windows with
 --            no title and no link
 --   links    all to remember now
-function M.match(parsed, profiles, bindings, links, partial)
+--   leftOver the windows left over, by id and title, where some are on both
+--            sides, as when one was named since `names` was read; else nil
+function M.match(parsed, profiles, names, bindings, links, partial)
   local regularBuckets, incognitoWindows = {}, {}
   for _, p in ipairs(parsed) do
     if p.isIncognito then
@@ -400,7 +308,8 @@ function M.match(parsed, profiles, bindings, links, partial)
   local profileKeys = {}
   for pk, snap in pairs(profiles) do
     local reg = {}
-    for _, ew in ipairs(snap.windows) do
+    for _, reported in ipairs(snap.windows) do
+      local ew = withTitle(reported, names)
       reportedById[ew.id] = ew
       table.insert(ew.incognito and incognitoExt or reg, ew)
     end
@@ -442,9 +351,9 @@ function M.match(parsed, profiles, bindings, links, partial)
     local link = links[tostring(p.id)]
     if link then
       local ew = reportedById[link.window]
-      local entry = matchEntry(ew)
+      local entry = { audible = ew.anyTabAudible }
       if p.isUntitled then
-        entry.title, entry.profile = ew.activeTabTitle, link.profile
+        entry.title, entry.profile = ew.title, link.profile
       end
       matches[p.id] = entry
     elseif p.isUntitled then
@@ -460,7 +369,17 @@ function M.match(parsed, profiles, bindings, links, partial)
     table.move(sideNotes, 1, #sideNotes, #notes + 1, notes)
   end
 
-  return matches, learned, notes, links
+  local leftOver, reportedCount = {}, 0
+  for _, p in ipairs(parsed) do
+    if not matches[p.id] then
+      table.insert(leftOver, p.id .. " " .. p.title)
+    end
+  end
+  for _ in pairs(reportedById) do
+    reportedCount = reportedCount + 1
+  end
+  local onBothSides = #leftOver > 0 and #parsed - #leftOver < reportedCount
+  return matches, learned, notes, links, onBothSides and table.concat(leftOver, "\n") or nil
 end
 
 return M

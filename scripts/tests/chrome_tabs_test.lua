@@ -8,7 +8,7 @@ local eq, test = h.eq, h.test
 local match = require("chrome_tabs_match")
 
 local function matchWindows(windows, profiles, bindings)
-  return match.match(match.parse(windows), profiles, bindings, {})
+  return match.match(match.parse(windows), profiles, {}, bindings, {})
 end
 
 local makeWindow, makeSnapshot = d.snapshotWindow, d.snapshot
@@ -19,11 +19,11 @@ local loadFresh, makeWindowdChrome = doubles.loadFresh, doubles.makeWindowdChrom
 test("validateSnapshot accepts valid payload and rejects unknown fields or bad types", function()
   local mod = loadFresh()
   local valid = makeSnapshot("prof-a", {
-    makeWindow({ id = 1, activeTabTitle = "Docs", groups = { "gsuite" } }),
+    makeWindow({ id = 1, activeTabTitle = "Docs" }),
   })
   local snap, err = mod.validateSnapshot(valid)
   assert(snap ~= nil, "valid snapshot accepted: " .. tostring(err))
-  eq(snap.windows[1].groups[1], "gsuite", "groups preserved")
+  eq(snap.windows[1].activeTabTitle, "Docs", "its windows preserved")
 
   local badUnknown = makeSnapshot("prof-a", {})
   badUnknown.extra = true
@@ -36,11 +36,6 @@ test("validateSnapshot accepts valid payload and rejects unknown fields or bad t
   local s2, e2 = mod.validateSnapshot(badWin)
   eq(s2, nil, "unknown window field rejected")
   assert(e2:find("unknown field", 1, true), "error names unknown window field: " .. tostring(e2))
-
-  local badEmptyGroup = makeSnapshot("prof-a", { makeWindow({ id = 1, groups = { "" } }) })
-  local s3, e3 = mod.validateSnapshot(badEmptyGroup)
-  eq(s3, nil, "an empty group name rejected")
-  assert(e3:find("groups must hold non-empty strings", 1, true), "error explains it: " .. tostring(e3))
 
   local older = makeSnapshot("prof-a", { makeWindow({ id = 1 }) })
   older.version = 1
@@ -57,8 +52,8 @@ end)
 
 test("handleRequest enforces method, path, chrome-extension origin, json content-type, and schema", function()
   local snap = makeSnapshot("prof-http", {
-    makeWindow({ id = 1, activeTabTitle = "Inbox", groups = { "gsuite", "docs" } }),
-    makeWindow({ id = 2, activeTabTitle = "New Tab" }),
+    makeWindow({ id = 1, activeTabTitle = "Inbox" }),
+    makeWindow({ id = 2, activeTabTitle = "New Tab", incognito = true }),
   })
   local mod, world = loadFresh({ jsonDecodeMap = { ['{"ok":1}'] = snap } })
   mod.start()
@@ -96,24 +91,17 @@ test("handleRequest enforces method, path, chrome-extension origin, json content
     '{"ok":1}'
   )
   eq(code, 200, "valid extension post -> 200")
-  eq(body, '{"ok":true}', "200 body")
+  eq(body.ok, true, "200 body")
   eq(world.settingsWrites, nil, "a snapshot is not written to hs.settings as it arrives")
   local logged = table.concat(world.logs, "\n")
-  assert(logged:find("windows=2 [gsuite+docs, -]", 1, true), "every named group of each window is logged: " .. logged)
+  assert(logged:find("windows=2 [1, 2(incog)]", 1, true), "the windows are logged: " .. logged)
 end)
 
-test("matches first tab group when active tab is ungrouped, in another group, or carries tab-state suffix", function()
+test("a window is matched, sound in any tab and all, whatever its title says of the tab in front", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "New Tab", anyTabAudible = true, groups = { "gsuite" } }),
-      makeWindow({
-        id = 2,
-        activeTabTitle = "Meet - OKRs",
-        activeTabAudible = true,
-        anyTabAudible = true,
-        activeTabGroup = "docs",
-        groups = { "gsuite" },
-      }),
+      makeWindow({ id = 1, activeTabTitle = "New Tab", anyTabAudible = true }),
+      makeWindow({ id = 2, activeTabTitle = "Meet - OKRs", activeTabAudible = true }),
       makeWindow({ id = 3, activeTabTitle = "Dashboard" }),
     }),
   }
@@ -127,65 +115,46 @@ test("matches first tab group when active tab is ungrouped, in another group, or
   }
 
   local matches, bindings = matchWindows(windows, profiles, {})
-  assert(matches[201] ~= nil, "ungrouped active tab matched")
-  eq(matches[201].firstGroup, "gsuite", "ungrouped active tab gets window's firstGroup")
   eq(matches[201].audible, true, "background tab audio carried from anyTabAudible")
-  assert(matches[202] ~= nil, "tab with state suffix and second group matched")
-  eq(matches[202].firstGroup, "gsuite", "second-group active tab still gets window's firstGroup")
-  eq(matches[202].audible, true, "recording active tab carries audible state")
-  assert(matches[203] ~= nil, "window with no tab group is explicitly matched")
-  eq(matches[203].firstGroup, nil, "window with no tab group reports nil firstGroup")
+  eq(matches[202].audible, true, "a recording tab in a tab group is matched")
   eq(matches[203].audible, false, "a window with no tab sounding is not audible")
   eq(bindings["prof-work"], "Alice (alice@work.example)", "profile binding learned")
 end)
 
 test("disambiguates identical titles across profiles and remembers bindings after distinct tabs close", function()
-  local profiles = {
-    ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "PR #42", groups = { "dev" } }),
-      makeWindow({ id = 2, activeTabTitle = "New Tab", groups = { "ops" } }),
-    }),
-    ["prof-personal"] = makeSnapshot("prof-personal", {
-      makeWindow({ id = 3, activeTabTitle = "YouTube" }),
-      makeWindow({ id = 4, activeTabTitle = "New Tab", groups = { "home" } }),
-    }),
-  }
-  local windows = {
-    makeWindowdChrome({ id = 301, title = "PR #42 - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 302, title = "New Tab - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 303, title = "YouTube - Google Chrome - Alice (alice@personal.example)" }),
-    makeWindowdChrome({ id = 304, title = "New Tab - Google Chrome - Alice (alice@personal.example)" }),
-  }
+  local workTab = makeWindow({ id = 2, activeTabTitle = "New Tab", anyTabAudible = true })
+  local homeTab = makeWindow({ id = 4, activeTabTitle = "New Tab" })
+  local workWindow = makeWindowdChrome({ id = 302, title = "New Tab - Google Chrome - Alice (alice@work.example)" })
+  local homeWindow = makeWindowdChrome({ id = 304, title = "New Tab - Google Chrome - Alice (alice@personal.example)" })
 
-  local matches, bindings = matchWindows(windows, profiles, {})
-  eq(matches[302].firstGroup, "ops", "work New Tab gets ops")
-  eq(matches[304].firstGroup, "home", "personal New Tab gets home")
+  local matches, bindings = matchWindows({
+    makeWindowdChrome({ id = 301, title = "PR #42 - Google Chrome - Alice (alice@work.example)" }),
+    workWindow,
+    makeWindowdChrome({ id = 303, title = "YouTube - Google Chrome - Alice (alice@personal.example)" }),
+    homeWindow,
+  }, {
+    ["prof-work"] = makeSnapshot("prof-work", { makeWindow({ id = 1, activeTabTitle = "PR #42" }), workTab }),
+    ["prof-personal"] = makeSnapshot("prof-personal", { makeWindow({ id = 3, activeTabTitle = "YouTube" }), homeTab }),
+  }, {})
+  eq(matches[302].audible, true, "the work New Tab is the sounding one")
+  eq(matches[304].audible, false, "the personal one is not")
   eq(bindings["prof-work"], "Alice (alice@work.example)", "work profile bound")
   eq(bindings["prof-personal"], "Alice (alice@personal.example)", "personal profile bound")
 
   -- Now close the distinguishing tabs, leaving only "New Tab" in each profile.
-  local onlyNewTabsProfiles = {
-    ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 2, activeTabTitle = "New Tab", groups = { "ops" } }),
-    }),
-    ["prof-personal"] = makeSnapshot("prof-personal", {
-      makeWindow({ id = 4, activeTabTitle = "New Tab", groups = { "home" } }),
-    }),
-  }
-  local onlyNewTabsWindows = {
-    makeWindowdChrome({ id = 302, title = "New Tab - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 304, title = "New Tab - Google Chrome - Alice (alice@personal.example)" }),
-  }
-  local matches2 = matchWindows(onlyNewTabsWindows, onlyNewTabsProfiles, bindings)
-  eq(matches2[302].firstGroup, "ops", "remembered binding keeps work New Tab on ops")
-  eq(matches2[304].firstGroup, "home", "remembered binding keeps personal New Tab on home")
+  local matches2 = matchWindows({ workWindow, homeWindow }, {
+    ["prof-work"] = makeSnapshot("prof-work", { workTab }),
+    ["prof-personal"] = makeSnapshot("prof-personal", { homeTab }),
+  }, bindings)
+  eq(matches2[302].audible, true, "remembered binding keeps the work New Tab")
+  eq(matches2[304].audible, false, "and the personal one")
 end)
 
-test("partial install in one profile never leaks labels onto another profile", function()
+test("partial install in one profile never leaks a match onto another profile", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "PR #42", groups = { "dev" } }),
-      makeWindow({ id = 2, activeTabTitle = "New Tab", groups = { "ops" } }),
+      makeWindow({ id = 1, activeTabTitle = "PR #42" }),
+      makeWindow({ id = 2, activeTabTitle = "New Tab" }),
     }),
   }
   local windows = {
@@ -195,63 +164,72 @@ test("partial install in one profile never leaks labels onto another profile", f
   }
 
   local matches = matchWindows(windows, profiles, {})
-  eq(matches[401].firstGroup, "dev", "work PR matched")
-  eq(matches[402].firstGroup, "ops", "work New Tab matched")
+  assert(matches[401], "work PR matched")
+  assert(matches[402], "work New Tab matched")
   eq(matches[403], nil, "personal New Tab stays unmatched")
 end)
 
-test("audio state breaks same-title ties; conflicting same-profile ties refuse to guess", function()
+test("sound in front breaks a tie of titles; one it does not break is not called audible", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = false, groups = { "standup" } }),
-      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = true, groups = { "allhands" } }),
-      makeWindow({ id = 3, activeTabTitle = "New Tab", groups = { "alpha" } }),
-      makeWindow({ id = 4, activeTabTitle = "New Tab", groups = { "beta" } }),
-      makeWindow({ id = 5, activeTabTitle = "Scratch", anyTabAudible = true, groups = { "same" } }),
-      makeWindow({ id = 6, activeTabTitle = "Scratch", anyTabAudible = false, groups = { "same" } }),
+      makeWindow({ id = 1, activeTabTitle = "Meet" }),
+      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = true }),
+      makeWindow({ id = 5, activeTabTitle = "Scratch", anyTabAudible = true }),
+      makeWindow({ id = 6, activeTabTitle = "Scratch" }),
+      makeWindow({ id = 7, activeTabTitle = "Radio", anyTabAudible = true }),
+      makeWindow({ id = 8, activeTabTitle = "Radio", anyTabAudible = true }),
+      makeWindow({ id = 9, activeTabTitle = "Lone", anyTabAudible = true }),
     }),
   }
-  local windows = {
-    makeWindowdChrome({ id = 501, title = "Meet - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 502, title = "Meet - Audio playing - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 503, title = "New Tab - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 504, title = "New Tab - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 505, title = "Scratch - Google Chrome - Alice (alice@work.example)" }),
-    makeWindowdChrome({ id = 506, title = "Scratch - Google Chrome - Alice (alice@work.example)" }),
-  }
+  local windows = {}
+  for id, tab in pairs({
+    [501] = "Meet",
+    [502] = "Meet - Audio playing",
+    [505] = "Scratch",
+    [506] = "Scratch",
+    [507] = "Radio",
+    [508] = "Radio",
+    [509] = "Lone",
+    [510] = "Lone",
+  }) do
+    table.insert(
+      windows,
+      makeWindowdChrome({ id = id, title = tab .. " - Google Chrome - Alice (alice@work.example)" })
+    )
+  end
 
   local matches, _, notes = matchWindows(windows, profiles, {})
-  eq(matches[501].firstGroup, "standup", "silent Meet matches non-audible window")
-  eq(matches[502].firstGroup, "allhands", "Audio playing Meet matches audible window")
-  eq(matches[503], nil, "conflicting New Tab tie left unmatched")
-  eq(matches[504], nil, "conflicting New Tab tie left unmatched")
-  eq(matches[505].firstGroup, "same", "agreeing tie resolves safely")
-  eq(matches[506].firstGroup, "same", "agreeing tie resolves safely")
+  eq(matches[501].audible, false, "silent Meet matches non-audible window")
+  eq(matches[502].audible, true, "Audio playing Meet matches audible window")
   eq(matches[505].audible, false, "disagreeing background audio on a tie is not guessed")
-  eq(matches[506].audible, false, "disagreeing background audio on a tie is not guessed")
-  assert(#notes >= 1, "ambiguity logged")
+  eq(matches[506].audible, false, "for either")
+  eq(matches[507].audible, true, "a tie of windows that all sound is audible")
+  eq(matches[508].audible, true, "both of them")
+  eq(matches[509], nil, "two windows for one reported: no guess")
+  eq(matches[510], nil, "for either")
+  eq(#notes, 1, "which is logged")
 end)
 
 test("a quiet window is told from an audible one of the same title; a recording one is not", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = true, groups = { "calls" } }),
-      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = false, groups = { "docs" } }),
+      makeWindow({ id = 1, activeTabTitle = "Meet", activeTabAudible = true }),
+      makeWindow({ id = 2, activeTabTitle = "Meet", activeTabAudible = false }),
     }),
   }
   local function matchOne(title)
     return matchWindows({ makeWindowdChrome({ id = 601, title = title }) }, profiles, {})[601]
   end
-  eq(matchOne("Meet - Google Chrome - Alice").firstGroup, "docs", "the quiet window is the quiet tab's")
-  eq(matchOne("Meet - Audio playing - Google Chrome - Alice").firstGroup, "calls", "the audible one the audible tab's")
-  eq(matchOne("Meet - Camera recording - Google Chrome - Alice"), nil, "a recording title hides its sound: no guess")
+  eq(matchOne("Meet - Google Chrome - Alice").audible, false, "the quiet window is the quiet tab's")
+  eq(matchOne("Meet - Audio playing - Google Chrome - Alice").audible, true, "the audible one the audible tab's")
+  eq(matchOne("Meet - Camera recording - Google Chrome - Alice").audible, false, "a recording one hides it: no guess")
 end)
 
 test("incognito windows match only incognito snapshots", function()
   local profiles = {
     ["prof-work"] = makeSnapshot("prof-work", {
-      makeWindow({ id = 1, incognito = false, activeTabTitle = "New Tab", groups = { "work-group" } }),
-      makeWindow({ id = 2, incognito = true, activeTabTitle = "New Tab", groups = { "secret-group" } }),
+      makeWindow({ id = 1, incognito = false, activeTabTitle = "New Tab" }),
+      makeWindow({ id = 2, incognito = true, activeTabTitle = "New Tab", anyTabAudible = true }),
     }),
   }
   local windows = {
@@ -260,34 +238,34 @@ test("incognito windows match only incognito snapshots", function()
   }
 
   local matches = matchWindows(windows, profiles, {})
-  eq(matches[601].firstGroup, "work-group", "regular matches regular")
-  eq(matches[602].firstGroup, "secret-group", "incognito matches incognito")
+  eq(matches[601].audible, false, "regular matches regular")
+  eq(matches[602].audible, true, "incognito matches incognito")
 end)
 
 test("keeps the six newest profiles, dropping the oldest and its binding", function()
   local mod, world = loadFresh()
   for i = 1, 7 do
     local snap = makeSnapshot("prof-" .. i, {
-      makeWindow({ id = i, activeTabTitle = "Page " .. i, groups = { "group-" .. i } }),
+      makeWindow({ id = i, activeTabTitle = "Page " .. i, anyTabAudible = true }),
     }, 1700000000000 + i)
     assert(mod.updateSnapshot(snap))
     if i == 1 then
       local info = mod.describe({ makeWindowdChrome({ id = 801, title = "Page 1 - Google Chrome - One" }) })
-      eq(info[801].group, "group-1", "the first profile is matched while it is kept")
+      eq(info[801].media, "audio", "the first profile is matched while it is kept")
       eq(mod.status().bindings["prof-1"], "One", "and bound")
     end
   end
   eq(mod.status().profiles, 6, "six profiles kept")
   eq(mod.status().bindings["prof-1"], nil, "the oldest profile's binding went with it")
   local info = mod.describe({ makeWindowdChrome({ id = 801, title = "Page 1 - Google Chrome - One" }) })
-  eq(info[801].group, nil, "the oldest profile's windows no longer match")
+  eq(info[801].media, nil, "the oldest profile's windows no longer match")
   assert(table.concat(world.logs, "\n"):find("dropped profile prof-1", 1, true), "the drop is logged")
 end)
 
 test("start configures loopback httpserver, restores saved state, and stops on shutdown", function()
   local prevStopped = false
   local savedSnap = makeSnapshot("prof-saved", {
-    makeWindow({ id = 1, activeTabTitle = "Docs", groups = { "saved-group" } }),
+    makeWindow({ id = 1, activeTabTitle = "Docs", anyTabAudible = true }),
   }, 1700000000000)
   local olderSnap = makeSnapshot("prof-older", { makeWindow({ id = 1, activeTabTitle = "Mail" }) }, 1700000000000)
   olderSnap.version, olderSnap.windows[1].anyTabAudible = 1, nil
@@ -314,12 +292,12 @@ test("start configures loopback httpserver, restores saved state, and stops on s
   eq(srv.started, true, "server started")
   eq(mod.status().profiles, 1, "a saved snapshot of an older version is dropped")
   eq(mod.status().bindings["prof-older"], "Bob", "its binding kept for the reloaded extension")
-  assert(table.concat(world.logs, "\n"):find("dropped saved profile prof-old: snapshot version 1, not 3", 1, true))
+  assert(table.concat(world.logs, "\n"):find("dropped saved profile prof-old: snapshot version 1, not 4", 1, true))
 
   local info = mod.describe({
     makeWindowdChrome({ id = 701, title = "Docs - Google Chrome - Alice (alice@work.example)" }),
   })
-  eq(info[701].group, "saved-group", "restored snapshot available immediately after reload")
+  eq(info[701].media, "audio", "restored snapshot available immediately after reload")
 
   local body, code, resHeaders = srv.callback(
     "POST",
@@ -328,7 +306,7 @@ test("start configures loopback httpserver, restores saved state, and stops on s
     "bad"
   )
   eq(code, 400, "httpserver callback returns status through real failure.guarded")
-  eq(type(body), "string", "httpserver callback returns body string")
+  eq(body.error, "invalid json", "httpserver callback returns the body")
   eq(resHeaders["Content-Type"], "application/json", "httpserver callback returns headers table")
 
   -- Calling start() twice is idempotent.

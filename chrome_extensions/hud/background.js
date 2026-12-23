@@ -1,9 +1,14 @@
-import { buildSnapshot, ENDPOINT } from './snapshot.mjs';
+import { createButton } from './button.mjs';
+import { post } from './hammerspoon.mjs';
+import { createSession } from './session.mjs';
+import { buildSnapshot, SNAPSHOT_PATH } from './snapshot.mjs';
+import { createWindowNames } from './window_names.mjs';
+import { createWindowSets } from './window_sets.mjs';
 
-const ALARM_NAME = 'hud-tab-groups-sync';
+const ALARM_NAME = 'hud-sync';
 const SYNC_PERIOD_MINUTES = 1;
 const DEBOUNCE_MS = 50;
-const FETCH_TIMEOUT_MS = 2000;
+const NAMES_DELAY_MS = 1000;
 const RETRY_DELAYS_MS = [2000, 5000];
 
 let debounceTimer = null;
@@ -34,21 +39,15 @@ async function ensureAlarm() {
 }
 
 async function pushSnapshot() {
-  const [profileKey, windows, tabGroups] = await Promise.all([
+  const [profileKey, windows] = await Promise.all([
     getProfileKey(),
     chrome.windows.getAll({ populate: true, windowTypes: ['normal'] }),
-    chrome.tabGroups.query({}),
   ]);
-  const body = JSON.stringify(buildSnapshot(profileKey, windows, tabGroups));
+  const snapshot = buildSnapshot(profileKey, windows);
   // No Hammerspoon listening, or one reloading: flush() tries again.
   try {
-    const response = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    return response.ok;
+    await post(SNAPSHOT_PATH, snapshot);
+    return true;
   } catch {
     return false;
   }
@@ -99,12 +98,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
-  if (
-    changeInfo.groupId !== undefined ||
-    changeInfo.pinned !== undefined ||
-    changeInfo.audible !== undefined ||
-    (tab.active && changeInfo.title !== undefined)
-  ) {
+  if (changeInfo.audible !== undefined || (tab.active && changeInfo.title !== undefined)) {
     scheduleSync();
   }
 });
@@ -119,10 +113,6 @@ for (const event of [
   chrome.tabs.onAttached,
   chrome.tabs.onDetached,
   chrome.tabs.onReplaced,
-  chrome.tabGroups.onCreated,
-  chrome.tabGroups.onRemoved,
-  chrome.tabGroups.onUpdated,
-  chrome.tabGroups.onMoved,
   chrome.windows.onCreated,
   chrome.windows.onRemoved,
   chrome.windows.onFocusChanged,
@@ -130,5 +120,59 @@ for (const event of [
 ]) {
   event.addListener(() => scheduleSync());
 }
+
+const session = createSession(chrome.storage.session);
+const windowNames = createWindowNames(session);
+const windowSets = createWindowSets(chrome, windowNames);
+const button = createButton(chrome, session);
+
+void button.paintColor();
+chrome.storage.session.onChanged.addListener((changes) => void button.update(changes));
+chrome.tabs.onCreated.addListener((tab) => void button.paintNewTab(tab));
+chrome.tabs.onAttached.addListener((id, { newWindowId }) => void button.paintTab({ id, windowId: newWindowId }));
+chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+  if (changeInfo.status !== undefined) {
+    void button.paintNewTab(tab);
+  }
+});
+
+// The names are read when a window opens, since one Chrome restores or reopens
+// has the name it had, and when the popup does. Nobody asked for this read, so
+// where no Hammerspoon answers it is a warning, and the names stay as known.
+let namesTimer = null;
+function readNamesSoon() {
+  clearTimeout(namesTimer);
+  namesTimer = setTimeout(async () => {
+    try {
+      await windowNames.read();
+    } catch (err) {
+      console.warn('HUD Windows: window names not read:', err.message);
+    }
+  }, NAMES_DELAY_MS);
+}
+chrome.runtime.onInstalled.addListener(readNamesSoon);
+chrome.runtime.onStartup.addListener(readNamesSoon);
+chrome.windows.onCreated.addListener(readNamesSoon, { windowTypes: ['normal'] });
+
+// What popup.js asks for, by the message's type.
+const REQUESTS = {
+  load: ({ setId, windowId }) => windowSets.load(setId, windowId),
+  open: ({ setId }) => windowSets.open(setId),
+  save: ({ windowId, name }) => windowSets.save(windowId, name),
+};
+
+// The answer says only that it has ended; an error is kept (session.mjs).
+chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
+  void (async () => {
+    try {
+      await REQUESTS[request.type](request);
+    } catch (err) {
+      console.error('HUD Windows:', err);
+      await session.keepError(err.message);
+    }
+    sendResponse(true);
+  })();
+  return true;
+});
 
 void ensureAlarm();

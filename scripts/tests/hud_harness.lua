@@ -88,6 +88,7 @@ local function loadMod(opts)
     "windowd",
     "chrome",
     "chrome_tabs",
+    "chrome_names",
     "local_config",
     "shortcuts_registry",
     "event_log",

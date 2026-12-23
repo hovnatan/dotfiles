@@ -1,0 +1,26 @@
+// Hammerspoon's server on this Mac (home/.hammerspoon/chrome_tabs.lua), held to
+// this address by scripts/tests/chrome_hud_extension_test.mjs.
+export const ADDRESS = 'http://127.0.0.1:47891';
+
+const TIMEOUT_MS = 2000;
+
+// Sends `body` and gives the answer; no answer, or a refusal, is an error whose
+// message is fit to show.
+export async function post(path, body, fetchFn = fetch) {
+  let response;
+  try {
+    response = await fetchFn(ADDRESS + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (err) {
+    throw new Error(`Hammerspoon did not answer (${err.message}). Is it running?`);
+  }
+  const answer = await response.json();
+  if (!response.ok) {
+    throw new Error(`Hammerspoon refused: ${answer.error}`);
+  }
+  return answer;
+}

@@ -1,0 +1,72 @@
+// chrome_extensions/hud/window_names.mjs: that it and
+// home/.hammerspoon/chrome_tabs.lua agree on the paths and fields, and that it
+// waits until Hammerspoon has done what was asked. Runs under Node from
+// scripts/tests/hud_test.sh.
+import assert from 'node:assert/strict';
+import { luaConst, luaFieldNames } from './chrome_tabs_contract.mjs';
+import { finish, loadHudModule, test } from './node_runner.js';
+
+const { ADDRESS } = await loadHudModule('hammerspoon.mjs');
+const { NAMES_PATH, NAMES_RESULT_PATH, NAMES_VERSION, createWindowNames } = await loadHudModule('window_names.mjs');
+
+const PENDING = { ended: false };
+const DONE = { ended: true, windows: [{ id: 1, name: 'gsuite' }] };
+
+// Window names over a Hammerspoon that gives a ticket, then each of `results`
+// in turn, the last one ever after. `status` is that of every answer.
+function setUp(results, { status = 200 } = {}) {
+  const sent = [];
+  const kept = [];
+  const waits = [];
+  const names = createWindowNames(
+    { setNames: async (map) => kept.push([...map]) },
+    {
+      fetchFn: async (url, init) => {
+        sent.push({ path: url.replace(ADDRESS, ''), body: JSON.parse(init.body) });
+        const answer = sent.length === 1 ? { ticket: 5 } : results[Math.min(sent.length - 2, results.length - 1)];
+        return { ok: status === 200, status, json: async () => (status === 200 ? answer : { error: 'too long' }) };
+      },
+      sleep: async (ms) => waits.push(ms),
+    },
+  );
+  return { names, sent, kept, waits };
+}
+
+await test('the paths, version and fields are those chrome_tabs.lua accepts', async () => {
+  assert.equal(NAMES_PATH, luaConst('NAMES_PATH'));
+  assert.equal(NAMES_RESULT_PATH, luaConst('NAMES_RESULT_PATH'));
+  assert.equal(String(NAMES_VERSION), luaConst('NAMES_VERSION'));
+  const { names, sent } = setUp([DONE]);
+  await names.set(7, 'gsuite');
+  assert.deepEqual(Object.keys(sent[0].body).sort(), luaFieldNames('NAMES_FIELDS'));
+  assert.deepEqual(Object.keys(sent[1].body).sort(), luaFieldNames('NAMES_RESULT_FIELDS'));
+});
+
+await test('names are given, and kept, once what was asked for has ended', async () => {
+  const { names, sent, kept } = setUp([PENDING, DONE]);
+  assert.deepEqual([...(await names.read())], [[1, 'gsuite']]);
+  assert.deepEqual(kept, [[[1, 'gsuite']]]);
+  assert.deepEqual(sent, [
+    { path: NAMES_PATH, body: { version: NAMES_VERSION } },
+    { path: NAMES_RESULT_PATH, body: { version: NAMES_VERSION, ticket: 5 } },
+    { path: NAMES_RESULT_PATH, body: { version: NAMES_VERSION, ticket: 5 } },
+  ]);
+});
+
+await test('one that never ends is asked after less and less often, then given up', async () => {
+  const { names, waits, kept } = setUp([PENDING]);
+  await assert.rejects(names.read(), /Is macOS asking/);
+  assert.ok(waits.length <= 11, `${waits.length} times`);
+  assert.deepEqual(kept, []);
+});
+
+await test('a naming that fails, is refused or reaches no one is an error saying so', async () => {
+  await assert.rejects(setUp([{ ended: true, error: 'not authorized' }]).names.set(7, 'x'), /not authorized/);
+  await assert.rejects(setUp([], { status: 400 }).names.set(7, 'x'), /refused: too long/);
+  const fetchFn = async () => {
+    throw new TypeError('Failed to fetch');
+  };
+  await assert.rejects(createWindowNames({}, { fetchFn }).read(), /Hammerspoon did not answer/);
+});
+
+finish();

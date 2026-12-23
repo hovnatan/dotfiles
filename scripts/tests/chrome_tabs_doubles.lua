@@ -1,6 +1,6 @@
 -- A fresh chrome_tabs.lua over a fake `hs` for the chrome_tabs_*_test.lua: the
 -- module, and the `world` it acted on (its log lines, hs.settings, the
--- httpservers it made).
+-- httpservers and tasks it made).
 local note = require("hud_harness").note
 
 local function loadFresh(opts)
@@ -11,12 +11,14 @@ local function loadFresh(opts)
     alerts = {},
     logs = {},
     servers = {},
+    tasks = {},
     jsonDecodeMap = opts.jsonDecodeMap or {},
   }
 
-  for _, name in ipairs({ "chrome_tabs", "chrome", "event_log", "failure", "toast" }) do
+  for _, name in ipairs({ "chrome_tabs", "chrome_names", "chrome", "event_log", "failure", "toast" }) do
     package.loaded[name] = nil
   end
+  package.loaded.task_runner = require("task_runner_double").new(world)
   package.preload.event_log = function()
     return {
       new = function()
@@ -53,6 +55,10 @@ local function loadFresh(opts)
       end,
     },
     json = {
+      -- The table itself, for a test to look into.
+      encode = function(value)
+        return value
+      end,
       decode = function(body)
         if world.jsonDecodeMap[body] ~= nil then
           return world.jsonDecodeMap[body]

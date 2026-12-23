@@ -128,16 +128,15 @@ end
 
 -- Chrome's accessible title names the tab group of the tab in front, between
 -- the page's title and what it says of the tab's state:
---   "Meet - Part of group gsuite - Audio playing" -> "Meet - Audio playing", "gsuite"
---   "Meet"                                        -> "Meet", nil
+--   "Meet - Part of group gsuite - Audio playing" -> "Meet - Audio playing"
+--   "Meet"                                        -> "Meet"
 -- The last such marker is Chrome's: one in the page's own title comes before it.
-local function splitTabGroup(tab)
+local function dropTabGroup(tab)
   local before, after = tab:match("^(.*) %- Part of group (.*)$")
   if not before then
-    return tab, nil
+    return tab
   end
-  local cut = after:find(" - ", 1, true) or #after + 1
-  return before .. after:sub(cut), after:sub(1, cut - 1)
+  return before .. after:sub(after:find(" - ", 1, true) or #after + 1)
 end
 
 local function splitProfile(title)
@@ -173,22 +172,22 @@ local function splitMedia(tab)
   return tab, nil
 end
 
--- Split a Chrome window title into its tab title, raw profile suffix, tab
--- group and media state ("camera", "mic", "audio", or nil):
---   "Docs - Google Chrome - Alice (a@work.io)"                  -> "Docs", "Alice (a@work.io)", nil, nil
---   "New Tab - Google Chrome (Incognito)"                       -> "New Tab", "Incognito", nil, nil
---   "New Tab - Google Chrome"                                   -> "New Tab", nil, nil, nil
---   "Docs - Part of group ops - Google Chrome"                  -> "Docs", nil, "ops", nil
---   "Meet - Camera and microphone recording - Google Chrome"    -> "Meet", nil, nil, "camera"
+-- Split a Chrome window title into the window's name, or its tab's title where
+-- it has none, its raw profile suffix and media state ("camera", "mic",
+-- "audio", or nil):
+--   "Docs - Google Chrome - Alice (a@work.io)"                  -> "Docs", "Alice (a@work.io)", nil
+--   "New Tab - Google Chrome (Incognito)"                       -> "New Tab", "Incognito", nil
+--   "New Tab - Google Chrome"                                   -> "New Tab", nil, nil
+--   "Docs - Part of group ops - Google Chrome"                  -> "Docs", nil, nil
+--   "Meet - Camera and microphone recording - Google Chrome"    -> "Meet", nil, "camera"
 function M.parseWindowTitle(title)
   local tab, profile = splitProfile(title)
   if not tab then
-    return title, nil, nil, nil
+    return title, nil, nil
   end
-  local group, media
-  tab, group = splitTabGroup(tab)
-  tab, media = splitMedia(tab)
-  return tab, profile, group, media
+  local media
+  tab, media = splitMedia(dropTabGroup(tab))
+  return tab, profile, media
 end
 
 return M
