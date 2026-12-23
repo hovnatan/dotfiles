@@ -8,7 +8,7 @@
 #
 #   throwaway HOME
 #     .dotfiles/theme                             gruvbox, but for one check
-#     .claude/themes/*-{light,dark}.json          copies of the repo's
+#     .claude/themes/variants/                    a copy of the repo's
 #     .config/{ghostty,yazi}/theme-*              copies of the repo's
 #     .config/zathura/{gruvbox,flexoki,plain}-*   copies of the repo's
 #     .cache/bus                                  a socket nobody answers on
@@ -78,7 +78,7 @@ trap cleanup EXIT
 # --- the throwaway HOME -------------------------------------------------------
 
 mkdir -p "$H/.claude/themes" "$H"/.config/{zathura,ghostty,yazi} "$H/.dotfiles" "$H/bin"
-cp "$REPO"/home/.claude/themes/{gruvbox,flexoki}-{light,dark}.json "$H/.claude/themes/"
+cp -R "$REPO/home/.claude/themes/variants" "$H/.claude/themes/"
 cp "$REPO"/home/.config/zathura/{gruvbox,flexoki,plain}-* "$H/.config/zathura/"
 cp "$REPO"/home/.config/ghostty/theme-* "$H/.config/ghostty/"
 cp "$REPO"/home/.config/yazi/theme-* "$H/.config/yazi/"
@@ -102,7 +102,7 @@ points_at() { [ "$(readlink "$1")" = "$2" ]; }
 # all_point_at <mode> [theme]
 all_point_at() {
   local theme=${2:-gruvbox}
-  points_at "$H/.claude/themes/current.json" "$theme-$1.json" && points_at "$H/.config/zathura/theme" "$theme-$1" \
+  points_at "$H/.claude/themes/current.json" "variants/$theme-$1.json" && points_at "$H/.config/zathura/theme" "$theme-$1" \
     && points_at "$H/.config/ghostty/theme" "theme-$theme" && points_at "$H/.config/yazi/theme.toml" "theme-$theme.toml"
 }
 
@@ -122,8 +122,8 @@ else
 fi
 # One time on both theme files, as after a pull that wrote both: Claude Code
 # goes by the time it reads through the link, and saw no flip (2026-11-24).
-touch -t 202601010000 "$H"/.claude/themes/gruvbox-{light,dark}.json
-if run no-zathura dark && [ "$H/.claude/themes/gruvbox-dark.json" -nt "$H/.claude/themes/gruvbox-light.json" ]; then
+touch -t 202601010000 "$H"/.claude/themes/variants/gruvbox-{light,dark}.json
+if run no-zathura dark && [ "$H/.claude/themes/variants/gruvbox-dark.json" -nt "$H/.claude/themes/variants/gruvbox-light.json" ]; then
   pass "links: the theme file the link moves to gets a new modification time"
 else
   fail "links: gruvbox-dark.json is no newer than gruvbox-light.json after a flip to it: $(cat "$WORK/out")"
@@ -336,7 +336,7 @@ fi
 python3 - "$TMUX_BIN" "$SOCKDIR/tmux" "$H" >"$WORK/client.out" 2>&1 <<'PYEOF'
 import os, pty, select, subprocess, sys, time
 tmux, sock, home = sys.argv[1:]
-links = {home + "/.claude/themes/current.json": "gruvbox-%s.json", home + "/.config/zathura/theme": "gruvbox-%s"}
+links = {home + "/.claude/themes/current.json": "variants/gruvbox-%s.json", home + "/.config/zathura/theme": "gruvbox-%s"}
 want = {"light": {"window-style": "bg=#ebdbb2", "status-style": "fg=#3c3836,bg=#d5c4a1"},
         "dark": {"window-style": "bg=#1d2021", "status-style": "fg=#ebdbb2,bg=#504945"}}
 bar_sgr = {"light": b"48;2;213;196;161", "dark": b"48;2;80;73;69"}  # the bg above, as the pty sees it
@@ -415,7 +415,7 @@ printf '%s\n' '\x1b[?997;1n\x1b[?997;2n\x1b[?997;2n' >"$WORK/stale_keys"
 sleep 3 # past the slow run, however the runs are ordered
 kill "$stale"
 ended=$(readlink "$H/.claude/themes/current.json")
-if [ "$ended" = gruvbox-light.json ]; then
+if [ "$ended" = variants/gruvbox-light.json ]; then
   pass "tmux: a stale report's slow run does not undo the theme reported after it"
 else
   fail "tmux: dark then light reported, the link ended at: $ended"

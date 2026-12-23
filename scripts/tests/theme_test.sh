@@ -33,7 +33,7 @@ CALLS="$WORK/calls"
 
 mkdir -p "$H/.claude/themes" "$H"/.config/{zathura,ghostty,yazi} "$H/.dotfiles" "$WORK/bin" "$WORK/rex"
 ln -s "$REPO/home" "$REPO/scripts" "$H/.dotfiles/"
-cp "$REPO"/home/.claude/themes/{gruvbox,flexoki}-*.json "$H/.claude/themes/"
+cp -R "$REPO/home/.claude/themes/variants" "$H/.claude/themes/"
 cp "$REPO"/home/.config/zathura/{gruvbox,flexoki}-* "$H/.config/zathura/"
 cp "$REPO"/home/.config/ghostty/theme-* "$H/.config/ghostty/"
 cp "$REPO"/home/.config/yazi/theme-* "$H/.config/yazi/"
@@ -111,7 +111,7 @@ echo mine >"$H/.config/ghostty/theme"
 run Linux flexoki
 status=$?
 if [ "$status" -ne 0 ] && grep -q 'is a file, not a link' "$WORK/out" && [ "$(cat "$FILE")" = gruvbox ] \
-  && [ "$(readlink "$H/.claude/themes/current.json")" = gruvbox-dark.json ]; then
+  && [ "$(readlink "$H/.claude/themes/current.json")" = variants/gruvbox-dark.json ]; then
   pass "failed: a file in the way, and the theme file and the links stay"
 else
   fail "failed: exit $status, theme '$(cat "$FILE")', $(cat "$WORK/out")"

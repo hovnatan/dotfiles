@@ -17,7 +17,7 @@ end
 -- is text in a background shade (1.5:1), and QuickFixLine, MoreMsg, Question and
 -- SpecialKey, which core/fold_marks.lua draws in, name colours its palette lacks. Black on
 -- the 400 shades reads in light and dark alike. The diff tints are Flexoki's own 900/800 and
--- 100/200 steps, as in home/.claude/themes/flexoki-*.json.
+-- 100/200 steps, as in home/.claude/themes/variants/flexoki-*.json.
 local function flexoki()
   vim.api.nvim_create_autocmd("ColorScheme", {
     pattern = "flexoki",

@@ -1,5 +1,5 @@
 {
-  "name": "Flexoki Light",
+  "name": "Follows ~/.dotfiles/theme",
   "base": "light",
   "overrides": {
     "claude": "#bc5215",

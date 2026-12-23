@@ -56,12 +56,11 @@ if grep -Eqs '"messageIdleNotifThresholdMs": *2147483647' "$claude_state"; then
     warn "could not turn Claude Code's own idle bell back on: jq 'del(.messageIdleNotifThresholdMs)' on $claude_state failed"
   fi
 fi
-# Custom /theme presets (gruvbox and flexoki, light and dark). Claude Code watches this
-# directory, and "New custom theme..." in /theme writes here, so themes made
-# there land in the repo too.
+# Claude Code watches this directory, and "New custom theme..." in /theme writes
+# here, so themes made there land in the repo too.
 ln -sfn ~/.dotfiles/home/.claude/themes ~/.claude/themes
 # settings.json names the theme "custom:current": current.json in there is a
-# machine-local link to one of them, pointed at the end of
+# machine-local link to one of variants/, pointed at the end of
 # setup_user_symlinks.sh (scripts/appearance.sh). It was gruvbox.json until
 # 2026-12-23; delete the case after 2027-01-31, every machine has run it by then.
 # A theme of that name made in /theme is a file, and stays.

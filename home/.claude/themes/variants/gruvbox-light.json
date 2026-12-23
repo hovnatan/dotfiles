@@ -1,5 +1,5 @@
 {
-  "name": "Gruvbox Light",
+  "name": "Follows ~/.dotfiles/theme",
   "base": "light",
   "overrides": {
     "claude": "#af3a03",

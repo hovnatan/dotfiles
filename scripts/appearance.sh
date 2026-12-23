@@ -21,7 +21,7 @@
 #                                  appearance.sh <mode>
 #                                   |                |
 #      ~/.claude/themes/current.json                ~/.config/zathura/theme
-#        -> <theme>-<mode>.json                       -> <theme>-<mode>
+#        -> variants/<theme>-<mode>.json              -> <theme>-<mode>
 #      Claude Code watches the directory            read by zathura at start;
 #      and goes by the file's time, set new         each window that is open is
 #      at each flip, so sessions that run           sent the file's `set` lines
@@ -85,11 +85,15 @@ esac
 
 # --- the links ----------------------------------------------------------------
 
+# The variants are a directory down, where /theme does not list them: picking one
+# there would put its name in the tracked settings.json, and Claude Code would
+# follow neither the theme nor the appearance.
 CLAUDE_THEME="$HOME/.claude/themes/current.json"
 
-# each_link <command>: run it with each link and its target, a file next to it.
+# each_link <command>: run it with each link and its target, a file next to it
+# or below.
 each_link() {
-  "$1" "$CLAUDE_THEME" "$theme-$mode.json"
+  "$1" "$CLAUDE_THEME" "variants/$theme-$mode.json"
   "$1" "$HOME/.config/ghostty/theme" "theme-$theme"
   "$1" "$HOME/.config/yazi/theme.toml" "theme-$theme.toml"
   "$1" "$ZATHURA_THEME" "$theme-$mode"
@@ -113,12 +117,13 @@ point() {
     log "$link -> $target already"
     return
   fi
-  ln -s "$target" "$link.new.$$"
-  mv -f "$link.new.$$" "$link"
   # Claude Code reloads a theme when the modification time it reads through
   # the link changes. A pull that writes both theme files leaves them with one
-  # time, and a flip between them went unseen (2026-11-24).
+  # time, and a flip between them went unseen (2026-11-24). Before the link
+  # moves, as that is the change it is sure to see: the file is a directory down.
   if [ "$link" = "$CLAUDE_THEME" ]; then touch "$dir/$target"; fi
+  ln -s "$target" "$link.new.$$"
+  mv -f "$link.new.$$" "$link"
   log "$link -> $target"
 }
 
