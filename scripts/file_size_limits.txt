@@ -10,6 +10,8 @@
 
 exempt scripts/macos/zathura_icon/Assets.car
 exempt home/.config/mpv/shaders/FSRCNNX_x2_8-0-4-1.glsl
+exempt home/.config/yazi/flavors/flexoki-dark.yazi/tmtheme.xml
+exempt home/.config/yazi/flavors/flexoki-light.yazi/tmtheme.xml
 exempt home/.config/yazi/flavors/gruvbox-dark.yazi/tmtheme.xml
 exempt home/.config/yazi/flavors/gruvbox-light.yazi/flavor.toml
 exempt home/.config/yazi/flavors/gruvbox-light.yazi/tmtheme.xml

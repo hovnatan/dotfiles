@@ -18,8 +18,9 @@
 #             nvim-treesitter builds its parsers, no error
 #             message is left in v:errmsg, and nvim-pack-lock.json is unchanged
 #             (a rewrite means the plugin specs and the lockfile disagree).
-#             It starts in an empty throwaway HOME and outside tmux, as
-#             on a CI runner, wherever the check is run from
+#             It starts once with each theme (scripts/theme.sh), light and then
+#             dark, in a throwaway HOME and outside tmux, as on a CI runner,
+#             wherever the check is run from
 #
 # Files are read as scripts/lib/lint_files.sh picks them.
 #
@@ -77,18 +78,23 @@ log "json: $n files parsed"
 lock=home/.config/nvim/nvim-pack-lock.json
 data="$tmp/nvim"
 
-mkdir -p "$tmp/home"
-if ! env -u TMUX HOME="$tmp/home" \
-  XDG_CONFIG_HOME="$REPO/home/.config" XDG_DATA_HOME="$data/data" \
-  XDG_STATE_HOME="$data/state" XDG_CACHE_HOME="$data/cache" \
-  nvim --headless -c 'if v:errmsg != "" | cquit | endif' -c 'qall!' >"$tmp/nvim.log" 2>&1; then
-  fail "nvim: startup reported an error:
+mkdir -p "$tmp/home/.dotfiles"
+for f in home/.config/tmux/colors-*.conf; do
+  theme=${f##*/colors-}
+  theme=${theme%.conf}
+  echo "$theme" >"$tmp/home/.dotfiles/theme"
+  if ! env -u TMUX HOME="$tmp/home" \
+    XDG_CONFIG_HOME="$REPO/home/.config" XDG_DATA_HOME="$data/data" \
+    XDG_STATE_HOME="$data/state" XDG_CACHE_HOME="$data/cache" \
+    nvim --headless -c 'set background=light' -c 'set background=dark' -c 'if v:errmsg != "" | cquit | endif' -c 'qall!' >"$tmp/nvim.log" 2>&1; then
+    fail "nvim: startup with the theme $theme reported an error:
 $(cat "$tmp/nvim.log")"
-elif ! git diff --quiet -- "$lock"; then
-  fail "nvim: vim.pack rewrote $lock (plugin specs in core/plugins.lua and the lockfile disagree); git diff it"
-else
-  log "nvim: config loaded, $(find "$data/data/nvim/site/pack/core/opt" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') locked plugins installed"
-fi
+  elif ! git diff --quiet -- "$lock"; then
+    fail "nvim: vim.pack rewrote $lock (plugin specs in core/plugins.lua and the lockfile disagree); git diff it"
+  else
+    log "nvim: config loaded with the theme $theme, $(find "$data/data/nvim/site/pack/core/opt" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ') locked plugins installed"
+  fi
+done
 
 log "$([ "$failures" -eq 0 ] && echo "all checks passed" || echo "$failures check(s) failed")"
 exit $((failures > 0))

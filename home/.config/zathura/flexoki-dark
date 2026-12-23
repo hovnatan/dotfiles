@@ -1,0 +1,7 @@
+# zathura colours for the dark appearance; see zathurarc. Only `set` lines:
+# scripts/appearance.sh sends each one to the zathura windows that are open.
+set recolor-lightcolor "#100f0f"
+set recolor-darkcolor "#cecdc3"
+set default-bg "#100f0f"
+set statusbar-bg "#100f0f"
+set statusbar-fg "#cecdc3"

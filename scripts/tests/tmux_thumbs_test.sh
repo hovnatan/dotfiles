@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # tmux_thumbs_test.sh -- end-to-end check of prefix f, tmux-thumbs
-# (nix/flake.nix): its lines of home/.config/tmux/{tmux,keys}.conf in a throwaway
+# (nix/flake.nix): its lines of home/.config/tmux/{tmux,keys,colors-gruvbox}.conf in a throwaway
 # tmux server and HOME, pressed by a client in a pty as a terminal sends the
 # keys. Needs tmux, python3 and tmux-thumbs in ~/.nix-profile; ~5 s.
 #
@@ -62,7 +62,7 @@ thumbs_gone() { ! thumbs_up; }
 press() { printf '%s\n' "$1" >"$WORK/keys"; }
 
 grep -hE '^(set-option -g prefix |set-option -g @thumbs-|bind-key f )' \
-  "$REPO/home/.config/tmux/tmux.conf" "$REPO/home/.config/tmux/keys.conf" >"$WORK/thumbs.conf"
+  "$REPO"/home/.config/tmux/{tmux,keys,colors-gruvbox}.conf >"$WORK/thumbs.conf"
 
 # Two distinct matches in reverse order (@thumbs-reverse): the bottom line
 # gets hint 'a' (near the prompt) and the top line gets 's' (qwerty).

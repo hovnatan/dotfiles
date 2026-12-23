@@ -126,18 +126,8 @@ part private
 part configs
 part macos
 
-# Light or dark, for Claude Code's theme and zathura (scripts/appearance.sh).
-# A Mac is asked for its appearance, and Hammerspoon keeps the links in step
-# from then on (home/.hammerspoon/appearance.lua). Linux cannot be asked, so
-# the links are made once, dark; from then on they follow the terminal
-# attached to tmux (home/.config/tmux/theme.conf), the Mac whose Rex has this
-# machine as a host (home/.hammerspoon/appearance_hosts.lua), or
-# `scripts/appearance.sh light`.
-if [ "$(uname)" = "Darwin" ]; then
-  ~/.dotfiles/scripts/appearance.sh >/dev/null || warn "scripts/appearance.sh failed (message above)"
-elif [ ! -L ~/.claude/themes/gruvbox.json ] || [ ! -L ~/.config/zathura/theme ]; then
-  ~/.dotfiles/scripts/appearance.sh dark >/dev/null || warn "scripts/appearance.sh dark failed (message above)"
-fi
+# The theme, and light or dark where a program cannot follow that by itself.
+~/.dotfiles/scripts/appearance.sh >/dev/null || warn "scripts/appearance.sh failed (message above)"
 
 if [ "$failed" -ne 0 ]; then
   echo "Done, with warnings above" >&2

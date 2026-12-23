@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 #
-# appearance.sh -- make the programs that cannot follow the system's light or
-# dark appearance by themselves follow it. The terminals and nvim can; Claude
-# Code (with a custom theme) and zathura cannot.
+# appearance.sh -- point the programs that can neither follow the system's
+# light or dark appearance nor read ~/.dotfiles/theme (gruvbox or flexoki,
+# scripts/theme.sh) by themselves at the right colours. Claude Code (with a
+# custom theme) and zathura need both; Ghostty and yazi the theme alone.
 #
-#   appearance.sh            the system's appearance (macOS only)
-#   appearance.sh light|dark that one; the only form on Linux
+#   appearance.sh            the system's appearance on macOS; on Linux, which
+#                            cannot be asked, the one it is in, dark at first
+#   appearance.sh light|dark that one
+#   appearance.sh --check <theme>
+#                            whether the links can be pointed at that theme,
+#                            light and dark; none is moved (scripts/theme.sh)
 #
 #   home/.hammerspoon/appearance.lua     home/.config/tmux/theme.conf hooks      by hand,
 #   (macOS: the switch, load, wake)      (the attached terminal's    install
@@ -15,14 +20,17 @@
 #                      v                          v                   v
 #                                  appearance.sh <mode>
 #                                   |                |
-#      ~/.claude/themes/gruvbox.json                ~/.config/zathura/theme
-#        -> gruvbox-<mode>.json                       -> gruvbox-<mode>
+#      ~/.claude/themes/current.json                ~/.config/zathura/theme
+#        -> <theme>-<mode>.json                       -> <theme>-<mode>
 #      Claude Code watches the directory            read by zathura at start;
 #      and goes by the file's time, set new         each window that is open is
 #      at each flip, so sessions that run           sent the file's `set` lines
 #      recolour at once                             over D-Bus
 #
-# Both links are machine-local (.gitignore): which appearance a machine is
+#      ~/.config/ghostty/theme  -> theme-<theme>
+#      ~/.config/yazi/theme.toml -> theme-<theme>.toml
+#
+# The links are machine-local (.gitignore): which appearance a machine is
 # in is its own state. The tracked configs name the link, never a mode, so
 # nothing tracked changes at sunset; settings.json used to, with
 # "theme": "custom:gruvbox-dark".
@@ -46,46 +54,82 @@ event_log_start appearance_sh
 # shellcheck source=scripts/lib/zathura_window.sh
 . "$(dirname "$0")/lib/zathura_window.sh"
 
-# --- which appearance ---------------------------------------------------------
+# --- which theme, which appearance --------------------------------------------
+
+if [ "${1:-}" = --check ]; then
+  [ $# -eq 2 ] || die "--check takes a theme: appearance.sh --check <theme>"
+  theme=$2
+else
+  theme=$(cat "$HOME/.dotfiles/theme") || die "$HOME/.dotfiles/theme cannot be read: it holds the theme's name"
+  [ -n "$theme" ] || die "$HOME/.dotfiles/theme is empty: it holds the theme's name"
+fi
 
 case "${1:-}" in
   light | dark) mode=$1 ;;
+  --check) ;; # both, below
   "")
-    [ "$(uname)" = "Darwin" ] || die "no appearance given: appearance.sh light|dark (only macOS can be asked for its own)"
-    # AppleInterfaceStyle is "Dark" in dark mode and not there at all in light.
-    if [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" = "Dark" ]; then mode=dark; else mode=light; fi
+    if [ "$(uname)" = "Darwin" ]; then
+      # AppleInterfaceStyle is "Dark" in dark mode and not there at all in light.
+      if [ "$(defaults read -g AppleInterfaceStyle 2>/dev/null)" = "Dark" ]; then mode=dark; else mode=light; fi
+    else
+      link=$(readlink "$ZATHURA_THEME" || true)
+      case "$link" in
+        *-light) mode=light ;;
+        *-dark | "") mode=dark ;;
+        *) die "$ZATHURA_THEME -> $link is neither light nor dark: appearance.sh light|dark sets it" ;;
+      esac
+    fi
     ;;
   *) die "unknown appearance '$1': appearance.sh [light|dark]" ;;
 esac
 
 # --- the links ----------------------------------------------------------------
 
-# Point link $1 at $2, a file next to it. Renamed into place, so a reader
-# never finds the link missing.
-point() {
-  local link=$1 target=$2 dir
-  dir=$(dirname "$link")
+CLAUDE_THEME="$HOME/.claude/themes/current.json"
+
+# each_link <command>: run it with each link and its target, a file next to it.
+each_link() {
+  "$1" "$CLAUDE_THEME" "$theme-$mode.json"
+  "$1" "$HOME/.config/ghostty/theme" "theme-$theme"
+  "$1" "$HOME/.config/yazi/theme.toml" "theme-$theme.toml"
+  "$1" "$ZATHURA_THEME" "$theme-$mode"
+}
+
+# Whether link $1 can be pointed at $2.
+check() {
+  local link=$1 target=$2 dir=${1%/*}
   [ -d "$dir" ] || die "$dir missing: install with ~/.dotfiles/scripts/setup_user_symlinks.sh"
-  [ -f "$dir/$target" ] || die "$dir/$target missing"
-  if [ "$(readlink "$link" 2>/dev/null)" = "$target" ]; then
-    log "$link -> $target already"
-    return
-  fi
+  [ -f "$dir/$target" ] || die "$dir/$target missing: is '$theme' a theme?"
   if [ -e "$link" ] && [ ! -L "$link" ]; then
     die "$link is a file, not a link: move it aside"
+  fi
+}
+
+# Point link $1 at $2. Renamed into place, so a reader never finds the link
+# missing.
+point() {
+  local link=$1 target=$2 dir=${1%/*}
+  if [ -L "$link" ] && [ "$link" -ef "$dir/$target" ]; then
+    log "$link -> $target already"
+    return
   fi
   ln -s "$target" "$link.new.$$"
   mv -f "$link.new.$$" "$link"
   # Claude Code reloads a theme when the modification time it reads through
   # the link changes. A pull that writes both theme files leaves them with one
-  # time, and a flip between them went unseen (2026-11-24). zathura's link
-  # does not need this.
-  touch "$dir/$target"
+  # time, and a flip between them went unseen (2026-11-24).
+  if [ "$link" = "$CLAUDE_THEME" ]; then touch "$dir/$target"; fi
   log "$link -> $target"
 }
 
-point "$HOME/.claude/themes/gruvbox.json" "gruvbox-$mode.json"
-point "$ZATHURA_THEME" "gruvbox-$mode"
+if [ "${1:-}" = --check ]; then
+  for mode in light dark; do each_link check; done
+  log "the links can be pointed at $theme"
+  exit 0
+fi
+# All are checked before one is moved, so a failure leaves no mix of themes.
+each_link check
+each_link point
 
 # --- the zathura windows that are open ----------------------------------------
 
@@ -112,5 +156,5 @@ fi
 
 for name in $names; do
   zathura_apply "$name"
-  log "$name recoloured $mode"
+  log "$name recoloured $theme-$mode"
 done

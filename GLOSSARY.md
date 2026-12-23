@@ -21,10 +21,21 @@ _Avoid_: Sync, pull (the git step is only half of it)
 
 **Machine-local file**:
 A file that lives on one machine only and is in no repo, written there by hand or by a
-tool: the git email in `~/.gitconfig`, the light/dark links that `scripts/appearance.sh`
+tool: the git email in `~/.gitconfig`, the theme links that `scripts/appearance.sh`
 points, fish universal variables. The tracked counterpart includes or requires it. A
 reinstall of the machine loses it.
 _Avoid_: Private (that means the **Private repo**), per-machine (that one is in a repo)
+
+**Theme**:
+The colour scheme every program draws in, `gruvbox` or `flexoki`: the one word in the
+tracked file `theme`, put on screen by `scripts/theme.sh`. Each has a light and a dark
+variant; which of the two is on is the **Appearance**.
+_Avoid_: Theme for light or dark
+
+**Appearance**:
+Light or dark, as the system or the attached terminal has it. A machine's own state,
+in no tracked file; `scripts/appearance.sh` carries it to what cannot follow it.
+_Avoid_: Mode, theme
 
 **Machine name**:
 The short name a machine goes by wherever it is shown: fish's prompt, the tmux bar

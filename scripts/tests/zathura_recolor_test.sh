@@ -38,7 +38,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$Z" "$H/bin"
-cp "$REPO"/home/.config/zathura/gruvbox-* "$Z/"
+cp "$REPO"/home/.config/zathura/{gruvbox,plain}-* "$Z/"
 ln -s gruvbox-light "$Z/theme"
 dbus_send_stub "$H/bin"
 
@@ -61,7 +61,7 @@ sent() {
 }
 shown() { echo "exit $?, sent: $(tr '\n' ';' <"$WORK/calls") out: $(cat "$WORK/out")"; }
 
-if run "$name" && sent gruvbox-light-plain 'set recolor false' && [ -f "$NOTES/$win" ]; then
+if run "$name" && sent plain-light 'set recolor false' && [ -f "$NOTES/$win" ]; then
   pass "plain: the light theme's plain settings, recolouring off, the window noted"
 else
   fail "plain: $(shown)"
@@ -75,7 +75,7 @@ fi
 
 mkdir -p "$NOTES"
 echo "$OTHER_START" >"$NOTES/$win"
-if run "$name" && sent gruvbox-light-plain 'set recolor false' \
+if run "$name" && sent plain-light 'set recolor false' \
   && [ "$(cat "$NOTES/$win")" = "$(ps -o lstart= -p "$win")" ]; then
   pass "another process: a note with another start time is not this window's"
 else
@@ -93,8 +93,8 @@ else
 fi
 
 ln -sfn gruvbox-dark "$Z/theme"
-if run "$name" && sent gruvbox-dark-plain 'set recolor false' && [ -f "$NOTES/$win" ]; then
-  pass "plain: in the dark theme, its plain settings ($(grep '^set ' "$Z/gruvbox-dark-plain"))"
+if run "$name" && sent plain-dark 'set recolor false' && [ -f "$NOTES/$win" ]; then
+  pass "plain: in the dark theme, its plain settings ($(grep '^set ' "$Z/plain-dark"))"
 else
   fail "plain, dark: $(shown)"
 fi
@@ -121,10 +121,10 @@ for arg in "" "org.pwmt.zathura.PID-12x"; do
   fi
 done
 
-rm "$Z/gruvbox-light-plain"
+rm "$Z/plain-light"
 if run "$name"; then
   fail "colours missing: no plain file passed"
-elif grep -q 'gruvbox-light-plain missing' "$WORK/out" && [ ! -s "$WORK/calls" ] && [ ! -e "$NOTES/$win" ]; then
+elif grep -q 'plain-light missing' "$WORK/out" && [ ! -s "$WORK/calls" ] && [ ! -e "$NOTES/$win" ]; then
   pass "colours missing: no plain file for the theme fails, nothing sent, no note"
 else
   fail "colours missing: no plain file: $(shown)"

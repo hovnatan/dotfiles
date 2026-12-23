@@ -26,6 +26,8 @@ vim.pack.add({
   { src = "https://github.com/sindrets/diffview.nvim", version = "main" },
   -- Last tag 2.0.0 trails main by 122 commits (2026-09-24), so follow main.
   { src = "https://github.com/ellisonleao/gruvbox.nvim", version = "main" },
+  -- No tags at all. core/theme.lua picks this one or gruvbox.
+  { src = "https://github.com/kepano/flexoki-neovim", version = "main" },
   -- Only its picker and bigfile modules are used (setup below). Semver releases, main
   -- only 11 commits past v2.31.0 (2026-09-27), so stay on 2.x like gitsigns.
   { src = "https://github.com/folke/snacks.nvim", version = vim.version.range("2") },
@@ -41,16 +43,7 @@ vim.pack.add({
   confirm = false,
 })
 
--- Colorscheme: classic gruvbox, matched to Ghostty's Gruvbox Light/Dark themes
--- (home/.config/ghostty/config). Its default contrast is the palette those
--- themes use: dark bg #282828 / fg #ebdbb2, light bg #fbf1c7 / fg #3c3836.
--- Light or dark follows 'background', which nvim detects from the terminal.
--- Gruvbox Material was tried first on 2026-09-24 and looked off.
--- Italics for comments and markdown *emphasis* only: gruvbox also slants
--- every string by default, so italic meant two unrelated things, and strings
--- are common enough that much of the code leaned (until 2026-11-13).
-require("gruvbox").setup({ italic = { strings = false, folds = false } })
-vim.cmd.colorscheme("gruvbox")
+require("core.theme")
 
 -- gitsigns: hunks against the index, shown with the defaults - bars in the
 -- sign column (dimmer for staged hunks), line numbers left plain. Keys are the

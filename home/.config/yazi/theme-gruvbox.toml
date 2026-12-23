@@ -1,5 +1,6 @@
 # Yazi asks the terminal for its background at start and takes the flavor that
-# matches, so scripts/appearance.sh has nothing to do here.
+# matches. theme.toml is a machine-local link to this file or its sibling,
+# whichever ~/.dotfiles/theme names (scripts/appearance.sh).
 #
 # flavors/ is vendored as upstream wrote it, less its README and preview:
 #   gruvbox-dark   github.com/bennyyip/gruvbox-dark.yazi  71b03f6a3821 (2026-10-14)

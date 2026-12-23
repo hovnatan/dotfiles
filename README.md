@@ -54,6 +54,21 @@ push or rebase them first. The installer is safe to re-run; anything that needs
 a decision (a real directory where a skill link belongs) is reported as a
 warning and makes the run exit non-zero once the rest is done.
 
+## Colour theme
+
+`theme` (repo root) holds one word, `gruvbox` or `flexoki`, for Rex, Ghostty, tmux,
+fish, nvim, Claude Code, yazi and zathura. Light or dark is not in it: that follows the
+system. To switch:
+
+```bash
+~/.dotfiles/scripts/theme.sh flexoki   # or edit the file, then run it with no name
+```
+
+Its header says which programs change at once and which when reopened. The file is
+tracked: once it is pushed, run `dotup` and then `theme.sh` on the other machines. Rex
+has to import each theme once a Mac; where it has not, `theme.sh` stops and prints the
+command.
+
 ## Checks before a push
 
 `scripts/check.sh` runs every check CI runs (shellcheck, shfmt, stylua, ruff, biome,

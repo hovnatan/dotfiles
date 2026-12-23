@@ -50,6 +50,7 @@ find_copy_bash "$SOCKDIR"
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/home" "$H/.dotfiles/home"
 ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
+echo gruvbox >"$H/.dotfiles/theme" # the colours the tests look for
 t() { env -i HOME="$H" PATH="$(dirname "$TMUX_BIN"):/usr/bin:/bin" TERM=xterm-256color "$TMUX_BIN" -S "$SOCK" "$@"; }
 hooks_log() { cat "$H"/.dotfiles/.logs/*_tmux_hooks/events.log 2>/dev/null; }
 log_has() { hooks_log | grep -q -E -- "$1"; }

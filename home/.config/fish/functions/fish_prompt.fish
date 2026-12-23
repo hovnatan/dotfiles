@@ -64,33 +64,30 @@ function fish_prompt --description 'Write out the prompt'
     # included: a landmark to find in the scrollback where each command began
     # and the last one's output ended. The same over ssh as here. The block is
     # a theme's own colours, its background a fifth of the way to its
-    # foreground with the name in the foreground; gruvbox's pair is the tmux
-    # bar's (status.conf). No terminal says which theme it draws, so
-    # $prompt_theme names it, gruvbox when unset: on a machine whose terminals
-    # draw another, `set -U prompt_theme merino`. Light or dark is the
-    # terminal's own report, and one that reports none ("unknown") gets the
-    # name in plain text.
+    # foreground with the name in the foreground; gruvbox's and flexoki's pairs
+    # are the tmux bar's (colors-<theme>.conf). No terminal says which theme it
+    # draws, so ~/.dotfiles/theme names it. Light or dark is the terminal's own
+    # report, and one that reports none ("unknown") gets the name in plain text.
     # Tried and left: the terminal asked for its colours at each shell's start
     # (a script, a test and a lost keystroke for one block), red (the exit
     # status's [127] and the bell's colour), gruvbox purple (kitschy), inverse
     # video (too heavy). Not a transient prompt (fish_transient_prompt) either:
     # it shrank past prompts to "<cwd> % <command>" and took the landmark with
     # it.
-    set -l theme gruvbox
-    set -q prompt_theme; and set theme $prompt_theme
+    read -l theme <~/.dotfiles/theme
     set -l block
     switch "$theme $fish_terminal_color_theme"
         case 'gruvbox light'
             set block (set_color -b d5c4a1 3c3836)
         case 'gruvbox dark'
             set block (set_color -b 504945 ebdbb2)
-        case 'merino light'
-            set block (set_color -b d2d3d4 1f2328)
-        case 'merino dark'
-            set block (set_color -b 383d43 e6edf3)
-        case 'gruvbox *' 'merino *'
+        case 'flexoki light'
+            set block (set_color -b cecdc3 100f0f)
+        case 'flexoki dark'
+            set block (set_color -b 403e3c cecdc3)
+        case 'gruvbox *' 'flexoki *'
         case '*'
-            echo "fish_prompt: prompt_theme is '$prompt_theme', which is neither gruvbox nor merino" >&2
+            echo "fish_prompt: ~/.dotfiles/theme says '$theme', which is neither gruvbox nor flexoki" >&2
     end
     set -l prpwd (prompt_pwd)
     set -l host (machine_name)

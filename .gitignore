@@ -11,6 +11,9 @@ __pycache__
 .vagrant/
 # machine-local symlink into Dropbox; see scripts/setup_user_symlinks.sh
 home/.hammerspoon/local_hammerspoon.lua
-# machine-local links to the light or dark variant; see scripts/appearance.sh
-home/.claude/themes/gruvbox.json
+# machine-local links to the theme and its light or dark variant; see
+# scripts/appearance.sh
+home/.claude/themes/current.json
+home/.config/ghostty/theme
+home/.config/yazi/theme.toml
 home/.config/zathura/theme

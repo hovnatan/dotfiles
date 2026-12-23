@@ -245,6 +245,7 @@ main() {
   echo "  tmux:        tmux source-file ~/.config/tmux/tmux.conf"
   [ "$(uname)" = "Darwin" ] && echo "  hammerspoon: hs -c 'hs.reload()'"
   echo "  shells:      exec zsh"
+  echo "  theme:       ~/.dotfiles/scripts/theme.sh   (if the theme file changed)"
   [ -e ~/.config/systemd/user/claude-tmux.service ] || [ -e ~/.config/systemd/user/claude-rex.service ] \
     && echo "  claude:      /exit in a session's claude, wait for its shell prompt, then claude --resume <id> -n $(~/.dotfiles/scripts/machine_name.sh)/<name> there, starts it afresh (a new binary, settings, hooks)"
   return "$status"

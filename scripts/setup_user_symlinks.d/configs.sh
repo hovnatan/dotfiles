@@ -81,7 +81,7 @@ ln -sf ~/.dotfiles/home/.config/glow/glow.yml "$glow_dir"/glow.yml
 ln -sfn ~/.dotfiles/home/.config/fd ~/.config/fd
 # ripgrep's defaults; RIPGREP_CONFIG_PATH in home/.profile.shared points here
 ln -sfn ~/.dotfiles/home/.config/ripgrep ~/.config/ripgrep
-# yazi: gruvbox, light or dark by the terminal's background, and image previews
+# yazi: light or dark by the terminal's background, and image previews
 ln -sfn ~/.dotfiles/home/.config/yazi ~/.config/yazi
 # ruff's user config, used only where a project has no ruff settings of its
 # own; ~/.config/ruff on macOS too (checked with ruff 0.15.7 and 0.16.8)

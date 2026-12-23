@@ -41,11 +41,11 @@ zathura_send_sets() {
   done <"$2"
 }
 
-# zathura_send_plain <bus name>: the plain settings of the theme that is on.
+# zathura_send_plain <bus name>: the plain settings of the appearance that is on.
 zathura_send_plain() {
   local theme
   theme=$(readlink "$ZATHURA_THEME") || die "$ZATHURA_THEME is not a link: run ~/.dotfiles/scripts/appearance.sh"
-  zathura_send_sets "$1" "${ZATHURA_THEME%/*}/$theme-plain"
+  zathura_send_sets "$1" "${ZATHURA_THEME%/*}/plain-${theme##*-}"
 }
 
 # zathura_apply <bus name>: the theme that is on, as that window has it.

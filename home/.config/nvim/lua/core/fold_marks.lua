@@ -8,7 +8,7 @@
 --                              nothing: what comes next, as far as the window goes
 --
 -- Drawn with each redraw and never stored, as in core/non_ascii.lua. In SpecialKey, which
--- gruvbox makes a light grey no code is drawn in: NonText, the usual group for this, is
+-- both themes (core/theme.lua) make a quiet grey: NonText, the usual group for this, is
 -- unreadable on a closed fold's background.
 local ns = vim.api.nvim_create_namespace("fold_marks")
 

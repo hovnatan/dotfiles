@@ -133,18 +133,36 @@ rex.action({
   end,
 })
 
--- Rex ships no Gruvbox, so both palettes are imported from Ghostty's bundle.
--- An action of its own, so that applying the settings again imports nothing.
-local ghostty_themes = "/Applications/Ghostty.app/Contents/Resources/ghostty/themes/"
+-- The theme that ~/.dotfiles/theme names. Rex ships neither, so its palettes are
+-- imported from Ghostty's bundle, once a Mac for each theme: an action of its own,
+-- as a second import would add them again. scripts/theme.sh runs apply_theme.
+local palettes = { gruvbox = "Gruvbox", flexoki = "Flexoki" }
+
+local function theme_palette()
+  local path = os.getenv("HOME") .. "/.dotfiles/theme"
+  local file = assert(io.open(path))
+  local name = file:read("*l")
+  file:close()
+  return assert(palettes[name], path .. " says " .. tostring(name) .. ": it takes gruvbox or flexoki")
+end
 
 rex.action({
-  name = "gruvbox_themes",
-  title = "Import Gruvbox Themes",
+  name = "import_theme",
+  title = "Import the Dotfiles Theme",
   run = function()
-    rex.client.queue("client.theme.import", { path = ghostty_themes .. "Gruvbox Light" })
-    rex.client.queue("client.theme.import", { path = ghostty_themes .. "Gruvbox Dark" })
-    rex.client.queue("client.setting.themes.light.palette", { value = "Gruvbox Light" })
-    rex.client.queue("client.setting.themes.dark.palette", { value = "Gruvbox Dark" })
+    local path = "/Applications/Ghostty.app/Contents/Resources/ghostty/themes/" .. theme_palette()
+    rex.client.queue("client.theme.import", { path = path .. " Light" })
+    rex.client.queue("client.theme.import", { path = path .. " Dark" })
+  end,
+})
+
+rex.action({
+  name = "apply_theme",
+  title = "Apply the Dotfiles Theme",
+  run = function()
+    local palette = theme_palette()
+    rex.client.queue("client.setting.themes.light.palette", { value = palette .. " Light" })
+    rex.client.queue("client.setting.themes.dark.palette", { value = palette .. " Dark" })
   end,
 })
 

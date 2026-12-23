@@ -32,21 +32,20 @@ map [fullscreen] <C-f> toggle_fullscreen
 unmap o
 map <S-o> focus_inputbar ":open "
 
-# Gruvbox recolouring: page white -> the theme's background, page black ->
-# its foreground, the shades in between blended. Same palette as Ghostty,
-# nvim (gruvbox.nvim) and the Claude Code theme. `r` toggles it off for pages
-# where colour matters (photos, plots), and the margins with them
-# (gruvbox-*-plain): scripts/zathura_recolor.sh, which says why that takes a
-# script.
+# Recolouring in the theme: page white -> the theme's background, page black ->
+# its foreground, the shades in between blended. Same palette as Ghostty, nvim
+# and the Claude Code theme. `r` toggles it off for pages where colour matters
+# (photos, plots), and the margins with them (plain-light, plain-dark):
+# scripts/zathura_recolor.sh, which says why that takes a script.
 # zathura's own toggle stays on ctrl-r, pages only, for a window that is not
 # on the session bus, where r does nothing.
 set recolor true
 map r exec "sh -c 'exec ~/.dotfiles/scripts/zathura_recolor.sh $DBUS'"
 
-# The colours: `theme` is a machine-local link to gruvbox-light or
-# gruvbox-dark, whichever the system appearance is. scripts/appearance.sh
-# points it, and recolours the zathura windows that are open.
+# The colours: `theme` is a machine-local link to gruvbox-light, flexoki-dark
+# and so on, by ~/.dotfiles/theme and the system appearance.
+# scripts/appearance.sh points it, and recolours the zathura windows that are open.
 include theme
 
-# Keep the hue of coloured content while recolouring (off: all-gruvbox pages)
+# Keep the hue of coloured content while recolouring (off: pages all in the theme)
 #set recolor-keephue true
