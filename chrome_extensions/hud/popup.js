@@ -78,14 +78,19 @@ async function run(request) {
   }
   submit.disabled = true;
   error.textContent = '';
-  const { id: windowId } = await chrome.windows.getCurrent();
-  await chrome.runtime.sendMessage({ ...request, windowId });
-  const failed = await session.takeError();
-  submit.disabled = false;
-  if (failed) {
-    showError(failed);
-  } else {
-    window.close();
+  try {
+    const { id: windowId } = await chrome.windows.getCurrent();
+    await chrome.runtime.sendMessage({ ...request, windowId });
+    const failed = await session.takeError();
+    if (failed) {
+      showError(failed);
+    } else {
+      window.close();
+    }
+  } catch (err) {
+    showError(err?.message ?? String(err));
+  } finally {
+    submit.disabled = false;
   }
 }
 

@@ -43,12 +43,11 @@ export function createButton({ action, tabs }, session) {
     await action.setBadgeBackgroundColor({ color: setError ? ERROR_COLOR : NAME_COLOR });
   }
 
-  // For chrome.storage.session.onChanged: paints the tabs it makes a difference to.
-  async function update({ setError, windowNames }) {
-    const { oldValue: before = {}, newValue: after = {} } = windowNames ?? {};
-    const differs = ({ windowId }) => setError !== undefined || before[windowId] !== after[windowId];
+  // For session.onChange: paints the tabs it makes a difference to.
+  async function update({ errorChanged, changedWindows }) {
+    const differs = ({ windowId }) => errorChanged || changedWindows.has(windowId);
     const [all, shown] = await Promise.all([tabs.query({}), session.read()]);
-    await Promise.all([setError && paintColor(), ...all.filter(differs).map((tab) => paint(tab, shown))]);
+    await Promise.all([errorChanged && paintColor(), ...all.filter(differs).map((tab) => paint(tab, shown))]);
   }
 
   return { paintTab, paintNewTab, paintColor, update };

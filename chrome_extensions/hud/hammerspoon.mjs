@@ -4,6 +4,13 @@ export const ADDRESS = 'http://127.0.0.1:47891';
 
 const TIMEOUT_MS = 2000;
 
+export class HammerspoonUnreachableError extends Error {
+  constructor(cause) {
+    super(`Hammerspoon did not answer (${cause.message}). Is it running?`, { cause });
+    this.name = 'HammerspoonUnreachableError';
+  }
+}
+
 // Sends `body` and gives the answer; no answer, or a refusal, is an error whose
 // message is fit to show.
 export async function post(path, body, fetchFn = fetch) {
@@ -16,7 +23,7 @@ export async function post(path, body, fetchFn = fetch) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (err) {
-    throw new Error(`Hammerspoon did not answer (${err.message}). Is it running?`);
+    throw new HammerspoonUnreachableError(err);
   }
   const answer = await response.json();
   if (!response.ok) {

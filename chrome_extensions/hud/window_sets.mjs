@@ -8,6 +8,7 @@
 export const SETS_FOLDER = 'Windows';
 
 const BLANK_TAB_RE = /^(chrome:\/\/newtab\/?|chrome:\/\/new-tab-page\/?|about:blank)?$/;
+const NO_TAB_RE = /no tab with id/i;
 
 const isFolder = (node) => node.url === undefined;
 
@@ -79,7 +80,15 @@ export function createWindowSets(chromeApi, names) {
       }
       await names.set(windowId, set.name);
     } catch (err) {
-      await tabs.remove(added);
+      for (const id of added) {
+        try {
+          await tabs.remove([id]);
+        } catch (cleanupErr) {
+          if (!NO_TAB_RE.test(String(cleanupErr))) {
+            console.error('HUD Windows: rollback could not remove tab:', cleanupErr);
+          }
+        }
+      }
       throw err;
     }
     await tabs.remove(old.map((tab) => tab.id));
@@ -96,16 +105,17 @@ export function createWindowSets(chromeApi, names) {
     await names.set(win.id, set.name);
   }
 
-  // The window's tabs as the set `name`, in place of what the set had. The new
-  // bookmarks are all in before an old one goes.
+  // The window's tabs as the set `name`, in place of what the set had. The
+  // window is named before any bookmark changes, and the new bookmarks are all
+  // in before an old one goes.
   async function save(windowId, rawName) {
     const name = rawName.trim();
     if (name === '') {
       throw new Error('A set needs a name');
     }
     const pages = (await tabs.query({ windowId }))
-      .map((tab) => ({ title: tab.title, url: tab.pendingUrl || tab.url }))
-      .filter((page) => !BLANK_TAB_RE.test(page.url));
+      .map((tab) => ({ title: tab.title ?? '', url: tab.pendingUrl || tab.url }))
+      .filter((page) => Boolean(page.url) && !BLANK_TAB_RE.test(page.url));
     if (pages.length === 0) {
       throw new Error('This window has no pages to save');
     }
@@ -118,15 +128,27 @@ export function createWindowSets(chromeApi, names) {
     if (same.length === 1) {
       refuseNested(same[0]);
     }
+    await names.set(windowId, name);
     const parentId = (root ?? (await bookmarks.create({ parentId: bar.id, title: SETS_FOLDER }))).id;
+    const createdFolder = same.length === 0;
     const folder = same[0] ?? (await bookmarks.create({ parentId, title: name }));
-    for (const page of pages) {
-      await bookmarks.create({ parentId: folder.id, ...page });
+    const created = [];
+    try {
+      for (const page of pages) {
+        created.push((await bookmarks.create({ parentId: folder.id, ...page })).id);
+      }
+    } catch (err) {
+      for (const id of created.reverse()) {
+        await bookmarks.remove(id);
+      }
+      if (createdFolder) {
+        await bookmarks.remove(folder.id);
+      }
+      throw err;
     }
     for (const old of folder.children ?? []) {
       await bookmarks.remove(old.id);
     }
-    await names.set(windowId, name);
   }
 
   return { list, openNames, load, open, save };

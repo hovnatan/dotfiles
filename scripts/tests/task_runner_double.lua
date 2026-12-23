@@ -15,12 +15,19 @@ function M.new(world)
   return {
     new = function(fail, guarded)
       return function(opts)
-        local job = { running = true, started = false, path = opts.path, args = opts.args or {}, label = opts.label }
+        local job = {
+          running = true,
+          started = false,
+          path = opts.path,
+          args = opts.args or {},
+          label = opts.label,
+          timeout = opts.timeout,
+        }
         table.insert(world.tasks, job)
         local function giveUp(why)
           job.running = false
           if opts.aborted then
-            opts.aborted()
+            opts.aborted(why)
           end
           fail(opts.label .. " " .. why)
         end

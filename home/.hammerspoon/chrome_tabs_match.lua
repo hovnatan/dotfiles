@@ -375,6 +375,7 @@ function M.match(parsed, profiles, names, bindings, links, partial)
       table.insert(leftOver, p.id .. " " .. p.title)
     end
   end
+  table.sort(leftOver)
   for _ in pairs(reportedById) do
     reportedCount = reportedCount + 1
   end

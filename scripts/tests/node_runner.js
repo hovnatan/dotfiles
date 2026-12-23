@@ -48,6 +48,6 @@ function finish() {
   note('ALL PASSED');
 }
 
-const loadHudModule = (file) => import(pathToFileURL(path.join(repo, 'chrome_extensions/hud', file)).href);
+const loadModule = (...parts) => import(pathToFileURL(path.join(repo, ...parts)).href);
 
-module.exports = { repo, test, finish, loadHudModule };
+module.exports = { repo, test, finish, loadModule };

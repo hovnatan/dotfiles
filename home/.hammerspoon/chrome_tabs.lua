@@ -32,11 +32,10 @@ local SNAPSHOT_VERSION = 4
 -- scripts/tests/chrome_hud_window_names_test.mjs.
 local NAMES_PATH = "/names"
 local NAMES_RESULT_PATH = "/names/result"
-local NAMES_VERSION = 2
+local NAMES_VERSION = 3
 -- "or nil" is a field left out when there is nothing to say.
 local NAMES_FIELDS = { version = "number", window = "number or nil", name = "string or nil" }
-local NAMES_RESULT_FIELDS = { version = "number", ticket = "number" }
-local MAX_NAME_BYTES = 200
+local NAMES_RESULT_FIELDS = { version = "number", ticket = "string" }
 
 local SNAPSHOT_FIELDS = { version = "number", profileKey = "string", sentAt = "number", windows = "table" }
 local WINDOW_FIELDS = {
@@ -210,17 +209,7 @@ local function askNames(data)
   if not ok then
     return nil, err
   end
-  local id, name = data.window, data.name
-  if id == nil and name == nil then
-    return { ok = true, ticket = names.ask() }
-  end
-  if not math.tointeger(id) then
-    return nil, "names.window must be a window id"
-  end
-  if not name or name == "" or #name > MAX_NAME_BYTES or name:find("%c") then
-    return nil, string.format("a window's name must be one line of 1 to %d bytes", MAX_NAME_BYTES)
-  end
-  return { ok = true, ticket = names.ask({ id = math.tointeger(id), name = name }) }
+  return names.request(data.window, data.name)
 end
 
 local function tellNames(data)
@@ -228,15 +217,7 @@ local function tellNames(data)
   if not ok then
     return nil, err
   end
-  local outcome = names.outcome(data.ticket)
-  if not outcome then
-    return { ok = true, ended = false }
-  end
-  local windows = {}
-  for id, name in pairs(names.byId) do
-    table.insert(windows, { id = id, name = name })
-  end
-  return { ok = true, ended = true, error = outcome.error, windows = windows }
+  return names.result(data.ticket)
 end
 
 local function takeSnapshot(data)
@@ -454,6 +435,7 @@ function M.start()
 
   require("shutdown").add(function()
     saveState()
+    names.stop()
     srv:stop()
     log("stopped server on %s:%d", HOST, PORT)
   end)

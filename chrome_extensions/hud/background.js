@@ -1,11 +1,12 @@
 import { createButton } from './button.mjs';
-import { post } from './hammerspoon.mjs';
+import { HammerspoonUnreachableError, post } from './hammerspoon.mjs';
 import { createSession } from './session.mjs';
 import { buildSnapshot, SNAPSHOT_PATH } from './snapshot.mjs';
 import { createWindowNames } from './window_names.mjs';
 import { createWindowSets } from './window_sets.mjs';
 
 const ALARM_NAME = 'hud-sync';
+const OLD_ALARM_NAME = 'hud-tab-groups-sync';
 const SYNC_PERIOD_MINUTES = 1;
 const DEBOUNCE_MS = 50;
 const NAMES_DELAY_MS = 1000;
@@ -29,6 +30,7 @@ async function getProfileKey() {
 
 async function ensureAlarm() {
   try {
+    await chrome.alarms.clear(OLD_ALARM_NAME);
     const existing = await chrome.alarms.get(ALARM_NAME);
     if (!existing) {
       await chrome.alarms.create(ALARM_NAME, { periodInMinutes: SYNC_PERIOD_MINUTES });
@@ -48,8 +50,11 @@ async function pushSnapshot() {
   try {
     await post(SNAPSHOT_PATH, snapshot);
     return true;
-  } catch {
-    return false;
+  } catch (err) {
+    if (err instanceof HammerspoonUnreachableError) {
+      return false;
+    }
+    throw err;
   }
 }
 
@@ -127,7 +132,7 @@ const windowSets = createWindowSets(chrome, windowNames);
 const button = createButton(chrome, session);
 
 void button.paintColor();
-chrome.storage.session.onChanged.addListener((changes) => void button.update(changes));
+session.onChange(button.update);
 chrome.tabs.onCreated.addListener((tab) => void button.paintNewTab(tab));
 chrome.tabs.onAttached.addListener((id, { newWindowId }) => void button.paintTab({ id, windowId: newWindowId }));
 chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
@@ -146,7 +151,11 @@ function readNamesSoon() {
     try {
       await windowNames.read();
     } catch (err) {
-      console.warn('HUD Windows: window names not read:', err.message);
+      if (err instanceof HammerspoonUnreachableError) {
+        console.warn('HUD Windows: window names not read:', err.message);
+        return;
+      }
+      throw err;
     }
   }, NAMES_DELAY_MS);
 }

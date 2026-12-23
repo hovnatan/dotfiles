@@ -73,8 +73,8 @@ local function start(opts)
     args = { "a" },
     label = "cmd a",
     timeout = 5,
-    aborted = function()
-      table.insert(world.events, "aborted")
+    aborted = function(why)
+      table.insert(world.events, "aborted: " .. tostring(why))
     end,
     done = function(code, out, err)
       table.insert(world.events, string.format("done %d %q %q", code, out, err))
@@ -164,7 +164,7 @@ test("a command past its timeout is terminated, cleans up temp files, and ignore
   eq(task.terminated, true, "terminated")
   eq(job.running, false, "running")
   eq(fileExists(outPath(task)), false, "temp file removed on timeout")
-  eq(events(), "aborted | fail: cmd a took over 5s", "events")
+  eq(events(), "aborted: took over 5s | fail: cmd a took over 5s", "events")
   exit(task, 15, "late", "late err")
   eq(fileExists(outPath(task)), false, "late temp file cleaned up too")
   eq(fileExists(errPath(task)), false, "late err file cleaned up too")
@@ -174,13 +174,17 @@ end)
 test("a command that cannot start is given up", function()
   local job = start({ startFails = true })
   eq(job, nil, "the run raised")
-  eq(events(), "aborted | fail: cmd a could not start (/bin/cmd)", "events")
+  eq(events(), "aborted: could not start (/bin/cmd) | fail: cmd a could not start (/bin/cmd)", "events")
 end)
 
 test("output that is not UTF-8 is given up, not handed on in part", function()
   local job, task = start()
   exit(task, 0, "mouse\xa8rest", "")
-  eq(events(), "aborted | fail: cmd a wrote output that is not UTF-8 (exit 0)", "events")
+  eq(
+    events(),
+    "aborted: wrote output that is not UTF-8 (exit 0) | fail: cmd a wrote output that is not UTF-8 (exit 0)",
+    "events"
+  )
   eq(job.running, false, "running")
   eq(fileExists(outPath(task)), false, "temp file cleaned up on UTF-8 failure")
 end)

@@ -1,11 +1,11 @@
-// chrome_extensions/hud/button.mjs, told of changes by session.mjs's storage as
-// Chrome tells it: what each tab's toolbar button shows, and that no tab is
-// painted for nothing. Runs under Node from scripts/tests/hud_test.sh.
+// chrome_extensions/hud/button.mjs, told of changes through session.mjs's
+// onChange: what each tab's toolbar button shows, and that no tab is painted
+// for nothing. Runs under Node from scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
-import { finish, loadHudModule, test } from './node_runner.js';
+import { finish, loadModule, test } from './node_runner.js';
 
-const { createButton } = await loadHudModule('button.mjs');
-const { createSession } = await loadHudModule('session.mjs');
+const { createButton } = await loadModule('chrome_extensions/hud', 'button.mjs');
+const { createSession } = await loadModule('chrome_extensions/hud', 'session.mjs');
 
 function setUp() {
   const open = [
@@ -25,6 +25,7 @@ function setUp() {
       shown[tabId] = { ...shown[tabId], [field]: Object.values(value)[0] };
     };
   const kept = {};
+  const listeners = [];
   // As chrome.storage: a value set to what it was is no change.
   const change = async (key, newValue) => {
     const oldValue = kept[key];
@@ -32,7 +33,9 @@ function setUp() {
       return;
     }
     kept[key] = newValue;
-    await button.update({ [key]: { oldValue, newValue } });
+    for (const listener of listeners) {
+      await listener({ [key]: { oldValue, newValue } });
+    }
   };
   const session = createSession({
     get: async (defaults) => ({ ...defaults, ...JSON.parse(JSON.stringify(kept)) }),
@@ -40,6 +43,9 @@ function setUp() {
       for (const [key, value] of Object.entries(values)) await change(key, value);
     },
     remove: (key) => change(key, undefined),
+    onChanged: {
+      addListener: (fn) => listeners.push(fn),
+    },
   });
   const button = createButton(
     {
@@ -54,6 +60,7 @@ function setUp() {
     },
     session,
   );
+  session.onChange(button.update);
   // The tabs painted since last asked.
   const painted = () => [...new Set(world.painted.splice(0))].sort();
   const texts = () => [1, 2, 3].map((id) => (shown[id] ? `${shown[id].badge}|${shown[id].title}` : '-'));

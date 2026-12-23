@@ -2,10 +2,10 @@
 // windows, and popup_rows.mjs, what the popup lists. Runs under Node from
 // scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
-import { finish, loadHudModule, test } from './node_runner.js';
+import { finish, loadModule, test } from './node_runner.js';
 
-const { createWindowSets } = await loadHudModule('window_sets.mjs');
-const { saveAction, setRows } = await loadHudModule('popup_rows.mjs');
+const { createWindowSets } = await loadModule('chrome_extensions/hud', 'window_sets.mjs');
+const { saveAction, setRows } = await loadModule('chrome_extensions/hud', 'popup_rows.mjs');
 
 let nextId;
 const page = (url) => ({ id: String(nextId++), title: `Title of ${url}`, url });
@@ -23,7 +23,7 @@ function setUp({ bars = () => [[]], open = [], nameWindow = async () => {} } = {
   const find = (id, node = tree) =>
     node.id === id ? node : (node.children ?? []).map((child) => find(id, child)).find(Boolean);
   for (const win of open) {
-    win.tabs = (win.urls ?? []).map(page);
+    win.tabs = win.tabs ?? (win.urls ?? []).map(page);
   }
   const tabsOf = (windowId) => open.find((win) => win.id === windowId).tabs;
   const calls = [];
@@ -57,10 +57,16 @@ function setUp({ bars = () => [[]], open = [], nameWindow = async () => {} } = {
         return { ...tab };
       },
       remove: async (ids) => {
-        for (const id of ids) {
-          const from = open.find((win) => win.tabs.some((tab) => tab.id === id)).tabs;
-          from.splice(
-            from.findIndex((tab) => tab.id === id),
+        const list = Array.isArray(ids) ? ids : [ids];
+        // Chrome's tabs.remove schema requires minItems: 1 for array arguments.
+        assert.ok(list.length > 0, 'tabs.remove requires at least one tab id');
+        for (const id of list) {
+          const owner = open.find((win) => win.tabs.some((tab) => tab.id === id));
+          if (!owner) {
+            throw new Error(`No tab with id: ${id}.`);
+          }
+          owner.tabs.splice(
+            owner.tabs.findIndex((tab) => tab.id === id),
             1,
           );
         }
@@ -78,7 +84,7 @@ function setUp({ bars = () => [[]], open = [], nameWindow = async () => {} } = {
   const sets = createWindowSets(chromeApi, {
     read: async () => names,
     set: async (id, name) => {
-      await nameWindow();
+      await nameWindow({ id, name, tabsOf });
       calls.push(['name', id, name]);
     },
   });
@@ -113,11 +119,29 @@ await test('a set that cannot be loaded leaves the window its tabs', async () =>
   await assert.rejects(world.sets.load(await world.idOf('gsuite'), 1), /did not answer/);
   assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
 
-  const bars = () => [[folder('Windows', folder('api', page('https://a/'), page('bad:')))]];
-  world = setUp({ bars, open: open() });
+  // Failing on the first bookmark must not call tabs.remove([]) or mask the error.
+  const firstBad = () => [[folder('Windows', folder('api', page('bad:'), page('https://a/')))]];
+  world = setUp({ bars: firstBad, open: open() });
   await assert.rejects(world.sets.load(await world.idOf('api'), 1), /Invalid url/);
   assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
   assert.deepEqual(world.calls, []);
+
+  // Failing on a later bookmark rolls back the earlier added tab.
+  const secondBad = () => [[folder('Windows', folder('api', page('https://a/'), page('bad:')))]];
+  world = setUp({ bars: secondBad, open: open() });
+  await assert.rejects(world.sets.load(await world.idOf('api'), 1), /Invalid url/);
+  assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
+  assert.deepEqual(world.calls, []);
+
+  // If one added tab closed before rollback, the rest still roll back and the original error propagates.
+  const closeFirstAddedAndFail = async ({ tabsOf }) => {
+    const winTabs = tabsOf(1);
+    winTabs.splice(2, 1);
+    throw new Error('Hammerspoon did not answer');
+  };
+  world = setUp({ bars: GSUITE, open: open(), nameWindow: closeFirstAddedAndFail });
+  await assert.rejects(world.sets.load(await world.idOf('gsuite'), 1), /did not answer/);
+  assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
 });
 
 await test('opening a set opens its pages in a new window and names it', async () => {
@@ -135,8 +159,13 @@ await test('opening a set whose window is open brings that forward', async () =>
   assert.deepEqual(calls, [['update', 2, { focused: true }]]);
 });
 
-await test('a window is saved in tab order without its blank tabs, and named', async () => {
-  const open = [{ id: 1, urls: ['https://x/', 'chrome://newtab/', 'https://y/'] }];
+await test('a window is saved in tab order without its blank or URL-less tabs, and named', async () => {
+  const open = [
+    {
+      id: 1,
+      tabs: [page('https://x/'), page('chrome://newtab/'), { id: '90', title: 'Uncommitted' }, page('https://y/')],
+    },
+  ];
   const { sets, calls, bar } = setUp({ open });
   await sets.save(1, ' api ');
   assert.deepEqual(bar(), [{ Windows: [{ api: ['https://x/', 'https://y/'] }] }]);
@@ -147,6 +176,16 @@ await test('saving over a set replaces its pages and leaves the rest alone', asy
   const { sets, bar } = setUp({ bars: GSUITE, open: [{ id: 1, urls: ['https://b/', 'https://c/'] }] });
   await sets.save(1, 'gsuite');
   assert.deepEqual(bar(), ['https://loose/', { Windows: [{ gsuite: ['https://b/', 'https://c/'] }] }]);
+});
+
+await test('saving when naming fails leaves existing bookmarks untouched', async () => {
+  const nameWindow = async () => {
+    throw new Error('Hammerspoon did not answer');
+  };
+  const world = setUp({ bars: GSUITE, open: [{ id: 1, urls: ['https://z/'] }], nameWindow });
+  const before = world.bar();
+  await assert.rejects(world.sets.save(1, 'gsuite'), /did not answer/);
+  assert.deepEqual(world.bar(), before);
 });
 
 await test('a new Windows folder goes on the bar that syncs; one on either is used', async () => {

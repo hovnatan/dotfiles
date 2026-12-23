@@ -13,5 +13,20 @@ export function createSession(storage) {
       await storage.remove('setError');
       return setError;
     },
+    onChange(listener) {
+      storage.onChanged.addListener(async ({ setError, windowNames }) => {
+        const errorChanged = setError !== undefined;
+        const before = windowNames?.oldValue ?? {};
+        const after = windowNames?.newValue ?? {};
+        const changedWindows = new Set(
+          [...new Set([...Object.keys(before), ...Object.keys(after)])]
+            .filter((id) => before[id] !== after[id])
+            .map(Number),
+        );
+        if (errorChanged || changedWindows.size > 0) {
+          await listener({ errorChanged, changedWindows });
+        }
+      });
+    },
   };
 }

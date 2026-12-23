@@ -4,10 +4,13 @@
 // scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
 import { luaConst, luaFieldNames } from './chrome_tabs_contract.mjs';
-import { finish, loadHudModule, test } from './node_runner.js';
+import { finish, loadModule, test } from './node_runner.js';
 
-const { ADDRESS } = await loadHudModule('hammerspoon.mjs');
-const { NAMES_PATH, NAMES_RESULT_PATH, NAMES_VERSION, createWindowNames } = await loadHudModule('window_names.mjs');
+const { ADDRESS } = await loadModule('chrome_extensions/hud', 'hammerspoon.mjs');
+const { NAMES_PATH, NAMES_RESULT_PATH, NAMES_VERSION, createWindowNames } = await loadModule(
+  'chrome_extensions/hud',
+  'window_names.mjs',
+);
 
 const PENDING = { ended: false };
 const DONE = { ended: true, windows: [{ id: 1, name: 'gsuite' }] };
@@ -23,7 +26,7 @@ function setUp(results, { status = 200 } = {}) {
     {
       fetchFn: async (url, init) => {
         sent.push({ path: url.replace(ADDRESS, ''), body: JSON.parse(init.body) });
-        const answer = sent.length === 1 ? { ticket: 5 } : results[Math.min(sent.length - 2, results.length - 1)];
+        const answer = sent.length === 1 ? { ticket: 'gen-5' } : results[Math.min(sent.length - 2, results.length - 1)];
         return { ok: status === 200, status, json: async () => (status === 200 ? answer : { error: 'too long' }) };
       },
       sleep: async (ms) => waits.push(ms),
@@ -48,16 +51,23 @@ await test('names are given, and kept, once what was asked for has ended', async
   assert.deepEqual(kept, [[[1, 'gsuite']]]);
   assert.deepEqual(sent, [
     { path: NAMES_PATH, body: { version: NAMES_VERSION } },
-    { path: NAMES_RESULT_PATH, body: { version: NAMES_VERSION, ticket: 5 } },
-    { path: NAMES_RESULT_PATH, body: { version: NAMES_VERSION, ticket: 5 } },
+    { path: NAMES_RESULT_PATH, body: { version: NAMES_VERSION, ticket: 'gen-5' } },
+    { path: NAMES_RESULT_PATH, body: { version: NAMES_VERSION, ticket: 'gen-5' } },
   ]);
 });
 
 await test('one that never ends is asked after less and less often, then given up', async () => {
-  const { names, waits, kept } = setUp([PENDING]);
-  await assert.rejects(names.read(), /Is macOS asking/);
-  assert.ok(waits.length <= 11, `${waits.length} times`);
-  assert.deepEqual(kept, []);
+  const read = setUp([PENDING]);
+  await assert.rejects(read.names.read(), /Is macOS asking/);
+  assert.ok(read.waits.length <= 11, `${read.waits.length} times`);
+  assert.deepEqual(read.kept, []);
+
+  // set() polls past Hammerspoon's 8 s CHANGE_TIMEOUT so a hung rename is
+  // cancelled server-side before load() rolls back.
+  const rename = setUp([PENDING]);
+  await assert.rejects(rename.names.set(7, 'gsuite'), /Is macOS asking/);
+  const totalWait = rename.waits.reduce((a, b) => a + b, 0);
+  assert.ok(totalWait >= 10000, `set waited ${totalWait}ms`);
 });
 
 await test('a naming that fails, is refused or reaches no one is an error saying so', async () => {

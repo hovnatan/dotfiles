@@ -75,15 +75,23 @@ test("names that cannot be read are an alert that says what to do, and are tried
   eq(#world.tasks, 2, "the next opening tries again")
 end)
 
-test("a read that did not help is not repeated until the windows left over change", function()
-  local mod, world = reported()
-  mod.describe({ NAMED, PLAIN })
-  world.tasks[1].finish(0, "none", "")
-  mod.describe({ NAMED, PLAIN })
-  eq(#world.tasks, 1, "the same window is left over")
-  mod.describe({ titled(101, "api - Google Chrome - Alice"), PLAIN })
-  eq(#world.tasks, 2, "it has another title")
-end)
+test(
+  "a read that did not help is not repeated until the windows left over change, regardless of focus order",
+  function()
+    local other = titled(103, "frontend - Google Chrome - Alice")
+    local mod, world = reported({
+      makeWindow({ id = 1, activeTabTitle = "PR #42", anyTabAudible = true }),
+      makeWindow({ id = 2, activeTabTitle = "Docs" }),
+      makeWindow({ id = 3, activeTabTitle = "Issues" }),
+    })
+    mod.describe({ NAMED, other, PLAIN })
+    world.tasks[1].finish(0, "none", "")
+    mod.describe({ other, NAMED, PLAIN })
+    eq(#world.tasks, 1, "focus reordering leaves the same unmatched windows")
+    mod.describe({ titled(101, "api - Google Chrome - Alice"), other, PLAIN })
+    eq(#world.tasks, 2, "it has another title")
+  end
+)
 
 local HEADERS = { origin = "chrome-extension://abcdefghijklmnop", ["Content-Type"] = "application/json" }
 
@@ -92,17 +100,19 @@ local function server()
   local bodies = { names = NAMES }
   local mod, world = doubles.loadFresh({ jsonDecodeMap = bodies })
   return function(path, data)
-    data.version = data.version or 2
+    data.version = data.version or 3
     bodies.body = data
     local answer, status = mod.handleRequest("POST", path, HEADERS, "body")
     return answer, status
   end,
-    world
+    world,
+    mod
 end
 
 test("the extension asks for the names, and asks after them until they are read", function()
   local post, world = server()
   local ticket = post("/names", {}).ticket
+  eq(type(ticket), "string", "ticket is a string token")
   eq(post("/names/result", { ticket = ticket }).ended, false, "not yet")
   world.tasks[1].finish(0, "names", "")
   local result = post("/names/result", { ticket = ticket })
@@ -112,14 +122,17 @@ test("the extension asks for the names, and asks after them until they are read"
   eq(#world.tasks, 1, "asking after it reads nothing")
 end)
 
-test("a window is named in its turn, and the names are read after it", function()
+test("a window is named in its turn with a naming label, and the names are read after it", function()
   local post, world = server()
   post("/names", {})
   local naming = post("/names", { window = 1, name = 'a "b"' }).ticket
   local after = post("/names", {}).ticket
   eq(post("/names", {}).ticket, after, "reads that wait are one")
   eq(#world.tasks, 1, "one at a time")
+  eq(world.tasks[1].timeout, 180, "reads get the long Automation prompt timeout")
   world.tasks[1].finish(0, "names", "")
+  eq(world.tasks[2].label, "naming Chrome window 1", "label distinguishes naming from reading")
+  eq(world.tasks[2].timeout, 8, "renames get the bounded timeout")
   local args = world.tasks[2].args
   eq(args[#args - 1] .. "|" .. args[#args], '1|a "b"', "the id and name are arguments, not script")
   eq(post("/names/result", { ticket = naming }).ended, false, "the read before it does not end it")
@@ -132,20 +145,96 @@ test("a window is named in its turn, and the names are read after it", function(
   eq(post("/names/result", { ticket = after }).error, nil, "the next one is not the worse for it")
 end)
 
-test("an osascript that does not start, hangs or prints nonsense ends as an error, and the next one runs", function()
+test("an osascript that does not start, hangs or prints nonsense surfaces the cause, and the next one runs", function()
   local post, world = server()
   world.startFails = true
   local unstarted = post("/names", {}).ticket
-  assert(post("/names/result", { ticket = unstarted }).error, "not started")
+  local err1 = post("/names/result", { ticket = unstarted }).error
+  assert(err1 and err1:find("could not start", 1, true), "not started reason: " .. tostring(err1))
   local hung = post("/names", {}).ticket
   world.tasks[2].timeOut()
-  assert(post("/names/result", { ticket = hung }).error, "hung")
+  local err2 = post("/names/result", { ticket = hung }).error
+  assert(err2 and err2:find("took over 180s", 1, true), "hung reason: " .. tostring(err2))
+  assert(err2:find("Is macOS asking", 1, true), "hung guidance: " .. tostring(err2))
   local garbled = post("/names", {}).ticket
   world.tasks[3].finish(0, "nonsense", "")
   assert(post("/names/result", { ticket = garbled }).error, "nonsense")
   local good = post("/names", {}).ticket
   world.tasks[4].finish(0, "names", "")
   eq(post("/names/result", { ticket = good }).error, nil, "names again")
+end)
+
+test("a queued rename expires after 8s so a rolled-back load cannot rename later", function()
+  local post, world = server()
+  local readTicket = post("/names", {}).ticket
+  local renameTicket = post("/names", { window = 1, name = "gsuite" }).ticket
+  world.now = world.now + 8
+  local result = post("/names/result", { ticket = renameTicket })
+  eq(result.ended, true, "expired on poll")
+  assert(result.error:find("took over 8s", 1, true), "explains timeout: " .. tostring(result.error))
+  world.tasks[1].finish(0, "names", "")
+  eq(post("/names/result", { ticket = readTicket }).error, nil, "earlier read still succeeded")
+  eq(#world.tasks, 1, "expired rename never ran osascript")
+
+  -- A queued rename that nobody polled is also dropped when runNext reaches it,
+  -- while a read behind it still runs with READ_TIMEOUT.
+  post("/names", {})
+  local unpolledRename = post("/names", { window = 1, name = "stale" }).ticket
+  local trailingRead = post("/names", {}).ticket
+  world.now = world.now + 10
+  world.tasks[2].finish(0, "names", "")
+  eq(#world.tasks, 3, "only the trailing read ran")
+  eq(world.tasks[3].label, "reading Chrome's window names", "trailing read ran")
+  eq(world.tasks[3].timeout, 180, "trailing read keeps full read timeout")
+  assert(
+    post("/names/result", { ticket = unpolledRename }).error:find("took over 8s", 1, true),
+    "unpolled rename erred"
+  )
+  world.tasks[3].finish(0, "names", "")
+  eq(post("/names/result", { ticket = trailingRead }).error, nil, "trailing read succeeded")
+
+  -- A queued rename whose predecessor finished after 3s gets the 5s remaining.
+  post("/names", {})
+  post("/names", { window = 1, name = "quick" })
+  world.now = world.now + 3
+  world.tasks[4].finish(0, "names", "")
+  eq(world.tasks[5].timeout, 5, "remaining budget passed to osascript")
+end)
+
+test("unknown or pre-reload tickets are rejected with 400", function()
+  local post1, world1 = server()
+  local oldTicket = post1("/names", { window = 1, name = "gsuite" }).ticket
+  world1.tasks[1].finish(0, "names", "")
+
+  -- Simulate Hammerspoon reload: new instance completes its own request first.
+  local post2, world2 = server()
+  local freshTicket = post2("/names", {}).ticket
+  world2.tasks[1].finish(0, "names", "")
+  eq(post2("/names/result", { ticket = freshTicket }).error, nil, "fresh ticket works")
+
+  for label, ticket in pairs({
+    ["pre-reload"] = oldTicket,
+    ["unknown"] = "bogus-1",
+    ["empty"] = "",
+  }) do
+    local answer, status = post2("/names/result", { ticket = ticket })
+    eq(status, 400, label .. " ticket rejected")
+    assert(answer.error:find("unknown names ticket", 1, true), label .. ": " .. tostring(answer.error))
+  end
+
+  local answer, status = post2("/names/result", { ticket = 1 })
+  eq(status, 400, "non-string ticket rejected")
+  assert(answer.error:find("must be a string", 1, true), tostring(answer.error))
+end)
+
+test("shutdown cancels an in-flight osascript job", function()
+  local post, world, mod = server()
+  mod.start()
+  post("/names", {})
+  eq(world.tasks[1].running, true, "task running before shutdown")
+  _G.hs.shutdownCallback()
+  eq(world.tasks[1].running, false, "task stopped on shutdown")
+  eq(world.tasks[1].terminated, true, "task terminated on shutdown")
 end)
 
 test("what is no window or name is turned away, saying why", function()
@@ -156,7 +245,7 @@ test("what is no window or name is turned away, saying why", function()
     ["window's name must be"] = { window = 7 },
     ["must be a window id"] = { window = 7.5, name = "a" },
     ["names.window must"] = { name = "a" },
-    ["unsupported names version: 1"] = { version = 1 },
+    ["unsupported names version: 2"] = { version = 2 },
   }) do
     local answer, status = post("/names", data)
     eq(status, 400, why)

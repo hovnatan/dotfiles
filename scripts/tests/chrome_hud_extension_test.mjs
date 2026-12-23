@@ -3,10 +3,10 @@
 // Runs under Node from scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
 import { luaConst, luaFieldNames } from './chrome_tabs_contract.mjs';
-import { finish, loadHudModule, test } from './node_runner.js';
+import { finish, loadModule, test } from './node_runner.js';
 
-const { ADDRESS } = await loadHudModule('hammerspoon.mjs');
-const { SNAPSHOT_PATH, SNAPSHOT_VERSION, buildSnapshot } = await loadHudModule('snapshot.mjs');
+const { ADDRESS } = await loadModule('chrome_extensions/hud', 'hammerspoon.mjs');
+const { SNAPSHOT_PATH, SNAPSHOT_VERSION, buildSnapshot } = await loadModule('chrome_extensions/hud', 'snapshot.mjs');
 
 test('reports each window by its tab in front, and sound in any tab', () => {
   const windows = [

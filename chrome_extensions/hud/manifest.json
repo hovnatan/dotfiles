@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HUD Windows",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Opens sets of tabs as named windows, and reports each Chrome window's tab in front and sound to Hammerspoon's HUD.",
   "minimum_chrome_version": "134",
   "permissions": ["tabs", "storage", "alarms", "bookmarks"],

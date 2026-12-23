@@ -5,7 +5,7 @@
 --   M.job = runTask({
 --     path = SCRIPT, args = { "dark" }, label = "appearance.sh dark", timeout = 30,
 --     done = function(code, out, err) ... end,   -- under guarded, once it exits
---     aborted = function() ... end,              -- optional, see below
+--     aborted = function(why) ... end,           -- optional, see below
 --   })
 --   M.job.running                                -- until done runs or it is given up
 --   M.job.cancel()                               -- terminate it quietly (at shutdown)
@@ -51,7 +51,7 @@ function M.new(fail, guarded)
       letGo()
       cleanup()
       if opts.aborted then
-        opts.aborted()
+        opts.aborted(why)
       end
       fail(opts.label .. " " .. why)
     end
