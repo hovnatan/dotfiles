@@ -61,9 +61,15 @@ stub rex rex 'case "$*" in
   *) echo "rex $*" >>"$CALLS"; case $* in *apply_theme) exit "$REFUSES" ;; esac ;;
 esac'
 
+# The system's commands less rex: a Linux package puts it in /usr/bin, where a run
+# without the stub found it and applied a theme in the Rex that was open.
+mkdir "$WORK/system"
+ln -sf /bin/* /usr/bin/* "$WORK/system"
+rm -f "$WORK/system/rex"
+
 # run <Darwin|Linux> [theme.sh's arguments]; WITH_REX=, REFUSES=1
 run() {
-  local os=$1 path="$WORK/bin:/usr/bin:/bin"
+  local os=$1 path="$WORK/bin:$WORK/system"
   shift
   [ -n "${WITH_REX-yes}" ] && path="$WORK/rex:$path"
   : >"$CALLS"
