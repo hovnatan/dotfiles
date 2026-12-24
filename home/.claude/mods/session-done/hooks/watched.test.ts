@@ -4,7 +4,7 @@
 import { expect, test } from 'claude-code/testing';
 import { armed, asked, DONE, ends, engine, prompts, pushed, REX } from './test-engine';
 
-test('the tab left before the turn ended: pushed, and Rex is asked nothing', async ($, on) => {
+test('the tab left before the turn ended: pushed, with its Rex session', async ($, on) => {
   const { log, posts, ran, clock, setFocus } = engine(on, REX);
 
   await prompts($);
@@ -14,8 +14,9 @@ test('the tab left before the turn ended: pushed, and Rex is asked nothing', asy
   expect(log).toEqual([DONE, armed('blurred, input 41s ago')]);
 
   await clock.advance(600_000);
-  expect(posts).toEqual([pushed('done 600s ago and is still unwatched')]);
-  expect(ran.filter((r) => !r.startsWith('event_log_note.sh'))).toEqual([]);
+  expect(posts).toEqual([pushed('done 600s ago and is still unwatched', 'mbp/backend', 'Rex: Web')]);
+  expect(ran).toContain('rex --autostart=false session inspect block:01a2 --json');
+  expect(asked(ran)).toEqual([]);
 });
 
 test('the tab in front, and a prompt typed there lately: no wait', async ($, on) => {
@@ -83,6 +84,16 @@ test('one setting says how long input counts for, in Rex as in tmux', async ($, 
   await ends($);
 
   expect(log).toEqual([DONE, armed('focused, input 60s ago')]);
+});
+
+test('a session Rex cannot name is a failure in the log, and no push', async ($, on) => {
+  const { log, posts, clock } = engine(on, { ...REX, sessionGone: true });
+
+  await ends($);
+  await clock.advance(600_000);
+
+  expect(log[2]).toMatch(/^wait: FAILED, rex session inspect: .*; no push$/);
+  expect(posts).toEqual([]);
 });
 
 test('tmux in Rex is asked as tmux', async ($, on) => {

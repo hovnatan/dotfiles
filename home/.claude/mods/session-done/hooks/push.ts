@@ -34,7 +34,7 @@
 // ever logged.
 import type { EngineInterface } from 'claude-code';
 import { fail, folder, note, script, seconds, words } from './log';
-import { type Answer, isWatched, type Place, place } from './watched';
+import { type Answer, isWatched, type Place, place, sessionName } from './watched';
 
 const POLL_MS = 5000;
 
@@ -116,10 +116,14 @@ async function called($: EngineInterface): Promise<string> {
   return `${machine.stdout.trim()}/${await folder($)}`;
 }
 
-// The window passed unwatched: post.
-//   "CC: mbp/backend" / "done 600s ago and is still unwatched"
+// The window passed unwatched: post. The message names the tmux or Rex session
+// to open, since after a /rename the title may not.
+//   "CC: mbp/backend/fix-login" / "done 600s ago and is still unwatched (Rex: Backend)"
 async function push($: EngineInterface, it: Wait, waited: number, evidence: string): Promise<void> {
   const { here } = it;
+  const session = await sessionName($, here.at);
+  const over = lost(here, session);
+  if (over !== null) return note($, over);
   const name = await called($);
 
   let failed = '';
@@ -131,7 +135,7 @@ async function push($: EngineInterface, it: Wait, waited: number, evidence: stri
         token: here.token,
         user: here.user,
         title: `CC: ${name}`,
-        message: `${it.how} ${here.debounce}s ago and is still unwatched`,
+        message: `${it.how} ${here.debounce}s ago and is still unwatched (${here.at.in}: ${session.said})`,
       }),
     });
     if (!sent.ok) {

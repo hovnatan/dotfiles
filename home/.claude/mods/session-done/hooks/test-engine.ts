@@ -1,6 +1,6 @@
 // The engine the mod's tests run it on, and their fixtures: engine() stands
 // for the machine's environment, the clock, the event log, tmux_watched.sh's
-// answers and Pushover, and keeps what the mod asked of each.
+// and Rex's answers and Pushover, and keeps what the mod asked of each.
 
 import type { TestBody } from 'claude-code/testing';
 import { mock } from 'claude-code/testing';
@@ -38,6 +38,8 @@ type Engine = {
   // The session's name, as session-rename keeps it: null for none; 'unheard' for
   // no such mod running.
   name?: null | 'unheard';
+  // The tmux or Rex session is gone when the push asks for it.
+  sessionGone?: true;
 };
 
 // A claude outside tmux and Rex: the rule alone, and no push to wait for.
@@ -83,14 +85,19 @@ export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
     const name = program.slice(program.lastIndexOf('/') + 1);
     ran.push([name, ...args].join(' '));
 
-    switch (name) {
-      case 'tmux_watched.sh': {
+    switch (name === 'tmux_watched.sh' ? `${name} ${args[0]}` : name) {
+      case 'tmux_watched.sh pane': {
         if (e.init?.timeoutMs !== 3000) throw new Error('tmux asked with no 3 s limit');
         const look = (looks.length > 1 ? looks.shift() : looks[0]) as Look;
         if (look === HUNG) throw new Error('tmux_watched.sh: timed out after 3000ms');
 
         return exited(...look);
       }
+      case 'tmux_watched.sh session-name':
+        return how.sessionGone ? exited(2) : exited(0, 'web');
+      case 'rex':
+        if (e.init?.timeoutMs !== 3000) throw new Error('Rex asked with no 3 s limit');
+        return how.sessionGone ? exited(4) : exited(0, '{"label":"Web"}');
       case 'machine_name.sh':
         return exited(0, 'mbp');
       case 'event_log_note.sh': {
@@ -200,8 +207,8 @@ export const HELD = held();
 export const QUIET = quiet();
 export const WAKING = 'stop: not done, 1 wakeup(s) scheduled, no push';
 export const SERVED = 'stop: done beside 1 shell(s) from before the last prompt';
-// pushed('done 600s ago ...'): the POST of a push with that body, under the session's name.
-export const pushed = (body: string, name = 'mbp/backend') =>
-  `POST http://pushover.test/1/messages.json CC: ${name} | ${body}`;
+// pushed('done 600s ago ...'): the POST of a push with that body, under the session's name, from that terminal.
+export const pushed = (body: string, name = 'mbp/backend', terminal = 'tmux: web') =>
+  `POST http://pushover.test/1/messages.json CC: ${name} | ${body} (${terminal})`;
 // asked(ran): what the mod asked tmux_watched.sh, of all it ran.
 export const asked = (ran: string[]) => ran.filter((r) => r.startsWith('tmux_watched.sh'));

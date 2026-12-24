@@ -47,7 +47,7 @@ one, else the host name up to its first dot; `scripts/machine_name.sh` prints it
 which is the session's own name (`mbp/backend` and `mbp/backend/bug-441` both become
 `mbp/backend/<new name>`), and a `/clear` drops that new name again (`mbp/backend`): the
 mod `home/.claude/mods/session-rename/`. From then the session goes by a name its tmux
-session does not share; its phone notifications show it.
+or Rex session does not share; its phone notifications show both.
 _Avoid_: Host name (the system's own, a generic `Mac` on a Mac), and the `<name>` of
 `machines/<name>/` (the key the **Install** finds a machine's files by)
 

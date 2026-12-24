@@ -176,6 +176,16 @@ test('the pane gone during the wait, or at the end: no push', async ($, on) => {
   expect(posts).toEqual([]);
 });
 
+test('unwatched to the end, and the pane gone when its session is asked for: no push', async ($, on) => {
+  const { log, posts, clock } = engine(on, { sessionGone: true });
+
+  await ends($);
+  await clock.advance(600_000);
+
+  expect(log[2]).toBe("wait: session or claude's pane %4 gone, no push");
+  expect(posts).toEqual([]);
+});
+
 test('a session with no name is pushed under its machine and folder', async ($, on) => {
   const { log, posts, clock } = engine(on, { name: null });
 

@@ -1,7 +1,7 @@
 {
   "name": "session-done",
   "version": "1.0.0",
-  "description": "When a session's turn ended with nothing left to wake it, and nobody looked at its tmux pane for ten minutes: pushes to Pushover",
+  "description": "When a session's turn ended with nothing left to wake it, and nobody looked at its tmux or Rex pane for ten minutes: pushes to Pushover",
   "author": { "name": "Hovnatan Karapetyan" },
   "dependencies": ["session-rename"]
 }
