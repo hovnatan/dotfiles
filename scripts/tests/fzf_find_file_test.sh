@@ -75,7 +75,7 @@ pick() {
     || fail "$1: fd looked in '$(cat "$WORK/fd_dir")', not '$4'"
 }
 
-until_ok 5 shell_shows "$(basename "$TREE")" || log "fish prompt not seen; pane: $(screen)"
+until_ok 5 shell_shows "$(basename "$TREE")>" || log "fish prompt not seen; pane: $(screen)"
 pick "a quoted directory and a query" "ls it\\'s/al" "ls \"it's/alpha.txt\"" "it's"
 pick "an empty line" "" "./alpha.txt" "."
 pick "a folder named like files under it" "cd proj" "cd ./proj/" "."
