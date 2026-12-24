@@ -69,13 +69,12 @@ case "$(readlink ~/.claude/themes/gruvbox.json || true)" in
 esac
 
 # Skills, for every agent. The real folder is home/.agents/skills/ in this repo:
-#   ~/.agents/skills          Codex, and any tool that follows that convention
-#   ~/.gemini/config/skills   Antigravity (agy and the app; also reads
-#                             ~/.gemini/skills, never ~/.agents/skills globally)
-#   ~/.claude/skills          Claude Code: a real directory with one link per
-#                             skill, so its own synced/ account-skill cache
-#                             stays out of this checkout and out of Codex's
-#                             recursive ~/.agents/skills scan
+#   ~/.agents/skills   Codex, Antigravity (agy since 1.5.16, and the app), and
+#                      any tool that follows that convention
+#   ~/.claude/skills   Claude Code: a real directory with one link per skill, so
+#                      its own synced/ account-skill cache stays out of this
+#                      checkout and out of Codex's recursive ~/.agents/skills
+#                      scan
 #
 # Where each skill comes from (keep this the only place that says so):
 #   own       home/.agents/skills/<name>/, written here. A manager's own
@@ -83,41 +82,29 @@ esac
 #             claude_{rex,tmux}_session/.claude/skills/.
 #   rex       home/.agents/skills/rex/, written by `rex skill setup`, which
 #             also updates it: never edit it by hand.
-#   plugin    mattpocock-skills@mattpocock, from the author's own marketplace
-#             (mattpocock/skills), both declared in home/.claude/settings.json;
-#             its skills resolve by bare name (/grill-me, /tdd, /retro, ...).
-#             ~/.gemini/config/skills.json points Antigravity at that same
-#             auto-updated marketplace checkout (skills/engineering and
-#             skills/productivity); rendered with $HOME below because agy's
-#             skills.json loader requires absolute paths and does not expand ~.
+#   plugin    Matt Pocock's (mattpocock/skills), as a plugin in each agent, so
+#             they have a namespace (mattpocock-skills:tdd) and leave Claude
+#             Code its own /code-review: declared for Claude Code in
+#             home/.claude/settings.json, installed for codex and agy below.
 #             Not @claude-plugins-official: that catalog's pin lagged upstream
-#             by weeks. Never copy them into the skills folder: a loose copy
-#             shadows the plugin and stops updating.
-# Gotcha: `npx skills add <repo> --skill=<name>` with a non-interactive flag
-# copies EVERY skill in the repo, not just <name>. Copy the one in by hand.
+#             by weeks. Never copy them into the skills folder: a copy stops
+#             updating.
 skills=~/.dotfiles/home/.agents/skills
-for link in ~/.agents/skills ~/.gemini/config/skills; do
-  if [ -d "$link" ] && [ ! -L "$link" ]; then
-    warn "$link is a real directory holding skills of its own; move them into $skills or delete them, remove it and re-run"
-    continue
-  fi
-  mkdir -p "$(dirname "$link")"
-  ln -sfn "$skills" "$link"
-done
-
-agy_skills_json=~/.gemini/config/skills.json
-agy_skills_root=$HOME/.claude/plugins/marketplaces/mattpocock/skills
-if command -v jq >/dev/null; then
-  agy_skills_want=$(jq -n --arg root "$agy_skills_root" \
-    '{entries: [{path: ($root + "/engineering")}, {path: ($root + "/productivity")}]}')
-  if [ -L "$agy_skills_json" ] || [ ! -f "$agy_skills_json" ] \
-    || [ "$(cat "$agy_skills_json")" != "$agy_skills_want" ]; then
-    agy_skills_new=$(mktemp "$agy_skills_json.XXXXXX") \
-      && printf '%s\n' "$agy_skills_want" >"$agy_skills_new" \
-      && mv "$agy_skills_new" "$agy_skills_json"
-  fi
+if [ -d ~/.agents/skills ] && [ ! -L ~/.agents/skills ]; then
+  warn "$HOME/.agents/skills is a real directory holding skills of its own; move them into $skills or delete them, remove it and re-run"
 else
-  warn "jq is not installed; skipping $agy_skills_json"
+  mkdir -p ~/.agents
+  ln -sfn "$skills" ~/.agents/skills
+fi
+
+# Until 2026-12-23 Antigravity had a link of its own, and skills.json pointed it
+# at Claude Code's checkout of Matt Pocock's skills. Delete this after
+# 2027-01-31, every machine has run it by then.
+if [ "$(readlink ~/.gemini/config/skills)" = "$skills" ]; then
+  rm ~/.gemini/config/skills
+fi
+if grep -qs 'plugins/marketplaces/mattpocock/' ~/.gemini/config/skills.json; then
+  rm ~/.gemini/config/skills.json
 fi
 
 if [ -L ~/.claude/skills ]; then
@@ -204,6 +191,19 @@ vendor_cli codex https://chatgpt.com/codex/install.sh https://github.com/openai/
 vendor_cli agy https://antigravity.google/cli/install.sh \
   https://antigravity.google/docs/cli/install agy_install
 vendor_cli pi https://pi.dev/install.sh https://pi.dev pi_install
+
+# Matt Pocock's skills for codex and agy, their latest at every run: agy does not
+# update a plugin by itself, and codex was seen to only as its app server starts.
+codex_skills() {
+  ~/.local/bin/codex plugin marketplace add mattpocock/skills \
+    && ~/.local/bin/codex plugin marketplace upgrade mattpocock \
+    && ~/.local/bin/codex plugin add mattpocock-skills@mattpocock
+}
+agy_skills() { ~/.local/bin/agy plugin install https://github.com/mattpocock/skills; }
+for agent in codex agy; do
+  skills_out=$("${agent}_skills" </dev/null 2>&1) \
+    || warn "$agent: Matt Pocock's skills did not install or update: $skills_out"
+done
 
 # codex settings (~/.codex/config.toml): a local file, as Codex and the ChatGPT
 # app keep machine-local state in it; the script's header has the rest.
