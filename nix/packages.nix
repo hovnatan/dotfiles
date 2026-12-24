@@ -271,8 +271,8 @@
     # Brewfile's `mas` entries; it finds this one on PATH. From the
     # Brewfile (2026-12-08)
     pkgs.mas
-    # flock -- flock(1), which ai-agent's workspace/setup_workspace.sh
-    # needs to serialise its ~/.gitconfig writes. Mac only: Linux has
+    # flock -- flock(1), which a work repo's setup script needs to
+    # serialise its ~/.gitconfig writes. Mac only: Linux has
     # it from util-linux, macOS has none (2026-11-12)
     pkgs.flock
     # ffmpeg -- ffmpeg and ffprobe: cutting, converting and probing

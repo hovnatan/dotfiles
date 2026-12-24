@@ -24,7 +24,7 @@
 // The part right after the machine is always a folder, never a <what>: a
 // session starts as `claude -n mbp/backend` (the tmux-session skill), named
 // for its tmux session, and the first /rename goes under that. Until
-// 2026-11-19 it was replaced, and hov-8cpu/sdk lost its "sdk". The name alone
+// 2026-11-19 it was replaced, and mbp/backend lost its "backend". The name alone
 // cannot say which of the two a second part is, so the rule holds for all of
 // them: a session that had no name gets mbp/<made up>, and that made-up name
 // is its folder from then on (the next is mbp/<made up>/<made up>, and no

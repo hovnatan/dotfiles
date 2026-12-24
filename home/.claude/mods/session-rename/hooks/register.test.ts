@@ -158,7 +158,7 @@ test('a /rename typed first thing after a resume has the name the session starte
 
 // `claude -n mbp/backend` is how a session starts (the tmux-session skill):
 // "backend" is where it lives, not a name to make up over (2026-11-19, when
-// hov-8cpu/sdk became hov-8cpu/release-sdk-pauli-path-limit).
+// mbp/backend became mbp/upload-rate-limiter).
 test('the part after the machine is the folder, and a made-up name goes under it', async ($, on) => {
   const { ran, logged } = engine(on);
 
