@@ -5,7 +5,7 @@
 # what claude-rex.service runs: a real Rex server, a stub claude.
 #
 #   the unit's ExecStart -> claude_rex_manager_start.sh -> Rex session
-#   "manager": window claude, and window remote-control where a folder is
+#   "Manager": window claude, and window remote-control where a folder is
 #   named for it, each a shell with its command typed
 #
 # The server is the test's own (rex_lib.sh), with a stub claude first on PATH,
@@ -72,8 +72,9 @@ starts_of() {
 have_starts_of() { [ "$(starts_of "$1")" -ge "$2" ]; }
 kill_stubs() { pkill -f -- "^$WORK/idle/claude "; }
 
-windows() { rx window ls -s manager --json | jq -r '[.windows[].label] | join(" ")'; }
-block_of() { rx window ls -s manager --json | jq -r --arg l "$1" 'first(.windows[] | select(.label == $l) | .focused_block_id)'; }
+sessions() { rx ls --json | jq -r '[.sessions[].label] | join(" ")'; }
+windows() { rx window ls -s Manager --json | jq -r '[.windows[].label] | join(" ")'; }
+block_of() { rx window ls -s Manager --json | jq -r --arg l "$1" 'first(.windows[] | select(.label == $l) | .focused_block_id)'; }
 front() { rx block call -b "$(block_of "$1")" process | jq -r .foreground.name; }
 is_front() { [ "$(front "$1")" = "$2" ]; }
 not_front() { [ "$(front "$1")" != "$2" ]; }
@@ -126,7 +127,7 @@ start
 rc=$?
 until_ok 10 have_starts_of "$typed" 1
 [ "$rc" -eq 0 ] && [ "$(starts_of "$typed" "$MANAGER_DIR")" = 1 ] \
-  && pass "no session: manager opened in its folder, claude typed with the machine's name" \
+  && pass "no session: Manager opened in its folder, claude typed with the machine's name" \
   || fail "no session: exit $rc, started: $(cat "$WORK"/started.* 2>/dev/null | tr '\n' '|'), output: $(cat "$WORK/start.out")"
 [ "$(windows)" = claude ] \
   && pass "and no remote-control window, with no folder named for it" \
@@ -150,6 +151,13 @@ rc=$?
   && pass "both up: nothing typed, and it is said" \
   || fail "both up: exit $rc, log: $(start_log | tail -n3)"
 
+rx session rename Manager manager >/dev/null
+start
+rc=$?
+[ "$rc" -eq 0 ] && [ "$(sessions)" = manager ] \
+  && pass "the session named in another case is the manager's: no second one opened" \
+  || fail "the session in another case: exit $rc, sessions: $(sessions), output: $(cat "$WORK/start.out")"
+
 # claude quits: its window is a shell at its prompt, and gets claude again.
 kill_stubs
 until_ok 5 not_front claude claude && until_ok 5 not_front remote-control claude \
@@ -164,8 +172,8 @@ until_ok 10 have_starts_of "$typed" 2 && until_ok 10 have_starts_of "$typed_rc" 
 # included: only the terminal's own shell is one at its prompt.
 kill_stubs
 until_ok 5 not_front claude claude && until_ok 5 not_front remote-control claude
-type_in -s manager -w claude "bash -c 'sleep 300; :'"
-type_in -s manager -w remote-control "sleep 300"
+type_in -s Manager -w claude "bash -c 'sleep 300; :'"
+type_in -s Manager -w remote-control "sleep 300"
 until_ok 5 is_front remote-control sleep
 start
 [ "$(starts_of "$typed")" = 2 ] && logged "window claude runs bash; leaving it" && logged "window remote-control runs sleep; leaving it" \

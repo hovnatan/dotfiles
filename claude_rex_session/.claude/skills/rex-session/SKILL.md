@@ -21,12 +21,12 @@ Control and a phone notification show, across machines. `<machine>` is what
 
 1. Settle the name and the folder from what I asked. The name is the work's
    (`eye-breaks`), the folder the one I named or the project's. Rex does not
-   refuse a name already in use: a second session of one name leaves both
-   out of reach by name. So look first, and when this prints `true`, tell me
-   that session exists and stop there:
+   refuse a name already in use, and finds one in any case: `bench` beside
+   `Bench` leaves both out of reach by name. So look first, and when this
+   prints `true`, tell me that session exists and stop there:
 
    ```bash
-   rex ls --json | jq --arg n <name> 'any(.sessions[]; .label == $n)'
+   rex ls --json | jq --arg n <name> 'any(.sessions[].label; ascii_downcase == ($n | ascii_downcase))'
    ```
 
 2. Create it, and type claude into its shell. Name the terminal by its

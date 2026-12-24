@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# See to the Claude Code manager in a Rex session "manager" at boot (once:
+# See to the Claude Code manager in a Rex session "Manager" at boot (once:
 # nothing restarts it after; claude-rex.service says why). Its window starts in
 # ~/.dotfiles/claude_rex_session, whose AGENTS.md sends it to the rex-session
 # skill (.claude/skills/ in there) for how to start and resume the other Claude
@@ -46,4 +46,4 @@ echo
 # 3 is status's "not active", which a oneshot is once it has run.
 systemctl --user --no-pager status claude-rex.service | head -4 || [ $? -eq 3 ]
 echo
-echo "See it with: rex capture -s manager -w claude --trim, or open this host in the Rex app"
+echo "See it with: rex capture -s Manager -w claude --trim, or open this host in the Rex app"

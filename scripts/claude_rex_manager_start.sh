@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# claude-rex.service's ExecStart: see that the Rex session "manager" is up on
+# claude-rex.service's ExecStart: see that the Rex session "Manager" is up on
 # the personal Rex server, with claude running in it. The Rex counterpart of
 # claude_manager_start.sh, with one difference that shapes it: Rex brings its
 # sessions back itself when its server starts, and resumes a Claude Code in
@@ -34,7 +34,7 @@
 # home/.claude/settings.json.
 set -euo pipefail
 
-session=manager
+session=Manager
 dir="$HOME/.dotfiles/claude_rex_session"
 settle=${CLAUDE_REX_SETTLE:-30}
 # A per-machine file (GLOSSARY.md), one line, an absolute path: the folder this
@@ -74,8 +74,11 @@ fi
 machine=$("${0%/*}/machine_name.sh") \
   || die "scripts/machine_name.sh could not name this machine; see its message, then start again"
 
-has_session=""
-"${rex[@]}" ls --json | jq -e --arg label "$session" 'any(.sessions[]; .label == $label)' >/dev/null && has_session=1
+# In any case, as Rex finds a session by name: a second "manager" beside
+# "Manager" would leave both out of reach by name. Not `rex session inspect`,
+# whose exit code is the same for no such session and for two of them.
+has_session=$("${rex[@]}" ls --json \
+  | jq -r --arg label "${session,,}" 'first(.sessions[].label | select(ascii_downcase == $label)) // empty')
 
 # block_of <label>: the terminal of the manager's window of that label; empty
 # when the session has no such window.
@@ -124,5 +127,5 @@ see_to() {
   fi
 }
 
-see_to claude "$dir" "claude -n $machine/$session --dangerously-skip-permissions"
+see_to claude "$dir" "claude -n $machine/manager --dangerously-skip-permissions"
 [ -z "$rc_dir" ] || see_to remote-control "$rc_dir" "claude remote-control --spawn=same-dir --name $machine/remote-control"

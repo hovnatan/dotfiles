@@ -1,5 +1,5 @@
 [Unit]
-Description=Rex session "manager" running the Claude Code manager, seen to at boot
+Description=Rex session "Manager" running the Claude Code manager, seen to at boot
 # rex.socket is how the start reaches the personal Rex server: its first
 # command starts rex.service, which brings the saved sessions back before it
 # answers. Without this unit nothing connects at boot, and the sessions stay

@@ -277,7 +277,7 @@ on a machine whose SSH access you trust.
 
 ## Claude Code in Rex from boot (VMs)
 
-The same manager, in a Rex session instead of a tmux one: session `manager`
+The same manager, in a Rex session instead of a tmux one: session `Manager`
 on the machine's personal Rex server, its window `claude` a shell in
 `~/.dotfiles/claude_rex_session` with Claude Code typed in, permissions
 bypassed. Ask it to open other sessions: per the `rex-session` skill
@@ -316,10 +316,10 @@ Remote Control folder for one of them only.
 
 ```bash
 rex ls; pgrep -a -x claude             # is it up? (sessions, and claude in them)
-rex capture -s manager -w claude --trim   # what the manager's terminal shows
+rex capture -s Manager -w claude --trim   # what the manager's terminal shows
 systemctl --user start claude-rex      # open or type what is missing
 journalctl --user -u claude-rex        # what the last start did
-rex kill manager                       # stop the manager (until the next start)
+rex kill Manager                       # stop the manager (until the next start)
 systemctl --user disable claude-rex    # no start at boot any more
 ```
 

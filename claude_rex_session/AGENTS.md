@@ -1,6 +1,6 @@
 # Claude Code Rex manager session
 
-This directory is the working directory of the "manager" Rex session that
+This directory is the working directory of the "Manager" Rex session that
 claude-rex.service sees to at boot (see
 `../home/.config/systemd/user/claude-rex.service` and
 `../scripts/claude_rex_manager_start.sh`). That session runs Claude Code with
@@ -21,7 +21,7 @@ is the manager's own.
   own conversation, permissions bypassed, and so does every claude you
   opened.
 - The service fills in what Rex could not bring back, at boot and on
-  `systemctl --user start claude-rex`: a missing `manager` session or window
+  `systemctl --user start claude-rex`: a missing `Manager` session or window
   is opened, and a window whose shell sits at its prompt gets its command
   typed, which opens a NEW conversation. A window running anything is left
   alone. Nothing watches the manager after, and no other session is the
