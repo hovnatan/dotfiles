@@ -33,8 +33,8 @@
 // Rex: nothing is pushed, by design, and the log says which. Neither key is
 // ever logged.
 import type { EngineInterface } from 'claude-code';
-import { fail, note, script, seconds, words } from './log';
-import { type Answer, isWatched, type Place, place, sessionName } from './watched';
+import { fail, folder, note, script, seconds, words } from './log';
+import { type Answer, isWatched, type Place, place } from './watched';
 
 const POLL_MS = 5000;
 
@@ -102,17 +102,25 @@ const lost = (here: Here, answer: Answer): string | null => {
   return null;
 };
 
-// The window passed unwatched: name the session as claude's own goes by,
-// <machine>/<tmux or Rex session>, and post.
+// What the push calls this session: its Claude Code name, as Remote Control
+// shows it ("mbp/backend"). `$` has no read of it; the session-rename mod keeps
+// it. A session with no name goes by its machine and folder.
+async function called($: EngineInterface): Promise<string> {
+  const { value: name } = await $.state.get({ plugin: 'session-rename', key: 'name' });
+  if (name === undefined) throw new Error('the session-rename mod, which keeps the session name, is not running');
+  if (name !== null) return name;
+
+  const machine = await $.process.run([script($, 'machine_name.sh')]);
+  if (machine.exitCode !== 0) throw new Error(machine.stderr.trim());
+
+  return `${machine.stdout.trim()}/${await folder($)}`;
+}
+
+// The window passed unwatched: post.
 //   "CC: mbp/backend" / "done 600s ago and is still unwatched"
 async function push($: EngineInterface, it: Wait, waited: number, evidence: string): Promise<void> {
   const { here } = it;
-  const session = await sessionName($, here.at);
-  const over = lost(here, session);
-  if (over !== null) return note($, over);
-  const machine = await $.process.run([script($, 'machine_name.sh')]);
-  if (machine.exitCode !== 0) return note($, `wait: FAILED, ${machine.stderr.trim()}; no push`);
-  const name = `${machine.stdout.trim()}/${session.said}`;
+  const name = await called($);
 
   let failed = '';
   try {

@@ -8,21 +8,19 @@
 #   tmux_watched.sh [-S <socket>] session <session id>
 #       is anybody on this session, at any of its windows?   asked by
 #       home/.config/tmux/bell-elsewhere.sh, for the bell marker on the bars
-#   tmux_watched.sh [-S <socket>] session-name <pane id>
-#       the name of the session the pane is in now, for the push's title
 #
 #   The server is the one -S names, as tmux's own -S; with none it is the
 #   caller's, which tmux finds by $TMUX. Nothing but tmux reads $TMUX's
 #   layout: a caller inside a pane passes no socket (the mod), and one that
 #   tmux runs is handed #{socket_path} (the bell's hook).
 #
-#   exit 0  watched; for session-name, the name on stdout
+#   exit 0  watched
 #        1  not watched
 #        2  gone: the server, the pane or the session
 #        3  tmux failed otherwise; stdout: "tmux: <its message>", or
 #           "tmux -S <socket>: <its message>" with a socket named
-#   pane and session print the evidence with 0 and 1 alike, what tmux knew of
-#   the clients, so a verdict in a log explains itself:
+#   The evidence is printed with 0 and 1 alike, what tmux knew of the
+#   clients, so a verdict in a log explains itself:
 #     "ttys002 focused, input 3s ago"
 #     "pts/1 not focused, input 14s ago; pts/5 focused, input 2400s ago"
 #     "pts/1 focused, input 3s ago, on window 2 (the pane's is 0)"
@@ -75,7 +73,7 @@ set -u
 STALE=${TMUX_WATCHED_STALE_SECONDS:-1800}
 
 usage() {
-  echo "tmux_watched.sh: usage: tmux_watched.sh [-S <socket>] pane <pane id> | session <session id> | session-name <pane id>" >&2
+  echo "tmux_watched.sh: usage: tmux_watched.sh [-S <socket>] pane <pane id> | session <session id>" >&2
   exit 64
 }
 
@@ -86,19 +84,18 @@ if [ "${1:-}" = -S ]; then
   shift 2
 fi
 case "${1:-} $#" in
-  "pane 2" | "session 2" | "session-name 2") ;;
+  "pane 2" | "session 2") ;;
   *) usage ;;
 esac
 what=$1 target=$2
 
 # Where the target is now. display-message does not fail on a target that is
-# gone, it expands every format to nothing (tmux 3.8). The name is last: it
-# is the one field that may hold a "|".
-#   pane %4     -> "$3|@1|0||solo"   or "$3|@1|0|zoomed|solo" while its window
-#                  shows another of its panes
-#   session $3  -> "$3|@2|1||solo"   its current window, which is not asked
-#   gone        -> "||||"
-WHERE='#{session_id}|#{window_id}|#{window_index}|#{?#{&&:#{window_zoomed_flag},#{!=:#{pane_active},1}},zoomed,}|#{session_name}'
+# gone, it expands every format to nothing (tmux 3.8).
+#   pane %4     -> "$3|@1|0|"   or "$3|@1|0|zoomed" while its window shows
+#                  another of its panes
+#   session $3  -> "$3|@2|1|"   its current window, which is not asked
+#   gone        -> "|||"
+WHERE='#{session_id}|#{window_id}|#{window_index}|#{?#{&&:#{window_zoomed_flag},#{!=:#{pane_active},1}},zoomed,}'
 # Every client of the server, one a line; a server with none prints nothing:
 #   "$3|@2|1|1795149619|/dev/ttys001|attached,focused,UTF-8"
 CLIENTS='#{session_id}|#{window_id}|#{window_index}|#{client_activity}|#{client_name}|#{client_flags}'
@@ -108,11 +105,7 @@ CLIENTS='#{session_id}|#{window_id}|#{window_index}|#{client_activity}|#{client_
 # listens on the socket), with 3 and tmux's message on any other, a client
 # too old for the server, say. That one must not read as "gone": a caller
 # told so drops what it had to say without a word.
-if [ "$what" = session-name ]; then
-  out=$("${tmux[@]}" display-message -p -t "$target" "$WHERE" 2>&1)
-else
-  out=$("${tmux[@]}" display-message -p -t "$target" "$WHERE" \; list-clients -F "$CLIENTS" 2>&1)
-fi || {
+out=$("${tmux[@]}" display-message -p -t "$target" "$WHERE" \; list-clients -F "$CLIENTS" 2>&1) || {
   case $out in
     "no server running on "* | "error connecting to "*"(No such file or directory)" | \
       "error connecting to "*"(Connection refused)") exit 2 ;;
@@ -125,12 +118,8 @@ now=${EPOCHSECONDS:-$(date +%s)} # a builtin from bash 5 on; 3.2 forks date
 watched=1
 evidence=''
 {
-  IFS='|' read -r sid win idx zoomed name
+  IFS='|' read -r sid win idx zoomed
   [ -n "$sid" ] || exit 2
-  if [ "$what" = session-name ]; then
-    printf '%s\n' "$name"
-    exit 0
-  fi
 
   while IFS='|' read -r csid cwin cidx activity client flags; do
     [ -n "$client" ] || continue

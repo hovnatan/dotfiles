@@ -16,14 +16,20 @@ function toast($: EngineInterface, text: string): void {
   $.ui.toast(`session-done: ${text}`, { timeoutMs: 15000 });
 }
 
+// folder($) -> "bench": the last part of the session's folder.
+export async function folder($: EngineInterface): Promise<string> {
+  const cwd = await $.session.cwd();
+
+  return cwd.slice(cwd.lastIndexOf('/') + 1);
+}
+
 // note($, 'push: none, watched now'): that line in the day's log, led by the
 // session's folder and the start of its id:
 //   2026-11-20T02:44:51Z bench 4f1c9a2e push: none, watched now
 // A log that cannot be written, or kept in bounds, is a toast: the one thing
 // left to say it with.
 export async function note($: EngineInterface, event: string): Promise<void> {
-  const cwd = await $.session.cwd();
-  const who = `${cwd.slice(cwd.lastIndexOf('/') + 1)} ${(await $.session.id()).slice(0, 8)}`;
+  const who = `${await folder($)} ${(await $.session.id()).slice(0, 8)}`;
   const logged = await $.process.run([script($, 'event_log_note.sh'), 'claude_session_done', who, event]);
   if (logged.exitCode !== 0) toast($, `${logged.stderr.trim()} (at "${event}")`);
 }

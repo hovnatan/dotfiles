@@ -176,13 +176,23 @@ test('the pane gone during the wait, or at the end: no push', async ($, on) => {
   expect(posts).toEqual([]);
 });
 
-test('unwatched to the end, and the pane gone when its name is asked for the title: no push', async ($, on) => {
-  const { log, posts, clock } = engine(on, { sessionGone: true });
+test('a session with no name is pushed under its machine and folder', async ($, on) => {
+  const { log, posts, clock } = engine(on, { name: null });
 
   await ends($);
   await clock.advance(600_000);
 
-  expect(log[2]).toBe("wait: session or claude's pane %4 gone, no push");
+  expect(posts).toEqual([pushed('done 600s ago and is still unwatched', 'mbp/bench')]);
+  expect(log[2]).toContain(' as mbp/bench after 600s unwatched ');
+});
+
+test('with session-rename not running there is no name: a failure in the log, and no push', async ($, on) => {
+  const { log, posts, clock } = engine(on, { name: 'unheard' });
+
+  await ends($);
+  await clock.advance(600_000);
+
+  expect(log[2]).toMatch(/^wait: FAILED, .*the session-rename mod, .* is not running; no push$/);
   expect(posts).toEqual([]);
 });
 

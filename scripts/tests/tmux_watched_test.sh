@@ -22,17 +22,16 @@
 #               window, zoomed onto the other      pane"
 #               pane of a split
 #   moved       the pane's window moved into     0 (a client counts by the
-#               another session, where a           window it shows), and
-#               focused client shows it            session-name names it
+#               another session, where a           window it shows)
+#               focused client shows it
 #   panegone    the pane killed, its session     2
 #               kept by another window
 #   goes        the session killed               2                       2
 #   (no server on the socket)                    2                       2
 #   tmuxfail    tmux failing (a wrapper on PATH, "protocol version
 #               mismatch") -> 3 and "tmux -S <socket>: <the message>" for
-#               all three questions: never 2, which a caller reads as
+#               both questions: never 2, which a caller reads as
 #               nothing left to tell about
-#   session-name <pane>  -> the pane's session now; 2 gone; 3 failing
 #
 # Exit 0 = all passed.
 
@@ -183,10 +182,6 @@ wait_focus "\$$sid_watched" no
 pane_is "after focus-out" 1 "^$TTY not focused, input [0-9]+s ago\$" "$sid_watched"
 session_is "after focus-out" 1 "^$TTY not focused, input [0-9]+s ago\$" "$sid_watched"
 
-# --- session-name ------------------------------------------------------------
-
-is "session-name: where the pane is now" 0 '^movedto$' -S "$SOCK" session-name "$pane_moved"
-
 # --- no -S: the server is the caller's, by $TMUX ------------------------------
 
 # As the mod asks, from inside a pane: tmux reads $TMUX, and nothing else does.
@@ -197,11 +192,10 @@ TMUX="$WORK/nosuch.sock,1,0" is "pane, \$TMUX naming a server that is gone" 2 '^
 
 t kill-pane -t "$pane_gone"
 is "pane killed, its session kept" 2 '^$' -S "$SOCK" pane "$pane_gone"
-is "session-name of a pane that is gone" 2 '^$' -S "$SOCK" session-name "$pane_gone"
 t kill-session -t =goes
 is "pane, its session killed" 2 '^$' -S "$SOCK" pane "$pane_goes"
 is "session killed" 2 '^$' -S "$SOCK" session "\$$sid_goes"
-for what in pane session session-name; do
+for what in pane session; do
   is "$what with no server on the socket" 2 '^$' -S "$WORK/nosuch.sock" "$what" %0
 done
 
@@ -218,7 +212,6 @@ chmod +x "$WORK/failtmux/tmux"
 pane_nobody=$(pane_of "$sid_nobody")
 PATH="$WORK/failtmux:$PATH" is "pane, tmux failing" 3 "$MISMATCH" -S "$SOCK" pane "$pane_nobody"
 PATH="$WORK/failtmux:$PATH" is "session, tmux failing" 3 "$MISMATCH" -S "$SOCK" session "\$$sid_nobody"
-PATH="$WORK/failtmux:$PATH" is "session-name, tmux failing" 3 "$MISMATCH" -S "$SOCK" session-name "$pane_nobody"
 
 # --- asked wrongly -----------------------------------------------------------
 
