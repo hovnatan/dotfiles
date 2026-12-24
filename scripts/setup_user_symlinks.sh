@@ -11,7 +11,7 @@
 # half-installed over one unrelated file.
 
 # The rest is in parts by topic (setup_user_symlinks.d/), sourced below in
-# this order so they share warn().
+# this order so they share warn(), link_dir() and link_file().
 parts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/setup_user_symlinks.d
 part() {
   [ -f "$parts/$1.sh" ] || {
@@ -28,15 +28,49 @@ warn() {
   failed=1
 }
 
+# link_dir <source> <link> <advice>: link a whole directory. -n, as without it
+# a re-run would follow the link and drop a second one inside the repo. Even so
+# ln would drop the link inside a real directory of that name: an empty one goes,
+# one with files stays and is reported with the advice, and link_dir fails.
+link_dir() {
+  local source=$1 link=$2 advice=$3
+  if [ -d "$link" ] && [ ! -L "$link" ] && ! rmdir "$link" 2>/dev/null; then
+    warn "$link is a real directory, not a symlink; $advice"
+    return 1
+  fi
+  if ! mkdir -p "$(dirname "$link")" || ! ln -sfn "$source" "$link"; then
+    warn "could not link $link (message above)"
+    return 1
+  fi
+}
+
+# link_file <source> <link> <advice>: link one file. A real one in the way may
+# hold something of the user's: it stays and is reported with the advice, and
+# link_file fails.
+link_file() {
+  local source=$1 link=$2 advice=$3
+  if [ -e "$link" ] && [ ! -L "$link" ]; then
+    warn "$link is a real file, not a symlink; $advice"
+    return 1
+  fi
+  if ! mkdir -p "$(dirname "$link")" || ! ln -sfn "$source" "$link"; then
+    warn "could not link $link (message above)"
+    return 1
+  fi
+}
+
 cd ~ || exit 1
 
 # tmux reads ~/.config/tmux/tmux.conf; ~/.tmux.conf, its home until 2026-11-05, goes
 # so a machine is not left with a dead link. The file is linked rather than the
 # directory, as ~/.config/tmux can be a real one. Where it is already a link into
 # this repo the config is reached through it, and a link here would point at itself.
-rm -rf ~/.tmux.conf
-mkdir -p ~/.config/tmux
-[ -L ~/.config/tmux ] || ln -sfn ~/.dotfiles/home/.config/tmux/tmux.conf ~/.config/tmux/tmux.conf
+if [ -L ~/.tmux.conf ]; then
+  rm ~/.tmux.conf
+elif [ -e ~/.tmux.conf ]; then
+  warn "$HOME/.tmux.conf is a real file, which tmux reads as well as ~/.config/tmux/tmux.conf; move it aside and re-run"
+fi
+[ -L ~/.config/tmux ] || link_file ~/.dotfiles/home/.config/tmux/tmux.conf ~/.config/tmux/tmux.conf "move it aside and re-run"
 
 [ -L ~/.zshrc ] && rm -f ~/.zshrc
 if ! grep -qs '\.dotfiles/home/\.zshrc\.shared' ~/.zshrc; then
@@ -66,11 +100,9 @@ fi
 EOT
 fi
 
-rm -rf ~/.vimrc
-ln -s ~/.dotfiles/home/.vimrc ~/.vimrc
+link_file ~/.dotfiles/home/.vimrc ~/.vimrc "move it aside and re-run"
 
-rm -rf ~/.config/git
-ln -s ~/.dotfiles/home/.config/git ~/.config/git
+link_dir ~/.dotfiles/home/.config/git ~/.config/git "move it aside and re-run"
 
 # Machine-local git config — not tracked in dotfiles. It pulls in the shared,
 # tracked config.shared via [include], and also receives `git config --global`
@@ -101,9 +133,7 @@ git -C ~/.dotfiles config core.hooksPath scripts/git-hooks
 # change.
 git -C ~/.dotfiles config blame.ignoreRevsFile .git-blame-ignore-revs
 
-mkdir -p ~/.config
-rm -rf ~/.config/htop
-ln -s ~/.dotfiles/home/.config/htop ~/.config/
+link_dir ~/.dotfiles/home/.config/htop ~/.config/htop "move it aside and re-run"
 
 # atuin: only its config file is linked; its history (~/.atuin/data) stays
 # machine-local. Since 18.24 atuin's home is ~/.atuin, mode 700 like atuin
@@ -113,8 +143,7 @@ ln -s ~/.dotfiles/home/.config/htop ~/.config/
 [ -d ~/.atuin ] || mkdir -m 700 ~/.atuin
 ln -sf ~/.dotfiles/home/.atuin/config.toml ~/.atuin/config.toml
 
-mkdir -p ~/.ssh
-ln -sfn ../.dotfiles/home/.ssh/config ~/.ssh/config
+link_file ../.dotfiles/home/.ssh/config ~/.ssh/config "move its hosts into ~/.ssh/local_config, remove it and re-run"
 
 mkdir -p ~/tmp
 mkdir -p ~/Downloads

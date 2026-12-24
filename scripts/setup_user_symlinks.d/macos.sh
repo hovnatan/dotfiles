@@ -7,11 +7,10 @@
 if [ "$(uname)" = "Darwin" ]; then
   # mpv (nix/flake.nix). ~/.config/mpv is a real directory, not a link into
   # the repo: mpv writes its watch-later files there.
-  mkdir -p ~/.config/mpv
-  ln -sf ~/.dotfiles/home/.config/mpv/mpv.conf ~/.config/mpv/mpv.conf
-  ln -sf ~/.dotfiles/home/.config/mpv/input.conf ~/.config/mpv/input.conf
-  ln -sfn ~/.dotfiles/home/.config/mpv/scripts ~/.config/mpv/scripts
-  ln -sfn ~/.dotfiles/home/.config/mpv/shaders ~/.config/mpv/shaders
+  link_file ~/.dotfiles/home/.config/mpv/mpv.conf ~/.config/mpv/mpv.conf "move it aside and re-run"
+  link_file ~/.dotfiles/home/.config/mpv/input.conf ~/.config/mpv/input.conf "move it aside and re-run"
+  link_dir ~/.dotfiles/home/.config/mpv/scripts ~/.config/mpv/scripts "move it aside and re-run"
+  link_dir ~/.dotfiles/home/.config/mpv/shaders ~/.config/mpv/shaders "move it aside and re-run"
 
   # IINA's config used to live in this repo (removed 2026-11-23, mpv took its
   # place); drop the link left dangling.
@@ -25,7 +24,7 @@ if [ "$(uname)" = "Darwin" ]; then
     rm ~/.colima/default/colima.yaml
   fi
 
-  ln -sfn ~/.dotfiles/home/.hammerspoon ~/.hammerspoon
+  link_dir ~/.dotfiles/home/.hammerspoon ~/.hammerspoon "move it aside and re-run"
   # Machine-private Hammerspoon settings (Chrome profiles, work URLs) stay out
   # of this repo: ~/.dotfiles-private/machines/<name>/ links them in, like
   # ~/.ssh/local_config (private.sh). The link is git-ignored; init.lua simply requires "local_hammerspoon", since

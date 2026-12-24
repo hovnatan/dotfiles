@@ -16,35 +16,20 @@
 # in either is linked whole into ~/.config, and in the work repo every other
 # file is linked to its own path (link_private_files).
 link_private_config() {
-  local repo=$1 d target
-  mkdir -p ~/.config
+  local repo=$1 d
   for d in "$repo"/home/.config/*/; do
     [ -d "$d" ] || continue
-    target=~/.config/"$(basename "$d")"
-    # ln -sfn would drop the link INSIDE a real directory of the same name
-    if [ -d "$target" ] && [ ! -L "$target" ]; then
-      warn "$target is a real directory; move its contents into $repo and re-run"
-      continue
-    fi
-    ln -sfn "${d%/}" "$target"
+    link_dir "${d%/}" ~/.config/"$(basename "$d")" "move its contents into $repo and re-run"
   done
 }
 
 # Files elsewhere under home/ are linked one by one to the same path under
 # $HOME, creating parent directories, e.g. a project's .claude settings:
 #   <repo>/home/<dir>/.claude/settings.local.json -> ~/<dir>/.claude/settings.local.json
-# A real file in the way is reported, never replaced: it may hold changes
-# made since the copy in the repo.
 link_private_files() {
-  local repo=$1 f target
+  local repo=$1 f
   while IFS= read -r -d '' f; do
-    target=~/"${f#"$repo"/home/}"
-    if [ -e "$target" ] && [ ! -L "$target" ]; then
-      warn "$target is a real file; merge it into $f, delete it and re-run"
-      continue
-    fi
-    mkdir -p "$(dirname "$target")"
-    ln -sfn "$f" "$target"
+    link_file "$f" ~/"${f#"$repo"/home/}" "merge it into $f, delete it and re-run"
   done < <(find "$repo"/home -path "$repo/home/.config" -prune -o -type f -print0)
 }
 
@@ -58,20 +43,16 @@ elif [ -d ~/.dotfiles-private/home ]; then
   # dictionary so hunspell finds it by default; WORDLIST in .profile.shared
   # points here too, covering other locales. Interactive saves write through
   # the link.
-  ln -sf ~/.dotfiles-private/home/.hunspell_en_US ~/.hunspell_en_US
+  link_file ~/.dotfiles-private/home/.hunspell_en_US ~/.hunspell_en_US \
+    "append its words to ~/.dotfiles-private/home/.hunspell_en_US, delete it and re-run"
 
   # The same list is nvim's spellfile (core/options.lua), so zg and a
   # hunspell save add to one list. nvim wants the name to end in
   # .utf-8.add, hence a second link rather than ~/.hunspell_en_US itself;
   # its compiled .spl lands next to this link, outside every repo. A real
   # file here holds words zg added before the link - merge them first.
-  nvim_spell=~/.local/share/nvim/spell/en.utf-8.add
-  if [ -e "$nvim_spell" ] && [ ! -L "$nvim_spell" ]; then
-    warn "$nvim_spell is a real file; append its words to ~/.dotfiles-private/home/.hunspell_en_US, delete it and re-run"
-  else
-    mkdir -p "$(dirname "$nvim_spell")"
-    ln -sf ~/.dotfiles-private/home/.hunspell_en_US "$nvim_spell"
-  fi
+  link_file ~/.dotfiles-private/home/.hunspell_en_US ~/.local/share/nvim/spell/en.utf-8.add \
+    "append its words to ~/.dotfiles-private/home/.hunspell_en_US, delete it and re-run"
 
   link_private_config ~/.dotfiles-private
 

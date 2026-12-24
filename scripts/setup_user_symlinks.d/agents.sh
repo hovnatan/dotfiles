@@ -5,8 +5,6 @@
 # every agent reads, and claude, codex, agy and pi (installed; codex, agy and
 # pi also configured).
 
-mkdir -p ~/.codex
-
 # Global agent instructions: one canonical file,
 # home/AGENTS_global_instructions.md, installed under whatever name each tool
 # reads. At user level Claude Code reads only ~/.claude/CLAUDE.md (since
@@ -17,23 +15,25 @@ mkdir -p ~/.codex
 # ~/.config/opencode/AGENTS.md if opencode is ever installed. The source is
 # not named AGENTS.md: in a project an agent loads every AGENTS.md above the
 # files it reads, so work under home/ got the same instructions a second time.
-ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.codex/AGENTS.md
-
-mkdir -p ~/.gemini
-ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.gemini/GEMINI.md
-
-mkdir -p ~/.claude
-ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.claude/CLAUDE.md
-ln -sf ~/.dotfiles/home/.claude/settings.json ~/.claude/settings.json
-ln -sf ~/.dotfiles/home/.claude/keybindings.json ~/.claude/keybindings.json
+link_file ~/.dotfiles/home/AGENTS_global_instructions.md ~/.codex/AGENTS.md \
+  "merge it into ~/.dotfiles/home/AGENTS_global_instructions.md, remove it and re-run"
+link_file ~/.dotfiles/home/AGENTS_global_instructions.md ~/.gemini/GEMINI.md \
+  "merge it into ~/.dotfiles/home/AGENTS_global_instructions.md, remove it and re-run"
+link_file ~/.dotfiles/home/AGENTS_global_instructions.md ~/.claude/CLAUDE.md \
+  "merge it into ~/.dotfiles/home/AGENTS_global_instructions.md, remove it and re-run"
+link_file ~/.dotfiles/home/.claude/settings.json ~/.claude/settings.json \
+  "merge it into ~/.dotfiles/home/.claude/settings.json, remove it and re-run"
+link_file ~/.dotfiles/home/.claude/keybindings.json ~/.claude/keybindings.json \
+  "merge it into ~/.dotfiles/home/.claude/keybindings.json, remove it and re-run"
 
 # pi keeps its own install, sessions and auth.json in ~/.pi/agent too, so only
 # these files are links. models.json adds Qwen4 on vLLM at 127.0.0.1:8000: on
 # the GPU box itself, or anywhere else through `ssh -L 8000:127.0.0.1:8000`.
 # The server side of that stack is claude_tmux_session/model-serving.md.
-mkdir -p ~/.pi/agent
-ln -sf ~/.dotfiles/home/AGENTS_global_instructions.md ~/.pi/agent/AGENTS.md
-ln -sf ~/.dotfiles/home/.pi/agent/models.json ~/.pi/agent/models.json
+link_file ~/.dotfiles/home/AGENTS_global_instructions.md ~/.pi/agent/AGENTS.md \
+  "merge it into ~/.dotfiles/home/AGENTS_global_instructions.md, remove it and re-run"
+link_file ~/.dotfiles/home/.pi/agent/models.json ~/.pi/agent/models.json \
+  "merge it into ~/.dotfiles/home/.pi/agent/models.json, remove it and re-run"
 # Claude Code's own idle bell, back on. From 2026-11-19 to 2026-11-20 the
 # session-done mod (home/.claude/mods/session-done/) rang in its place, and
 # turned it off by setting messageIdleNotifThresholdMs in claude's state file
@@ -58,7 +58,8 @@ if grep -Eqs '"messageIdleNotifThresholdMs": *2147483647' "$claude_state"; then
 fi
 # Claude Code watches this directory, and "New custom theme..." in /theme writes
 # here, so themes made there land in the repo too.
-ln -sfn ~/.dotfiles/home/.claude/themes ~/.claude/themes
+link_dir ~/.dotfiles/home/.claude/themes ~/.claude/themes \
+  "move its themes into ~/.dotfiles/home/.claude/themes or delete them, remove it and re-run"
 # settings.json names the theme "custom:current": current.json in there is a
 # machine-local link to one of variants/, pointed at the end of
 # setup_user_symlinks.sh (scripts/appearance.sh). It was gruvbox.json until
@@ -90,12 +91,7 @@ esac
 #             by weeks. Never copy them into the skills folder: a copy stops
 #             updating.
 skills=~/.dotfiles/home/.agents/skills
-if [ -d ~/.agents/skills ] && [ ! -L ~/.agents/skills ]; then
-  warn "$HOME/.agents/skills is a real directory holding skills of its own; move them into $skills or delete them, remove it and re-run"
-else
-  mkdir -p ~/.agents
-  ln -sfn "$skills" ~/.agents/skills
-fi
+link_dir "$skills" ~/.agents/skills "move its skills into $skills or delete them, remove it and re-run"
 
 # Until 2026-12-23 Antigravity had a link of its own, and skills.json pointed it
 # at Claude Code's checkout of Matt Pocock's skills. Delete this after
@@ -118,15 +114,9 @@ if [ ! -L ~/.claude/skills ]; then
   mkdir -p ~/.claude/skills
   for skill in "$skills"/*/; do
     [ -f "${skill}SKILL.md" ] || continue
-    link=~/.claude/skills/"$(basename "$skill")"
-    # A real directory here (e.g. a skill installed by `npx skills add`)
-    # would make ln -sfn drop the link *inside* it rather than replace it.
-    # Stop and let the user decide which copy wins.
-    if [ -d "$link" ] && [ ! -L "$link" ]; then
-      warn "$link is a real directory, not a symlink; remove or move it first"
-      continue
-    fi
-    ln -sfn "${skill%/}" "$link"
+    # A real directory here is e.g. a skill installed by `npx skills add`: the
+    # user decides which copy wins.
+    link_dir "${skill%/}" ~/.claude/skills/"$(basename "$skill")" "remove or move it, then re-run"
   done
   # A skill removed from (or moved within) the repo leaves its link dangling:
   # drop only links into this repo's skills dirs; anything else is not ours

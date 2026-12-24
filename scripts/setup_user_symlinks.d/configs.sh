@@ -3,12 +3,9 @@
 # configs.sh -- setup_user_symlinks.sh's part for the command-line tools'
 # configs under ~/.config and beside it.
 
-# Directory links get an explicit target with -n: `ln -sf <dir> ~/.config/`
-# would follow an existing ~/.config/<name> link on a re-run and drop a
-# second link inside the repo directory instead of replacing it.
-ln -sfn ~/.dotfiles/home/.config/ghostty ~/.config/ghostty
+link_dir ~/.dotfiles/home/.config/ghostty ~/.config/ghostty "move it aside and re-run"
 # Rex (key bindings; `rex config reload` applies a change)
-ln -sfn ~/.dotfiles/home/.config/rex ~/.config/rex
+link_dir ~/.dotfiles/home/.config/rex ~/.config/rex "move it aside and re-run"
 # What a closed Rex block left running ends with it (reap-listen.sh, beside
 # that config). A Mac's launch agent for it is in macos.sh. On Linux it is a
 # user unit bound to the personal server's, where the rex package
@@ -32,38 +29,21 @@ if [ "$(uname)" = Linux ] && [ -e /usr/lib/systemd/user/rex.service ]; then
 fi
 
 # fish. Any fish run before this install leaves a real ~/.config/fish
-# (fish_variables at least), where ln -sfn would drop the link inside; let the
-# user decide.
-if [ -d ~/.config/fish ] && [ ! -L ~/.config/fish ]; then
-  warn "$HOME/.config/fish is a real directory, not a symlink; move it aside (keep fish_variables if you want its universal variables) and re-run"
-else
-  ln -sfn ~/.dotfiles/home/.config/fish ~/.config/fish
-fi
+# (fish_variables at least).
+link_dir ~/.dotfiles/home/.config/fish ~/.config/fish \
+  "move it aside (keep fish_variables if you want its universal variables) and re-run"
 
-# Neovim (see its init.lua). Same real-directory guard as fish: an older
-# hand-made config dir may exist. vim.pack writes nvim-pack-lock.json into the
+# Neovim (see its init.lua). vim.pack writes nvim-pack-lock.json into the
 # config dir, which through this link lands in the repo, as intended.
-if [ -d ~/.config/nvim ] && [ ! -L ~/.config/nvim ]; then
-  warn "$HOME/.config/nvim is a real directory, not a symlink; move it aside and re-run"
-else
-  ln -sfn ~/.dotfiles/home/.config/nvim ~/.config/nvim
-fi
+link_dir ~/.dotfiles/home/.config/nvim ~/.config/nvim "move it aside and re-run"
 
-# zathura (macOS, from nix/flake.nix). Same guard: an older install left a real
+# zathura (macOS, from nix/flake.nix). An older install left a real
 # ~/.config/zathura holding a link to the since-renamed zathura_light/zathurarc.
-if [ -d ~/.config/zathura ] && [ ! -L ~/.config/zathura ]; then
-  warn "$HOME/.config/zathura is a real directory, not a symlink; move it aside and re-run"
-else
-  ln -sfn ~/.dotfiles/home/.config/zathura ~/.config/zathura
-fi
+link_dir ~/.dotfiles/home/.config/zathura ~/.config/zathura "move it aside and re-run"
 # The line between zathura's pages is GTK CSS (the file says why). The file is
 # linked, not the directory: GTK and desktop themes keep their own files there.
-if [ -e ~/.config/gtk-4.0/gtk.css ] && [ ! -L ~/.config/gtk-4.0/gtk.css ]; then
-  warn "$HOME/.config/gtk-4.0/gtk.css is a real file, not a symlink; merge it into ~/.dotfiles/home/.config/gtk-4.0/gtk.css, remove it and re-run"
-else
-  mkdir -p ~/.config/gtk-4.0
-  ln -sf ~/.dotfiles/home/.config/gtk-4.0/gtk.css ~/.config/gtk-4.0/gtk.css
-fi
+link_file ~/.dotfiles/home/.config/gtk-4.0/gtk.css ~/.config/gtk-4.0/gtk.css \
+  "merge it into ~/.dotfiles/home/.config/gtk-4.0/gtk.css, remove it and re-run"
 
 # glow (nix/flake.nix) reads glow.yml from ~/Library/Preferences/glow on macOS
 # and ~/.config/glow elsewhere. The file is linked, not the directory: glow
@@ -78,21 +58,21 @@ mkdir -p "$glow_dir"
 ln -sf ~/.dotfiles/home/.config/glow/glow.yml "$glow_dir"/glow.yml
 
 # fd's global ignore file; fish's fzf_find_file (ctrl-o) also passes it explicitly
-ln -sfn ~/.dotfiles/home/.config/fd ~/.config/fd
+link_dir ~/.dotfiles/home/.config/fd ~/.config/fd "move it aside and re-run"
 # ripgrep's defaults; RIPGREP_CONFIG_PATH in home/.profile.shared points here
-ln -sfn ~/.dotfiles/home/.config/ripgrep ~/.config/ripgrep
+link_dir ~/.dotfiles/home/.config/ripgrep ~/.config/ripgrep "move it aside and re-run"
 # yazi: light or dark by the terminal's background, and image previews
-ln -sfn ~/.dotfiles/home/.config/yazi ~/.config/yazi
+link_dir ~/.dotfiles/home/.config/yazi ~/.config/yazi "move it aside and re-run"
 # ruff's user config, used only where a project has no ruff settings of its
 # own; ~/.config/ruff on macOS too (checked with ruff 0.15.7 and 0.16.8)
-ln -sfn ~/.dotfiles/home/.config/ruff ~/.config/ruff
+link_dir ~/.dotfiles/home/.config/ruff ~/.config/ruff "move it aside and re-run"
 # markdownlint-cli2's user config, used only where a project has none of its
 # own; the tool reads no user-level file by itself, so the global agent
 # instructions pass it with --config
-ln -sfn ~/.dotfiles/home/.config/markdownlint ~/.config/markdownlint
-ln -sf ~/.dotfiles/home/.npmrc ~/.npmrc
+link_dir ~/.dotfiles/home/.config/markdownlint ~/.config/markdownlint "move it aside and re-run"
+link_file ~/.dotfiles/home/.npmrc ~/.npmrc "move it aside and re-run"
 
-ln -sfn ~/.dotfiles/home/.config/uv ~/.config/uv
+link_dir ~/.dotfiles/home/.config/uv ~/.config/uv "move it aside and re-run"
 
 # docker's zsh completion, where home/.zshrc.shared's fpath looks for it.
 # Regenerated on every run, so it follows the docker installed (apt/Aptfile
