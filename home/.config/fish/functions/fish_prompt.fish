@@ -48,8 +48,7 @@ function fish_prompt --description 'Write out the prompt'
     # starts in the same column whatever the path.
     set -l prpwd (prompt_pwd --dir-length 0)
     set -l host (machine_name)
-    set -l gitpr (__fish_git_prompt)
-    set -l left (string join '' $block " $host " $normal ' ' (set_color $color_cwd) $prpwd $normal $gitpr $normal $prompt_status)
+    set -l left (string join '' $block " $host " $normal ' ' (set_color $color_cwd) $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The timer ends one column short of the edge, under the tmux bar's clock
     # (status-right ends in a space, tmux's status.conf):
