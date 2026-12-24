@@ -16,9 +16,26 @@
         "type": "github"
       }
     },
+    "nixpkgs-fish": {
+      "locked": {
+        "lastModified": 1798118978,
+        "narHash": "sha256-mbS1xrjwAbRJUdqXSGNNKeoyh80n/WVRNLVD4sVib7M=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d72392a679250bb328038bec84c2feb86873df5b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "d72392a679250bb328038bec84c2feb86873df5b",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "nixpkgs-fish": "nixpkgs-fish"
       }
     }
   },

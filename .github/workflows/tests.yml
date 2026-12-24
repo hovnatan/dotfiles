@@ -5,9 +5,9 @@
 # it to one OS: the claude_tmux tests need a user systemd manager
 # (lingering, below) and apt_bundle_test.sh docker, which the macOS runner
 # lacks. Each runner gets the tools the tests drive from the pinned nixpkgs
-# (nix/flake.lock), and tmux and nvim from the flake's own packages
-# (nix/tmux.nix, nix/neovim.nix), the same builds `dotup` installs on the real
-# machines. Rex, which rex_reap_test.sh and claude_rex_test.sh run a server
+# (nix/flake.lock), and tmux, nvim and fish from the flake's own packages
+# (nix/tmux.nix, nix/neovim.nix, nix/fish.nix), the same builds `dotup`
+# installs on the real machines. Rex, which rex_reap_test.sh and claude_rex_test.sh run a server
 # of, comes as it does on those machines too: from the Aptfile, the Brewfile's
 # cask.
 #
@@ -37,9 +37,9 @@ jobs:
       - name: pinned tools into the default profile
         run: |
           nix profile add --inputs-from "path:$PWD/nix" \
-            "path:$PWD/nix#tmux" "path:$PWD/nix#neovim" \
+            "path:$PWD/nix#tmux" "path:$PWD/nix#neovim" "path:$PWD/nix#fish" \
             nixpkgs#tmuxPlugins.tmux-thumbs nixpkgs#bashInteractive \
-            nixpkgs#python3 nixpkgs#lua5_4 nixpkgs#nodejs_24 nixpkgs#fish nixpkgs#fzf nixpkgs#zsh \
+            nixpkgs#python3 nixpkgs#lua5_4 nixpkgs#nodejs_24 nixpkgs#fzf nixpkgs#zsh \
             nixpkgs#atuin nixpkgs#sqlite nixpkgs#coreutils-prefixed nixpkgs#uv nixpkgs#lftp \
             nixpkgs#openssh nixpkgs#jq nixpkgs#pandoc
           echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"

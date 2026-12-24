@@ -5,8 +5,9 @@
 # Curated, not dumped: add packages here by hand, each with a comment saying
 # why it is here and when (flake.nix's header says why). slack-cli, vobsub2srt,
 # neovim and tmux are built beside this file (slack-cli.nix, vobsub2srt.nix,
-# neovim.nix, tmux.nix) and handed in by flake.nix.
-{ pkgs, slack-cli, vobsub2srt, neovim, tmux }:
+# neovim.nix, tmux.nix), fish is picked there (fish.nix), and flake.nix hands
+# them in.
+{ pkgs, slack-cli, vobsub2srt, fish, neovim, tmux }:
 
 {
   # Every machine: Linux boxes and Macs get the same tools at the
@@ -69,8 +70,9 @@
     # (home/.config/fish/functions/fzf_find_file.fish)
     pkgs.fd
     # fish -- interactive shell, config in home/.config/fish with its
-    # plugins vendored there; the login shell stays the account's own
-    pkgs.fish
+    # plugins vendored there; the login shell stays the account's own.
+    # Its version is bumped by hand, in fish.nix (2026-12-24)
+    fish
     # fortune -- random quotes (fortune-mod with its bundled
     # databases), the fish greeting
     # (home/.config/fish/functions/fish_greeting.fish) (2026-10-05)

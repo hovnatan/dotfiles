@@ -20,7 +20,8 @@
 # installed ad hoc with `nix profile add nixpkgs#foo` is unpinned (it follows
 # whatever the registry resolves that day) and invisible to other machines;
 # move it into that list. slack-cli.nix, vobsub2srt.nix, neovim.nix and
-# tmux.nix build the four packages nixpkgs cannot supply as they are.
+# tmux.nix build the four packages nixpkgs cannot supply as they are;
+# fish.nix takes fish from a newer nixpkgs commit.
 #
 #   common ---+--> + linux  -> packages.{x86_64,aarch64}-linux.default
 #             +--> + darwin -> packages.aarch64-darwin.default
@@ -47,7 +48,11 @@
   # crosses releases: change the name here by hand (27.05 is next).
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.11";
 
-  outputs = { self, nixpkgs }:
+  # fish alone comes from this nixpkgs commit (nix/fish.nix says why and how
+  # to bump it). A commit, not a branch, so `nix flake update` leaves it be.
+  inputs.nixpkgs-fish.url = "github:NixOS/nixpkgs/d72392a679250bb328038bec84c2feb86873df5b";
+
+  outputs = { self, nixpkgs, nixpkgs-fish }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -70,14 +75,15 @@
 
           slack-cli = import ./slack-cli.nix { inherit pkgs system; };
           vobsub2srt = import ./vobsub2srt.nix { inherit pkgs; };
+          fish = import ./fish.nix { inherit pkgs system nixpkgs-fish; };
           neovim = import ./neovim.nix { inherit pkgs system; };
           tmux = import ./tmux.nix { inherit pkgs; };
-          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt neovim tmux; }) common linux darwin;
+          inherit (import ./packages.nix { inherit pkgs slack-cli vobsub2srt fish neovim tmux; }) common linux darwin;
         in
         {
           # On their own for CI (.github/workflows/configs.yml, tests.yml),
-          # which needs this nvim and this tmux without the rest of the set.
-          inherit neovim tmux;
+          # which needs these three without the rest of the set.
+          inherit fish neovim tmux;
           default = pkgs.buildEnv {
             name = "dotfiles-packages";
             extraOutputsToInstall = [ "man" ];
