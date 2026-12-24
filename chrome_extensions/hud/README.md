@@ -1,14 +1,12 @@
 # HUD Windows Chrome extension
 
-Manifest V3 extension that opens window sets, and reports each Chrome window's tab in
-front, and whether any of its tabs is playing audio, to Hammerspoon
-(`home/.hammerspoon/chrome_tabs.lua`) over loopback HTTP, so the HUD marks a window that
-sounds in a tab behind and knows one Chrome gives no title for.
+Manifest V3 extension that opens window sets: tabs kept as bookmarks, opened as a window
+of a given name, which the HUD then titles it by.
 
-A window's title in the HUD is not from here: it is the name given in Chrome with
-**Window > Name Window...**, else the title of the tab in front. Hammerspoon reads the
-names over AppleScript (`home/.hammerspoon/chrome_names.lua`), for which macOS asks once
-to let it control Chrome.
+An extension can neither read nor set a window's name (**Window > Name Window...**), so
+Hammerspoon does both over AppleScript (`home/.hammerspoon/chrome_names.lua`), for which
+macOS asks once to let it control Chrome. The extension asks it over loopback HTTP
+(`home/.hammerspoon/chrome_names_server.lua`).
 
 ## Window sets
 
@@ -46,21 +44,13 @@ popup is opened again. The key is changed at `chrome://extensions/shortcuts`.
    windows covered too.
 
 Updates pulled into `~/.dotfiles` apply after clicking the extension's reload icon in
-`chrome://extensions`. Until then Hammerspoon turns away an extension of an older
-snapshot version, logging `unsupported snapshot version`, and sound in a tab behind goes
-unmarked in that profile.
+`chrome://extensions`.
 
 ## Verify
 
 Reload Hammerspoon (`hs -q -c 'hs.reload()'`), then check the latest
-`chrome_tabs` log under `~/.dotfiles/.logs/`:
+`chrome_names` log under `~/.dotfiles/.logs/`:
 
 ```bash
-tail -n 20 ~/.dotfiles/.logs/*_chrome_tabs/events.log
-```
-
-Or inspect the live state in Hammerspoon:
-
-```bash
-hs -q -c 'return hs.inspect(require("chrome_tabs").status())'
+tail -n 20 ~/.dotfiles/.logs/*_chrome_names/events.log
 ```

@@ -4,11 +4,9 @@
 --
 --   local names = require("chrome_names").new(log, fail, guarded)
 --   names.byId                     -> { [1234] = "gsuite" }, the named windows as last read
---   names.ask()                    reads them anew; returns a ticket string
 --   names.request(id, name)        validates and asks to read or name -> { ok = true, ticket } or nil, err
 --   names.result(ticket)           -> { ok = true, ended = false | true, error, windows } or nil, err
 --   names.stop()                   cancels any running osascript and clears the queue (at shutdown)
---   names.error                    why the last one failed (nil when it did not)
 --
 -- They run one at a time in the order asked, so what byId holds is never older
 -- than the last name set. Each is an osascript of its own: hs.osascript would
@@ -67,7 +65,7 @@ end
 
 function M.new(log, fail, guarded)
   local runTask = require("task_runner").new(fail, guarded)
-  local names = { byId = {}, error = nil }
+  local names = { byId = {} }
   -- Distinguishes tickets across Hammerspoon reloads, where counters reset.
   local generation = string.format("%x-%x", math.floor(hs.timer.secondsSinceEpoch() * 1000), math.random(0, 0xffffffff))
   local queue, job = {}, nil
@@ -76,7 +74,6 @@ function M.new(log, fail, guarded)
 
   local function finish(entry, err)
     entry.queued, entry.done, entry.error = false, true, err
-    names.error = err
     table.insert(completed, entry.ticket)
     while #completed > MAX_KEPT_TICKETS do
       tickets[table.remove(completed, 1)] = nil
@@ -154,7 +151,7 @@ function M.new(log, fail, guarded)
     })
   end
 
-  function names.ask(change)
+  local function ask(change)
     local last = queue[#queue]
     if last and not last.change and not change then
       return last.ticket
@@ -179,7 +176,7 @@ function M.new(log, fail, guarded)
 
   function names.request(id, name)
     if id == nil and name == nil then
-      return { ok = true, ticket = names.ask() }
+      return { ok = true, ticket = ask() }
     end
     if not math.tointeger(id) then
       return nil, "names.window must be a window id"
@@ -187,7 +184,7 @@ function M.new(log, fail, guarded)
     if not name or name == "" or #name > MAX_NAME_BYTES or name:find("%c") then
       return nil, string.format("a window's name must be one line of 1 to %d bytes", MAX_NAME_BYTES)
     end
-    return { ok = true, ticket = names.ask({ id = math.tointeger(id), name = name }) }
+    return { ok = true, ticket = ask({ id = math.tointeger(id), name = name }) }
   end
 
   function names.result(ticket)

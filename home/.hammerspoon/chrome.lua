@@ -153,41 +153,33 @@ end
 
 -- Chrome appends the active tab's highest-priority media alert to the macOS
 -- accessible title, after any group marker (and possibly before " - Pinned"):
---   "Meet - Camera and microphone recording" -> "Meet", "camera"
---   "YouTube - Audio playing"                -> "YouTube", "audio"
+--   "Meet - Camera and microphone recording" -> "Meet"
 local MEDIA_ALERTS = {
-  ["Camera and microphone recording"] = "camera",
-  ["Camera recording"] = "camera",
-  ["Microphone recording"] = "mic",
-  ["Audio playing"] = "audio",
+  ["Camera and microphone recording"] = true,
+  ["Camera recording"] = true,
+  ["Microphone recording"] = true,
+  ["Audio playing"] = true,
 }
 
-local function splitMedia(tab)
+local function dropMediaAlert(tab)
   local unpinned, pinned = tab:match("^(.*)( %- Pinned)$")
   local head, alert = (unpinned or tab):match("^(.+) %- (.-)$")
-  local media = MEDIA_ALERTS[alert]
-  if media then
-    return head .. (pinned or ""), media
-  end
-  return tab, nil
+  return MEDIA_ALERTS[alert] and head .. (pinned or "") or tab
 end
 
 -- Split a Chrome window title into the window's name, or its tab's title where
--- it has none, its raw profile suffix and media state ("camera", "mic",
--- "audio", or nil):
---   "Docs - Google Chrome - Alice (a@work.io)"                  -> "Docs", "Alice (a@work.io)", nil
---   "New Tab - Google Chrome (Incognito)"                       -> "New Tab", "Incognito", nil
---   "New Tab - Google Chrome"                                   -> "New Tab", nil, nil
---   "Docs - Part of group ops - Google Chrome"                  -> "Docs", nil, nil
---   "Meet - Camera and microphone recording - Google Chrome"    -> "Meet", nil, "camera"
+-- it has none, and its raw profile suffix (or nil):
+--   "Docs - Google Chrome - Alice (a@work.io)"                  -> "Docs", "Alice (a@work.io)"
+--   "New Tab - Google Chrome (Incognito)"                       -> "New Tab", "Incognito"
+--   "New Tab - Google Chrome"                                   -> "New Tab", nil
+--   "Docs - Part of group ops - Google Chrome"                  -> "Docs", nil
+--   "Meet - Camera and microphone recording - Google Chrome"    -> "Meet", nil
 function M.parseWindowTitle(title)
   local tab, profile = splitProfile(title)
   if not tab then
-    return title, nil, nil
+    return title, nil
   end
-  local media
-  tab, media = splitMedia(dropTabGroup(tab))
-  return tab, profile, media
+  return dropMediaAlert(dropTabGroup(tab)), profile
 end
 
 return M

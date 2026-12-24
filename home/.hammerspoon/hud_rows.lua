@@ -1,8 +1,6 @@
 -- Window-row formatting for hud.lua's window panes:
 --   Chrome   strip " - Google Chrome - <profile>" into an Emblem on the icon,
---            strip media alerts ("Audio playing", camera/mic recording) into a
---            trailing status symbol, and mark any window playing audio
---            (chrome_tabs.lua says which)
+--            and strip media alerts ("Audio playing", "Camera recording")
 --   Ghostty  strip leading "🔔 " into a trailing amber bell symbol, strip
 --            "(<machine>) " into an Emblem where the machine has a color or a
 --            tag where it has none, and unwrap "[<session>]"
@@ -16,7 +14,7 @@
 -- (local_config.lua says how it loads), by Machine name:
 --   return { machine_colors = { ["vm"] = "#ff9f0a" } }  -- optional
 local chrome = require("chrome")
-local chromeTabs = require("chrome_tabs")
+local chromeTitles = require("chrome_titles")
 local ghostty = require("ghostty")
 local hudIcons = require("hud_icons")
 local localCfg = require("local_config")
@@ -66,21 +64,15 @@ end
 -- `symbols` is hud_symbols.lua's, which draws a Row's trailing status symbol;
 -- `rexSessions` is rex_sessions.lua's.
 function M.new(symbols, rexSessions)
-  local function newStatus(symbol, tone, text)
-    local key = symbols.draw("row-symbol:", symbol, uiTheme.hud.statusSymbolPt, uiTheme.hud.sizes["row-status"])
-    return { symbol = key, tone = tone, text = text }
-  end
-  local STATUSES = {
-    bell = newStatus("bell.fill", "amber", "bell"),
-    audio = newStatus("speaker.wave.2.fill", nil, "audio"),
-    camera = newStatus("video.fill", "red", "recording"),
-    mic = newStatus("mic.fill", "red", "recording"),
+  local BELL = {
+    symbol = symbols.draw("row-symbol:", "bell.fill", uiTheme.hud.statusSymbolPt, uiTheme.hud.sizes["row-status"]),
+    text = "bell",
   }
 
   -- The Rows of windowd's `allWindows`, built once for every pane that shows
   -- some of them: returns rowsOf(windows), their Rows in the order given.
   local function build(allWindows, appearance)
-    local chromeInfo = chromeTabs.describe(allWindows)
+    local chromeInfo = chromeTitles.describe(allWindows)
     local rowOf = {}
     for _, w in ipairs(allWindows) do
       local title, tags, emblem, status = w.title, {}, nil, nil
@@ -88,13 +80,12 @@ function M.new(symbols, rexSessions)
         local info = chromeInfo[w.id]
         title = info.title
         emblem = info.profile and chromeProfileEmblem(info.profile)
-        status = STATUSES[info.media]
       elseif w.appBundleId == ghostty.BUNDLE_ID then
         local machine, bell
         title, machine, bell = ghostty.parseWindowTitle(w.title)
         emblem = machineMark({ machine }, tags)
         if bell then
-          status = STATUSES.bell
+          status = BELL
         end
       elseif w.appBundleId == rex.BUNDLE_ID then
         local session = rex.sessionOfTitle(title)

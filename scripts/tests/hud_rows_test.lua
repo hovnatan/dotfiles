@@ -1,4 +1,4 @@
--- Window-row formatting (ghostty.lua, chrome.lua, chrome_tabs.lua and
+-- Window-row formatting (ghostty.lua, chrome.lua, chrome_titles.lua and
 -- hud_rows.lua, wired into hud.lua): a Ghostty title's leading "(<machine>) "
 -- stripped into a tag, or an Emblem where the machine has a color; a Chrome
 -- title's profile suffix stripped into an Emblem
@@ -119,13 +119,20 @@ test("Ghostty windows strip machine prefix into a tag and unwrap tmux brackets w
     eq(#rows[2].tags, 1, paneName .. " carries machine tag alone")
     eq(rows[2].tags[1].text, "vm-8cpu", paneName .. " remote machine tag text")
     eq(rows[2].status.symbol, "row-symbol:bell.fill", paneName .. " bell moves to trailing symbol")
-    eq(rows[2].status.tone, "amber", paneName .. " bell symbol is amber")
     eq(rows[2].status.text, "bell", paneName .. " bell searchable text")
 
     eq(rows[3].title, "~/.dotfiles", paneName .. " leaves plain Ghostty title alone")
     eq(#rows[3].tags, 0, paneName .. " plain Ghostty window has no tag")
     eq(rows[3].status, nil, paneName .. " plain window has no status")
   end
+
+  eq(
+    d.world.lastPayload.icons["row-symbol:bell.fill"],
+    string.format("data:image/png;base64,symbol:bell.fill:%s:%s", uiTheme.hud.statusSymbolPt, h.SIZES["row-status"]),
+    "the bell is drawn"
+  )
+  mod.open({ x = 800, y = 400 }, GHOSTTY_APP)
+  eq(d.world.lastPayload.icons, nil, "and sent once")
 end)
 
 test("a Ghostty window of a machine given a color carries it as an Emblem, any other machine as a tag", function()
@@ -236,10 +243,7 @@ test("Chrome windows strip suffix and carry their profile as an Emblem in its Ch
   eq(rows[2].title, "Inbox - Gmail", "other profile tab title stripped")
   eq(rows[3].title, "Docs", "personal tab title stripped")
   eq(rows[4].title, "Meet - OKRs", "Chrome pane drops the tab group")
-  eq(rows[4].status.symbol, "row-symbol:video.fill", "grouped Meet call keeps its recording symbol")
-  eq(rows[4].status.tone, "red", "recording symbol is red")
   eq(rows[5].title, "How tabs work - Part of group docs - Chrome Help", "Chrome pane drops Chrome's own marker alone")
-  eq(rows[5].status, nil, "quiet Chrome window carries no status")
 
   local allRows = d.world.lastPayload.panes.all_windows.rows
   eq(allRows[1].detail, "", "All windows drops app name and carries no current detail")
@@ -275,7 +279,7 @@ test("a Chrome window given a name is titled by it, whatever tab is in front", f
     underPid = 20,
     windows = {
       chromeWin(211, "backend - Google Chrome - Alice (alice@work.example)"),
-      chromeWin(212, "calls - Part of group docs - Camera recording - Google Chrome - Alice (alice@work.example)"),
+      chromeWin(212, "calls - Part of group docs - Audio playing - Google Chrome - Alice (alice@work.example)"),
     },
   })
   mod.open({ x = 800, y = 400 }, CHROME_APP)
@@ -283,11 +287,10 @@ test("a Chrome window given a name is titled by it, whatever tab is in front", f
     local rows = d.world.lastPayload.panes[paneName].rows
     eq(rows[1].title, "backend", paneName .. ": the name")
     eq(rows[2].title, "calls", paneName .. ": without the group of the tab in front")
-    eq(rows[2].status.text, "recording", paneName .. ": its status kept")
   end
 end)
 
-test("Chrome rows surface recording and audio states as trailing status symbols", function()
+test("Chrome rows drop recording and audio states from the title, and show no symbol for them", function()
   local function chromeWin(id, title)
     return { id = id, title = title, appBundleId = "com.google.Chrome", appName = "Google Chrome", lastFocusOrder = id }
   end
@@ -301,57 +304,26 @@ test("Chrome rows surface recording and audio states as trailing status symbols"
       chromeWin(304, "Lo-fi - Audio playing - Google Chrome - Personal"),
       chromeWin(305, "Spotify - Audio playing - Pinned - Google Chrome - Personal"),
       chromeWin(306, "YouTube - Audio muted - Google Chrome - Personal"),
-      chromeWin(307, "Roadmap - Google Chrome - Work"),
     },
   })
-  local chromeTabs = require("chrome_tabs")
-  assert(chromeTabs.updateSnapshot(d.snapshot("work-profile", {
-    d.snapshotWindow({
-      id = 1,
-      activeTabTitle = "Meet - OKRs",
-      activeTabAudible = true,
-      anyTabAudible = true,
-    }),
-    d.snapshotWindow({ id = 2, activeTabTitle = "Roadmap", anyTabAudible = true }),
-  })))
-
   mod.open({ x = 800, y = 400 }, CHROME_APP)
-  local payload = d.world.lastPayload
-  for _, name in ipairs({ "bell.fill", "speaker.wave.2.fill", "video.fill", "mic.fill" }) do
-    eq(
-      payload.icons["row-symbol:" .. name],
-      string.format("data:image/png;base64,symbol:%s:%s:%s", name, uiTheme.hud.statusSymbolPt, h.SIZES["row-status"]),
-      "row status symbol drawn: " .. name
-    )
+  local rows = d.world.lastPayload.panes.chrome_windows.rows
+  for i, title in ipairs({ "Meet - OKRs", "Photo", "Huddle", "Lo-fi", "Spotify - Pinned", "YouTube - Audio muted" }) do
+    eq(rows[i].title, title, "the title alone")
+    eq(rows[i].status, nil, title .. ": no symbol")
   end
-
-  local function stateOf(row)
-    local s = row.status
-    return string.format("%s | %s", row.title, s and (s.symbol .. " " .. (s.tone or "-") .. " " .. s.text) or "-")
-  end
-  local rows = payload.panes.chrome_windows.rows
-  eq(stateOf(rows[1]), "Meet - OKRs | row-symbol:video.fill red recording", "camera+mic recording wins over audio")
-  eq(stateOf(rows[2]), "Photo | row-symbol:video.fill red recording", "camera recording stripped to video symbol")
-  eq(stateOf(rows[3]), "Huddle | row-symbol:mic.fill red recording", "mic recording stripped to mic symbol")
-  eq(stateOf(rows[4]), "Lo-fi | row-symbol:speaker.wave.2.fill - audio", "active audio stripped to speaker symbol")
-  eq(stateOf(rows[5]), "Spotify - Pinned | row-symbol:speaker.wave.2.fill - audio", "pinned audio stripped cleanly")
-  eq(stateOf(rows[6]), "YouTube - Audio muted | -", "muted tab shows no audio symbol")
-  eq(stateOf(rows[7]), "Roadmap | row-symbol:speaker.wave.2.fill - audio", "background tab audio shown")
-
-  mod.open({ x = 800, y = 400 }, CHROME_APP)
-  eq(d.world.lastPayload.icons, nil, "row status symbols are sent once")
 end)
 
-test("an opening matches the Chrome windows to the reported ones once, for all its panes", function()
+test("an opening reads the Chrome titles once, for all its panes", function()
   local mod = loadMod({ frontApp = CHROME_APP, underPid = 20 })
-  local chromeTabs = require("chrome_tabs")
-  local describe, calls = chromeTabs.describe, 0
-  chromeTabs.describe = function(windows)
+  local chromeTitles = require("chrome_titles")
+  local describe, calls = chromeTitles.describe, 0
+  chromeTitles.describe = function(windows)
     calls = calls + 1
     return describe(windows)
   end
   mod.open({ x = 800, y = 400 }, CHROME_APP)
-  eq(calls, 1, "one match for the Rex, Chrome, Slack and All Windows panes")
+  eq(calls, 1, "one read for the Rex, Chrome, Slack and All Windows panes")
 end)
 
 test("Slack windows strip trailing ' - Slack' while leaving bare 'Slack' alone", function()

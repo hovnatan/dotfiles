@@ -306,8 +306,7 @@ function initHud(doc, win) {
       }
       el.append(main);
       if (row.status) {
-        const tone = row.status.tone ? ` ${row.status.tone}` : '';
-        el.append(symbolMask(`row-status${tone}`, row.status.symbol));
+        el.append(symbolMask('row-status', row.status.symbol));
       }
       if (row.badge) {
         const kbd = doc.createElement('kbd');

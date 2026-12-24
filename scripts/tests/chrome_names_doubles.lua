@@ -1,13 +1,12 @@
--- A fresh chrome_tabs.lua over a fake `hs` for the chrome_tabs_*_test.lua: the
--- module, and the `world` it acted on (its log lines, hs.settings, the
--- httpservers and tasks it made).
+-- A fresh chrome_names_server.lua over a fake `hs` for chrome_names_test.lua: the
+-- module, and the `world` it acted on (its log lines, the httpservers and
+-- tasks it made).
 local note = require("hud_harness").note
 
 local function loadFresh(opts)
   opts = opts or {}
   local world = {
     now = opts.now or 1700000001,
-    settings = opts.settings or {},
     alerts = {},
     logs = {},
     servers = {},
@@ -15,7 +14,7 @@ local function loadFresh(opts)
     jsonDecodeMap = opts.jsonDecodeMap or {},
   }
 
-  for _, name in ipairs({ "chrome_tabs", "chrome_names", "chrome", "event_log", "failure", "toast" }) do
+  for _, name in ipairs({ "chrome_names_server", "chrome_names", "chrome", "event_log", "failure", "toast" }) do
     package.loaded[name] = nil
   end
   package.loaded.task_runner = require("task_runner_double").new(world)
@@ -25,9 +24,9 @@ local function loadFresh(opts)
         return function(fmt, ...)
           local msg = string.format(fmt, ...)
           table.insert(world.logs, msg)
-          note("chrome_tabs: %s", msg)
+          note("chrome_names: %s", msg)
         end,
-          "/logs/chrome_tabs"
+          "/logs/chrome_names"
       end,
     }
   end
@@ -43,15 +42,6 @@ local function loadFresh(opts)
     timer = {
       secondsSinceEpoch = function()
         return world.now
-      end,
-    },
-    settings = {
-      get = function(key)
-        return world.settings[key]
-      end,
-      set = function(key, val)
-        world.settings[key] = val
-        world.settingsWrites = (world.settingsWrites or 0) + 1
       end,
     },
     json = {
@@ -100,20 +90,7 @@ local function loadFresh(opts)
     shutdownCallback = opts.prevShutdown,
   }
 
-  return require("chrome_tabs"), world
+  return require("chrome_names_server"), world
 end
 
--- A Chrome window as windowd lists it.
-local function makeWindowdChrome(opts)
-  return {
-    id = opts.id,
-    title = opts.title,
-    appBundleId = "com.google.Chrome",
-    appName = "Google Chrome",
-    isMinimized = opts.isMinimized or false,
-    isFullscreen = opts.isFullscreen or false,
-    isCurrent = opts.isCurrent or false,
-  }
-end
-
-return { loadFresh = loadFresh, makeWindowdChrome = makeWindowdChrome }
+return { loadFresh = loadFresh }

@@ -101,9 +101,8 @@ _Avoid_: Panel (that is the whole window, the **Panel**), right sidebar
 A selectable item in a list: in a **Pane** of the **HUD**, such as a window or an
 eye-break choice, or in a **Picker**. A Chrome window's is titled by the name it was
 given in Chrome (Window > Name Window: `gsuite`) when it has one, else by its tab's
-title, and a Rex window's by its session (`dotfiles`). Live window states
-sit as a trailing symbol on the right: an amber bell for a Ghostty bell, a red camera
-or mic for a recording Chrome window, and a neutral speaker for one playing audio.
+title, and a Rex window's by its session (`dotfiles`). A Ghostty bell shows as a
+trailing amber bell on the right.
 _Avoid_: Item, entry, option
 
 **Window set**:

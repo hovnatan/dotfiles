@@ -1,101 +1,14 @@
--- chrome_names.lua through chrome_tabs.lua: a window given a name (Window > Name
--- Window) is titled by it, and still found among the reported ones, whose tab
--- titles are all the extension knows. Runs under plain Lua.
+-- chrome_names.lua through chrome_names_server.lua: what the HUD extension asks
+-- for over HTTP, and how the names are read and set. Runs under plain Lua.
 package.path = assert(arg[1], "pass the repo path") .. "/scripts/tests/?.lua;" .. package.path
 local h = require("hud_harness")
-local d = require("hud_doubles")
 local eq, test = h.eq, h.test
-local doubles = require("chrome_tabs_doubles")
-local makeWindow = d.snapshotWindow
+local doubles = require("chrome_names_doubles")
 
-local function titled(id, title)
-  return doubles.makeWindowdChrome({ id = id, title = title })
-end
-local NAMED = titled(101, "backend - Google Chrome - Alice")
-local PLAIN = titled(102, "Docs - Google Chrome - Alice")
 local NAMES = { { "1", "backend" }, { "2", "" } }
-
--- Window 1 sounds in a tab behind, and 2 is silent.
-local function reported(windows)
-  local mod, world = doubles.loadFresh({ jsonDecodeMap = { names = NAMES, none = {} } })
-  assert(mod.updateSnapshot(d.snapshot("prof-a", windows or {
-    makeWindow({ id = 1, activeTabTitle = "PR #42", anyTabAudible = true }),
-    makeWindow({ id = 2, activeTabTitle = "Docs" }),
-  })))
-  return mod, world
-end
-
-test("a named window goes by its name at once, and has its sound from the next opening on", function()
-  local mod, world = reported()
-  local info = mod.describe({ NAMED, PLAIN })
-  eq(info[101].title, "backend", "its name")
-  eq(info[101].profile, "Alice", "its profile")
-  eq(info[101].media, nil, "not yet known to sound")
-  eq(#world.tasks, 1, "the names are being read")
-  eq(world.tasks[1].path, "/usr/bin/osascript", "by a process of its own")
-  mod.describe({ NAMED, PLAIN })
-  eq(#world.tasks, 1, "once at a time")
-
-  world.tasks[1].finish(0, "names", "")
-  info = mod.describe({ NAMED, PLAIN })
-  eq(info[101].media, "audio", "found by its name")
-  eq(info[102].media, nil, "the other as before")
-  eq(mod.status().links["101"].window, 1, "and remembered")
-  eq(#world.tasks, 1, "nothing left to read them for")
-
-  info = mod.describe({ titled(101, "api - Google Chrome - Alice"), PLAIN })
-  eq(info[101].title, "api", "renamed")
-  eq(info[101].media, "audio", "and known still")
-  eq(#world.tasks, 1, "with no read")
-end)
-
-test("a profile whose only window is named is bound once the names are read", function()
-  local mod, world = reported({ makeWindow({ id = 1, activeTabTitle = "PR #42", anyTabAudible = true }) })
-  mod.describe({ NAMED })
-  world.tasks[1].finish(0, "names", "")
-  eq(mod.describe({ NAMED })[101].media, "audio", "matched")
-  eq(mod.status().bindings["prof-a"], "Alice", "bound")
-  eq(mod.describe({ titled(101, "Google Chrome") })[101].title, "backend", "with no title it goes by its name")
-end)
-
-test("the names are not read for a window no extension reports", function()
-  local mod, world = reported({ makeWindow({ id = 2, activeTabTitle = "Docs" }) })
-  mod.describe({ PLAIN, titled(103, "New Tab - Google Chrome (Incognito)") })
-  eq(#world.tasks, 0, "every reported window is found")
-end)
-
-test("names that cannot be read are an alert that says what to do, and are tried again", function()
-  local mod, world = reported()
-  mod.describe({ NAMED, PLAIN })
-  world.tasks[1].finish(1, "", "execution error: Error: Not authorized to send Apple events (-1743)\n")
-  eq(#world.alerts, 1, "one alert")
-  assert(world.alerts[1]:find("Not authorized", 1, true), "with the reason: " .. world.alerts[1])
-  assert(world.alerts[1]:find("Privacy & Security > Automation", 1, true), "and the remedy: " .. world.alerts[1])
-  eq(mod.describe({ NAMED, PLAIN })[101].title, "backend", "the window has its name all the same")
-  eq(#world.tasks, 2, "the next opening tries again")
-end)
-
-test(
-  "a read that did not help is not repeated until the windows left over change, regardless of focus order",
-  function()
-    local other = titled(103, "frontend - Google Chrome - Alice")
-    local mod, world = reported({
-      makeWindow({ id = 1, activeTabTitle = "PR #42", anyTabAudible = true }),
-      makeWindow({ id = 2, activeTabTitle = "Docs" }),
-      makeWindow({ id = 3, activeTabTitle = "Issues" }),
-    })
-    mod.describe({ NAMED, other, PLAIN })
-    world.tasks[1].finish(0, "none", "")
-    mod.describe({ other, NAMED, PLAIN })
-    eq(#world.tasks, 1, "focus reordering leaves the same unmatched windows")
-    mod.describe({ titled(101, "api - Google Chrome - Alice"), other, PLAIN })
-    eq(#world.tasks, 2, "it has another title")
-  end
-)
-
 local HEADERS = { origin = "chrome-extension://abcdefghijklmnop", ["Content-Type"] = "application/json" }
 
--- A fresh chrome_tabs.lua, with post(path, data) -> its answer, status.
+-- A fresh chrome_names_server.lua, with post(path, data) -> its answer, status.
 local function server()
   local bodies = { names = NAMES }
   local mod, world = doubles.loadFresh({ jsonDecodeMap = bodies })
@@ -252,6 +165,42 @@ test("what is no window or name is turned away, saying why", function()
     assert(answer.error:find(why, 1, true), why .. ": " .. tostring(answer.error))
   end
   eq(#world.tasks, 0, "with nothing run")
+end)
+
+test("a request is refused on another path or method, or from a page, or not in JSON", function()
+  local mod = doubles.loadFresh()
+  local function statusOf(method, path, headers)
+    local _, status = mod.handleRequest(method, path, headers, "not json")
+    return status
+  end
+  eq(statusOf("POST", "/other", HEADERS), 404, "unknown path")
+  eq(statusOf("GET", "/names", HEADERS), 405, "GET")
+  eq(statusOf("POST", "/names", { Origin = "https://evil.example" }), 403, "a web page")
+  eq(statusOf("POST", "/names", { origin = HEADERS.origin, ["content-type"] = "text/plain" }), 415, "a type not JSON")
+  eq(statusOf("POST", "/names", HEADERS), 400, "nor by its body")
+end)
+
+test("the server listens on loopback alone, once, until shutdown", function()
+  local prevStopped = false
+  local mod, world = doubles.loadFresh({
+    prevShutdown = function()
+      prevStopped = true
+    end,
+  })
+  mod.start()
+  mod.start()
+  eq(#world.servers, 1, "a second start makes no other")
+  local srv = world.servers[1]
+  eq(srv.interface, "127.0.0.1", "bound to loopback")
+  eq(srv.port, 47891, "its port")
+  eq(srv.started, true, "started")
+  local body, code, headers = srv.callback("POST", "/names", HEADERS, "bad")
+  eq(code, 400, "the callback gives the status")
+  eq(body.error, "invalid json", "the body")
+  eq(headers["Content-Type"], "application/json", "and the headers")
+  _G.hs.shutdownCallback()
+  eq(srv.stopped, true, "stopped")
+  eq(prevStopped, true, "the shutdown callback before it runs too")
 end)
 
 h.finish()

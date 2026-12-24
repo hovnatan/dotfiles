@@ -41,7 +41,7 @@ test('filterRows matches multi-token case-insensitive substrings across title, t
     ['201'],
   );
   const withStatus = rows.map((r) =>
-    r.id === '101' ? { ...r, status: { symbol: 'row-symbol:bell.fill', tone: 'amber', text: 'bell' } } : r,
+    r.id === '101' ? { ...r, status: { symbol: 'row-symbol:bell.fill', text: 'bell' } } : r,
   );
   assert.deepEqual(
     filterRows(withStatus, 'bell').map((r) => r.id),

@@ -336,20 +336,10 @@ body {
   flex: 0 0 var(--row-status);
   width: var(--row-status);
   height: var(--row-status);
-  color: -apple-system-secondary-label;
+  color: var(--amber);
   pointer-events: none;
 }
-.row-status.amber {
-  color: var(--amber);
-}
-.row-status.red {
-  color: var(--red);
-}
 .row.selected .row-status {
-  color: color-mix(in srgb, var(--selected-fg) 80%, transparent);
-}
-.row.selected .row-status.amber,
-.row.selected .row-status.red {
   color: var(--selected-fg);
 }
 .empty {

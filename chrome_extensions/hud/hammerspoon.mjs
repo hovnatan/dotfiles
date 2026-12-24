@@ -1,5 +1,5 @@
-// Hammerspoon's server on this Mac (home/.hammerspoon/chrome_tabs.lua), held to
-// this address by scripts/tests/chrome_hud_extension_test.mjs.
+// Hammerspoon's server on this Mac (home/.hammerspoon/chrome_names_server.lua), held to
+// this address by scripts/tests/chrome_hud_window_names_test.mjs.
 export const ADDRESS = 'http://127.0.0.1:47891';
 
 const TIMEOUT_MS = 2000;

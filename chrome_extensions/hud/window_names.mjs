@@ -1,6 +1,6 @@
 // The names of Chrome's windows, which its extension API neither tells nor
 // sets: Hammerspoon does both. The wire contract with
-// home/.hammerspoon/chrome_tabs.lua: scripts/tests/chrome_hud_window_names_test.mjs
+// home/.hammerspoon/chrome_names_server.lua: scripts/tests/chrome_hud_window_names_test.mjs
 // holds the two together.
 import { post } from './hammerspoon.mjs';
 
