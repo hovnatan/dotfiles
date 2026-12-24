@@ -3,7 +3,7 @@
 # appearance.sh -- point the programs that can neither follow the system's
 # light or dark appearance nor read ~/.dotfiles/theme (gruvbox or flexoki,
 # scripts/theme.sh) by themselves at the right colours. Claude Code (with a
-# custom theme) and zathura need both; Ghostty and yazi the theme alone.
+# custom theme) and zathura need both; Ghostty, yazi and agy the theme alone.
 #
 #   appearance.sh            the system's appearance on macOS; on Linux, which
 #                            cannot be asked, the one it is in, dark at first
@@ -29,6 +29,9 @@
 #
 #      ~/.config/ghostty/theme  -> theme-<theme>
 #      ~/.config/yazi/theme.toml -> theme-<theme>.toml
+#      ~/.gemini/antigravity-cli/themes/{light,dark}.json
+#        -> variants/<theme>-{light,dark}.json; agy watches the directory, and
+#        asks the terminal which of the two at start and at each focus
 #
 # The links are machine-local (.gitignore): which appearance a machine is
 # in is its own state. The tracked configs name the link, never a mode, so
@@ -86,9 +89,10 @@ esac
 # --- the links ----------------------------------------------------------------
 
 # The variants are a directory down, where /theme does not list them: picking one
-# there would put its name in the tracked settings.json, and Claude Code would
-# follow neither the theme nor the appearance.
+# in Claude Code would put its name in the tracked settings.json, and in agy the
+# variants share the names "dotfiles light" and "dotfiles dark" with the links.
 CLAUDE_THEME="$HOME/.claude/themes/current.json"
+AGY_THEMES="$HOME/.gemini/antigravity-cli/themes"
 
 # each_link <command>: run it with each link and its target, a file next to it
 # or below.
@@ -96,21 +100,23 @@ each_link() {
   "$1" "$CLAUDE_THEME" "variants/$theme-$mode.json"
   "$1" "$HOME/.config/ghostty/theme" "theme-$theme"
   "$1" "$HOME/.config/yazi/theme.toml" "theme-$theme.toml"
+  "$1" "$AGY_THEMES/light.json" "variants/$theme-light.json"
+  "$1" "$AGY_THEMES/dark.json" "variants/$theme-dark.json"
   "$1" "$ZATHURA_THEME" "$theme-$mode"
 }
 
 # Whether link $1 can be pointed at $2.
 check() {
-  local link=$1 target=$2 dir=${1%/*}
-  [ -d "$dir" ] || die "$dir missing: install with ~/.dotfiles/scripts/setup_user_symlinks.sh"
-  [ -f "$dir/$target" ] || die "$dir/$target missing: is '$theme' a theme?"
+  local link=$1 file=${1%/*}/$2
+  [ -d "${file%/*}" ] || die "${file%/*} missing: is ${link%/*} linked to ~/.dotfiles? Run ~/.dotfiles/scripts/setup_user_symlinks.sh"
+  [ -f "$file" ] || die "$file missing: is '$theme' a theme?"
   if [ -e "$link" ] && [ ! -L "$link" ]; then
     die "$link is a file, not a link: move it aside"
   fi
 }
 
 # Point link $1 at $2. Renamed into place, so a reader never finds the link
-# missing.
+# missing; from a dotfile, as agy loads any other file in the directory.
 point() {
   local link=$1 target=$2 dir=${1%/*}
   if [ -L "$link" ] && [ "$link" -ef "$dir/$target" ]; then
@@ -122,8 +128,9 @@ point() {
   # time, and a flip between them went unseen (2026-11-24). Before the link
   # moves, as that is the change it is sure to see: the file is a directory down.
   if [ "$link" = "$CLAUDE_THEME" ]; then touch "$dir/$target"; fi
-  ln -s "$target" "$link.new.$$"
-  mv -f "$link.new.$$" "$link"
+  local tmp="$dir/.${link##*/}.new.$$"
+  ln -s "$target" "$tmp"
+  mv -f "$tmp" "$link"
   log "$link -> $target"
 }
 

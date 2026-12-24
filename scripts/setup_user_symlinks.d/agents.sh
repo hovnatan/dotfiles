@@ -217,6 +217,16 @@ python3 ~/.dotfiles/scripts/codex_config_merge.py "$codex_config" \
   approval_policy=on-request approvals_reviewer=auto_review \
   || warn "could not update $codex_config (message above)"
 
+# agy colour schemes (~/.gemini/antigravity-cli/themes). light.json and
+# dark.json in there, named "dotfiles light" and "dotfiles dark", are
+# machine-local links into variants/, pointed at the end of
+# setup_user_symlinks.sh (scripts/appearance.sh).
+agy_schemes='{}'
+if link_dir ~/.dotfiles/home/.gemini/antigravity-cli/themes ~/.gemini/antigravity-cli/themes \
+  "move its themes into ~/.dotfiles/home/.gemini/antigravity-cli/themes or delete them, remove it and re-run"; then
+  agy_schemes='{"colorScheme":"adaptive","lightColorScheme":"dotfiles light","darkColorScheme":"dotfiles dark"}'
+fi
+
 # agy settings (~/.gemini/antigravity-cli/settings.json). The file is not
 # linked into this repo: agy writes machine-local state there (trustedWorkspaces,
 # /config and /permissions changes) and replaces the file atomically (0600),
@@ -227,34 +237,32 @@ agy_settings=~/.gemini/antigravity-cli/settings.json
 agy_title_cmd=$HOME/.dotfiles/scripts/agy_title.sh
 agy_statusline_cmd=$HOME/.dotfiles/scripts/agy_statusline.sh
 agy_allow='["command(git push)","command(git add)","command(git commit)"]'
+# shellcheck disable=SC2016 # jq's variables
+agy_merge='. + $defaults | .permissions.allow |= (. // []) + ($allow - (. // []))'
 if ! command -v jq >/dev/null; then
   warn "jq is not installed; skipping $agy_settings defaults"
-elif [ ! -f "$agy_settings" ] \
-  || ! jq -e --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
-    '(.permissions.allow // []) as $cur
-     | .altScreenMode == "always"
-       and .model == "Gemini 4 Neon (XHigh)"
-       and .title == {type: "command", command: $title_cmd, enabled: true}
-       and .statusLine == {type: "command", command: $statusline_cmd, enabled: true}
-       and (($allow - $cur) | length == 0)' \
-    "$agy_settings" >/dev/null 2>&1; then
+elif ! agy_defaults=$(jq -n \
+  --arg title_cmd "$agy_title_cmd" \
+  --arg statusline_cmd "$agy_statusline_cmd" \
+  --argjson schemes "$agy_schemes" \
+  '{
+     altScreenMode: "always",
+     model: "Gemini 4 Neon (XHigh)",
+     title: {type: "command", command: $title_cmd, enabled: true},
+     statusLine: {type: "command", command: $statusline_cmd, enabled: true}
+   } + $schemes'); then
+  warn "could not build $agy_settings defaults"
+elif ! jq -e --argjson defaults "$agy_defaults" --argjson allow "$agy_allow" \
+  ". == ($agy_merge)" "$agy_settings" >/dev/null 2>&1; then
   mkdir -p "$(dirname "$agy_settings")"
   agy_settings_in=/dev/null
   [ -f "$agy_settings" ] && agy_settings_in=$agy_settings
   if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
-    && jq -s --arg title_cmd "$agy_title_cmd" --arg statusline_cmd "$agy_statusline_cmd" --argjson allow "$agy_allow" \
-      '(.[0] // {})
-       | . + {
-           altScreenMode: "always",
-           model: "Gemini 4 Neon (XHigh)",
-           title: {type: "command", command: $title_cmd, enabled: true},
-           statusLine: {type: "command", command: $statusline_cmd, enabled: true}
-         }
-       | .permissions = ((.permissions // {}) | .allow = ((.allow // []) + ($allow - (.allow // []))))' \
-      "$agy_settings_in" >"$agy_settings_new" \
+    && jq -s --argjson defaults "$agy_defaults" --argjson allow "$agy_allow" \
+      ".[0] // {} | $agy_merge" "$agy_settings_in" >"$agy_settings_new" \
     && chmod 600 "$agy_settings_new" \
     && mv "$agy_settings_new" "$agy_settings"; then
-    echo "agy: updated $agy_settings (altScreenMode, model, title, statusLine, permissions.allow)"
+    echo "agy: updated $agy_settings ($(jq -r 'keys_unsorted | join(", ")' <<<"$agy_defaults"), permissions.allow)"
   else
     rm -f "${agy_settings_new:-}"
     warn "could not update $agy_settings"

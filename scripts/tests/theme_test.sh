@@ -31,12 +31,9 @@ H="$WORK/home"
 FILE="$H/.dotfiles/theme"
 CALLS="$WORK/calls"
 
-mkdir -p "$H/.claude/themes" "$H"/.config/{zathura,ghostty,yazi} "$H/.dotfiles" "$WORK/bin" "$WORK/rex"
+mkdir -p "$H/.dotfiles" "$WORK/bin" "$WORK/rex"
+theme_home "$H"
 ln -s "$REPO/home" "$REPO/scripts" "$H/.dotfiles/"
-cp -R "$REPO/home/.claude/themes/variants" "$H/.claude/themes/"
-cp "$REPO"/home/.config/zathura/{gruvbox,flexoki}-* "$H/.config/zathura/"
-cp "$REPO"/home/.config/ghostty/theme-* "$H/.config/ghostty/"
-cp "$REPO"/home/.config/yazi/theme-* "$H/.config/yazi/"
 ln -s "$(command -v jq)" "$WORK/bin/jq"
 
 # stub <dir> <name> <body>

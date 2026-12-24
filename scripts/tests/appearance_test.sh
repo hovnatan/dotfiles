@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # appearance_test.sh -- end-to-end checks for scripts/appearance.sh, which
-# points the colours of Claude Code, Ghostty, yazi and zathura. Runs the
+# points the colours of Claude Code, Ghostty, yazi, agy and zathura. Runs the
 # script for real in a throwaway HOME; zathura and the session bus are stood
 # in for, so no window opens and the machine's own links stay as they are.
 # Needs python3 and a tmux with theme hooks (3.6 or later); about 15 s.
@@ -10,6 +10,7 @@
 #     .dotfiles/theme                             gruvbox, but for one check
 #     .claude/themes/variants/                    a copy of the repo's
 #     .config/{ghostty,yazi}/theme-*              copies of the repo's
+#     .gemini/antigravity-cli/themes/variants/    a copy of the repo's
 #     .config/zathura/{gruvbox,flexoki,plain}-*   copies of the repo's
 #     .cache/bus                                  a socket nobody answers on
 #     bin/zathura                                 only has to exist
@@ -17,7 +18,7 @@
 #
 #   links        light, dark, light again; a second run changes nothing; the
 #                theme file a link moves to gets a new modification time
-#   theme        flexoki in the theme file moves all four links; a name that is
+#   theme        flexoki in the theme file moves all six links; a name that is
 #                no theme fails and moves none, as an empty file does; the name
 #                may end without a newline
 #   arguments    an unknown one fails; none, on Linux, keeps the appearance the
@@ -77,11 +78,8 @@ trap cleanup EXIT
 
 # --- the throwaway HOME -------------------------------------------------------
 
-mkdir -p "$H/.claude/themes" "$H"/.config/{zathura,ghostty,yazi} "$H/.dotfiles" "$H/bin"
-cp -R "$REPO/home/.claude/themes/variants" "$H/.claude/themes/"
-cp "$REPO"/home/.config/zathura/{gruvbox,flexoki,plain}-* "$H/.config/zathura/"
-cp "$REPO"/home/.config/ghostty/theme-* "$H/.config/ghostty/"
-cp "$REPO"/home/.config/yazi/theme-* "$H/.config/yazi/"
+mkdir -p "$H/.dotfiles" "$H/bin"
+theme_home "$H"
 echo gruvbox >"$H/.dotfiles/theme"
 
 dbus_send_stub "$H/bin"
@@ -101,22 +99,25 @@ run() {
 points_at() { [ "$(readlink "$1")" = "$2" ]; }
 # all_point_at <mode> [theme]
 all_point_at() {
-  local theme=${2:-gruvbox}
+  local theme=${2:-gruvbox} agy=$H/.gemini/antigravity-cli/themes
   points_at "$H/.claude/themes/current.json" "variants/$theme-$1.json" && points_at "$H/.config/zathura/theme" "$theme-$1" \
-    && points_at "$H/.config/ghostty/theme" "theme-$theme" && points_at "$H/.config/yazi/theme.toml" "theme-$theme.toml"
+    && points_at "$H/.config/ghostty/theme" "theme-$theme" && points_at "$H/.config/yazi/theme.toml" "theme-$theme.toml" \
+    && points_at "$agy/light.json" "variants/$theme-light.json" && points_at "$agy/dark.json" "variants/$theme-dark.json"
 }
 
 # --- links --------------------------------------------------------------------
 
+want_already=0
 for mode in light dark light; do
-  if run no-zathura "$mode" && all_point_at "$mode"; then
+  if run no-zathura "$mode" && all_point_at "$mode" && [ "$(grep -c ' already$' "$WORK/out")" -eq "$want_already" ]; then
     pass "links: $mode"
   else
     fail "links: $mode (exit $?, $(cat "$WORK/out"))"
   fi
+  want_already=4
 done
-if run no-zathura light && all_point_at light && [ "$(grep -c ' already$' "$WORK/out")" -eq 4 ]; then
-  pass "links: a second run finds all four in place"
+if run no-zathura light && all_point_at light && [ "$(grep -c ' already$' "$WORK/out")" -eq 6 ]; then
+  pass "links: a second run finds all six in place"
 else
   fail "links: a second run: $(cat "$WORK/out")"
 fi

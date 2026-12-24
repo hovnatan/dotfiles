@@ -8,6 +8,7 @@
 #   program              gets the theme from          an open one changes
 #   Claude Code          links that appearance.sh     at once
 #   zathura                points                     at once
+#   agy                                               at once, but for code blocks
 #   Ghostty                                           at once (told below)
 #   yazi                                              when reopened
 #   tmux                 the file, as it loads        at once (told below)

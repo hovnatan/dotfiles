@@ -17,3 +17,5 @@ home/.claude/themes/current.json
 home/.config/ghostty/theme
 home/.config/yazi/theme.toml
 home/.config/zathura/theme
+home/.gemini/antigravity-cli/themes/dark.json
+home/.gemini/antigravity-cli/themes/light.json

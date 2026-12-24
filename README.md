@@ -57,8 +57,8 @@ warning and makes the run exit non-zero once the rest is done.
 ## Colour theme
 
 `theme` (repo root) holds one word, `gruvbox` or `flexoki`, for Rex, Ghostty, tmux,
-fish, nvim, Claude Code, yazi and zathura. Light or dark is not in it: that follows the
-system. To switch:
+fish, nvim, Claude Code, `agy`, yazi and zathura. Light or dark is not in it: that
+follows the system. To switch:
 
 ```bash
 ~/.dotfiles/scripts/theme.sh flexoki   # or edit the file, then run it with no name

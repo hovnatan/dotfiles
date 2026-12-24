@@ -18,6 +18,8 @@
 #                                    pane that runs bash under another name
 #   dbus_send_stub <bin dir>         a dbus-send there that records its
 #                                    calls and stands in for the bus
+#   theme_home <home>                the directories appearance.sh links in,
+#                                    with copies of the repo's theme files
 #   drop_work                        for an EXIT trap: remove $WORK, or keep
 #                                    it and say where when a check failed
 #   finish                           the count of failures, as the last line
@@ -58,6 +60,20 @@ case "$last" in
 esac
 STUB
   chmod +x "$1/dbus-send"
+}
+
+# theme_home <home>: what scripts/appearance.sh needs in a throwaway HOME, but
+# for ~/.dotfiles/theme. Copies, as a test may change them.
+theme_home() {
+  local d
+  for d in .claude/themes .gemini/antigravity-cli/themes; do
+    mkdir -p "$1/$d"
+    cp -R "$REPO/home/$d/variants" "$1/$d/"
+  done
+  mkdir -p "$1"/.config/{zathura,ghostty,yazi}
+  cp "$REPO"/home/.config/zathura/{gruvbox,flexoki,plain}-* "$1/.config/zathura/"
+  cp "$REPO"/home/.config/ghostty/theme-* "$1/.config/ghostty/"
+  cp "$REPO"/home/.config/yazi/theme-* "$1/.config/yazi/"
 }
 
 until_ok() {
