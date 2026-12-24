@@ -20,7 +20,7 @@ in
 # scripts/check_nix_flake.sh fails on an evaluation warning, so the lock bump
 # that makes this file redundant is stopped there.
 pkgs.lib.warnIf (pkgs.lib.versionAtLeast nixpkgsVersion version)
-  "nix/neovim.nix: the pinned nixpkgs has neovim ${nixpkgsVersion}; delete this file and take pkgs.neovim again (nix/flake.nix, nix/packages.nix, LOCAL_OK in scripts/check_nix_flake.sh, .github/workflows/configs.yml)"
+  "nix/neovim.nix: the pinned nixpkgs has neovim ${nixpkgsVersion}; delete this file and take pkgs.neovim again (nix/flake.nix, nix/packages.nix, LOCAL_OK in scripts/check_nix_flake.sh, .github/workflows/configs.yml, tests.yml)"
   pkgs.stdenvNoCC.mkDerivation
 {
   pname = "neovim-bin";
