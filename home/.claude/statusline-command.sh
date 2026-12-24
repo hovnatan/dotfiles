@@ -155,8 +155,8 @@ fi
 
 # Abbreviate cwd to match PS1's path_abbrev: $HOME -> ~, then shorten every
 # parent path component to its first two characters (a hidden one keeps its dot
-# as well), keeping the last component full, as fish's prompt_pwd does with
-# fish_prompt_pwd_dir_length 2: ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish.
+# as well), keeping the last component full, as fish's
+# prompt_pwd --dir-length 2 does: ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish.
 # A component no longer than the cut stays whole ("a" -> "a", "." -> ".").
 case "$cwd" in
   "$HOME"*) full_path="~${cwd#"$HOME"}" ;;

@@ -37,7 +37,7 @@ path_abbrev() {
   fi
 
   # Each parent keeps two letters, a hidden one its dot as well, the same as
-  # fish's prompt_pwd (fish_prompt_pwd_dir_length 2 in config.fish):
+  # fish's window title (prompt_pwd --dir-length 2 in fish_title.fish):
   # ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish
   for ((i=2; i<${#path_parts[@]}; i++)); do
     if [[ ${path_parts[i]} == .* ]]; then

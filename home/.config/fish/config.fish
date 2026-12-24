@@ -25,10 +25,6 @@ if status --is-interactive
     set -U fish_cursor_visual block
 
     set -u fish_color_cwd brcyan
-    # prompt_pwd keeps two letters of each parent folder, not fish's default
-    # one: ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish, not ~/.d/h/.c/fish.
-    # For the window title (fish_title); the prompt shows the whole path.
-    set -g fish_prompt_pwd_dir_length 2
 
     set -u fish_color_command normal
     set -u fish_color_error normal
@@ -110,7 +106,7 @@ if status --is-interactive
 
     set -u VIRTUAL_ENV_DISABLE_PROMPT 1
 
-    # The right prompt's timer (fish_right_prompt): after every command, how
+    # The prompt's timer (prompt_right_side): after every command, how
     # long it took, to the millisecond, and when it finished, its date in the
     # tmux bar's order ("13 Nov", status-right in tmux's status.conf):
     #
@@ -119,7 +115,7 @@ if status --is-interactive
     #   a long build    -> "3m 14.341s   13 Nov 00:18:05", "11h 0m 18.296s   14 Nov 09:12:40"
     #
     # Every unit from the largest down, seconds always. Set here, at the
-    # command's end, not in fish_right_prompt: a prompt is redrawn (resize,
+    # command's end, not in prompt_right_side: a prompt is redrawn (resize,
     # repaint), and the time must stay the finish time. Replaced the
     # fish-command-timer plugin (2026-11-13), whose "[ 3m 14s341 | Nov 13
     # 00:18:05 ]" had brackets and a pipe built in.
