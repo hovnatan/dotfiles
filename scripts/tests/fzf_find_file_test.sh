@@ -41,7 +41,8 @@ exec sleep 60
 STUB
 chmod +x "$WORK/bin/fd"
 
-init="source $REPO/home/.config/fish/functions/fzf_find_file.fish
+init="function fish_prompt; echo -n 'ready> '; end
+source $REPO/home/.config/fish/functions/fzf_find_file.fish
 bind ctrl-o fzf_find_file
 cd '$TREE'"
 HOME="$H" PATH="$WORK/bin:$PATH" tm -f /dev/null new-session -d -s t -x 120 -y 40 \
@@ -49,7 +50,8 @@ HOME="$H" PATH="$WORK/bin:$PATH" tm -f /dev/null new-session -d -s t -x 120 -y 4
 
 shell_pane=$(tm display-message -p -t t '#{pane_id}')
 screen() { tm capture-pane -p -t "$shell_pane"; }
-fzf_loaded() { [ "$(tm list-panes -t t | wc -l)" -eq 2 ] && tm capture-pane -p -t t | grep -qE '[0-9]+/4( |$)'; }
+# Not 0/4, which shows until the filter has run: Enter then picks nothing.
+fzf_loaded() { [ "$(tm list-panes -t t | wc -l)" -eq 2 ] && tm capture-pane -p -t t | grep -qE '[1-9][0-9]*/4( |$)'; }
 shell_shows() { [[ "$(screen | grep -v '^$' | tail -1)" == *"$1" ]]; }
 fd_gone() { ! kill -0 "$(cat "$WORK/fd_pid")" 2>/dev/null; }
 
@@ -75,7 +77,10 @@ pick() {
     || fail "$1: fd looked in '$(cat "$WORK/fd_dir")', not '$4'"
 }
 
-until_ok 5 shell_shows "$(basename "$TREE")>" || log "fish prompt not seen; pane: $(screen)"
+until_ok 5 shell_shows "ready>" || {
+  fail "fish prompt not seen within 5 s; pane: $(screen)"
+  finish
+}
 pick "a quoted directory and a query" "ls it\\'s/al" "ls \"it's/alpha.txt\"" "it's"
 pick "an empty line" "" "./alpha.txt" "."
 pick "a folder named like files under it" "cd proj" "cd ./proj/" "."
