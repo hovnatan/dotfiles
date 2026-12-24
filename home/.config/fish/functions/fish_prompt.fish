@@ -89,9 +89,11 @@ function fish_prompt --description 'Write out the prompt'
         case '*'
             echo "fish_prompt: ~/.dotfiles/theme says '$theme', which is neither gruvbox nor flexoki" >&2
     end
-    set -l prpwd (prompt_pwd)
+    # Two lines, the command on the second: the path is whole, and a command
+    # starts in the same column whatever the path.
+    set -l prpwd (prompt_pwd --dir-length 0)
     set -l host (machine_name)
     set -l gitpr (__fish_git_prompt)
-    echo -n -s $block " $host " $normal ' ' (set_color $color_cwd) $prpwd $normal $gitpr $normal $prompt_status "$mode_str" " "
+    echo -n -s $block " $host " $normal ' ' (set_color $color_cwd) $prpwd $normal $gitpr $normal $prompt_status "$mode_str" \n
     echo -n "% "
 end

@@ -5,7 +5,7 @@
 #   claude session   mbp/eye-breaks   (<machine>/<tmux session>)
 #   notification     CC: mbp/eye-breaks
 #   tmux bar         (mbp) [eye-breaks]
-#   fish prompt      mbp ~/x %
+#   fish prompt      mbp ~/x
 #
 # The rule, in order:
 #
