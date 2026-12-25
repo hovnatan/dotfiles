@@ -2,7 +2,7 @@
 #
 # prune_logs.sh -- remove old event logs from ~/.dotfiles/.logs. Run by
 # whatever starts an event log (scripts/lib/event_log.sh,
-# home/.hammerspoon/event_log.lua), so nothing has to schedule it.
+# home/.config/Hammerspoon2/event_log.js), so nothing has to schedule it.
 #
 #   prune_logs.sh            once a UTC day: a no-op if it ran today
 #   prune_logs.sh --force    now

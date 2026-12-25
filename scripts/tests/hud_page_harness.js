@@ -1,10 +1,10 @@
-// What the tests of home/.hammerspoon/hud.js share (hud_page_test.js,
+// What the tests of home/.config/Hammerspoon2/hud_page.js share (hud_page_test.js,
 // hud_page_icons_test.js): the page on a fake DOM, a payload to render, and
 // the runner (node_runner.js). A test file ends with finish().
 const path = require('node:path');
 const { repo, test, finish } = require('./node_runner.js');
 
-const { clockText, filterRows, initHud } = require(path.join(repo, 'home/.hammerspoon/hud.js'));
+const { clockText, filterRows, initHud } = require(path.join(repo, 'home/.config/Hammerspoon2/hud_page.js'));
 const { FakeElement } = require('./hud_page_doubles.js');
 
 function makeEnv() {
@@ -28,13 +28,11 @@ function makeEnv() {
     createElement: () => new FakeElement(),
   });
   const messages = [];
-  const rafQueue = [];
   // The page's clock: `now` is the time it reads, `timers` what it has
   // pending ({ fn, ms }, each its own id).
   const clock = { now: new Date(2026, 11, 10, 14, 32, 40, 250), timers: new Set() };
   const win = {
     webkit: { messageHandlers: { hud: { postMessage: (m) => messages.push(m) } } },
-    requestAnimationFrame: (cb) => rafQueue.push(cb),
     Date: class extends Date {
       constructor() {
         super(clock.now);
@@ -48,7 +46,7 @@ function makeEnv() {
     clearTimeout: (timer) => clock.timers.delete(timer),
   };
   const hud = initHud(doc, win);
-  return { hud, doc, ids, messages, rafQueue, clock };
+  return { hud, doc, ids, messages, clock };
 }
 
 function samplePayload(extra = {}) {
@@ -83,7 +81,7 @@ function samplePayload(extra = {}) {
         kind: 'list',
         searchTitle: 'All Windows',
         hint: 'still searching',
-        empty: 'No windows listed by windowd',
+        empty: 'No windows',
         selected: 1,
         rows: [
           {

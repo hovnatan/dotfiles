@@ -243,7 +243,7 @@ main() {
   # Nothing running re-reads its config on its own; say what to poke.
   echo "--- reload as needed"
   echo "  tmux:        tmux source-file ~/.config/tmux/tmux.conf"
-  [ "$(uname)" = "Darwin" ] && echo "  hammerspoon: hs -c 'hs.reload()'"
+  [ "$(uname)" = "Darwin" ] && echo "  hammerspoon: hs2 --no-prompt <<<'hs.reload()'"
   echo "  shells:      exec zsh"
   echo "  theme:       ~/.dotfiles/scripts/theme.sh   (if the theme file changed)"
   [ -e ~/.config/systemd/user/claude-tmux.service ] || [ -e ~/.config/systemd/user/claude-rex.service ] \

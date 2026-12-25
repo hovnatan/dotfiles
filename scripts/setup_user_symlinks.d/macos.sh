@@ -41,35 +41,23 @@ if [ "$(uname)" = "Darwin" ]; then
     rm ~/.colima/default/colima.yaml
   fi
 
-  link_dir ~/.dotfiles/home/.hammerspoon ~/.hammerspoon "move it aside and re-run"
-  # Machine-private Hammerspoon settings (Chrome profiles, work URLs) stay out
-  # of this repo: ~/.dotfiles-private/machines/<name>/ links them in, like
-  # ~/.ssh/local_config (private.sh). The link is git-ignored; init.lua simply requires "local_hammerspoon", since
-  # Hammerspoon already searches ~/.hammerspoon/?.lua.
+  # Hammerspoon 2. Its Chrome profiles and machine colors stay out of this repo:
+  # ~/.dotfiles-private/machines/<name>/ links them in (private.sh).
+  link_dir ~/.dotfiles/home/.config/Hammerspoon2 ~/.config/Hammerspoon2 "move it aside and re-run"
+  ~/.dotfiles/scripts/macos/build_glass_backdrop.sh >/dev/null \
+    || warn "the glass behind Hammerspoon 2's panels did not build (scripts/macos/build_glass_backdrop.sh)"
 
-  # Hammerspoon's native modules: the Liquid Glass backdrop of panel.lua (HUD
-  # and Picker) and the SF Symbols of the HUD's Rail. Built into
-  # ~/.local/share/hammerspoon/site/lib/ (already on Hammerspoon's default
-  # package.cpath).
-  ~/.dotfiles/scripts/macos/build_hs_modules.sh >/dev/null \
-    || warn "Hammerspoon's native modules did not build (scripts/macos/build_hs_modules.sh)"
-
-  # windowd (https://github.com/hovnatan/windowd): the daemon the HUD, Cmd-Tab
-  # and the Dock walk ask for every app's windows
-  # (home/.hammerspoon/windowd.lua). Installed where it is not yet, and left
-  # alone where it is: its install.sh asks for a signing passphrase on the
-  # terminal, too much for every run of this script. A newer one is
-  # installed by hand, with the same arguments (--dwell 2: a window counts
-  # as used after 2 s of focus):
-  #   git -C ~/work/windowd pull && ~/work/windowd/install.sh --dwell 2 --log
-  windowd_dir=~/work/windowd
-  if [ ! -x ~/.local/bin/windowd ] || [ ! -f ~/Library/LaunchAgents/com.hovnatan.windowd.plist ]; then
-    if [ ! -d "$windowd_dir" ] && ! git clone https://github.com/hovnatan/windowd "$windowd_dir"; then
-      warn "windowd could not be cloned to $windowd_dir, so the HUD, Cmd-Tab and the Dock walk have no windows to show"
-    elif ! "$windowd_dir"/install.sh --dwell 2 --log; then
-      warn "windowd is not installed, so the HUD, Cmd-Tab and the Dock walk have no windows to show:
-       run $windowd_dir/install.sh --dwell 2 --log in a terminal window (it asks for a passphrase)"
+  # Hammerspoon 1's config used to live in this repo, and windowd listed the
+  # windows for it (both removed 2026-12-25, Hammerspoon 2 took their place).
+  if [ -L ~/.hammerspoon ] && [ ! -e ~/.hammerspoon ]; then
+    rm ~/.hammerspoon
+  fi
+  rm -f ~/.local/share/hammerspoon/site/lib/{panel_glass,sf_symbols}.so
+  if [ -f ~/Library/LaunchAgents/com.hovnatan.windowd.plist ]; then
+    if launchctl print "gui/$(id -u)/com.hovnatan.windowd" >/dev/null 2>&1; then
+      launchctl bootout "gui/$(id -u)/com.hovnatan.windowd"
     fi
+    rm -f ~/Library/LaunchAgents/com.hovnatan.windowd.plist ~/.local/bin/windowd
   fi
 
   # Login key remaps (caps lock -> ctrl, PC menu key -> right option)

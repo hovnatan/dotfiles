@@ -1,0 +1,155 @@
+<!doctype html>
+<!--
+  The page of picker.js: a list of rows, one selected, no filter field.
+
+    picker.js  calls render({rows, colors, sizes})
+    the page   sends {action: "pick", id} | {action: "cancel"}
+
+  Keys: Up/Down (also Ctrl-P/Ctrl-N, Tab/Shift-Tab) move, Return (also Ctrl-M) picks, Esc
+  cancels. The mouse selects on hover and picks on click.
+
+  Titles come from the terminal (a program sets its window's title), so they are only ever
+  set as text (textContent), never parsed as HTML.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      /* Colors and sizes (--selected-fg, --row, --title, ...): set by
+         render() from ui_theme.js via picker.js. Text is in the system's
+         label colors, as the HUD's is (hud.css). */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        color-scheme: light dark;
+        overflow: hidden;
+        cursor: default;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #list {
+        box-sizing: border-box;
+        height: 100%;
+        padding: var(--pad);
+        border-radius: var(--shell-radius);
+        overflow-y: auto;
+        font-family: -apple-system, sans-serif;
+      }
+      .row {
+        box-sizing: border-box;
+        height: var(--row);
+        padding: 0 12px;
+        border-radius: var(--row-radius);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .row.selected {
+        background: AccentColor;
+      }
+      .title,
+      .detail {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .title {
+        color: -apple-system-label;
+        font-size: var(--title);
+      }
+      .row.selected .title {
+        color: var(--selected-fg);
+      }
+      .detail {
+        color: -apple-system-secondary-label;
+        font-size: var(--detail);
+      }
+      .row.selected .detail {
+        color: color-mix(in srgb, var(--selected-fg) 75%, transparent);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="list"></div>
+    <script>
+      const list = document.getElementById("list");
+      let rows = [];
+      let selected = 0;
+
+      function send(message) {
+        window.webkit.messageHandlers.picker.postMessage(message);
+      }
+
+      function select(i) {
+        selected = (i + rows.length) % rows.length;
+        list.querySelectorAll(".row").forEach((el, j) => {
+          el.classList.toggle("selected", j === selected);
+        });
+        list.children[selected].scrollIntoView({ block: "nearest" });
+      }
+
+      // Called at each opening, e.g.
+      //   render({rows: [{id: "w1", title: "~/.dotfiles", detail: "3 tabs"}],
+      //           colors: {"selected-fg": "#ffffff", ...},
+      //           sizes: {row: 48, pad: 6, title: 15.5, ...}})
+      function render(data) {
+        for (const [name, val] of Object.entries(data.colors)) {
+          document.documentElement.style.setProperty("--" + name, val);
+        }
+        for (const [name, px] of Object.entries(data.sizes)) {
+          document.documentElement.style.setProperty("--" + name, px + "px");
+        }
+        rows = data.rows;
+        list.replaceChildren(
+          ...rows.map((row, i) => {
+            const el = document.createElement("div");
+            el.className = "row";
+            const title = document.createElement("div");
+            title.className = "title";
+            title.textContent = row.title;
+            const detail = document.createElement("div");
+            detail.className = "detail";
+            detail.textContent = row.detail;
+            el.append(title, detail);
+            el.addEventListener("mousemove", () => {
+              if (i !== selected) select(i);
+            });
+            el.addEventListener("click", () => send({ action: "pick", id: row.id }));
+            return el;
+          }),
+        );
+        select(0);
+        return rows.length;
+      }
+
+      // Ctrl-P/N as in a shell's history; Tab as in a dialog.
+      const moves = {
+        ArrowUp: -1,
+        ArrowDown: 1,
+        "ctrl+p": -1,
+        "ctrl+n": 1,
+        Tab: 1,
+        "shift+Tab": -1,
+      };
+
+      document.addEventListener("keydown", (e) => {
+        // With its modifiers first ("shift+Tab"), then bare (Shift-Down moves
+        // as Down does).
+        const key = (e.ctrlKey ? "ctrl+" : "") + (e.shiftKey ? "shift+" : "") + e.key;
+        const move = moves[key] ?? moves[e.key];
+        if (move !== undefined) {
+          select(selected + move);
+        } else if ((e.key === "Enter" || key === "ctrl+m") && rows.length > 0) {
+          send({ action: "pick", id: rows[selected].id });
+        } else if (e.key === "Escape") {
+          send({ action: "cancel" });
+        } else {
+          return;
+        }
+        e.preventDefault();
+      });
+    </script>
+  </body>
+</html>

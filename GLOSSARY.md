@@ -54,7 +54,7 @@ _Avoid_: Host name (the system's own, a generic `Mac` on a Mac), and the `<name>
 **Per-machine file**:
 A file for one machine only that is kept in the personal **Private repo**, under
 `machines/<name>/home/`, and linked by the **Install** to the same path under that
-machine's `$HOME`: `~/.ssh/local_config`, `~/.hammerspoon/local_hammerspoon.lua`,
+machine's `$HOME`: `~/.ssh/local_config`, `~/.config/hammerspoon_local/config.json`,
 `~/.config/claude-tmux/remote-control-dir` (and `claude-rex`'s),
 `~/.config/dotfiles/machine-name`. An
 **Update** carries it, and a reinstall brings it back. On a machine with no directory
@@ -124,7 +124,7 @@ A letter on a colored band across the lower part of a **Row**'s icon, saying wha
 for `work`, `P` for `personal` or any other profile's initial, on the color picked for
 that profile's theme in Chrome (gray where it has none); a Ghostty or Rex window's
 **Machine name**, as its initial (`M` for `mbp`), on the color the Mac's
-**Per-machine file** `~/.hammerspoon/local_hammerspoon.lua` gives that machine
+**Per-machine file** `~/.config/hammerspoon_local/config.json` gives that machine
 (`machine_colors`).
 _Avoid_: Badge (that is the **Badge**), tag, avatar, ribbon
 
@@ -145,17 +145,10 @@ or Command-backtick (the windows of the app in front) until Command comes up, th
 **HUD** showing the list meanwhile if the hold lasts.
 _Avoid_: Switcher
 
-**windowd**:
-The daemon that lists every app's windows across all Spaces, in the order they were last
-used, and brings any one forward. The **HUD**, each **Switch** and the Dock-icon walk ask
-it through `home/.hammerspoon/windowd.lua`. It has a repo of its own,
-<https://github.com/hovnatan/windowd>.
-_Avoid_: AltTab (the app it replaced here), window server (that is macOS's)
-
 **Dwell**:
-How long a window must keep the focus before **windowd** counts it as used: 2 s here
-(the **Install** sets it, `scripts/setup_user_symlinks.d/macos.sh`), so a glance at one
-window on the way to another leaves the order as it was.
+How long a window must keep the focus before it counts as used: 2 s here
+(`home/.config/Hammerspoon2/windows.js`), so a glance at one window on the way to another
+leaves the order as it was.
 _Avoid_: Delay, debounce, timeout
 
 **Picker**:

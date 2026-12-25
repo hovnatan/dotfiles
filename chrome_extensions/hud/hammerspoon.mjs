@@ -1,4 +1,4 @@
-// Hammerspoon's server on this Mac (home/.hammerspoon/chrome_names_server.lua), held to
+// Hammerspoon's server on this Mac (home/.config/Hammerspoon2/chrome_names_server.js), held to
 // this address by scripts/tests/chrome_hud_window_names_test.mjs.
 export const ADDRESS = 'http://127.0.0.1:47891';
 

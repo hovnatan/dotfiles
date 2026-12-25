@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  The HUD of hud.js: a rail of tiles (live status, actions, the way to each pane) with the
+  date and time under it, and the pane of the tile hovered or, at first, of the app in
+  front.
+
+    hud.js    calls render({rail, panes, activePane, colors, sizes, switchMode, icons}),
+              setIcons(icons) once app icons are ready, and moveSelection(delta),
+              commit() and startSearch(): the steps, end and Search of a Switch (cmd_tab.js)
+    the page  sends {action: "pick", pane, id} | {action: "run", id} | {action: "cancel"}
+              | {action: "commit", pane, id}, commit()'s answer
+
+  Every text shown comes from window titles or system state and is set via textContent,
+  never parsed as HTML.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="hud.css" />
+  </head>
+  <body>
+    <div id="shell">
+      <div id="side">
+        <div id="rail"></div>
+        <div id="clock">
+          <span id="clock-date"></span>
+          <span id="clock-time"></span>
+        </div>
+      </div>
+      <div id="pane">
+        <div class="pane-header">
+          <div class="pane-title" id="pane-title"></div>
+          <input
+            id="pane-search"
+            type="text"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+          <div class="pane-hint" id="pane-hint"></div>
+        </div>
+        <div id="pane-body"></div>
+        <div class="pane-footer hidden" id="pane-footer"></div>
+      </div>
+    </div>
+    <script src="hud_page.js"></script>
+  </body>
+</html>

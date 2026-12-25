@@ -1,9 +1,9 @@
 // chrome_extensions/hud/window_names.mjs: that it and
-// home/.hammerspoon/chrome_names_server.lua agree on the paths and fields, and that it
+// home/.config/Hammerspoon2/chrome_names_contract.js agree on the paths and fields, and that it
 // waits until Hammerspoon has done what was asked. Runs under Node from
 // scripts/tests/hud_test.sh.
 import assert from 'node:assert/strict';
-import { luaConst, luaFieldNames } from './chrome_names_contract.mjs';
+import contract from '../../home/.config/Hammerspoon2/chrome_names_contract.js';
 import { finish, loadModule, test } from './node_runner.js';
 
 const { ADDRESS } = await loadModule('chrome_extensions/hud', 'hammerspoon.mjs');
@@ -35,15 +35,15 @@ function setUp(results, { status = 200 } = {}) {
   return { names, sent, kept, waits };
 }
 
-await test('the address, paths, version and fields are those chrome_names_server.lua accepts', async () => {
-  assert.equal(ADDRESS, `http://${luaConst('HOST')}:${luaConst('PORT')}`);
-  assert.equal(NAMES_PATH, luaConst('NAMES_PATH'));
-  assert.equal(NAMES_RESULT_PATH, luaConst('NAMES_RESULT_PATH'));
-  assert.equal(String(NAMES_VERSION), luaConst('NAMES_VERSION'));
+await test('the address, paths, version and fields are those chrome_names_server.js accepts', async () => {
+  assert.equal(ADDRESS, `http://${contract.HOST}:${contract.PORT}`);
+  assert.equal(NAMES_PATH, contract.NAMES_PATH);
+  assert.equal(NAMES_RESULT_PATH, contract.NAMES_RESULT_PATH);
+  assert.equal(NAMES_VERSION, contract.NAMES_VERSION);
   const { names, sent } = setUp([DONE]);
   await names.set(7, 'gsuite');
-  assert.deepEqual(Object.keys(sent[0].body).sort(), luaFieldNames('NAMES_FIELDS'));
-  assert.deepEqual(Object.keys(sent[1].body).sort(), luaFieldNames('NAMES_RESULT_FIELDS'));
+  assert.deepEqual(Object.keys(sent[0].body).sort(), Object.keys(contract.NAMES_FIELDS).sort());
+  assert.deepEqual(Object.keys(sent[1].body).sort(), Object.keys(contract.NAMES_RESULT_FIELDS).sort());
 });
 
 await test('names are given, and kept, once what was asked for has ended', async () => {

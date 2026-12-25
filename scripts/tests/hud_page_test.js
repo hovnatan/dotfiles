@@ -1,4 +1,4 @@
-// Unit tests for home/.hammerspoon/hud.js (Search filtering, Switch-to-Search
+// Unit tests for home/.config/Hammerspoon2/hud_page.js (Search filtering, Switch-to-Search
 // handoff, bare s in normal HUD mode, keyboard and mouse behavior).
 // Runs under Node 24 from scripts/tests/hud_test.sh.
 const assert = require('node:assert/strict');
@@ -89,18 +89,15 @@ test('Switch shows no hint and hands off to Search while preserving selection', 
   assert.deepEqual(messages, [{ action: 'pick', pane: 'all_windows', id: '102' }]);
 });
 
-test('startSearch straight after render opens in Search, focused before whenPainted', () => {
-  const { hud, ids, rafQueue, messages } = makeEnv();
+test('startSearch straight after render opens in Search, focused at once', () => {
+  const { hud, ids, messages } = makeEnv();
   hud.render(samplePayload({ switchMode: '⌘⇥' }));
   hud.startSearch();
   assert.equal(ids.shell.classList.contains('searching'), true);
   assert.equal(ids.shell.classList.contains('switching'), false);
   assert.equal(ids['pane-hint'].textContent, '4 / 4');
   assert.equal(ids['pane-search'].focused, true);
-
-  hud.whenPainted(1);
-  while (rafQueue.length > 0) rafQueue.shift()();
-  assert.deepEqual(messages, [{ action: 'painted', opening: 1 }]);
+  assert.deepEqual(messages, []);
 });
 
 test('typing filters rows live, selects first match, handles navigation/Enter/Esc and no-matches', () => {
@@ -283,7 +280,7 @@ test('only the Tile that starts a group is marked for the divider above it', () 
 test('one rail tile is highlighted at most, whatever the pointer rests on', () => {
   const { hud, ids, doc } = makeEnv();
   // CSS :hover would light the tile under the pointer behind the page's back.
-  const css = fs.readFileSync(path.join(repo, 'home/.hammerspoon/hud.css'), 'utf8');
+  const css = fs.readFileSync(path.join(repo, 'home/.config/Hammerspoon2/hud.css'), 'utf8');
   assert.doesNotMatch(css, /\.tile:hover/);
 
   hud.render(samplePayload({ activePane: 'shortcuts' }));

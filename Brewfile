@@ -62,7 +62,11 @@ cask "ghostty"
 cask "google-chrome"
 cask "google-chrome@beta"
 cask "google-drive"
-cask "hammerspoon"
+# Hammerspoon 2 (home/.config/Hammerspoon2). By hand on a new Mac: allow it under
+# Privacy & Security > System & App Protection Override, and turn on launching at login
+# in its settings.
+tap "hammerspoon/tap"
+cask "hammerspoon/tap/hammerspoon2", trusted: true
 cask "homerow"
 cask "keepassxc"
 cask "libreoffice"

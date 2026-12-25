@@ -1,0 +1,403 @@
+/* Colors and sizes (--mark, --font-title, --row, --rail-w, ...): set by
+   render() from ui_theme.js via hud.js. Text is in the system's label
+   colors, which are translucent, so it holds against whatever tints the
+   glass, and follow Light, Dark and Increase Contrast by themselves. */
+* {
+  box-sizing: border-box;
+}
+:root {
+  --hairline: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: transparent;
+  color-scheme: light dark;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+#shell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  height: 100%;
+  padding: var(--shell-pad);
+  border-radius: var(--shell-radius);
+  /* The glass behind the panel (glass.js) supplies the shell's frosted
+     fill and specular rim; the transparent border preserves layout inset and
+     lights up in .switching. */
+  border: var(--shell-border) solid transparent;
+  transition: border-color 80ms ease;
+}
+#shell.switching {
+  border-color: AccentColor;
+  box-shadow: inset 0 0 0 1px AccentColor;
+}
+#side {
+  flex: 0 0 var(--rail-w);
+  height: var(--pane-h);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#rail {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--row) - var(--tile));
+  padding-block: calc((var(--row) - var(--tile)) / 2);
+  overflow-y: auto;
+}
+#clock {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header);
+  padding: 0 12px;
+  border-top: var(--hairline);
+  font-size: var(--font-tile);
+  font-variant-numeric: tabular-nums;
+  color: -apple-system-secondary-label;
+}
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: var(--tile);
+  padding: 0 12px;
+  border-radius: var(--tile-radius);
+  color: -apple-system-label;
+  cursor: pointer;
+  transition: background 80ms ease;
+}
+.tile.active {
+  background: color-mix(in srgb, -apple-system-label 10%, transparent);
+}
+.tile.group-start {
+  position: relative;
+  margin-top: 12px;
+}
+.tile.group-start::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -9px;
+  border-top: var(--hairline);
+  pointer-events: none;
+}
+.tile-icon {
+  flex: 0 0 var(--tile-icon);
+  width: var(--tile-icon);
+  height: var(--tile-icon);
+  object-fit: contain;
+  pointer-events: none;
+}
+.symbol {
+  background-color: currentColor;
+  -webkit-mask: center / contain no-repeat;
+}
+.tile-text {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.tile-title {
+  font-size: var(--font-tile);
+  font-weight: 400;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile-sub {
+  font-size: var(--font-sub);
+  line-height: 1.25;
+  color: -apple-system-secondary-label;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.badge {
+  flex: 0 0 auto;
+  font-size: var(--font-sub);
+  /* A countdown keeps its width as its digits change. */
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  color: -apple-system-secondary-label;
+}
+.badge.red {
+  background: var(--red-bg);
+  color: var(--red);
+}
+.badge.purple {
+  background: var(--purple-bg);
+  color: var(--purple);
+}
+#pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--pane-h);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: -apple-system-label;
+  overflow: hidden;
+}
+#pane.hidden {
+  visibility: hidden;
+}
+.pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--header);
+  margin: 0 var(--body-pad);
+  padding: 0 8px;
+  border-bottom: var(--hairline);
+  flex: 0 0 auto;
+}
+.pane-title {
+  font-size: var(--font-heading);
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#pane-search {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: -apple-system-label;
+  caret-color: AccentColor;
+  font: 400 var(--font-heading) / 1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#pane-search::placeholder {
+  color: -apple-system-secondary-label;
+}
+#shell.searching .pane-header {
+  border-bottom-color: AccentColor;
+}
+#shell.searching .pane-title {
+  display: none;
+}
+#shell.searching #pane-search {
+  display: block;
+}
+.pane-hint {
+  font-size: var(--font-tag);
+  color: -apple-system-secondary-label;
+  white-space: nowrap;
+}
+#pane-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--body-pad);
+}
+#shell:not(.searching) .pane-header:has(.pane-title:empty) {
+  order: 1;
+  border: 0;
+  &:has(.pane-hint:empty) {
+    display: none;
+  }
+  & + #pane-body {
+    padding-top: 0;
+  }
+}
+.pane-footer {
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  font-size: var(--font-detail);
+  color: -apple-system-secondary-label;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pane-footer.hidden {
+  display: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--row);
+  padding: 0 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.row.selected {
+  background: AccentColor;
+}
+.row.disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.row-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.row-icon-slot {
+  position: relative;
+  flex: 0 0 var(--icon);
+  width: var(--icon);
+  height: var(--icon);
+  pointer-events: none;
+}
+.row-icon {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* The icon's shape, which cuts the band's ends to its sides. */
+.row-emblem-clip {
+  position: absolute;
+  inset: var(--icon-inset);
+  border-radius: var(--icon-corner);
+  overflow: hidden;
+}
+/* A band across the icon, a little above its foot, in the colors hud_rows.js
+   gives it. */
+.row-emblem {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--emblem-gap);
+  height: var(--emblem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--font-emblem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.row-title {
+  font-size: var(--font-title);
+  font-weight: 400;
+  line-height: 1.25;
+  color: -apple-system-label;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row.selected .row-title {
+  color: var(--selected-fg);
+}
+.row-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-detail);
+  line-height: 1.25;
+  color: -apple-system-secondary-label;
+}
+.row.selected .row-meta {
+  color: color-mix(in srgb, var(--selected-fg) 75%, transparent);
+}
+.row-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-sep {
+  flex: 0 0 auto;
+}
+.row-tag {
+  flex: 0 0 auto;
+  max-width: var(--tag-max-w);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-status {
+  flex: 0 0 var(--row-status);
+  width: var(--row-status);
+  height: var(--row-status);
+  color: var(--amber);
+  pointer-events: none;
+}
+.row.selected .row-status {
+  color: var(--selected-fg);
+}
+.empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: var(--font-body);
+  color: -apple-system-secondary-label;
+}
+.sc-group {
+  padding: 4px 8px 6px;
+}
+.sc-group + .sc-group {
+  margin-top: 6px;
+}
+.sc-group-name {
+  font-size: var(--font-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: -apple-system-secondary-label;
+  margin-bottom: 4px;
+}
+.sc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+.sc-keys {
+  flex: 0 0 var(--sc-keys-w);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, -apple-system-label 8%, transparent);
+  color: -apple-system-secondary-label;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--font-tag);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.row.selected kbd {
+  background: color-mix(in srgb, var(--selected-fg) 18%, transparent);
+  color: var(--selected-fg);
+}
+.sc-sep {
+  color: -apple-system-secondary-label;
+  font-size: var(--font-sub);
+}
+.sc-desc {
+  flex: 1 1 auto;
+  font-size: var(--font-desc);
+  color: -apple-system-label;
+  line-height: 1.3;
+}

@@ -4,9 +4,9 @@ Manifest V3 extension that opens window sets: tabs kept as bookmarks, opened as 
 of a given name, which the HUD then titles it by.
 
 An extension can neither read nor set a window's name (**Window > Name Window...**), so
-Hammerspoon does both over AppleScript (`home/.hammerspoon/chrome_names.lua`), for which
-macOS asks once to let it control Chrome. The extension asks it over loopback HTTP
-(`home/.hammerspoon/chrome_names_server.lua`).
+Hammerspoon does both over AppleScript (`home/.config/Hammerspoon2/chrome_names.js`),
+for which macOS asks once to let it control Chrome. The extension asks it over loopback
+HTTP (`home/.config/Hammerspoon2/chrome_names_server.js`).
 
 ## Window sets
 
@@ -49,7 +49,7 @@ Updates pulled into `~/.dotfiles` apply after clicking the extension's reload ic
 
 ## Verify
 
-Reload Hammerspoon (`hs -q -c 'hs.reload()'`), then check the latest
+Reload Hammerspoon (`hs2 --no-prompt <<<'hs.reload()'`), then check the latest
 `chrome_names` log under `~/.dotfiles/.logs/`:
 
 ```bash

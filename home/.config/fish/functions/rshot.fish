@@ -12,7 +12,7 @@
 #   the remote path replaces the clipboard: cmd+v it into the remote prompt
 #
 # In Ghostty SSH sessions, Ctrl+V does this automatically via Hammerspoon
-# (home/.hammerspoon/ghostty_rshot.lua); this function stays as the explicit
+# (home/.config/Hammerspoon2/ghostty_upload.js); this function stays as the explicit
 # CLI fallback for other terminals or double-hop hosts.
 function rshot --description 'Copy the clipboard image to a remote host; clipboard gets its path'
     set -l host $argv[1]

@@ -15,7 +15,7 @@ set -euo pipefail
   exit 1
 }
 [ $# -gt 0 ] || {
-  echo "usage: open_clean.sh <open(1) arguments>, e.g. -a Hammerspoon" >&2
+  echo "usage: open_clean.sh <open(1) arguments>, e.g. -a Ghostty" >&2
   exit 1
 }
 

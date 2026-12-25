@@ -1,6 +1,6 @@
 // The names of Chrome's windows, which its extension API neither tells nor
 // sets: Hammerspoon does both. The wire contract with
-// home/.hammerspoon/chrome_names_server.lua: scripts/tests/chrome_hud_window_names_test.mjs
+// home/.config/Hammerspoon2/chrome_names_contract.js: scripts/tests/chrome_hud_window_names_test.mjs
 // holds the two together.
 import { post } from './hammerspoon.mjs';
 
@@ -9,7 +9,7 @@ export const NAMES_RESULT_PATH = '/names/result';
 export const NAMES_VERSION = 3;
 
 // A read waits 8 s before giving up (macOS may be asking about Automation).
-// A set waits past chrome_names.lua's 8 s CHANGE_TIMEOUT so Hammerspoon times
+// A set waits past chrome_names.js's 8 s CHANGE_TIMEOUT so Hammerspoon times
 // out and drops the rename before load() rolls back.
 const FIRST_WAIT_MS = 250;
 const MAX_WAIT_MS = 1000;

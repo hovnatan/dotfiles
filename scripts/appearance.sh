@@ -12,9 +12,9 @@
 #                            whether the links can be pointed at that theme,
 #                            light and dark; none is moved (scripts/theme.sh)
 #
-#   home/.hammerspoon/appearance.lua     home/.config/tmux/theme.conf hooks      by hand,
+#   Hammerspoon2/appearance.js           home/.config/tmux/theme.conf hooks      by hand,
 #   (macOS: the switch, load, wake)      (the attached terminal's    install
-#   and appearance_hosts.lua, over       theme; reaches over ssh)     /
+#   and appearance_hosts.js, over        theme; reaches over ssh)     /
 #   ssh, for the hosts Rex connects to           |                   /
 #                     \                          |                  /
 #                      v                          v                   v

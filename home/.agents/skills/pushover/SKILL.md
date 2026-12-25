@@ -25,5 +25,5 @@ From Python, stdlib `urllib` does the same (`POST` JSON with
 `Content-Type: application/json` and keys `token`, `user`, `title`, `message` —
 no dependencies needed). The push at a finished turn nobody looks at
 (`~/.dotfiles/home/.claude/mods/session-done/`) and Hammerspoon's eye breaks
-(`~/.dotfiles/home/.hammerspoon/pushover.lua`) read the same two files. Never
+(`~/.dotfiles/home/.config/Hammerspoon2/pushover.js`) read the same two files. Never
 print or log the token or user key.
