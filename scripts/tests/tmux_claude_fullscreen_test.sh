@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# tmux_claude_fullscreen_test.sh -- in a full-screen Claude Code, the keys
-# that scroll a pane's history are claude's own instead: Ctrl-u and Ctrl-d
-# are passed on as PgUp and PgDn (the @claude_pane, @claude_fullscreen, C-d
-# and C-u lines of home/.config/tmux/keys.conf). Anywhere else they are
-# tmux's own, and prefix / (`bind-key /`) is tmux's search in every pane,
-# that claude's included. Two throwaway tmux servers, so no live session is
-# touched; about 3 s.
+# tmux_claude_fullscreen_test.sh -- in a full-screen coding agent (Claude Code,
+# agy, codex), the keys that scroll a pane's history are the agent's own
+# instead: Ctrl-u and Ctrl-d are passed on as PgUp and PgDn (the @claude_pane,
+# @agent_pane, @agent_fullscreen, C-d and C-u lines of
+# home/.config/tmux/keys.conf). Anywhere else they are tmux's own, and prefix /
+# (`bind-key /`) is tmux's search in every pane, those agents' included. Two
+# throwaway tmux servers, so no live session is touched; about 3 s.
 #
 #   outer server (-f /dev/null): stands in for the terminal
 #     its one pane runs a client of
@@ -58,15 +58,15 @@ trap cleanup EXIT
 # --- the lines under test -----------------------------------------------------
 
 {
-  grep -E '^set-option -g (@claude_pane|@claude_fullscreen) ' "$CONF"
+  grep -E '^set-option -g (@claude_pane|@agent_pane|@agent_fullscreen) ' "$CONF"
   sed -n '/^bind-key -n C-d /,/^}$/p' "$CONF"
   sed -n '/^bind-key -n C-u /,/^}$/p' "$CONF"
   sed -n '/^bind-key \/ /,/^}$/p' "$CONF"
 } >"$WORK/keys.conf"
-if [ "$(wc -l <"$WORK/keys.conf")" -eq 13 ]; then
-  pass "keys.conf has the lines: the two rules, and C-d, C-u and prefix / with their blocks"
+if [ "$(wc -l <"$WORK/keys.conf")" -eq 14 ]; then
+  pass "keys.conf has the lines: the three rules, and C-d, C-u and prefix / with their blocks"
 else
-  fail "keys.conf: expected 13 lines, got: $(cat "$WORK/keys.conf")"
+  fail "keys.conf: expected 14 lines, got: $(cat "$WORK/keys.conf")"
 fi
 
 # --- the stand-ins ------------------------------------------------------------
@@ -85,7 +85,7 @@ done
 EOF
 mkdir "$WORK/bin"
 find_copy_bash "$WORK"
-for name in claude 2.1.330 vim; do cp "$COPY_BASH" "$WORK/bin/$name"; done
+for name in claude 2.1.330 agy codex vim; do cp "$COPY_BASH" "$WORK/bin/$name"; done
 
 # --- the two servers ----------------------------------------------------------
 
@@ -159,7 +159,11 @@ searched() {
 
 stand_in full claude alternate
 stand_in versioned 2.1.330 alternate
+stand_in agy_full agy alternate
+stand_in codex_full codex alternate
 stand_in classic claude normal
+stand_in agy_classic agy normal
+stand_in codex_classic codex normal
 stand_in other vim alternate
 
 # --- prefix / -----------------------------------------------------------------
@@ -184,8 +188,26 @@ passed_on full "27 91 53 126" "a full-screen claude: Ctrl-u reaches it as PgUp"
 press full C-d
 passed_on full "27 91 53 126 27 91 54 126" "a full-screen claude: Ctrl-d reaches it as PgDn"
 
+press agy_full C-u
+passed_on agy_full "27 91 53 126" "a full-screen agy: Ctrl-u reaches it as PgUp"
+
+press agy_full C-d
+passed_on agy_full "27 91 53 126 27 91 54 126" "a full-screen agy: Ctrl-d reaches it as PgDn"
+
+press codex_full C-u
+passed_on codex_full "27 91 53 126" "a full-screen codex: Ctrl-u reaches it as PgUp"
+
+press codex_full C-d
+passed_on codex_full "27 91 53 126 27 91 54 126" "a full-screen codex: Ctrl-d reaches it as PgDn"
+
 press classic C-d
 passed_on classic "27 91 51 126" "a claude on the normal screen: Ctrl-d reaches it as Delete"
+
+press agy_classic C-d
+passed_on agy_classic "27 91 51 126" "agy on the normal screen: Ctrl-d reaches it as Delete"
+
+press codex_classic C-d
+passed_on codex_classic "27 91 51 126" "codex on the normal screen: Ctrl-d reaches it as Delete"
 
 press classic C-u
 if until_ok 5 is classic '#{pane_in_mode}' 1 && shows classic "27 91 51 126"; then

@@ -24,6 +24,12 @@ rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
 -- copy-mode keys are in: "copy" was found by trying it (Rex for Mac 1.0.0).
 rex.bind("copy//", "pane.copy_mode.search", { direction = "backward" })
 rex.bind("copy/shift+/", "pane.copy_mode.search", { direction = "forward" })
+-- Cmd-Up / Cmd-Down (and [ / ] in copy mode): previous / next shell prompt
+-- (OSC 133), matching Ghostty/tmux (home/.config/tmux/keys.conf).
+rex.bind("cmd+up", "client.prompt.previous")
+rex.bind("cmd+down", "client.prompt.next")
+rex.bind("copy/[", "client.prompt.previous")
+rex.bind("copy/]", "client.prompt.next")
 -- And its Y: the selection, pasted at the cursor.
 rex.action({
   name = "yank_and_paste",
@@ -36,18 +42,21 @@ rex.action({
 rex.bind("copy/shift+y", "yank_and_paste")
 
 -- Ctrl-U / Ctrl-D, as in tmux (home/.config/tmux/keys.conf). A full-screen
--- claude scrolls its conversation by them: it gets PgUp and PgDn. One drawing
--- on the normal screen gets Delete for Ctrl-D, whose second press would quit
--- it. At a prompt Ctrl-U opens copy mode half a page up, where both keys move
--- by that step already. Any other program gets the key itself.
+-- coding agent (claude, agy, codex) scrolls its conversation by them: it gets
+-- PgUp and PgDn. One drawing on the normal screen gets Delete for Ctrl-D so a
+-- stray press does not quit it. At a prompt Ctrl-U opens copy mode half a page
+-- up, where both keys move by that step already. Any other program gets the
+-- key itself.
 local function terminal(method, args)
   return assert(rex.block.call("com.superlogical.terminal", method, args))
 end
 
--- By argv[0]: on macOS the process is named after its binary, a version.
-local function runs_claude()
+local scroll_agents = { claude = true, agy = true, codex = true }
+
+-- By argv[0]: on macOS claude's process can be named after its binary, a version.
+local function runs_agent()
   local foreground = terminal("process").foreground
-  return foreground ~= nil and (foreground.argv0 or ""):match("[^/]*$") == "claude"
+  return foreground ~= nil and scroll_agents[(foreground.argv0 or ""):match("[^/]*$")] == true
 end
 
 local function full_screen()
@@ -65,7 +74,7 @@ rex.action({
     if not full_screen() then
       rex.client.queue("pane.copy_mode.enter")
       rex.client.queue("pane.copy_mode.move", { to = "half_page_up" })
-    elseif runs_claude() then
+    elseif runs_agent() then
       terminal("write", { data = "\27[5~" })
     else
       local key = { key = "key_u", mods = "ctrl", unshifted_codepoint = ("u"):byte(), action = "press" }
@@ -80,7 +89,7 @@ rex.action({
 rex.bind("ctrl+u", "scroll_up")
 
 rex.bind("ctrl+d", function()
-  if runs_claude() then
+  if runs_agent() then
     terminal("write", { data = full_screen() and "\27[6~" or "\27[3~" })
     return true
   end

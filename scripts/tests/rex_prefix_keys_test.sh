@@ -31,6 +31,11 @@ bound / search_history
 
 grep -qF "copy/shift+y yank_and_paste " "$WORK/keymap" && pass "copy mode's Y is yank_and_paste" \
   || fail "copy mode's Y is not yank_and_paste: $(grep -F copy/ "$WORK/keymap")"
+for pair in "cmd+up client.prompt.previous" "cmd+down client.prompt.next" \
+  "copy/[ client.prompt.previous" "copy/] client.prompt.next"; do
+  grep -qF "$pair " "$WORK/keymap" && pass "$pair" \
+    || fail "$pair not bound: $(grep -F "${pair%% *} " "$WORK/keymap" || echo unbound)"
+done
 
 rx new prompt --shell none -- cat >/dev/null
 asks_twice() {

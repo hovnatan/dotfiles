@@ -4,12 +4,9 @@
 # (home/.config/nvim/lua/core/theme.lua) and picks light/dark from this
 # background at startup.
 config-file = theme
-# "tabs" would draw the tabs in the theme's background colour instead of
-# macOS's grey tab bar, but on 1.3.1 / macOS 27 it squeezes them into a small
-# box beside the + button. The fixes (#13069, #12949, June 2026) were only in
-# tip builds; switch to "tabs" once a stable release after 1.3.1 carries
-# them. Applies to new windows only.
-macos-titlebar-style = transparent
+# Draw the tab bar in the theme's background colour instead of macOS's grey
+# tab bar. Applies to new windows only.
+macos-titlebar-style = tabs
 # Stable release channel (the default). Sparkle never downgrades, so leaving
 # tip took `brew reinstall --cask ghostty` to get back to the release build.
 # Start new windows in (native macOS) fullscreen; non-native would break tabs
@@ -76,6 +73,12 @@ keybind = super+j=text:\x1b[5;30001~
 keybind = super+k=text:\x1b[5;30002~
 keybind = ctrl+super+j=previous_tab
 keybind = ctrl+super+k=next_tab
+
+# Cmd-Up / Cmd-Down: previous / next prompt in tmux (User2 / User3 in
+# home/.config/tmux/keys.conf). Shift-Cmd-Up / Shift-Cmd-Down stays Ghostty's
+# built-in jump_to_prompt for a plain shell outside tmux.
+keybind = super+arrow_up=text:\x1b[5;30003~
+keybind = super+arrow_down=text:\x1b[5;30004~
 
 # Ghostty follows the fixterms spec and sends ctrl+m as CSI u (ESC[109;5u)
 # even in legacy mode (src/input/key_encode.zig, ctrlSeq), so programs that

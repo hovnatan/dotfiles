@@ -5,8 +5,8 @@
 # Rex server with no app attached. Needs rex; ~1 s.
 #
 # Each pane runs a `cat -v` on a raw tty, which prints the bytes it is sent:
-# ^U and ^D for the keys themselves, ^[[5~ PgUp, ^[[6~ PgDn, ^[[3~ Delete. A
-# claude is one whose argv[0] is claude.
+# ^U and ^D for the keys themselves, ^[[5~ PgUp, ^[[6~ PgDn, ^[[3~ Delete. An
+# agent is one whose argv[0] basename is claude, agy or codex.
 #
 # Ctrl-D is sent as the app sends a key bound to a function. Ctrl-U is bound to
 # an action, which the app runs by name, so here `rex do` does. Copy mode is the
@@ -66,11 +66,31 @@ pane full claude alternate
 gets "full-screen claude: Ctrl-U is PgUp" full u '^[[5~'
 gets "Ctrl-D is PgDn" full d '^[[6~'
 
+pane agy_full agy alternate
+gets "full-screen agy: Ctrl-U is PgUp" agy_full u '^[[5~'
+gets "Ctrl-D is PgDn" agy_full d '^[[6~'
+
+pane codex_full codex alternate
+gets "full-screen codex: Ctrl-U is PgUp" codex_full u '^[[5~'
+gets "Ctrl-D is PgDn" codex_full d '^[[6~'
+
 pane path /opt/bin/claude alternate
 gets "a claude started by its path: Ctrl-U is PgUp" path u '^[[5~'
 
+pane agy_path /opt/bin/agy alternate
+gets "agy started by its path: Ctrl-U is PgUp" agy_path u '^[[5~'
+
+pane codex_path /opt/bin/codex alternate
+gets "codex started by its path: Ctrl-U is PgUp" codex_path u '^[[5~'
+
 pane inline claude normal
 gets "claude on the normal screen: Ctrl-D is Delete" inline d '^[[3~'
+
+pane agy_inline agy normal
+gets "agy on the normal screen: Ctrl-D is Delete" agy_inline d '^[[3~'
+
+pane codex_inline codex normal
+gets "codex on the normal screen: Ctrl-D is Delete" codex_inline d '^[[3~'
 
 pane editor vim alternate
 gets "another full-screen program: Ctrl-U is itself" editor u '^U'

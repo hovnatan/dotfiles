@@ -38,7 +38,7 @@ start_windows
 # the version on macOS, where Delete (ESC [ 3 ~) replaces Ctrl-d. Anything else keeps it.
 # They are copies: macOS reports a link to bash as `bash`.
 mkdir "$WORK/named"
-for name in claude 2.1.318 other-program; do cp "$COPY_BASH" "$WORK/named/$name"; done
+for name in claude 2.1.318 agy codex other-program; do cp "$COPY_BASH" "$WORK/named/$name"; done
 ctrl_d_reaches() {
   tw new-window -t =w: "'$WORK/named/$1' -c 'stty raw -echo; cat >\"$WORK/ctrl_d_got\"; :'"
   sleep 0.5
@@ -46,7 +46,7 @@ ctrl_d_reaches() {
   od -An -tx1 "$WORK/ctrl_d_got" | tr -d ' '
   tw kill-window
 }
-for name in claude 2.1.318; do
+for name in claude 2.1.318 agy codex; do
   got=$(ctrl_d_reaches "$name")
   [ "$got" = 1b5b337e ] && pass "Ctrl-d in $name arrives as Delete" || fail "Ctrl-d in $name sent: $got"
 done
@@ -218,6 +218,40 @@ send_keys '\x01x'
 send_keys 'y'
 got=$(tw display -p -t =w: '#{window_panes}')
 [ "$got" = 1 ] && pass "prefix x, y: the pane closed" || fail "prefix x, y: $got panes, wanted 1"
+tw kill-window
+
+# Prompt jumping (OSC 133): User2 (Cmd-Up) from a two-line prompt skips the
+# live prompt's own header line and lands on the previous command's prompt in
+# one press; [ and ] step inside copy mode without leaving it; User3 (Cmd-Down)
+# back to the live prompt exits copy mode, and at the live prompt sends nothing
+# to the pane.
+tw new-window -t =w: "printf '\033]133;A\aprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\aprompt2\n> cmd2\n'; seq 101 130; printf '\033]133;A\aprompt3\n> '; exec sleep 100"
+sleep 0.5
+send_keys '\x1b[5;30003~'
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 prompt2" ] && pass "User2 (Cmd-Up) skips live two-line prompt header to prompt2" \
+  || fail "User2 from live prompt: '$got', wanted '1 prompt2'"
+send_keys '['
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 prompt1" ] && pass "copy mode [: previous prompt (prompt1)" \
+  || fail "copy mode [: '$got', wanted '1 prompt1'"
+send_keys ']'
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 prompt2" ] && pass "copy mode ]: next prompt (prompt2)" \
+  || fail "copy mode ]: '$got', wanted '1 prompt2'"
+send_keys ']'
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 prompt3" ] && pass "copy mode ] to live prompt stays in copy mode" \
+  || fail "copy mode ] at live prompt: '$got', wanted '1 prompt3'"
+send_keys '\x1b[5;30003~'
+send_keys '\x1b[5;30004~'
+got=$(tw display -p -t =w: '#{pane_in_mode}')
+[ "$got" = 0 ] && pass "User3 (Cmd-Down) back to the live prompt leaves copy mode" \
+  || fail "User3 at live prompt: pane_in_mode '$got', wanted 0"
+send_keys '\x1b[5;30004~'
+got="$(tw display -p -t =w: '#{pane_in_mode}') $(tw capture-pane -p -t =w: | grep -v '^$' | tail -1)"
+[ "$got" = "0 >" ] && pass "User3 (Cmd-Down) outside copy mode is swallowed cleanly" \
+  || fail "User3 outside copy mode: '$got', wanted '0 >'"
 tw kill-window
 
 log_stamped
