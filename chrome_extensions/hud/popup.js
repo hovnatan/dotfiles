@@ -16,9 +16,11 @@ const [query, list, empty, form, nameInput, submit, hint, error] = [
 
 const session = createSession(chrome.storage.session);
 const windowSets = createWindowSets(chrome, createWindowNames(session));
-const state = { sets: [], openNames: null };
+const state = { sets: [], ownName: null, openNames: null };
 let rows = [];
 let selected = 0;
+// The set the user moved to; until they do, the first row is the one selected.
+let movedTo = null;
 
 function showError(message) {
   error.textContent = message;
@@ -39,6 +41,11 @@ function select(index) {
   }
 }
 
+function moveTo(index) {
+  movedTo = rows[index].setId;
+  select(index);
+}
+
 function renderRows() {
   rows = setRows({ ...state, query: query.value });
   list.replaceChildren(
@@ -53,7 +60,7 @@ function renderRows() {
         span.textContent = row[part];
         element.append(span);
       }
-      element.addEventListener('mousemove', () => i !== selected && select(i));
+      element.addEventListener('mousemove', () => i !== selected && moveTo(i));
       element.addEventListener('click', (event) => void openSet(row, event));
       return element;
     }),
@@ -61,7 +68,8 @@ function renderRows() {
   query.setAttribute('aria-expanded', String(rows.length > 0));
   const none = state.sets.length > 0 ? 'No set of that name' : 'No sets yet: save this window as the first';
   empty.textContent = rows.length > 0 ? '' : none;
-  select(Math.min(selected, Math.max(rows.length - 1, 0)));
+  const kept = rows.findIndex((row) => row.setId === movedTo);
+  select(Math.max(kept, 0));
 }
 
 function renderSave() {
@@ -98,7 +106,7 @@ async function run(request) {
 const openSet = ({ setId }, { metaKey }) => run({ type: metaKey ? 'open' : 'load', setId });
 
 query.addEventListener('input', () => {
-  selected = 0;
+  movedTo = null;
   renderRows();
 });
 query.addEventListener('keydown', (event) => {
@@ -107,7 +115,7 @@ query.addEventListener('keydown', (event) => {
   }
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
-    select((selected + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length);
+    moveTo((selected + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length);
   } else if (event.key === 'Enter') {
     event.preventDefault();
     void openSet(rows[selected], event);
@@ -119,17 +127,26 @@ form.addEventListener('submit', (event) => {
   void run({ type: 'save', name: nameInput.value });
 });
 
-// The sets show at once; which are open, and this window's name, a moment later.
+// The sets show at once, ordered by this window's name as last read; which are
+// open, and its name as it is now, a moment later.
 try {
-  showError(await session.takeError());
-  state.sets = await windowSets.list();
+  const [setError, sets, { windowNames }, win] = await Promise.all([
+    session.takeError(),
+    windowSets.list(),
+    session.read(),
+    chrome.windows.getCurrent(),
+  ]);
+  showError(setError);
+  state.sets = sets;
+  state.ownName = windowNames[win.id] ?? null;
   renderRows();
   renderSave();
-  const [names, win] = await Promise.all([windowSets.openNames(), chrome.windows.getCurrent()]);
+  const names = await windowSets.openNames();
+  state.ownName = names.get(win.id) ?? null;
   state.openNames = new Set(names.values());
   renderRows();
   if (nameInput.value === '') {
-    nameInput.value = names.get(win.id) ?? '';
+    nameInput.value = state.ownName ?? '';
     renderSave();
   }
 } catch (err) {

@@ -246,11 +246,16 @@ const SETS = [
   { id: '3', name: 'gsuite', count: 2 },
 ];
 
-await test('the popup lists the sets that match, one of that very name first', () => {
+await test('the popup lists the sets that match, one of that very name first, then this window', () => {
   const texts = (given) =>
-    setRows({ sets: SETS, openNames: null, query: '', ...given }).map((row) => `${row.text} | ${row.detail}`);
+    setRows({ sets: SETS, ownName: null, openNames: null, query: '', ...given }).map(
+      (row) => `${row.text} | ${row.detail}`,
+    );
   assert.deepEqual(texts({}), ['api-docs | 1 tab', 'api | 4 tabs', 'gsuite | 2 tabs']);
   assert.deepEqual(texts({ query: 'API ', openNames: new Set(['api']) }), ['api | open', 'api-docs | 1 tab']);
+  assert.deepEqual(texts({ ownName: 'gsuite' }), ['gsuite | 2 tabs', 'api-docs | 1 tab', 'api | 4 tabs']);
+  assert.deepEqual(texts({ ownName: 'api-docs', query: 'api' }), ['api | 4 tabs', 'api-docs | 1 tab']);
+  assert.deepEqual(texts({ ownName: 'unsaved' }), texts({}));
   assert.deepEqual(texts({ query: 'new' }), []);
 });
 

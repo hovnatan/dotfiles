@@ -2,14 +2,16 @@
 
 const tabs = (count) => `${count} ${count === 1 ? 'tab' : 'tabs'}`;
 
-// The sets that match the text typed, one of that very name first.
+// The sets that match the text typed: one of that very name first, then this
+// window's own, then the rest as the bookmarks have them.
+//   ownName     this window's name, or null where it has none
 //   openNames   names of the profile's windows, or null while not known
-export function setRows({ sets, openNames, query }) {
+export function setRows({ sets, ownName, openNames, query }) {
   const needle = query.trim().toLowerCase();
-  const isExact = (set) => set.name.toLowerCase() === needle;
+  const rank = ({ name }) => (name.toLowerCase() === needle ? 0 : name === ownName ? 1 : 2);
   return sets
     .filter((set) => set.name.toLowerCase().includes(needle))
-    .sort((a, b) => isExact(b) - isExact(a))
+    .sort((a, b) => rank(a) - rank(b))
     .map((set) => ({
       setId: set.id,
       text: set.name,

@@ -15,7 +15,8 @@ A window set is the tabs a named window opens with, kept as bookmarks: the folde
 The toolbar button or Option+Shift+W opens the popup:
 
 - Pick a set (arrows and Enter, or type to narrow them): the folder's pages, in no tab
-  group, take the place of this window's tabs, and the window takes the name.
+  group, take the place of this window's tabs, and the window takes the name. The
+  window's own set is listed first, the rest in the order of their bookmarks.
 - Pick it with Cmd held (Cmd+Enter or Cmd+click): the window of that name comes forward,
   or a new one opens with the pages.
 - Under **Save this window as**, type a name and press Enter: the window's tabs become
