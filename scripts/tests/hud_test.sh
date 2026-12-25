@@ -24,3 +24,4 @@ node "$REPO/scripts/tests/chrome_hud_extension_background_test.mjs" "$REPO" "$EV
 node "$REPO/scripts/tests/chrome_hud_window_names_test.mjs" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_hud_window_sets_test.mjs" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_hud_button_test.mjs" "$REPO" "$EVENT_LOG_FILE"
+node "$REPO/scripts/tests/chrome_hud_popup_test.mjs" "$REPO" "$EVENT_LOG_FILE"

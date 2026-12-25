@@ -24,6 +24,7 @@ class FakeElement {
   style = { setProperty() {} };
   classList = new FakeClassList();
   listeners = new Map();
+  attributes = new Map();
   textContent = '';
   value = '';
   placeholder = '';
@@ -32,6 +33,15 @@ class FakeElement {
 
   set className(val) {
     this.classList.set = new Set(val.split(/\s+/).filter(Boolean));
+  }
+  setAttribute(name, value) {
+    this.attributes.set(name, String(value));
+  }
+  getAttribute(name) {
+    return this.attributes.get(name) ?? null;
+  }
+  removeAttribute(name) {
+    this.attributes.delete(name);
   }
   append(...nodes) {
     this.children.push(...nodes);
