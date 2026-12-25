@@ -45,6 +45,7 @@ GRAB_ORDER = ["tab", "session", "server"]
 RECENT_HISTORY = 10
 # rex processes started at once, two a pane.
 BATCH = 32
+COPY_TIMEOUT_S = 10
 
 BOLD, YELLOW, OFF = "\033[1m", "\033[0;33m", "\033[0m"
 KEYS = {
@@ -192,10 +193,38 @@ class Picker:
         rex(*api(self.trigger, "block.event", block_id=self.trigger, event=event))
 
     def copy(self, text: str) -> None:
-        """Copy to the clipboard of the machine Rex's app is on, by OSC 52."""
+        """Copy to the clipboard of the machine Rex's app is on, by OSC 52.
+
+        Rex (1.0.1) drops what a program wrote just before it exited when it had
+        not read it yet, so this returns once Rex has the copy.
+        """
+        if not text:
+            return
         data = base64.b64encode(text.encode("utf-8")).decode("ascii")
         sys.stdout.write(f"\033]52;c;{data}\a")
         sys.stdout.flush()
+        deadline = time.monotonic() + COPY_TIMEOUT_S
+        while not self.has_copy():
+            if time.monotonic() > deadline:
+                msg = f"Rex did not take the copy within {COPY_TIMEOUT_S} s"
+                raise PickerError(msg)
+            time.sleep(0.02)
+
+    def has_copy(self) -> bool:
+        """Tell whether Rex holds a copy made in the picker's own pane."""
+        args = ["block", "call", *at(self.own), "clipboard_read"]
+        done = subprocess.run(  # noqa: S603 - our own rex arguments
+            ["rex", "--autostart=false", *args],  # noqa: S607 - init.lua's PATH
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+        )
+        if done.returncode == 0:
+            return True
+        if "no clipboard write is stored" in done.stderr:
+            return False
+        msg = f"rex clipboard_read failed: {done.stderr.strip()}"
+        raise PickerError(msg)
 
     def edit(self, text: str) -> None:
         """Type the editor's command line at the trigger pane's prompt.

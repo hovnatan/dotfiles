@@ -1,0 +1,33 @@
+# Rerun a macOS job that GitHub gave no machine. Such a job waits 15 minutes and
+# is cancelled without a step run ("The job was not acquired by Runner of type
+# hosted"), which turned 11 of 30 `tests` runs red (2026-12-25) and hid the
+# failures that were real. Once a run, and never a job that ran: a test that
+# fails has to stay red.
+name: rerun unassigned
+on:
+  workflow_run:
+    workflows: [tests, nix]
+    types: [completed]
+permissions:
+  actions: write
+jobs:
+  rerun:
+    if: |
+      github.event.workflow_run.conclusion != 'success'
+      && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+      JOBS: repos/${{ github.repository }}/actions/jobs
+    steps:
+      - run: |
+          ids=$(gh api "$RUN/jobs" --jq '
+            .jobs[]
+            | select(.conclusion == "cancelled" and .runner_id == 0 and .steps == [])
+            | .id')
+          [ -n "$ids" ] || echo "every job had a machine: nothing to rerun"
+          for id in $ids; do
+            echo "rerunning job $id"
+            gh api -X POST "$JOBS/$id/rerun"
+          done

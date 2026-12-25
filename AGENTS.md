@@ -54,7 +54,8 @@ It is kept short on purpose - every line here is paid on every session.
   `scripts/file_size_limits.txt`; when it stops a commit, split the file, never raise
   its pin. The tests and the flake check are
   CI's: do not run the full set before a commit, only the test a change extends
-  (`scripts/tests/<name>_test.sh`). Linux-only tests skip on a Mac: run them in the
+  (`scripts/tests/<name>_test.sh`). After a push, watch its CI run in the background
+  and report the result. Linux-only tests skip on a Mac: run them in the
   local Ubuntu guest,
   `vagrant/Vagrantfile` (commands in its header), which has no live sessions to disturb.
 - Launch or relaunch a Mac GUI app from a shell with

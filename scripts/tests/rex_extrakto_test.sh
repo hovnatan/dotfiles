@@ -3,7 +3,7 @@
 # rex_extrakto_test.sh -- end-to-end check of Rex's extrakto: the `extrakto`
 # action of home/.config/rex/init.lua, the picker it opens in a floating pane
 # (home/.config/rex/extrakto_rex.py) and fzf in it, on a real Rex server with
-# no app attached. Needs rex, jq, fzf and python3; ~10 s.
+# no app attached. Needs rex, jq, fzf and python3; ~15 s.
 #
 #   session a, window 1   pane A: prints "alpha reconcile_ledger.py beta"
 #                         pane B: a `cat`, so what lands in it shows; the
@@ -24,7 +24,20 @@ need jq fzf python3
 # Where the action looks for them. The server's PATH holds only rex, as the
 # app's does.
 mkdir -p "$H/.nix-profile/bin"
-for cmd in fzf python3; do ln -s "$(command -v "$cmd")" "$H/.nix-profile/bin/$cmd"; done
+ln -s "$(command -v python3)" "$H/.nix-profile/bin/python3"
+# fzf, which leaves the server paused for a second when $WORK/stall names its pid.
+cat >"$H/.nix-profile/bin/fzf" <<EOF
+#!/bin/sh
+"$(command -v fzf)" "\$@"
+rc=\$?
+if [ -e "$WORK/stall" ]; then
+  pid=\$(cat "$WORK/stall")
+  kill -STOP "\$pid"
+  (trap '' HUP; sleep 1; kill -CONT "\$pid") >/dev/null 2>&1 &
+fi
+exit \$rc
+EOF
+chmod +x "$H/.nix-profile/bin/fzf"
 
 own_cleanup() { [ -z "${events:-}" ] || kill "$events" 2>/dev/null; }
 
@@ -89,6 +102,23 @@ before=$(pane_b)
 open "$B" && pick alpha tab
 until_ok 5 copied alpha && pass "Tab writes the pick to the clipboard, for the app to take" \
   || fail "no clipboard_written alpha: $(tail -c 300 "$WORK/events")"
+# Rex drops what a program wrote just before its exit if it had not read it yet.
+rx server status --json | jq .pid >"$WORK/stall"
+writes() { grep -c '"clipboard_written"' "$WORK/events"; }
+more_than() { [ "$(writes)" -gt "$1" ]; }
+lost=0
+for _ in 1 2 3; do
+  seen=$(writes)
+  open "$B" && pick alpha tab
+  until_ok 2 more_than "$seen" || lost=$((lost + 1))
+done
+rm "$WORK/stall"
+[ "$lost" = 0 ] && pass "and does so while the server is slow to read" \
+  || fail "$lost of 3 picks never reached the clipboard with the server paused"
+seen=$(writes)
+open "$B" && pick no_such_word tab && [ "$(writes)" = "$seen" ] \
+  && pass "with nothing matching, it closes and copies nothing" \
+  || fail "after Tab on no match: $(screen "$K" | tail -5)"
 b_is "$before" && pass "and leaves the pane alone" || fail "B reads '$(pane_b)'"
 
 # --- what is listed, switched in the open picker ----------------------------------
