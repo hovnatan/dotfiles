@@ -106,7 +106,7 @@ output only in the remote tmux pane or on remote disk. Mirror it to a file I
 can open in VS Code on this VM: a background rsync loop (every ~30s, bounded
 lifetime) from the remote output directory into a
 `.logs/<timestamp>_remotework_<remote_name>_<work_description>/` directory
-placed by the Observability rule in the global instructions (most specific
+placed by the `long-runs` skill's Observability rule (most specific
 owning folder). Timestamp `YYYYMMDD_HHMMSS` in UTC. Tell me the local path
 once the first refresh lands.
 
