@@ -14,6 +14,7 @@ const exited = (exitCode: number, stdout = '') => ({
 // The session the tests play: its folder and id, "bench 4f1c9a2e" in the log.
 export const SESSION = { cwd: '/home/u/work/bench', session_id: '4f1c9a2e-0000-4000-8000-000000000000' };
 export const WHO = 'bench 4f1c9a2e';
+const TRANSCRIPT = '/home/u/.claude/projects/bench/4f1c9a2e.jsonl';
 
 // tmux_watched.sh pane's answers: exit status and what it prints.
 type Look = [number, string];
@@ -38,6 +39,9 @@ type Engine = {
   // The session's name, as session-rename keeps it: null for none; 'unheard' for
   // no such mod running.
   name?: null | 'unheard';
+  // The transcript's ai-title rows, as grep prints them (none unless given);
+  // 'unreadable' for a grep that fails.
+  titles?: string[] | 'unreadable';
   // The tmux or Rex session is gone when the push asks for it.
   sessionGone?: true;
 };
@@ -98,6 +102,13 @@ export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
       case 'rex':
         if (e.init?.timeoutMs !== 3000) throw new Error('Rex asked with no 3 s limit');
         return how.sessionGone ? exited(4) : exited(0, '{"label":"Web"}');
+      case 'grep': {
+        if (args.at(-1) !== TRANSCRIPT) throw new Error(`a file the mod should not search: ${args.at(-1)}`);
+        if (how.titles === 'unreadable') return exited(2);
+        const rows = (how.titles ?? []).map((aiTitle) => JSON.stringify({ type: 'ai-title', aiTitle }));
+
+        return rows.length === 0 ? exited(1) : exited(0, rows.join('\n'));
+      }
       case 'machine_name.sh':
         return exited(0, 'mbp');
       case 'event_log_note.sh': {
@@ -139,6 +150,7 @@ export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   });
   on('session.id', () => ({ value: SESSION.session_id }));
   on('session.cwd', () => ({ value: SESSION.cwd }));
+  on('session.info', () => ({ value: { transcriptPath: TRANSCRIPT } }));
   on('state.get', { plugin: 'engine', key: 'focus' }, () => ({ value: { value: focus, version: 1 } }));
   const name = how.name === undefined ? 'mbp/backend' : how.name;
   on('state.get', { plugin: 'session-rename', key: 'name' }, () => ({

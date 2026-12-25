@@ -186,7 +186,27 @@ test('unwatched to the end, and the pane gone when its session is asked for: no 
   expect(posts).toEqual([]);
 });
 
-test('a session with no name is pushed under its machine and folder', async ($, on) => {
+test('a session with no name is pushed under its machine and latest automatic title', async ($, on) => {
+  const { log, posts, clock } = engine(on, { name: null, titles: ['Fix login', 'Fix login redirect'] });
+
+  await ends($);
+  await clock.advance(600_000);
+
+  expect(posts).toEqual([pushed('done 600s ago and is still unwatched', 'mbp/Fix login redirect')]);
+  expect(log[2]).toContain(' as mbp/Fix login redirect after 600s unwatched ');
+});
+
+test('a transcript that cannot be searched for the title: a failure in the log, and no push', async ($, on) => {
+  const { log, posts, clock } = engine(on, { name: null, titles: 'unreadable' });
+
+  await ends($);
+  await clock.advance(600_000);
+
+  expect(log[2]).toMatch(/^wait: FAILED, .*the session's title: grep: .*; no push$/);
+  expect(posts).toEqual([]);
+});
+
+test('a session with no name and no title yet is pushed under its machine and folder', async ($, on) => {
   const { log, posts, clock } = engine(on, { name: null });
 
   await ends($);

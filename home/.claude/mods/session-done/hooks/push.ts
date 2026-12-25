@@ -102,9 +102,29 @@ const lost = (here: Here, answer: Answer): string | null => {
   return null;
 };
 
+// The title Claude Code made up for this session ("Fix login redirect"), or null
+// before it has one. `$` has no read of it, so it comes from the transcript,
+// which gets the row again and again as it grows:
+//   {"type":"ai-title","aiTitle":"Fix login redirect","sessionId":"..."}
+// By grep, as a transcript can be tens of MB.
+async function autoTitle($: EngineInterface): Promise<string | null> {
+  const { transcriptPath } = await $.session.info();
+  if (transcriptPath === '') return null;
+
+  const found = await $.process.run(['grep', '-a', '^{"type":"ai-title"', transcriptPath]);
+  if (found.exitCode === 1) return null;
+  if (found.exitCode !== 0) throw new Error(`the session's title: grep: ${found.stderr.trim()}`);
+  const row = found.stdout.trimEnd().split('\n').at(-1) ?? '';
+  const { aiTitle } = JSON.parse(row) as { aiTitle?: unknown };
+  if (typeof aiTitle !== 'string' || aiTitle === '') throw new Error(`an ai-title row with no title: ${row}`);
+
+  return aiTitle;
+}
+
 // What the push calls this session: its Claude Code name, as Remote Control
 // shows it ("mbp/backend"). `$` has no read of it; the session-rename mod keeps
-// it. A session with no name goes by its machine and folder.
+// it. A session with no name goes by its machine and automatic title, or its
+// folder while it has none.
 async function called($: EngineInterface): Promise<string> {
   const { value: name } = await $.state.get({ plugin: 'session-rename', key: 'name' });
   if (name === undefined) throw new Error('the session-rename mod, which keeps the session name, is not running');
@@ -113,7 +133,7 @@ async function called($: EngineInterface): Promise<string> {
   const machine = await $.process.run([script($, 'machine_name.sh')]);
   if (machine.exitCode !== 0) throw new Error(machine.stderr.trim());
 
-  return `${machine.stdout.trim()}/${await folder($)}`;
+  return `${machine.stdout.trim()}/${(await autoTitle($)) ?? (await folder($))}`;
 }
 
 // The window passed unwatched: post. The message names the tmux or Rex session
