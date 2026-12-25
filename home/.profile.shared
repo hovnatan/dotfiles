@@ -60,10 +60,25 @@ case ":${PATH}:" in
         ;;
 esac
 
+# Smart-case search and ANSI color everywhere in less (no -F here so panes
+# like tmux's `prefix v` stay open on short output; git sets -FRX itself).
+export LESS="-iR"
+
 # nvim where installed, else vim; after the PATH block so an nvim in
 # ~/.local/bin counts. Matches the vim -> nvim alias in fish and zsh.
 if command -v nvim >/dev/null 2>&1; then
     export EDITOR=nvim
+    export MANPAGER="nvim +Man!"
 else
     export EDITOR=vim
+fi
+
+# Uniform GNU ls colors across macOS and Linux (gdircolors from
+# coreutils-prefixed in nix/packages.nix).
+if [ -z "${LS_COLORS:-}" ]; then
+    if command -v gdircolors >/dev/null 2>&1; then
+        eval "$(gdircolors -b)"
+    elif command -v dircolors >/dev/null 2>&1; then
+        eval "$(dircolors -b)"
+    fi
 fi

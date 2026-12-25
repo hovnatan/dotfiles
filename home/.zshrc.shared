@@ -273,8 +273,13 @@ if command -v nvim >/dev/null; then
   alias vim='nvim'
 fi
 
-# Improved ls alias
-alias ls='ls --color=auto'
+# GNU ls (gls, from coreutils-prefixed in nix/packages.nix) so macOS and Linux
+# share --color=auto and LS_COLORS; fall back to system ls without Nix.
+if command -v gls >/dev/null; then
+  alias ls='gls --color=auto'
+else
+  alias ls='ls --color=auto'
+fi
 alias ll='ls -alh'    # List all files in long format, human-readable sizes
 
 # Git aliases
@@ -344,6 +349,21 @@ _bell_precmd() {
 add-zsh-hook preexec _bell_preexec
 add-zsh-hook precmd _bell_precmd
 
+# OSC 133 prompt marks so Ghostty, tmux and Rex can jump between prompts
+# (fish 4.x emits these natively).
+_osc133_precmd() {
+  local rc=$?
+  [[ -n "$_osc133_ran" ]] && print -rn -- $'\e]133;D;'"$rc"$'\a'
+  unset _osc133_ran
+  print -rn -- $'\e]133;A\a'
+}
+_osc133_preexec() {
+  _osc133_ran=1
+  print -rn -- $'\e]133;C\a'
+}
+add-zsh-hook precmd _osc133_precmd
+add-zsh-hook preexec _osc133_preexec
+
 # atuin records every command into the history fish also writes, and owns
 # ctrl-r, replacing the incremental search bound above; ^P/^N and Up stay
 # zsh's. --disable-ai: atuin otherwise binds `?` to its hosted AI assistant.
@@ -353,3 +373,25 @@ if command -v atuin >/dev/null; then
 else
   print -u2 "zshrc.shared: atuin not found, so ctrl-r is zsh's and history is not recorded; it comes from nix/flake.nix: nix profile upgrade nix"
 fi
+
+# zoxide tracks visited directories by frecency (`z`, `zi` with fzf) and
+# backs yazi's Z jump. After compinit so completion registers cleanly.
+if command -v zoxide >/dev/null; then
+  eval "$(zoxide init zsh)"
+else
+  print -u2 "zshrc.shared: zoxide not found, so z and zi are unavailable; it comes from nix/flake.nix: nix profile upgrade nix"
+fi
+
+# yazi wrapper: change to the last directory on exit (Q keeps cwd).
+y() {
+  local tmp cwd rc
+  tmp=$(mktemp -t "yazi-cwd.XXXXXX") || return
+  command yazi "$@" --cwd-file="$tmp"
+  rc=$?
+  IFS= read -r -d '' cwd < "$tmp" || true
+  if [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
+    builtin cd -- "$cwd"
+  fi
+  rm -f -- "$tmp"
+  return "$rc"
+}

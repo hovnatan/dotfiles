@@ -44,11 +44,8 @@
 [merge]
   conflictstyle = zdiff3
 [core]
-  editor = 'vim'
-  #hooksPath = .githooks
-[filter "gitignoredebugsaveimage"]
-  #clean = "sed '/DebugSaveImage/{/noignore/!d}'"
-	#smudge = cat
+  # Keep git's quit-if-one-screen default when LESS="-iR" is exported.
+  pager = less -FRX
 [pull]
   rebase = true
 [help]

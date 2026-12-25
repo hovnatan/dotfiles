@@ -24,7 +24,7 @@ function ask --description 'One-shot question to Claude Sonnet (medium effort)'
     set -l dim ''
     set -l reset ''
     if isatty stderr
-        set dim (set_color brblack)
+        set dim (set_color --dim)
         set reset (set_color normal)
     end
 

@@ -251,6 +251,9 @@
     # fd, rg, fzf and zoxide searches from inside it. ~89 MiB beside
     # this set, half of it resvg for SVG previews (2026-12-17)
     pkgs.yazi
+    # zoxide -- frecency-ranked directory jumper (`z`, `zi` with fzf), hooked
+    # in fish and zsh, and invoked by yazi's Z key (2026-12-24)
+    pkgs.zoxide
   ];
 
   # Linux only.

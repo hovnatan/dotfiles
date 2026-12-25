@@ -10,36 +10,41 @@ if status --is-interactive
         echo "config.fish: atuin not found, so ctrl-r is fish's own search and history is not recorded; it comes from nix/flake.nix: nix profile upgrade nix" >&2
     end
 
-    set -U FZF_DEFAULT_OPTS "-i --bind ctrl-a:select-all,ctrl-d:deselect-all,ctrl-t:toggle-all --height=50% --min-height=15 --reverse"
-    # nvim where installed, else vim; same rule as home/.profile.shared
-    if type -q nvim
-        set -x EDITOR nvim
+    # zoxide tracks visited directories by frecency (`z`, `zi` with fzf) and
+    # backs yazi's Z jump. Plain `cd` stays untouched and feeds it via PWD.
+    if type -q zoxide
+        zoxide init fish | source
     else
-        set -x EDITOR vim
+        echo "config.fish: zoxide not found, so z and zi are unavailable; it comes from nix/flake.nix: nix profile upgrade nix" >&2
     end
 
-    set -u fish_term24bit 1
+    # nvim where installed, else vim; same rule as home/.profile.shared
+    if type -q nvim
+        set -gx EDITOR nvim
+    else
+        set -gx EDITOR vim
+    end
 
-    set -U fish_cursor_default block
-    set -U fish_cursor_insert line
-    set -U fish_cursor_visual block
+    set -g fish_cursor_default block
+    set -g fish_cursor_insert line
+    set -g fish_cursor_visual block
 
-    set -u fish_color_cwd brcyan
+    set -g fish_color_cwd blue
 
-    set -u fish_color_command normal
-    set -u fish_color_error normal
-    set -u fish_color_param normal
+    set -g fish_color_command normal
+    set -g fish_color_error normal
+    set -g fish_color_param normal
     # The default theme's brblack is palette 8, which Ghostty's GitLab Light sets
     # to the foreground (#303030), so suggestions looked like typed text. The normal
     # colour dimmed (SGR 2, as the Claude Code statusline does) reads as a hint on
     # both the light and the dark background.
-    set -u fish_color_autosuggestion normal --dim
+    set -g fish_color_autosuggestion normal --dim
     # The part of a history-search result (ctrl-p/Up) that matched what was typed.
     # The theme's white on brblack showed as a grey block over the prefix; bold in
     # the normal colour still marks it and reads on light and dark backgrounds.
     # The completion pager's selected row does not fall back to this: the theme
     # sets fish_pager_color_selected_background (reverse video) itself.
-    set -u fish_color_search_match normal --bold
+    set -g fish_color_search_match normal --bold
 
     # When a command taking > 1s finishes, ring the terminal bell: tmux window
     # flag, Ghostty dock bounce + tab mark. tmux forwards the bell
@@ -80,16 +85,22 @@ if status --is-interactive
             nvim $argv
         end
     end
-    abbr g grep
+    # GNU ls (gls, from coreutils-prefixed in nix/packages.nix) with --color=auto
+    # so macOS and Linux share colors; machines without it keep fish's built-in ls.
+    if type -q gls
+        function ls --wraps gls --description 'List contents of directory using GNU ls'
+            set -l opts --color=auto
+            isatty stdout; and set -a opts -F
+            command gls $opts $argv
+        end
+    end
     abbr da "docker exec -it (docker ps | head -n 2 | tail -n 1 | awk '{print \$1}') /bin/bash"
-    abbr ta "~/.dotfiles/scripts/tmux_attach.sh"
     abbr dotup "~/.dotfiles/scripts/update.sh"
     abbr df "df -h"
     abbr du "du -h"
     abbr tl "tmux list-sessions"
     abbr tc "tmux capture-pane -pJ -S - | nvim -R '+set ft=log|set nowrap|set foldlevel=99' '+norm G' --"
     abbr jc "journalctl -b --no-pager | nvim -R '+set ft=log|set nowrap|set foldlevel=99' '+norm G' --"
-    abbr prg "pdfgrep --cache -ri --page-range 1"
     abbr rgh "rg --hidden --no-ignore-vcs"
     abbr bc "bc -l"
     abbr rf "rm -rfvI"
@@ -97,14 +108,13 @@ if status --is-interactive
     abbr hh "htop -u $USER"
     abbr p python
     abbr pd "python3 -m ipdb -c continue"
-    abbr pu "pipdeptree --warn silence | grep -E '^[a-zA-Z]+' | awk -F== '{print\$1}' | xargs pip3 install -U"
     abbr hm "history merge"
     abbr rfc "source ~/.config/fish/config.fish"
     abbr ... "../.."
     abbr sv "source .venv/bin/activate.fish"
     abbr xt "TERM=xterm-256color"
 
-    set -u VIRTUAL_ENV_DISABLE_PROMPT 1
+    set -gx VIRTUAL_ENV_DISABLE_PROMPT 1
 
     # The prompt's timer (prompt_right_side): after every command, how
     # long it took, to the millisecond, and when it finished, its date in the
