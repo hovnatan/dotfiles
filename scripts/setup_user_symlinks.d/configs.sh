@@ -88,3 +88,36 @@ if command -v docker >/dev/null; then
     warn "'docker completion zsh' failed (message above); $HOME/.docker/completions/_docker left as it was"
   fi
 fi
+
+# AgentsView config: ~/.agentsview/config.toml stays a machine-local file
+# because AgentsView writes generated auth_token / cursor_secret and UI
+# settings there. Merge the public defaults (agentsview/config.toml) and any
+# private agentsview/remote_hosts.toml files when AgentsView is installed or
+# configured on this machine.
+machine=$(machine_name)
+agentsview_sources=()
+for agentsview_src in \
+  ~/.dotfiles-private/agentsview/remote_hosts.toml \
+  ~/.dotfiles-private/machines/"$machine"/agentsview/remote_hosts.toml \
+  ~/.hov-dotfiles-private/agentsview/remote_hosts.toml; do
+  [ -f "$agentsview_src" ] && agentsview_sources+=("$agentsview_src")
+done
+if command -v agentsview >/dev/null || [ -d /Applications/AgentsView.app ] || [ -f ~/.agentsview/config.toml ]; then
+  if agentsview_out=$(python3 ~/.dotfiles/scripts/agentsview_config_merge.py \
+    --skip-host "$machine" \
+    --skip-host "$(hostname -s)" \
+    ~/.agentsview/config.toml \
+    ~/.dotfiles/agentsview/config.toml \
+    "${agentsview_sources[@]}"); then
+    if [ -n "$agentsview_out" ]; then
+      echo "$agentsview_out"
+      if command -v agentsview >/dev/null \
+        && agentsview daemon status 2>/dev/null | grep -q 'running at'; then
+        agentsview daemon restart >/dev/null \
+          || warn "agentsview daemon restart failed; restart AgentsView to load updated config"
+      fi
+    fi
+  else
+    warn "could not update ~/.agentsview/config.toml (message above)"
+  fi
+fi

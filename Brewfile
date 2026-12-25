@@ -44,6 +44,9 @@
 
 # Apps. Contexts is left out: its download CDN serves an expired TLS cert,
 # so the cask cannot install (2026-09-22).
+# agentsview -- AgentsView, local desktop app and CLI to browse, search and
+# analyse past AI coding sessions (2026-12-25)
+cask "agentsview"
 cask "ankerwork"
 # antigravity -- Google's agent app; its terminal side is agy, which
 # scripts/setup_user_symlinks.sh installs (2026-11-23)

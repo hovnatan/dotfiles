@@ -65,11 +65,7 @@ elif [ -d ~/.dotfiles-private/home ]; then
   # elsewhere. A machine without a directory has none. Until 2026-11-16
   # these were links into Dropbox, which a launchd job cannot read: macOS
   # holds its open() forever (scripts/periodic.sh's ssh hung on it).
-  if [ "$(uname)" = Darwin ]; then
-    machine=$(scutil --get LocalHostName)
-  else
-    machine=$(hostname -s)
-  fi
+  machine=$(machine_name)
   if [ -d ~/.dotfiles-private/machines/"$machine"/home ]; then
     link_private_config ~/.dotfiles-private/machines/"$machine"
     link_private_files ~/.dotfiles-private/machines/"$machine"

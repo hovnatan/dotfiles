@@ -11,7 +11,7 @@
 # half-installed over one unrelated file.
 
 # The rest is in parts by topic (setup_user_symlinks.d/), sourced below in
-# this order so they share warn(), link_dir() and link_file().
+# this order so they share warn(), machine_name(), link_dir() and link_file().
 parts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/setup_user_symlinks.d
 part() {
   [ -f "$parts/$1.sh" ] || {
@@ -26,6 +26,15 @@ failed=0
 warn() {
   echo -e "\033[33mwarning: $*\033[0m" >&2
   failed=1
+}
+
+# machine_name: this machine's directory name under the private repo's machines/.
+machine_name() {
+  if [ "$(uname)" = Darwin ]; then
+    scutil --get LocalHostName
+  else
+    hostname -s
+  fi
 }
 
 # link_dir <source> <link> <advice>: link a whole directory. -n, as without it

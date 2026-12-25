@@ -1,0 +1,9 @@
+# Public AgentsView defaults merged into ~/.agentsview/config.toml by
+# scripts/setup_user_symlinks.d/configs.sh (via scripts/agentsview_config_merge.py).
+# Machine-local secrets (auth_token, cursor_secret) stay out of git;
+# [[remote_hosts]] live in the private repos' agentsview/remote_hosts.toml.
+
+zoom_level = 120
+
+[vector]
+enabled = true
