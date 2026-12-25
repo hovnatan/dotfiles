@@ -54,10 +54,10 @@ vim.opt.ruler = true
 --
 -- After them, in a file with folds: "▾3", the cursor is three folds deep, and "≤2",
 -- folds are open down to level 2 ('foldlevel': zr, zm, zM and zR change it). Not shown
--- at the level a file opens with, everything open.
+-- at the level a file opens with, everything closed (or at 99, e.g. tc/jc).
 vim.opt.rulerformat = "%-20(%l/%L,%c%V"
   .. "%( %{foldlevel('.') > 0 ? '▾' .. foldlevel('.') : ''}%)"
-  .. "%( %{&foldlevel < &foldlevelstart ? '≤' .. &foldlevel : ''}%)%)"
+  .. "%( %{&foldlevel > &foldlevelstart && &foldlevel < 99 ? '≤' .. &foldlevel : ''}%)%)"
 vim.opt.number = true
 vim.opt.showcmd = true
 vim.opt.ttyfast = true
@@ -83,8 +83,8 @@ vim.opt.splitbelow = true
 vim.opt.splitright = true
 vim.opt.foldcolumn = "0"
 vim.opt.foldenable = true
-vim.opt.foldlevel = 99
-vim.opt.foldlevelstart = 99
+vim.opt.foldlevel = 0
+vim.opt.foldlevelstart = 0
 vim.opt.viewoptions = vim.opt.viewoptions - "options"
 vim.opt.inccommand = "nosplit"
 vim.opt.cursorline = true
