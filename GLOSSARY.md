@@ -121,11 +121,10 @@ _Avoid_: Label, badge, pill, chip
 **Emblem**:
 A letter on a colored band across the lower part of a **Row**'s icon, saying what a
 **Tag** says where the answer has a color of its own: a Chrome window's profile, as `W`
-for `work`, `P` for `personal` or any other profile's initial, on the color picked for
-that profile's theme in Chrome (gray where it has none); a Ghostty or Rex window's
-**Machine name**, as its initial (`M` for `mbp`), on the color the Mac's
-**Per-machine file** `~/.config/hammerspoon_local/config.json` gives that machine
-(`machine_colors`).
+for `work`, `P` for `personal` or any other profile's initial (on gray); a Ghostty or Rex
+window's **Machine name**, as its initial (`M` for `mbp`). The Mac's **Per-machine file**
+`~/.config/hammerspoon_local/config.json` gives the profiles their words and colors
+(`chrome_profile_emblems`) and the machines their colors (`machine_colors`).
 _Avoid_: Badge (that is the **Badge**), tag, avatar, ribbon
 
 **Badge**:

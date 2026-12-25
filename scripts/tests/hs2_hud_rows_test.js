@@ -9,11 +9,9 @@ const { running, settled, world } = d;
 const GHOSTTY = d.app('com.mitchellh.ghostty', 'Ghostty');
 const REX = d.app('com.superlogical.rex', 'Rex');
 const VIEWER = d.app('com.hovnatan.zathura.viewer', 'Zathura');
-const LOCAL_STATE = `${d.HOME}/Library/Application Support/Google/Chrome/Local State`;
-const PROFILES = {
-  Default: { name: 'work.example', profile_color_seed: 0xff0b57d0 | 0 },
-  'Profile 1': { name: 'Person', profile_color_seed: 0xffffee00 | 0 },
-  'Profile 2': { name: 'Plain' },
+const EMBLEMS = {
+  'me@work.example': { text: 'work', color: '#d93025' },
+  Person: { text: 'personal', color: '#ffee00' },
 };
 const NO_SESSIONS = { machines: () => [] };
 
@@ -26,14 +24,12 @@ const list = (...wins) =>
     isMinimized,
   }));
 
-const loadRows = () =>
+const loadRows = (chrome_profile_emblems = EMBLEMS) =>
   ui.load('hud_rows.js', {
-    files: { [LOCAL_STATE]: JSON.stringify({ profile: { info_cache: PROFILES } }) },
     stubs: {
       'local_config.js': {
         machine_colors: { vm: '#0b57d0' },
-        work_chrome_profile: 'Default',
-        default_chrome_profile: 'Profile 1',
+        chrome_profile_emblems,
       },
     },
   });
@@ -44,20 +40,23 @@ const rowsOf = (wins, sessions = NO_SESSIONS) => [
 ];
 
 async function main() {
-  await test('Chrome: the tab, and its profile as an Emblem on the color Chrome gives it', () => {
+  await test('Chrome: the tab, and its profile as the Emblem the local config gives it, else its name', () => {
     const [work, own, plain, guest, none] = rowsOf([
-      [d.chrome, 'Docs - Google Chrome - Me (work.example)'],
+      [d.chrome, 'Docs - Google Chrome - Me (me@work.example)'],
       [d.chrome, 'News - Audio playing - Google Chrome - Me (Person)'],
       [d.chrome, 'Mail - Google Chrome - Me (Plain)'],
       [d.chrome, 'Secret - Google Chrome (Incognito)'],
       [d.chrome, 'Alone - Google Chrome'],
     ]);
-    assert.deepEqual([work.title, work.emblem.text, work.emblem.color], ['Docs', 'work', '#0b57d0']);
+    assert.deepEqual([work.title, work.emblem.text, work.emblem.color], ['Docs', 'work', '#d93025']);
     assert.deepEqual([own.title, own.emblem.text], ['News', 'personal']);
     assert.notEqual(own.emblem.ink, work.emblem.ink);
     assert.deepEqual([plain.title, plain.emblem.text], ['Mail', 'Plain']);
     assert.deepEqual([guest.title, guest.emblem.text], ['Secret', 'Incognito']);
     assert.deepEqual([none.title, none.emblem], ['Alone', undefined]);
+    assert.equal(plain.emblem.color, guest.emblem.color);
+    assert.throws(() => loadRows({ me: { color: '#d93025' } }), /no text for me/);
+    assert.throws(() => loadRows({ me: { text: 'work', color: 'red' } }), /not a color/);
   });
 
   await test('Chrome: a window that loses its title keeps its last; a closed one is forgotten', () => {

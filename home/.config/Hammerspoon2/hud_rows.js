@@ -8,7 +8,9 @@
 //   Slack    " - Slack" goes
 //   Zathura  the document's folders go
 //
-// A machine's color is this Mac's to give, in local_config.js's machine_colors.
+// A machine's color is this Mac's to give, in local_config.js's machine_colors, and so is a
+// Chrome profile's Emblem, in chrome_profile_emblems: Chrome's own list of its profiles is
+// other apps' to read only with a permission that opens all of Chrome's data to them.
 const chrome = require('./chrome.js');
 const chromeTitles = require('./chrome_titles.js');
 const config = require('./local_config.js');
@@ -31,14 +33,17 @@ const machineEmblems = new Map(
   Object.entries(config.machine_colors ?? {}).map(([machine, color]) => [machine, emblem(machine, color)]),
 );
 
-// A role's label, or any other profile's own name, on the profile's own color, gray where
-// it has none.
+const profileEmblems = new Map(
+  Object.entries(config.chrome_profile_emblems ?? {}).map(([name, { text, color }]) => {
+    if (!text) throw new Error(`local_config: chrome_profile_emblems has no text for ${name}`);
+    return [name, emblem(text, color)];
+  }),
+);
+
+// Of a title's profile suffix; a profile given none (Incognito, a guest) has its name, gray.
 function profileEmblem(profile) {
-  const known = chrome.profileOfTitle(profile);
-  let role = null;
-  if (known?.dir === config.work_chrome_profile) role = 'work';
-  else if (known?.dir === config.default_chrome_profile) role = 'personal';
-  return emblem((known && role) ?? chrome.profileShortName(profile), known?.color ?? theme.pill.fills.muted);
+  const name = chrome.profileShortName(profile);
+  return profileEmblems.get(name) ?? emblem(name, theme.pill.fills.muted);
 }
 
 // The Emblem of the one machine; a tag for one with no color, or for several.

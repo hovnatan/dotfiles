@@ -9,7 +9,6 @@ const WORK = 'Work Profile';
 const PERSONAL = 'Personal Profile';
 const DIR = `${d.HOME}/.config/hammerspoon_local`;
 const FILE = `${DIR}/config.json`;
-const STATE = `${d.HOME}/Library/Application Support/Google/Chrome/Local State`;
 const config = (value) => ({ files: { [DIR]: '', [FILE]: value } });
 const CONFIG = JSON.stringify({
   work_chrome_profile: WORK,
@@ -145,24 +144,6 @@ async function main() {
     }
     assert.equal(chrome.profileShortName('Alice (a@work.io)'), 'a@work.io');
     assert.equal(chrome.profileShortName('work'), 'work');
-  });
-
-  await test('a profile is found by its name, with its color, and read again once rewritten', () => {
-    const state = (cache) => JSON.stringify({ profile: { info_cache: cache } });
-    const chrome = d.load('chrome.js', {
-      files: {
-        [STATE]: state({ Default: { name: 'work', profile_color_seed: -16033840 }, 'Profile 1': { name: 'me' } }),
-      },
-    });
-    assert.deepEqual(chrome.profileOfTitle('Alice (work)'), { dir: 'Default', color: '#0b57d0' });
-    assert.deepEqual(chrome.profileOfTitle('me'), { dir: 'Profile 1', color: null });
-    assert.equal(chrome.profileOfTitle('Incognito'), null);
-    world.files[STATE] = state({ Default: { name: 'renamed' } });
-    assert.equal(chrome.profileOfTitle('renamed').dir, 'Default');
-    world.files[STATE] = state({ Default: { name: 'x', profile_color_seed: 'red' } });
-    assert.throws(() => chrome.profileOfTitle('x'), /no integer/);
-    delete world.files[STATE];
-    assert.equal(chrome.profileOfTitle('x'), null);
   });
 
   finish();

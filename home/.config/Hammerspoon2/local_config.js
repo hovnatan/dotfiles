@@ -5,7 +5,10 @@
 //
 //   { "work_chrome_profile": "Default", "default_chrome_profile": "Profile 1",
 //     "work_url_prefixes": ["https://github.com/someorg"],
-//     "machine_colors": { "vm": "#0b57d0" } }
+//     "machine_colors": { "vm": "#0b57d0" },
+//     "chrome_profile_emblems": { "me@work.example": { "text": "work", "color": "#d93025" } } }
+//
+// The last goes by the profile's name as Chrome's window titles end in it: "Me (<name>)".
 const DIR = `${hs.fs.homeDirectory()}/.config/hammerspoon_local`;
 const FILE = `${DIR}/config.json`;
 

@@ -1,9 +1,8 @@
 // Shared Chrome facts and mechanism: its bundle id, the argv contract for handing it a
-// command line, its profiles' names, and the grammar of its window titles.
+// command line, and the grammar of its window titles.
 const { must } = require('./run.js');
 
 const BUNDLE_ID = 'com.google.Chrome';
-const LOCAL_STATE = `${hs.fs.homeDirectory()}/Library/Application Support/Google/Chrome/Local State`;
 
 // Hand Chrome a URL, starting it or reaching the running one, and bring it forward:
 //   open({ profile: 'Profile 1', url: 'https://x' })
@@ -25,37 +24,6 @@ async function open({ profile, url }) {
 
 // The name inside a decorated title ("Person (name)" -> "name"), else the title itself.
 const profileShortName = (title) => title.match(/^.*? \((.+)\)$/)?.[1] ?? title;
-
-let profiles = { stamp: null, byDir: new Map() };
-
-function readProfiles() {
-  const byDir = new Map();
-  const cache = JSON.parse(hs.fs.read(LOCAL_STATE))?.profile?.info_cache ?? {};
-  for (const [dir, info] of Object.entries(cache)) {
-    // A signed 32-bit ARGB; the frame and profile_highlight_color are tints of it.
-    const argb = info.profile_color_seed;
-    if (argb !== undefined && !Number.isInteger(argb)) {
-      throw new Error(`chrome: profile ${dir} has a profile_color_seed of ${argb}, no integer`);
-    }
-    const color = argb === undefined ? null : `#${(argb & 0xffffff).toString(16).padStart(6, '0')}`;
-    byDir.set(dir, { dir, name: info.name, color });
-  }
-  return byDir;
-}
-
-// The profile that a window title's profile suffix names: { dir: 'Profile 1', color:
-// '#0b57d0' }, the color null for a profile left on the default theme. Null for a suffix
-// that names no profile Chrome records (Incognito, a guest). Local State is decoded again
-// only once Chrome has rewritten it: each HUD opening would otherwise pay for it.
-function profileOfTitle(title) {
-  const file = hs.fs.exists(LOCAL_STATE) ? hs.fs.attributes(LOCAL_STATE) : null;
-  const stamp = file && `${file.inode}:${file.modificationDate}:${file.size}`;
-  if (stamp !== profiles.stamp) profiles = { stamp, byDir: file ? readProfiles() : new Map() };
-  for (const { dir, name, color } of profiles.byDir.values()) {
-    if (name && (title === name || title.endsWith(` (${name})`))) return { dir, color };
-  }
-  return null;
-}
 
 // Chrome's accessible title names the tab group of the tab in front, between the page's
 // title and what it says of the tab's state; the last such marker is Chrome's:
@@ -91,4 +59,4 @@ function parseWindowTitle(title) {
   return { title: dropTabGroup(split.tab).replace(MEDIA_ALERT, '$1$2'), profile: split.profile };
 }
 
-module.exports = { BUNDLE_ID, open, profileShortName, profileOfTitle, parseWindowTitle };
+module.exports = { BUNDLE_ID, open, profileShortName, parseWindowTitle };
