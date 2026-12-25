@@ -195,8 +195,8 @@ class Picker:
     def copy(self, text: str) -> None:
         """Copy to the clipboard of the machine Rex's app is on, by OSC 52.
 
-        Rex (1.0.1) drops what a program wrote just before it exited when it had
-        not read it yet, so this returns once Rex has the copy.
+        Rex (1.0.1) sometimes sends no clipboard_written for a copy whose program
+        exits right after it, so this returns once Rex has stored the copy.
         """
         if not text:
             return

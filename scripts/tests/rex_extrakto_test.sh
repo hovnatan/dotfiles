@@ -102,7 +102,8 @@ before=$(pane_b)
 open "$B" && pick alpha tab
 until_ok 5 copied alpha && pass "Tab writes the pick to the clipboard, for the app to take" \
   || fail "no clipboard_written alpha: $(tail -c 300 "$WORK/events")"
-# Rex drops what a program wrote just before its exit if it had not read it yet.
+# Rex sometimes sends no clipboard_written when the program exits right after its
+# copy; a server paused at that moment makes it likely.
 rx server status --json | jq .pid >"$WORK/stall"
 writes() { grep -c '"clipboard_written"' "$WORK/events"; }
 more_than() { [ "$(writes)" -gt "$1" ]; }
