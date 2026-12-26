@@ -4,8 +4,8 @@
 # conf.d/git_prompt.fish) in a fish pane on a tmux server of its own. A stub
 # git holds `git status` until the test opens a gate, as a large repo would:
 #
-#   gate shut  -> "main" is drawn and the line takes typing
-#   gate open  -> "main *%>" replaces it, the typed text still there
+#   gate shut  -> "(main)" is drawn and the line takes typing
+#   gate open  -> "(main *%>)" replaces it, the typed text still there
 #   a command  -> the held git status is killed; `jobs` is empty, $last_pid is
 #                 the user's own job, one `exit` closes the shell
 #   a key that changes directory -> the other repo's branch
@@ -22,7 +22,8 @@ WORK=$(mktemp -d)
 SOCK="git_prompt_test_$$"
 tm() { tmux -L "$SOCK" "$@"; }
 trap 'touch "$WORK/gate"; tm kill-server 2>/dev/null; drop_work' EXIT
-mkdir -p "$WORK/home" "$WORK/bin" "$WORK/tmp"
+mkdir -p "$WORK/home/.dotfiles" "$WORK/bin" "$WORK/tmp"
+echo gruvbox >"$WORK/home/.dotfiles/theme"
 GIT=$(command -v git)
 
 export GIT_CONFIG_GLOBAL="$WORK/gitconfig" GIT_CONFIG_NOSYSTEM=1
@@ -85,17 +86,17 @@ expect() {
 type_line() { tm send-keys -t t -l "$1" && tm send-keys -t t Enter; }
 
 expect "git status is held by the gate" status_held
-expect "the branch alone while git status runs" prompt_is "main" "❯"
+expect "the branch alone while git status runs" prompt_is "(main)" ">"
 tm send-keys -t t -l "echo typed"
-expect "the line takes typing meanwhile" prompt_is "main" "❯ echo typed"
+expect "the line takes typing meanwhile" prompt_is "(main)" "> echo typed"
 touch "$WORK/gate"
-expect "the markers follow, the typed text kept" prompt_is "main *%>" "❯ echo typed"
+expect "the markers follow, the typed text kept" prompt_is "(main *%>)" "> echo typed"
 
 rm "$WORK/gate" "$WORK/status_pids"
 type_line ""
 expect "a new prompt starts a new git status" status_held
 type_line "command sleep 98 & set -g mine \$last_pid"
-expect "the next prompt" prompt_is "main" "❯"
+expect "the next prompt" prompt_is "(main)" ">"
 type_line "test \$last_pid = \$mine; and echo last_pid_(echo kept)"
 expect "\$last_pid is the user's own job" shows last_pid_kept
 type_line "kill \$mine; wait; jobs; echo jobs_(jobs | count)"
@@ -105,7 +106,7 @@ rm "$WORK/status_pids"
 type_line ""
 expect "git status is held again" status_held
 tm send-keys -t t C-t
-expect "a key that changes directory: the other branch" prompt_is "other" "❯"
+expect "a key that changes directory: the other branch" prompt_is "(other)" ">"
 type_line "exit"
 tmux_gone() { ! tm has-session 2>/dev/null; }
 expect "one exit closes the shell" tmux_gone

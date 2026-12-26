@@ -2,9 +2,9 @@
 # when a background job has them (git status takes a second in a repo of 130k
 # files):
 #
-#   main          the job is running, or: nothing changed, level with upstream
-#   main *+%>     changed, staged, untracked files; ahead of upstream (< behind)
-#   main|MERGING  a merge or a rebase under way
+#   (main)          the job is running, or: nothing changed, level with upstream
+#   (main *+%>)     changed, staged, untracked files; ahead of upstream (< behind)
+#   (main|MERGING)  a merge or a rebase under way
 status is-interactive; or return
 
 set -g __fish_git_prompt_color_merging yellow
@@ -22,7 +22,7 @@ end
 function __git_prompt_start --on-event fish_prompt
     __git_prompt_cancel
     set -g __git_prompt_waiting
-    set -g __git_prompt_text (fish_git_prompt %s)
+    set -g __git_prompt_text (fish_git_prompt)
     test -n "$__git_prompt_text"; or return
 
     set -q __git_prompt_file; or set -g __git_prompt_file (mktemp)
@@ -39,7 +39,7 @@ function __git_prompt_start --on-event fish_prompt
         set -g __fish_git_prompt_showuntrackedfiles 1
         set -g __fish_git_prompt_showupstream auto
         set -g __fish_git_prompt_char_upstream_equal ""
-        fish_git_prompt %s' </dev/null >$__git_prompt_file 2>&1 &
+        fish_git_prompt' </dev/null >$__git_prompt_file 2>&1 &
     status job-control interactive
     set -g __git_prompt_job $last_pid
     set -g last_pid $users_last_pid
@@ -49,8 +49,8 @@ function __git_prompt_start --on-event fish_prompt
         # no exit event for a disowned one.
         set -e __git_prompt_job
         # One line: git's errors, if any, land in the prompt.
-        set -g __git_prompt_text (string join ' ' <$__git_prompt_file)
-        test $argv[3] -eq 0; or set __git_prompt_text "$__git_prompt_text [git markers: exit $argv[3]]"
+        set -g __git_prompt_text ' '(string join ' ' <$__git_prompt_file | string trim)
+        test $argv[3] -eq 0; or set -a __git_prompt_text " [git markers: exit $argv[3]]"
         commandline -f repaint
     end
 end
