@@ -4,7 +4,7 @@ function fish_prompt --description 'Write out the prompt'
     set -l normal (set_color normal)
 
     set -l color_cwd $fish_color_cwd
-    set -l suffix '>'
+    set -l suffix '❯'
     if contains -- "$USER" root toor
         set suffix '#'
         set -q fish_color_cwd_root; and set color_cwd $fish_color_cwd_root
@@ -63,5 +63,5 @@ function fish_prompt --description 'Write out the prompt'
         set left $left(string repeat -n $gap ' ')$right
     end
     echo $left
-    echo -n "$suffix "
+    echo -n (set_color $color_cwd)"$suffix$normal "
 end
