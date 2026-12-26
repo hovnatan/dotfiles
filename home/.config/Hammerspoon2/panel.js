@@ -3,12 +3,15 @@
 // goes:
 //
 //   const view = panel.create({ name: 'picker', page: 'picker.html', radius: 14, log, failure,
-//                               handlers: { pick: (message) => ... }, onDismiss, onClose });
+//                               handlers: { pick: (message) => ... },
+//                               onSeen, onDismiss, onClose });
 //   view.show(data, frame, check);      check(what render() returned) -> a detail for the log
 //
-//   show --the window up, its page and glass not seen; render(data)--> page --result--> check()
-//   page --drawn, two animation frames on: seen, and "painted"--> the glass seen with it
-//        none within REVEAL seconds --> closed, the keyboard given back, alerted
+//   show --the window in its place, still blank; render(data)--> page --result--> check()
+//   page --rendered, in its next animation frame: "painted"--> the glass seen with it
+//        --a frame later: "drawn"--> Hammerspoon activated, for the keyboard; onSeen(), for
+//             what would hold up the opening
+//        none within DRAW seconds --> closed, the keyboard given back, alerted
 //   page --any other action--> handlers[action](message)
 //   the keyboard lost (a click elsewhere, Cmd-Tab) --> closed, onDismiss(); nothing
 //        activated, the user went somewhere
@@ -18,14 +21,20 @@
 //   closed, by any of these or by the caller --> onClose(); the page blank, the glass goes
 //        with it, not before: giving the keyboard back holds the page up for some frames
 //
-// Hammerspoon is the active app while a panel is up. A pick does not activate the app
+// Hammerspoon is the active app once a panel is seen. A pick does not activate the app
 // before (pick(), below): what was picked comes forward, and an activation first would
 // land on the window that was in front, for as long as the switch takes.
 //
-// The page is loaded once and kept: a first load starts a WebKit process. A hidden page
-// does not paint, so the next opening would flash the last one's rows: the page is blanked
-// before its window is hidden, and seen again once the new rows are drawn. A window here
-// has no transparency of its own to do this with.
+// The page is loaded once and kept: a first load starts a WebKit process. Nor is its window
+// ever hidden, for WebKit puts the page of a hidden one to sleep, and waking it was most of
+// what an opening took (first frame 21 to 63 ms after the call, 4 to 8 in a window that was
+// up; 2026-12-25). Closed, the page is blanked and the window parked with one pixel on the
+// screen: with none it counts as hidden. A blank window still takes the clicks on it, so
+// that pixel is in a corner where there is nothing to click.
+//
+// The window moves before the page draws, as WebKit draws only what is on the screen: moved
+// after, the glass was up empty for 33 to 67 ms. Activating Hammerspoon blocks for 10 to
+// 50 ms, and the page's frames with it, so that comes last (2026-12-25).
 //
 // Page and glass are two processes, a frame apart at times, and rows with no glass behind
 // them are what the eye catches. The glass answers a message a frame sooner than WebKit
@@ -35,38 +44,41 @@
 // One panel is up at a time: there is one glass, and one keyboard to give back.
 const glass = require('./glass.js');
 
-const REVEAL = 1; // seconds; ten times what a page takes (73 to 133 ms, 2026-12-25)
-const HIDE = 0.3; // seconds the page has to say it is blank
+const DRAW = 1; // seconds the page has to say it has drawn
+const BLANK = 0.3; // seconds the page has to say it is blank
 const DIR = hs.appinfo.configDir;
-const self = () => hs.application.fromPID(hs.appinfo.pid);
+// Kept: looking it up took 7 to 15 ms of an opening.
+const self = hs.application.fromPID(hs.appinfo.pid);
+if (!self) throw new Error('macOS does not list Hammerspoon 2 among the running apps');
 
 // Run in every page, before its own scripts.
 const PAGE_SCRIPT = `
 document.addEventListener('contextmenu', (e) => e.preventDefault(), true);
 const tellPanel = (message) => window.webkit.messageHandlers.panel.postMessage(message);
-const onceDrawn = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
 window.addEventListener('blur', () => tellPanel({ action: 'blur' }));
 window.addEventListener('load', () => tellPanel({ action: 'loaded' }));
-let lastOpening = 0;
+let closing = false;
 function drawPanel(opening, w, h, data) {
-  lastOpening = opening;
+  closing = false;
   // The page hears of its window's new size only later, and render() scrolls by it.
   Object.assign(document.documentElement.style, { width: w + 'px', height: h + 'px' });
   const result = render(data);
-  onceDrawn(() => {
-    if (opening !== lastOpening) return;
-    document.body.style.opacity = 1;
+  document.body.style.opacity = 1;
+  requestAnimationFrame(() => {
     tellPanel({ action: 'painted', opening });
+    requestAnimationFrame(() => tellPanel({ action: 'drawn', opening }));
   });
   return result;
 }
 function blankPanel(opening) {
-  lastOpening = 0;
+  closing = true;
   requestAnimationFrame(() => {
-    if (lastOpening !== 0) return;
+    if (!closing) return;
     document.body.style.opacity = 0;
-    requestAnimationFrame(() => tellPanel({ action: 'blank', opening }));
-    onceDrawn(() => tellPanel({ action: 'blanked', opening }));
+    requestAnimationFrame(() => {
+      tellPanel({ action: 'blank', opening });
+      requestAnimationFrame(() => tellPanel({ action: 'blanked', opening }));
+    });
   });
 }`;
 
@@ -93,6 +105,13 @@ function focusedScreen() {
   return screen;
 }
 
+// The bottom right corner of the screen furthest right, and of those the lowest: a window
+// begun there reaches onto no other screen.
+function outerCorner() {
+  const corners = hs.screen.all().map(({ fullFrame: { x, y, w, h } }) => ({ x: x + w, y: y + h }));
+  return corners.sort((a, b) => b.x - a.x || b.y - a.y)[0];
+}
+
 const centered = ({ x, y, w, h }, width, height) => ({
   x: x + Math.floor((w - width) / 2),
   y: y + Math.floor((h - height) / 2),
@@ -117,12 +136,22 @@ function pageOf(name) {
   return html;
 }
 
-function create({ name, page, radius, log, failure, handlers, onDismiss = () => {}, onClose = () => {} }) {
+function create({
+  name,
+  page,
+  radius,
+  log,
+  failure,
+  handlers,
+  onSeen = () => {},
+  onDismiss = () => {},
+  onClose = () => {},
+}) {
   const { fail, guarded } = failure;
   let loaded = false;
   let opening = 0; // which one this is: a message from an earlier one is told apart by it
-  let revealTimer = null;
-  let hideTimer = null;
+  let askedAt = 0;
+  let timer = null; // for the page to say it has drawn, or once closed that it is blank
 
   const view = hs.ui
     .webview()
@@ -135,25 +164,31 @@ function create({ name, page, radius, log, failure, handlers, onDismiss = () => 
     .titled(false)
     .backgroundColor('clear')
     .level('popUpMenu')
-    .behaviorList(['moveToActiveSpace', 'fullScreenAuxiliary'])
-    .allowKeyboardFocus(true)
+    .behaviorList(['canJoinAllSpaces', 'fullScreenAuxiliary', 'stationary', 'ignoresCycle'])
     .acceptFirstClick(true)
     .webview(view);
 
   const isOpen = () => up === dismiss;
 
-  function stopTimers() {
-    revealTimer?.stop();
-    hideTimer?.stop();
-    revealTimer = null;
-    hideTimer = null;
+  function stopTimer() {
+    timer?.stop();
+    timer = null;
   }
 
-  function hideWindow() {
-    hideTimer?.stop();
-    hideTimer = null;
+  function park() {
+    const corner = outerCorner();
+    // No display: the next one parks it.
+    if (!corner) return;
+    window
+      .allowKeyboardFocus(false)
+      .setFrame({ x: corner.x - 1, y: corner.y - 1 })
+      .show();
+  }
+
+  function afterBlank() {
+    stopTimer();
     if (!up) glass.hide();
-    window.hide();
+    park();
   }
 
   // With `giveBack` the app before is activated again, so its window has the keyboard;
@@ -162,9 +197,9 @@ function create({ name, page, radius, log, failure, handlers, onDismiss = () => 
     const before = previous;
     up = null;
     previous = null;
-    stopTimers();
+    stopTimer();
     view.execJS(`blankPanel(${opening})`);
-    hideTimer = hs.timer.doAfter(HIDE, hideWindow);
+    timer = hs.timer.doAfter(BLANK, () => guarded(afterBlank));
     if (giveBack) before?.activate(false);
     log(`closed: ${why}${giveBack && before ? `, back to ${before.bundleID}` : ''}`);
     onClose();
@@ -186,14 +221,17 @@ function create({ name, page, radius, log, failure, handlers, onDismiss = () => 
     } else if (which !== opening) {
       log(`${action} opening ${which}, now at ${opening}: dropped`);
     } else if (action === 'painted' && isOpen()) {
-      revealTimer?.stop();
-      revealTimer = null;
       glass.show();
-      log(`painted: opening ${opening}`);
+      log(`painted: opening ${opening}, in ${Date.now() - askedAt} ms`);
+    } else if (action === 'drawn' && isOpen()) {
+      stopTimer();
+      window.show();
+      self.activate(true);
+      onSeen();
     } else if (action === 'blank' && !up) {
       glass.hide();
     } else if (action === 'blanked' && !isOpen()) {
-      hideWindow();
+      afterBlank();
     }
   }
 
@@ -215,12 +253,18 @@ function create({ name, page, radius, log, failure, handlers, onDismiss = () => 
     );
   }
 
+  park();
+  hs.screen.on('change', () => {
+    if (!isOpen()) guarded(park);
+  });
+
   return {
     isOpen,
 
     show(data, at, check) {
       if (!loaded) fail('its page is still loading (Hammerspoon has just reloaded?): try again in a moment');
-      stopTimers();
+      askedAt = Date.now();
+      stopTimer();
       opening += 1;
       const current = opening;
       const front = hs.application.frontmost();
@@ -229,19 +273,18 @@ function create({ name, page, radius, log, failure, handlers, onDismiss = () => 
       previous = before;
       up = dismiss;
       glass.place(at, radius);
-      window.setFrame(at).show();
-      self().activate(true);
-      revealTimer = hs.timer.doAfter(REVEAL, () => guarded(neverPainted));
+      window.allowKeyboardFocus(true).setFrame(at);
       evaluate(`return drawPanel(${current}, ${at.w}, ${at.h}, ${JSON.stringify(data)})`, (result) => {
         if (current !== opening) return;
         const place = `${at.w}x${at.h} at (${at.x}, ${at.y})`;
         log(`shown: ${check(result)}, ${place}; in front before: ${previous?.bundleID ?? 'none'}`);
       });
+      timer = hs.timer.doAfter(DRAW, () => guarded(neverDrawn));
 
-      function neverPainted() {
-        hide('never painted', true);
+      function neverDrawn() {
+        hide('never drawn', true);
         onDismiss();
-        fail(`the page did not paint within ${REVEAL} s: nothing to see, so closed`);
+        fail(`the page did not draw within ${DRAW} s, so closed`);
       }
     },
 

@@ -11,6 +11,7 @@ const use = (id) => {
   d.focusEvents(id);
   d.runTimers(2);
 };
+const SETTLE = 0.3;
 const SAVED = (session) => ({ 'windows.order': JSON.stringify({ session, ids: [104, 103] }) });
 
 async function main() {
@@ -84,7 +85,17 @@ async function main() {
     assert.deepEqual(world.focused, [103]);
   });
 
-  await test('a window found by coming to another Space, which no event tells of, is kept too', () => {
+  await test('coming to another Space has its windows listed a moment later', () => {
+    const windows = d.load('windows.js');
+    world.windows.push(d.window(105));
+    d.tell('spaceChange');
+    d.tell('spaceChange');
+    assert.equal(world.timers.filter(({ seconds }) => seconds === SETTLE).length, 1);
+    d.runTimers(SETTLE);
+    assert.equal(windows.all().length, 5);
+  });
+
+  await test('a window found later than that is listed after the next Dwell', () => {
     const windows = d.load('windows.js');
     world.windows.push(d.window(105));
     use(103);
@@ -93,12 +104,16 @@ async function main() {
     assert.equal(windows.all().length, 5);
   });
 
-  await test('a window that has closed goes, also one its app keeps out of sight', () => {
+  await test('a window that has closed goes at once, one its app keeps out of sight a moment later', () => {
     const windows = d.load('windows.js');
     const [, closed, hidden] = world.windows;
     world.windows = world.windows.filter((win) => win !== closed && win !== hidden);
     closed.role = null;
     hidden.spaces = [];
+    world.onWindow.windowRejected({ id: closed.id });
+    world.onWindow.windowRejected({ id: hidden.id });
+    assert.deepEqual(ids(windows), [101, 103, 104]);
+    d.runTimers(SETTLE);
     assert.deepEqual(ids(windows), [101, 104]);
     assert.throws(() => windows.focus(102), /window 102 has closed/);
   });

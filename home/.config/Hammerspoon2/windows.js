@@ -8,9 +8,14 @@
 // Chrome's were at 14,935 and up (2026-12-25). A window kept here is asked itself whether
 // it is still there. One on another Space since before Hammerspoon 2 started is missing
 // until that Space is next shown.
+//
+// Finding them took 20 to 47 ms of an opening of the HUD, reading the ones known 3 to 8
+// (2026-12-25), so all() only reads: they are found anew by a scan, after what can change
+// which there are.
 const { run } = require('./run.js');
 
 const DWELL = 2;
+const SETTLE = 0.3; // seconds from a change to the scan: changes come in bursts
 const SAVED = 'windows.order';
 
 const log = require('./event_log.js').create('windows');
@@ -20,8 +25,11 @@ const order = require('./window_order.js').create();
 // Any window of a standard role; the menu bar's own come and go as dialogs.
 const filter = hs.windowfilter.create({}).rejectApp('MenuBarAgent');
 
-// Each window found, by id, until it says it has closed.
+// Each window found, by id, until it says it has closed: { win, appName, appBundleId,
+// tracked }. Hammerspoon 2 has the tracked ones now, and so tells of their closing; the
+// others are asked.
 const kept = new Map();
+let scanTimer = null;
 
 let dwell = null;
 // When the WindowServer started: window ids are given out anew by each one, so an order
@@ -44,28 +52,45 @@ function onFocus(id) {
     dwell = null;
     guarded(() => {
       save(order.dwelled(id));
-      // Those found by coming to another Space are told of by no event.
-      windows();
+      // For windows Hammerspoon 2 finds later than SETTLE after coming to their Space.
+      scan();
     });
   });
 }
 
 // Locked, a window has no answer to give.
-const isGone = (win) => !hs.power.isScreenLocked && (win.role !== 'AXWindow' || win.spaces.length === 0);
+const hasClosed = (win) => !hs.power.isScreenLocked && win.role !== 'AXWindow';
+// Also one its app keeps out of sight. The Spaces take 1 ms a window: not for listed().
+const isGone = (win) => hasClosed(win) || (!hs.power.isScreenLocked && win.spaces.length === 0);
 
-// Takes in what Hammerspoon 2 lists now, and returns every window there is, by id.
-function windows() {
-  const found = new Set();
-  for (const win of filter.windows('focusedLast')) {
-    kept.set(win.id, win);
-    found.add(win.id);
-  }
-  for (const [id, win] of kept) if (!found.has(id) && isGone(win)) kept.delete(id);
-  return kept;
+function keep(win) {
+  const { name, bundleID } = win.application ?? {};
+  kept.set(win.id, { win, appName: name ?? '', appBundleId: bundleID ?? '', tracked: true });
 }
 
-const keep = (win) => kept.set(win.id, win);
+// Takes in what Hammerspoon 2 lists now, and drops the windows that have closed.
+function scan() {
+  scanTimer?.stop();
+  scanTimer = null;
+  for (const one of kept.values()) one.tracked = false;
+  for (const win of filter.windows('focusedLast')) keep(win);
+  for (const [id, { win, tracked }] of kept) if (!tracked && isGone(win)) kept.delete(id);
+}
+
+function scanSoon() {
+  scanTimer ??= hs.timer.doAfter(SETTLE, () => guarded(scan));
+}
+
 filter.on('windowCreated', (win) => guarded(keep, win));
+// Closed, or forgotten under the lock screen.
+filter.on('windowRejected', ({ id }) =>
+  guarded(() => {
+    if (kept.has(id)) kept.get(id).tracked = false;
+    scanSoon();
+  }),
+);
+// The windows found by coming to another Space are told of by no event of their own.
+hs.screen.on('spaceChange', scanSoon);
 filter.on('windowFocused', (win) =>
   guarded(() => {
     keep(win);
@@ -79,15 +104,21 @@ filter.on('windowUnfocused', (win) =>
   }),
 );
 
-hs.power.on('screensDidLock', () => guarded(() => log(`locked: ${windows().size} windows`)));
+hs.power.on('screensDidLock', () =>
+  guarded(() => {
+    scan();
+    log(`locked: ${kept.size} windows`);
+  }),
+);
 hs.power.on('screensDidUnlock', () =>
   guarded(() => {
     const before = kept.size;
-    log(`unlocked: ${windows().size} of ${before} windows still there`);
+    scan();
+    log(`unlocked: ${kept.size} of ${before} windows still there`);
   }),
 );
 
-windows();
+scan();
 const focusedNow = hs.window.focusedWindow();
 if (focusedNow) onFocus(focusedNow.id);
 
@@ -103,25 +134,20 @@ async function restore() {
 
 guarded(restore);
 
-const bundleOf = (win) => win.application?.bundleID ?? '';
-
 // Asked of the wanted alone: a title is a question to the window's app.
 function listed(wanted) {
-  const byId = windows();
   return order
-    .sort([...byId.keys()])
-    .filter((id) => wanted(byId.get(id)))
-    .map((id) => {
-      const win = byId.get(id);
-      return {
-        id,
-        title: win.title ?? '',
-        appName: win.application?.name ?? '',
-        appBundleId: bundleOf(win),
-        isMinimized: win.isMinimized,
-        isCurrent: order.isCurrent(id),
-      };
-    });
+    .sort([...kept.keys()])
+    .map((id) => kept.get(id))
+    .filter((one) => wanted(one) && (one.tracked || !hasClosed(one.win)))
+    .map(({ win, appName, appBundleId }) => ({
+      id: win.id,
+      title: win.title ?? '',
+      appName,
+      appBundleId,
+      isMinimized: win.isMinimized,
+      isCurrent: order.isCurrent(win.id),
+    }));
 }
 
 // Every window, e.g. { id: 19321, title: '[vm/api]', appName: 'Ghostty',
@@ -130,8 +156,10 @@ function listed(wanted) {
 const all = () => listed(() => true);
 
 // Those of the app `bundle`: out of `list` (all's) where the caller has it.
-const ofApp = (bundle, list) =>
-  list ? list.filter((win) => win.appBundleId === bundle) : listed((win) => bundleOf(win) === bundle);
+function ofApp(bundle, list) {
+  const isOf = (one) => one.appBundleId === bundle;
+  return list ? list.filter(isOf) : listed(isOf);
+}
 
 // Whether `list` (all's, or an app's of them) begins with the current window. Not so when
 // no window has the focus: a step from "the current one" then starts before the first.
@@ -139,7 +167,7 @@ const leadsWithCurrent = (list) => list[0]?.isCurrent === true;
 
 // Brings the window `id` to front, switching to its Space.
 function focus(id) {
-  const win = kept.get(id);
+  const win = kept.get(id)?.win;
   if (!win || isGone(win)) fail(`window ${id} has closed`);
   if (!win.focus()) fail(`macOS did not bring window ${id} forward`);
 }

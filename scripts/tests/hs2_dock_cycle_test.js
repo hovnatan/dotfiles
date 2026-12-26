@@ -197,7 +197,7 @@ test('a minimized window is not walked to', () => {
 
 test('a list that throws is alerted, and the click left to the Dock', () => {
   onChrome();
-  Object.defineProperty(world, 'windows', {
+  Object.defineProperty(world.windows[0], 'title', {
     get: () => {
       throw new Error('no list');
     },

@@ -63,10 +63,10 @@ test('a middle click opens it on its up, the row before the current one under th
   assert(middle('Down').swallowed);
   assert(middle('Dragged').swallowed);
   d.runTimers(0);
-  assert(!world.page.shown);
+  assert(page.parked());
   assert(middle('Up').swallowed);
   d.runTimers(0);
-  assert(world.page.shown);
+  assert(!page.parked());
   const { panes, activePane, sizes } = page.data();
   assert.equal(activePane, 'chrome_windows');
   assert.equal(panes.chrome_windows.selected, 1);
@@ -100,7 +100,7 @@ test('a lookup that fails is alerted and lets the click through whole', () => {
   });
   assert.deepEqual(middleClick(), [false, false]);
   assert.match(world.alerts[0], /AX is off/);
-  assert(!world.page.shown);
+  assert(page.parked());
 });
 
 test('Option and a middle click is a plain one for the app; other modifiers are left alone', () => {
@@ -182,7 +182,7 @@ test('banners that cannot be read are marked so, and the HUD still opens', () =>
     },
   }).toggle();
   assert.equal(tile('clear_notifications').badge, '?');
-  assert(world.page.shown);
+  assert(!page.parked());
 });
 
 test('the eye-break pane has the rows and the last idle time eye_breaks.js gives', () => {
@@ -245,6 +245,8 @@ const icons = test('icons go to the page once; a plain one until the rendered is
   answer();
   assert.match(page.data().icons['fallback:com.google.Chrome'], IMAGE_URL);
   assert(Object.keys(page.data().icons).some((name) => name.startsWith('symbol:')));
+  assert.equal(world.tasks.length, 0);
+  page.drawn();
   const task = world.tasks.find(({ path }) => path.endsWith('app_icons.swift'));
   assert(task.args.includes(CHROME.bundleID));
   task.finish(0, JSON.stringify({ 'light:com.google.Chrome': 'L', 'dark:com.google.Chrome': 'D' }));

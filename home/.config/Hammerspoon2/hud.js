@@ -49,6 +49,10 @@ const view = panel.create({
   radius: SIZES['shell-radius'],
   log,
   failure,
+  onSeen() {
+    icons.flush();
+    sessions.flush();
+  },
   onClose: () => onClosed(),
   handlers: {
     cancel: () => view.close('cancelled'),
@@ -125,8 +129,6 @@ function showPayload(payload, app, point) {
     content.sent(payload.icons);
     return `pane ${payload.activePane}, over ${app?.bundle ?? 'no app'}`;
   });
-  icons.flush();
-  sessions.flush();
 }
 
 function openAt(point, target) {

@@ -191,6 +191,7 @@ function stubHs() {
       },
     },
     window: { focusedWindow: () => find(world.hasFocus) },
+    screen: { on },
     application: {
       frontmost: () => world.front,
       pathForBundleID: (bundle) => world.paths[bundle] ?? null,

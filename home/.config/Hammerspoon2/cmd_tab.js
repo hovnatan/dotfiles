@@ -48,7 +48,7 @@ const STEP_KEYS = new Map([
 ]);
 const MAX_TAP = 300; // ms
 
-// How long ⌘ stays down, once the list has come, before the HUD shows. Most switches are
+// How long ⌘ stays down, from the switch key, before the HUD shows. Most switches are
 // let go of sooner and need none: of 106 on 2026-12-01, with no delay, 33 ended before the
 // HUD had rendered and 40 within 100 ms of it showing.
 const SHOW_DELAY = 0.1; // seconds
@@ -59,6 +59,7 @@ let cmdDownAt = null;
 
 // The switch under way, else null:
 //   key          SWITCH_KEYS' entry for the key that began it
+//   startedAt    when that was, in ms
 //   steps        rows to step from the window in front, until the list comes
 //   ending       commit or search, asked for before the list came
 //   shiftDown    ⇧ is held, so only its next going down is a step back
@@ -133,7 +134,8 @@ function list(sw) {
   } else if (hud.isOpen()) {
     showHud(sw);
   } else {
-    sw.showTimer = hs.timer.doAfter(SHOW_DELAY, () => switchStep(showHud, sw));
+    const left = Math.max(0, SHOW_DELAY - (Date.now() - sw.startedAt) / 1000);
+    sw.showTimer = hs.timer.doAfter(left, () => switchStep(showHud, sw));
   }
 }
 
@@ -164,7 +166,7 @@ function finish(ending) {
 
 function startSwitch(key, shiftDown) {
   endSwitch();
-  current = { key, steps: shiftDown ? -1 : 1, shiftDown };
+  current = { key, startedAt: Date.now(), steps: shiftDown ? -1 : 1, shiftDown };
   defer(switchStep, list, current);
 }
 

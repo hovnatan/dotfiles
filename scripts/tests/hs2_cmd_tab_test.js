@@ -82,7 +82,7 @@ test('a flick brings the window before forward with no HUD', () => {
   cmdUp();
   assert.deepEqual(world.focused, [102]);
   d.runTimers(DELAY);
-  assert(!world.page.shown);
+  assert(page.parked());
 });
 
 test('repeating the key steps on, wrapping; Shift steps back', () => {
@@ -114,7 +114,7 @@ test('held on, the HUD shows on the row stepped to, and its page has the rest', 
   setUp();
   tab();
   d.runTimers(DELAY);
-  assert(world.page.shown);
+  assert(!page.parked());
   const { activePane, panes, switchMode } = page.data();
   assert.deepEqual([activePane, panes.all_windows.selected, switchMode], ['all_windows', 1, '⌘⇥']);
   answer();
@@ -218,8 +218,11 @@ test('a pick by mouse ends the switch with Command still down', () => {
 
 test('windows that cannot be listed end the switch: later keys pass', () => {
   setUp();
-  hs.windowfilter.create().windows = null;
-  world.windows = null;
+  Object.defineProperty(world.windows[0], 'title', {
+    get() {
+      throw new Error('no title');
+    },
+  });
   key('tab', CMD);
   d.runTimers(0);
   assert.equal(world.alerts.length, 1);

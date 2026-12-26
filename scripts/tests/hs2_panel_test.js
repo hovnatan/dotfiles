@@ -5,14 +5,15 @@ const { test, finish } = require('./node_runner.js');
 const d = require('./hs2_doubles.js');
 const ui = require('./hs2_ui_doubles.js');
 const { page } = ui;
+const { parked } = page;
 const { world } = d;
 
 const ROWS = [
   { id: 'a', title: 'one', detail: '1' },
   { id: 'b', title: 'two', detail: '2' },
 ];
-const REVEAL = 1;
-const HIDE = 0.3;
+const DRAW = 1;
+const BLANK = 0.3;
 let picked;
 let cancels;
 
@@ -34,19 +35,20 @@ function setUp({ open = true, onPick = (id) => picked.push(id), ...world } = {})
 const send = (message) => world.page.messages.picker(message);
 const lastGlass = () => world.glass.at(-1)?.cmd;
 
-test('it opens over the app in front, the glass in place but seen only with the page', () => {
+test('it opens in place, the glass seen with its page, and takes the keyboard a frame later', () => {
   setUp();
-  assert(world.page.shown);
-  assert.deepEqual(world.activated, ['self']);
+  assert(!parked());
   assert.deepEqual(page.data().rows, ROWS);
-  const { w: width, h: height } = world.page.frame;
-  assert(world.page.evals.at(-1).body.includes(`drawPanel(1, ${width}, ${height}, `));
-  page.answer(2);
   const { x, y, w, h } = world.page.frame;
+  assert(world.page.evals.at(-1).body.includes(`drawPanel(1, ${w}, ${h}, `));
+  page.answer(2);
   assert.deepEqual(world.glass, [{ cmd: 'place', x, y, w, h, radius: world.glass[0].radius }]);
   page.painted();
   assert.equal(lastGlass(), 'show');
-  assert(!world.timers.some(({ seconds }) => seconds === REVEAL));
+  assert.deepEqual(world.activated, []);
+  world.page.messages.panel({ action: 'drawn', opening: 1 });
+  assert.deepEqual(world.activated, ['self']);
+  assert(!world.timers.some(({ seconds }) => seconds === DRAW));
 });
 
 test('it is in the middle of the screen of the focused window', () => {
@@ -59,7 +61,7 @@ test('it is in the middle of the screen of the focused window', () => {
 
 test('a pick gives the keyboard back, and is no cancel', () => {
   setUp();
-  page.painted();
+  page.drawn();
   send({ action: 'pick', id: 'b' });
   assert.deepEqual(picked, ['b']);
   assert.deepEqual(world.activated, ['self', d.chrome.bundleID]);
@@ -72,6 +74,7 @@ test('so does a pick that fails, which is alerted', () => {
       throw new Error('window gone');
     },
   });
+  page.drawn();
   send({ action: 'pick', id: 'b' });
   assert.deepEqual(world.activated, ['self', d.chrome.bundleID]);
   assert.match(world.alerts[0], /window gone/);
@@ -79,49 +82,71 @@ test('so does a pick that fails, which is alerted', () => {
 
 test('Esc gives the keyboard back to the app before', () => {
   setUp();
+  page.drawn();
   send({ action: 'cancel' });
   assert.deepEqual(world.activated, ['self', d.chrome.bundleID]);
   assert.equal(cancels, 1);
 });
 
-test('the window goes once its page is blank, or after a moment without word of it', () => {
+test('the window is parked once its page is blank, or after a moment without word of it', () => {
   setUp();
+  page.drawn();
   send({ action: 'cancel' });
-  assert(world.page.shown);
+  assert(!parked());
   assert.match(world.page.scripts.at(-1), /blankPanel/);
   page.blanked();
-  assert(!world.page.shown);
+  assert(parked());
 
   setUp();
   send({ action: 'cancel' });
-  d.runTimers(HIDE);
-  assert(!world.page.shown);
+  d.runTimers(BLANK);
+  assert(parked());
+});
+
+test('it is parked from the start, on the outermost screen, and again when the screens change', () => {
+  setUp({ open: false });
+  assert(parked());
+  world.screens = [ui.SCREEN, { fullFrame: { x: 1920, y: -200, w: 1000, h: 800 } }];
+  d.tell('change');
+  assert.deepEqual([world.page.frame.x, world.page.frame.y], [2919, 599]);
+  world.screens = [];
+  d.tell('change');
+  assert.equal(world.alerts.length, 0);
+});
+
+test('a change of screens leaves one that is up where it is', () => {
+  setUp();
+  d.tell('change');
+  assert(!parked());
 });
 
 test('the glass goes with the page, not before it', () => {
   setUp();
-  page.painted();
+  page.drawn();
   send({ action: 'cancel' });
   assert.equal(lastGlass(), 'show');
   page.blank();
   assert.equal(lastGlass(), 'hide');
 
   setUp();
-  page.painted();
+  page.drawn();
   send({ action: 'cancel' });
-  d.runTimers(HIDE);
+  d.runTimers(BLANK);
   assert.equal(lastGlass(), 'hide');
 });
 
 test('opened again while going, it stays', () => {
   const ask = setUp();
+  page.drawn();
   send({ action: 'cancel' });
   ask.show(ROWS);
   page.blank(1);
   page.blanked(1);
-  d.runTimers(HIDE);
+  d.runTimers(BLANK);
   assert.equal(lastGlass(), 'place');
-  assert(world.page.shown);
+  page.drawn();
+  assert.equal(lastGlass(), 'show');
+  assert(!parked());
 });
 
 test('another app coming forward, or the page losing the keyboard, closes it for good', () => {
@@ -130,6 +155,7 @@ test('another app coming forward, or the page losing the keyboard, closes it for
     () => world.page.messages.panel({ action: 'blur' }),
   ]) {
     setUp();
+    page.drawn();
     lose();
     assert.equal(cancels, 1);
     assert.deepEqual(world.activated, ['self']);
@@ -140,17 +166,17 @@ test('another app coming forward, or the page losing the keyboard, closes it for
 
 test('another panel takes its place: glass, page, and the app the keyboard goes back to', () => {
   setUp();
-  page.painted();
+  page.drawn();
   const under = world.page;
   world.front = { pid: 1, bundleID: d.SELF };
   const over = require(`${d.config}/picker.js`).create({ onPick() {}, onCancel() {} });
   page.loaded();
   over.show(ROWS);
   assert.equal(cancels, 1);
-  page.painted();
+  page.drawn();
   under.messages.panel({ action: 'blank', opening: 1 });
-  d.runTimers(HIDE);
-  assert.deepEqual([under.shown, world.page.shown, lastGlass()], [false, true, 'show']);
+  d.runTimers(BLANK);
+  assert.deepEqual([parked(under), parked(), lastGlass()], [true, false, 'show']);
   send({ action: 'cancel' });
   assert.deepEqual(world.activated, ['self', 'self', d.chrome.bundleID]);
   assert.equal(cancels, 1);
@@ -162,12 +188,12 @@ test("Hammerspoon's own coming forward leaves it up", () => {
   assert.equal(cancels, 0);
 });
 
-test('a page that never paints is closed, alerted, and the keyboard given back', () => {
+test('a page that never draws is closed, alerted, and the keyboard given back', () => {
   setUp();
-  d.runTimers(REVEAL);
-  assert.deepEqual(world.activated, ['self', d.chrome.bundleID]);
+  d.runTimers(DRAW);
+  assert.deepEqual(world.activated, [d.chrome.bundleID]);
   assert.equal(cancels, 1);
-  assert.match(world.alerts[0], /did not paint/);
+  assert.match(world.alerts[0], /did not draw/);
 });
 
 test("an earlier opening's painted shows no glass for this one, nor one after closing", () => {
@@ -201,6 +227,7 @@ test('before its page has loaded an opening says to try again', () => {
 
 test('a reload with it up gives the keyboard back', () => {
   setUp();
+  page.drawn();
   hs.onShutdown();
   assert.deepEqual(world.activated, ['self', d.chrome.bundleID]);
 });
@@ -211,7 +238,7 @@ test('the glass helper is started again by the next opening after it ended', () 
   world.helpers[0].ended(1);
   assert.match(world.alerts[0], /glass helper ended \(1\)/);
   ask.show(ROWS);
-  page.painted();
+  page.drawn();
   assert.equal(world.helpers.length, 2);
   assert.equal(lastGlass(), 'show');
 });

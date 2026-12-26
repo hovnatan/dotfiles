@@ -52,15 +52,11 @@ function window(frame) {
       return win;
     },
     setFrame(to) {
-      page.frame = to;
+      page.frame = { ...page.frame, ...to };
       return win;
     },
     show() {
       page.shown = true;
-      return win;
-    },
-    hide() {
-      page.shown = false;
       return win;
     },
   });
@@ -118,11 +114,11 @@ function extend(hs) {
     const win = world.windows.find(({ id }) => id === world.hasFocus);
     return win ? { ...win, screen: SCREEN } : null;
   };
-  hs.screen = {
+  Object.assign(hs.screen, {
     all: () => world.screens,
     main: () => world.screens[0] ?? null,
     primary: () => world.screens[0] ?? null,
-  };
+  });
   hs.ui.webview = webview;
   hs.ui.window = window;
   hs.canvas = { create: canvas };
@@ -253,8 +249,18 @@ const page = {
     return JSON.parse(body.slice(body.indexOf('{'), -1));
   },
   painted: (opening = page.opening()) => world.page.messages.panel({ action: 'painted', opening }),
+  // Painted, and a frame later.
+  drawn(opening = page.opening()) {
+    page.painted(opening);
+    world.page.messages.panel({ action: 'drawn', opening });
+  },
   blank: (opening = page.opening()) => world.page.messages.panel({ action: 'blank', opening }),
   blanked: (opening = page.opening()) => world.page.messages.panel({ action: 'blanked', opening }),
+  // Out of the way with one pixel on the screen, which keeps the page awake.
+  parked(one = world.page) {
+    const { x, y } = one.frame;
+    return one.shown && x === SCREEN.fullFrame.w - 1 && y === SCREEN.fullFrame.h - 1;
+  },
   calls: () => world.page.evals.map(({ body }) => body).filter((body) => !body.includes('drawPanel')),
 };
 
