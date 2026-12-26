@@ -44,7 +44,9 @@ function load() {
   try {
     return core.create(cfg, JSON.parse(hs.userdefaults.get(SAVED) ?? 'null'), clock());
   } catch (err) {
-    return fail(`${err.message}. Clear it with: hs2 --no-prompt <<<'hs.userdefaults.clear("${SAVED}")', then reload`);
+    return fail(
+      `${err.message}. Clear it in Hammerspoon 2's console: hs.userdefaults.clear("${SAVED}"), then hs.reload()`,
+    );
   }
 }
 const { state, note } = load();

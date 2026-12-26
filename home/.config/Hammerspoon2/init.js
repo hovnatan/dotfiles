@@ -12,8 +12,7 @@ if (!hs.permissions.checkAccessibility()) {
 // An app that hangs holds everything here for this long, not macOS's 6 s.
 hs.accessibilityTimeout = 1;
 
-// For `hs2`, the command line. It runs each line of its input on its own.
-hs.ipc.start();
+// No hs.ipc.start(): any program can run `hs2`, and would act with this app's Accessibility.
 
 require('./event_log.js').prune();
 require('./force_us_layout.js');

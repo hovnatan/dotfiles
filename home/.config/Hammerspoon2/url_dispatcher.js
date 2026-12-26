@@ -39,8 +39,9 @@ function isWorkURL(url) {
   );
 }
 
-// Whether the link itself is work, from its host and URL alone. To check one:
-//   hs2 --no-prompt <<<"require('./url_dispatcher.js').isWorkLink('x.aws', 'https://x.aws/')"
+// Whether the link itself is work, from its host and URL alone. To check one, in
+// Hammerspoon 2's console:
+//   require('./url_dispatcher.js').isWorkLink('x.aws', 'https://x.aws/')
 function isWorkLink(host, url) {
   const lower = host.toLowerCase();
   return GCLOUD_HOSTS.includes(lower) || isGcloudAuth(lower, url) || isWorkHost(lower) || isWorkURL(url);

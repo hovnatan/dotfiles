@@ -8,8 +8,7 @@
 // while muted is muted too, and a mute set elsewhere on the default one shows here.
 //
 // Menu bar: "Mic" while live, a gray pill MUTE while muted, a red one TALK while Option-M
-// is held from muted. A click toggles. From a shell:
-//   hs2 --no-prompt <<<'require("~/.config/Hammerspoon2/mic_mute.js").toggle()'
+// is held from muted. A click toggles.
 const HOLD = 0.25;
 const VOLUME = 0.25;
 const TOAST = 0.8;
