@@ -120,9 +120,9 @@ if status --is-interactive
     # long it took, to the millisecond, and when it finished, its date in the
     # tmux bar's order ("13 Nov", status-right in tmux's status.conf):
     #
-    #   true            -> "0.002s   13 Nov 00:18:05"
-    #   sleep 2         -> "2.004s   13 Nov 00:18:05"
-    #   a long build    -> "3m 14.341s   13 Nov 00:18:05", "11h 0m 18.296s   14 Nov 09:12:40"
+    #   true            -> "0.002s  13 Nov 00:18:05"
+    #   sleep 2         -> "2.004s  13 Nov 00:18:05"
+    #   a long build    -> "3m 14.341s  13 Nov 00:18:05", "11h 0m 18.296s  14 Nov 09:12:40"
     #
     # Every unit from the largest down, seconds always. Set here, at the
     # command's end, not in prompt_right_side: a prompt is redrawn (resize,
@@ -142,7 +142,7 @@ if status --is-interactive
             end
         end
         set -a parts (printf '%d.%03ds' (math "$total % 60") (math "$ms % 1000"))
-        set -g __command_timer_str (string join ' ' $parts)"   "(date '+%d %b %T')
+        set -g __command_timer_str (string join ' ' $parts)"  "(date '+%d %b %T')
         set -g __command_timer_fresh 1
     end
 

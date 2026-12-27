@@ -22,8 +22,7 @@ WORK=$(mktemp -d)
 SOCK="git_prompt_test_$$"
 tm() { tmux -L "$SOCK" "$@"; }
 trap 'touch "$WORK/gate"; tm kill-server 2>/dev/null; drop_work' EXIT
-mkdir -p "$WORK/home/.dotfiles" "$WORK/bin" "$WORK/tmp"
-echo gruvbox >"$WORK/home/.dotfiles/theme"
+mkdir -p "$WORK/home" "$WORK/bin" "$WORK/tmp"
 GIT=$(command -v git)
 
 export GIT_CONFIG_GLOBAL="$WORK/gitconfig" GIT_CONFIG_NOSYSTEM=1

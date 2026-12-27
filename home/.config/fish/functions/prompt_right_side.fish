@@ -1,11 +1,15 @@
 function prompt_right_side --description "The right end of the prompt's first line"
-    # The active virtualenv, then the last command's timer (config.fish,
-    # __command_timer), three spaces apart, e.g.
-    # "(.venv)   3m 14.341s   13 Nov 00:18:05". fish_prompt places it; fish's own
-    # fish_right_prompt can only be on the prompt's last line.
-    set -l items
+    # user@host, the active virtualenv, and the last command's timer
+    # (config.fish, __command_timer), three spaces apart, e.g.
+    # "user@mbp   (.venv)   ↑ 3m 14.341s  13 Nov 00:18:05". fish_prompt places
+    # it; fish's own fish_right_prompt can only be on the prompt's last line.
+    set -l dim (set_color --dim)
+    set -l normal (set_color normal)
+    set -l host (machine_name)
+    set -l items "$dim$USER@$host$normal"
+
     if set -q VIRTUAL_ENV
-        set -a items (set_color blue)"("(path basename "$VIRTUAL_ENV")")"(set_color normal)
+        set -a items (set_color blue)"("(path basename "$VIRTUAL_ENV")")"$normal
     end
 
     # The timer is a margin note, so it is quieter than the output beside it:
@@ -16,7 +20,7 @@ function prompt_right_side --description "The right end of the prompt's first li
     # 9c957f on Gruvbox Light). It was blue until 2026-11-19, the colour of
     # ls's directories, and read as content.
     if test -n "$__command_timer_str"
-        set -a items (set_color --dim)"$__command_timer_str"(set_color normal)
+        set -a items "$dim↑ $__command_timer_str$normal"
     end
 
     string join '   ' $items

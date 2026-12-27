@@ -8,7 +8,6 @@
 status is-interactive; or return
 
 set -g __fish_git_prompt_color green
-set -g __fish_git_prompt_color_merging yellow
 
 function __git_prompt_cancel --on-event fish_preexec --on-event fish_exit
     set -e __git_prompt_waiting
@@ -39,9 +38,6 @@ function __git_prompt_start --on-event fish_prompt
     # No optional locks: a killed git status would leave index.lock behind.
     GIT_OPTIONAL_LOCKS=0 $(status fish-path) --no-config -c '
         set -g __fish_git_prompt_color green
-        set -g __fish_git_prompt_color_merging yellow
-        set -g __fish_git_prompt_color_flags yellow
-        set -g __fish_git_prompt_color_upstream yellow
         set -g __fish_git_prompt_showdirtystate 1
         set -g __fish_git_prompt_showuntrackedfiles 1
         set -g __fish_git_prompt_showupstream auto
