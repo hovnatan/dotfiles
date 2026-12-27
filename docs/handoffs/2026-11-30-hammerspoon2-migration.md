@@ -1,8 +1,9 @@
 # Notes: from Hammerspoon 1 to Hammerspoon 2
 
-**Done 2026-12-25, on Hammerspoon 2.0.0.** Everything runs from
+**Done 2026-12-25, on Hammerspoon 2.0.0; rechecked 2026-12-26 against the source changes
+in 2.0.1, which fix none of this.** Everything runs from
 `home/.config/Hammerspoon2/`; Hammerspoon 1's config and windowd are gone (the commit
-that removed `home/.hammerspoon/` has the last of both). What follows is what 2.0.0
+that removed `home/.hammerspoon/` has the last of both). What follows is what 2.0.1
 lacks or does unasked, and what stands in for it here: check it again at an upgrade.
 
 ## Windows

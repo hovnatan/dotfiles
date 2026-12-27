@@ -1,4 +1,4 @@
-// Hammerspoon 2's config. Tests: scripts/tests/hs2_test.sh and hud_test.sh. What 2.0.0
+// Hammerspoon 2's config. Tests: scripts/tests/hs2_test.sh and hud_test.sh. What 2.0.1
 // lacks, and what stands in for it: docs/handoffs/2026-11-30-hammerspoon2-migration.md.
 
 if (!hs.permissions.checkAccessibility()) {
