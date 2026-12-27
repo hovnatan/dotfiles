@@ -16,16 +16,10 @@ function fish_prompt --description 'Write out the prompt'
         set prompt_status ' ' (set_color $fish_color_status) "[$last_status]" "$normal"
     end
 
-    # A faint partial rule above each prompt (palette 8 dimmed, matching agy's
-    # turn divider) so command boundaries stand out in scrollback.
-    set -l rule_width (math "min(60, floor($COLUMNS / 2))")
-    if test $rule_width -gt 0
-        set -l rule_color (set_color brblack --dim)
-        echo "$rule_color"(string repeat -n $rule_width '─')"$normal"
-    end
-
-    # Two lines below the rule, the command on the last: the path is whole, and
-    # a command starts in the same column whatever the path.
+    # A blank line above each prompt separates it from the previous command's
+    # output; two lines below it, the command on the last so the path stays
+    # whole and every command starts in the same column.
+    echo
     set -l prpwd (prompt_pwd --dir-length 0)
     set -l left (string join '' $bold_cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
