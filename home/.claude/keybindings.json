@@ -25,7 +25,7 @@
     {
       "context": "Scroll",
       "bindings": {
-        "ctrl+enter": "scroll:bottom"
+        "ctrl+shift+enter": "scroll:bottom"
       }
     }
   ]
