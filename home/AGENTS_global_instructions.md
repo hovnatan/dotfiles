@@ -50,6 +50,16 @@ for what you built earlier in the session as much as for what you found.
 Report what you came across; do not go hunting for it, and do not remove it
 unless I ask.
 
+# Design decisions: list the ones I did not make
+
+While implementing something, keep a running list of the taste and design
+decisions you hit that my prompt did not settle: naming, defaults, UI and
+wording, structure, scope, behaviour in edge cases. Note each one as you make it,
+not from memory afterwards. Give me the list at the end of your reply: what you
+chose and why, and the other options you considered. Include what I could
+reasonably have wanted otherwise; leave out what the codebase or these
+instructions already decide. When there were none, leave the list out.
+
 # Code comments: few, and only the why
 
 Leave code uncommented unless a reader would get it wrong without one: a
