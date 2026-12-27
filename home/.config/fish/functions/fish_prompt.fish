@@ -9,17 +9,25 @@ function fish_prompt --description 'Write out the prompt'
         set suffix '#'
         set -q fish_color_cwd_root; and set color_cwd $fish_color_cwd_root
     end
-    set -l cwd (set_color $color_cwd)
+    set -l bold_cwd (set_color --bold $color_cwd)
 
     set -l prompt_status
     if test $last_status -ne 0
         set prompt_status ' ' (set_color $fish_color_status) "[$last_status]" "$normal"
     end
 
-    # Two lines, the command on the second: the path is whole, and a command
-    # starts in the same column whatever the path.
+    # A faint partial rule above each prompt (palette 8 dimmed, matching agy's
+    # turn divider) so command boundaries stand out in scrollback.
+    set -l rule_width (math "min(60, floor($COLUMNS / 2))")
+    if test $rule_width -gt 0
+        set -l rule_color (set_color brblack --dim)
+        echo "$rule_color"(string repeat -n $rule_width '─')"$normal"
+    end
+
+    # Two lines below the rule, the command on the last: the path is whole, and
+    # a command starts in the same column whatever the path.
     set -l prpwd (prompt_pwd --dir-length 0)
-    set -l left (string join '' $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
+    set -l left (string join '' $bold_cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The right side ends one column short of the edge, under the tmux bar's
     # clock (status-right ends in a space, tmux's status.conf):

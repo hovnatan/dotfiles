@@ -254,6 +254,21 @@ got="$(tw display -p -t =w: '#{pane_in_mode}') $(tw capture-pane -p -t =w: | gre
   || fail "User3 outside copy mode: '$got', wanted '0 >'"
 tw kill-window
 
+# Same for a three-line prompt (fish_prompt.fish with its top rule): User2
+# skips the live prompt's rule at cursor_y - 2, and User3 back to it exits copy
+# mode.
+tw new-window -t =w: "printf '\033]133;A\arule1\nprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\arule2\nprompt2\n> cmd2\n'; seq 101 130; printf '\033]133;A\arule3\nprompt3\n> '; exec sleep 100"
+sleep 0.5
+send_keys '\x1b[5;30003~'
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 rule2" ] && pass "User2 (Cmd-Up) skips live three-line prompt rule to rule2" \
+  || fail "User2 from live three-line prompt: '$got', wanted '1 rule2'"
+send_keys '\x1b[5;30004~'
+got=$(tw display -p -t =w: '#{pane_in_mode}')
+[ "$got" = 0 ] && pass "User3 (Cmd-Down) back to live three-line prompt leaves copy mode" \
+  || fail "User3 at live three-line prompt: pane_in_mode '$got', wanted 0"
+tw kill-window
+
 log_stamped
 
 finish
