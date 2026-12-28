@@ -124,6 +124,16 @@ vim.api.nvim_create_autocmd({ "BufReadPost" }, {
   end,
 })
 
+-- <C-o> and <C-i> start empty: shada brings back the last session's jumps, and no 'shada'
+-- flag drops those without the marks the cursor position above is restored from.
+vim.api.nvim_create_autocmd("VimEnter", {
+  callback = function()
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      vim.api.nvim_win_call(win, vim.cmd.clearjumps)
+    end
+  end,
+})
+
 -- A directory listing (the built-in browser, - in core/keymaps.lua) goes
 -- once it is left: left to 'hidden', every folder visited stays in the
 -- buffer list, which <space>b and <S-Tab> then walk through.
