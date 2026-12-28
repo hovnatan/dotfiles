@@ -26,8 +26,21 @@ vim.keymap.set("n", ",h", "/[^\\d0-\\d127]<CR>", opts)
 vim.keymap.set("i", "<C-l>", [[(&spell == 0 ? '' : '<c-g>u<Esc>[s1z=`]a<c-g>u')]], { expr = true })
 vim.keymap.set("n", "<S-Tab>", ":bnext<CR>", opts)
 vim.keymap.set("n", "<Tab>", "za", { desc = "Toggle the fold under the cursor" })
--- Without its own mapping <C-i> (forward in the jumplist) would run <Tab>'s.
-vim.keymap.set("n", "<C-i>", "<C-i>")
+-- zv: 'foldopen' does not apply inside a mapping. In a <Cmd>, because a <C-i> that arrives
+-- while a plain z waits for its second key is read as <Tab>. <C-i> must stay mapped, or it
+-- runs <Tab>'s.
+local function jump(key, step, none)
+  vim.keymap.set("n", key, function()
+    local jumps, at = unpack(vim.fn.getjumplist())
+    if jumps[at + 1 + step * vim.v.count1] then
+      return key .. "<Cmd>normal! zv<CR>"
+    end
+    vim.api.nvim_echo({ { #jumps == 0 and "Jumplist is empty" or none, "WarningMsg" } }, false, {})
+    return "<Esc>" -- not <Ignore>, which leaves a typed count waiting for the next key
+  end, { expr = true })
+end
+jump("<C-o>", -1, "No older jump")
+jump("<C-i>", 1, "No newer jump")
 vim.keymap.set("n", "<space><space>", "<C-^>", opts)
 -- -: the current file's folder as a listing, cursor on the file; in a listing,
 -- the folder above (nvim's built-in directory browser, :h dir-mappings).
