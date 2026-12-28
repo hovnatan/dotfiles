@@ -1,13 +1,12 @@
-// Hammerspoon 2's modules that follow the system, against doubles: force_us_layout.js,
-// mpv_night_shift.js, and run.js under them.
+// Hammerspoon 2's force_us_layout.js, night_shift.js and run.js, against doubles.
 const assert = require('node:assert/strict');
-const { repo, test, finish } = require('./node_runner.js');
+const { test, finish } = require('./node_runner.js');
 const d = require('./hs2_doubles.js');
-const { world, settled, tell } = d;
+const ui = require('./hs2_ui_doubles.js');
+const { world, tell } = d;
 
 const US = 'com.apple.keylayout.US';
 const CAMPO = 'com.apple.campo';
-const MPV = 'io.mpv';
 
 const spotlight = () => {
   const watcher = world.watched.findLast((other) => other.pid === world.running[CAMPO]);
@@ -15,25 +14,6 @@ const spotlight = () => {
   watcher.fn();
 };
 const layout = (setup) => d.load('force_us_layout.js', { running: { [CAMPO]: 10 }, ...setup });
-
-const verbs = () => world.tasks.map((task) => task.args[0]).join(' ');
-const mpv = (setup) => d.load('mpv_night_shift.js', setup);
-const launch = (event = 'didLaunch') => {
-  world.running[MPV] = 1;
-  tell(event, { bundleID: MPV });
-};
-const gone = () => {
-  world.running = {};
-};
-const tick = async () => {
-  d.runTimers(2);
-  await settled();
-};
-const ended = async (n, ...result) => {
-  world.tasks[n].finish(...result);
-  await settled();
-};
-const checks = () => world.timers.filter((timer) => timer.seconds === 2).length;
 
 async function main() {
   await test('Spotlight opening switches the layout, once', () => {
@@ -68,94 +48,27 @@ async function main() {
     assert.match(world.alerts.join(), /refused/);
   });
 
-  await test('mpv not open at load: nothing runs, no check is armed', () => {
-    mpv();
-    assert.deepEqual([verbs(), checks()], ['', 0]);
+  await test('Night Shift: a toast says what the script did', async () => {
+    const toggled = ui.load('night_shift.js').toggle();
+    assert.match(world.tasks[0].path, /\/scripts\/macos\/night_shift\.swift$/);
+    assert.deepEqual(world.tasks[0].args, ['toggle']);
+    world.tasks[0].finish(0, 'turned off\n');
+    await toggled;
+    assert.deepEqual(ui.toasts(), ['Night Shift turned off']);
   });
 
-  await test('mpv open at load: off at once, and the checks run', async () => {
-    mpv({ running: { [MPV]: 1 } });
-    assert.equal(world.tasks[0].path, `${repo}/scripts/macos/night_shift.swift`);
-    await ended(0, 0, 'already off\n');
-    assert(d.logged('off (mpv open at load): already off'));
-    await tick();
-    assert.equal(verbs(), 'off');
-    gone();
-    await tick();
-    assert.equal(verbs(), 'off resume');
-  });
-
-  await test('a launch turns off at the first check, once, and no mpv left resumes', async () => {
-    mpv();
-    launch('willLaunch');
-    launch();
-    assert.deepEqual([verbs(), checks()], ['', 1]);
-    await tick();
-    await ended(0, 0, 'was on: turned off\n');
-    await tick();
-    await tick();
-    assert.equal(verbs(), 'off');
-    gone();
-    await tick();
-    assert.equal(verbs(), 'off resume');
-    await ended(1, 0, 'turned on\n');
-    assert.deepEqual([checks(), world.alerts], [0, []]);
-    launch();
-    await tick();
-    assert.equal(verbs(), 'off resume off');
-  });
-
-  await test('an mpv gone before the first check runs nothing', async () => {
-    mpv();
-    launch();
-    gone();
-    await tick();
-    assert.deepEqual([verbs(), checks()], ['', 0]);
-    assert(d.logged('left alone: mpv was gone within 2 s of its launch'));
-  });
-
-  await test('another app launching arms no check', () => {
-    mpv();
-    tell('didLaunch', { bundleID: 'com.google.Chrome' });
-    tell('willLaunch', undefined);
-    assert.equal(checks(), 0);
-  });
-
-  await test('of several asked for while one runs, the last alone follows', async () => {
-    mpv();
-    launch();
-    await tick();
-    gone();
-    await tick();
-    launch();
-    await tick();
-    gone();
-    await tick();
-    assert.equal(verbs(), 'off');
-    await ended(0, 0, 'already off\n');
-    assert.equal(verbs(), 'off resume');
-    await ended(1, 0, 'left off\n');
-    assert.equal(verbs(), 'off resume');
-  });
-
-  await test('a script that fails, hangs or does not start is alerted, and the next one runs', async () => {
+  await test('a command that fails, hangs or does not start throws, and leaves no files', async () => {
     for (const [end, said] of [
-      [() => world.tasks[0].finish(1, '', 'no class CBBlueLightClient\n'), /exit 1.*no class CBBlueLightClient/s],
-      [() => world.tasks[0].timeOut(), /took over 30 s/],
-      [() => world.tasks[0].finish(0, null), /not UTF-8/],
+      [(task) => task.finish(1, '', 'no such app\n'), /open failed \(exit 1\): no such app/],
+      [(task) => task.timeOut(), /open took over 30 s/],
+      [(task) => task.finish(0, null), /not UTF-8/],
       [null, /could not be started/],
     ]) {
-      mpv({ startFails: end === null });
-      launch();
-      await tick();
-      end?.();
-      await settled();
-      assert.equal(world.alerts.length, 1);
-      assert.match(world.alerts[0], said);
-      gone();
-      await tick();
-      assert.equal(verbs(), 'off resume');
-      assert.deepEqual(Object.keys(world.files).length, 0, 'its output files are left');
+      const { must } = d.load('run.js', { startFails: end === null });
+      const result = must('/usr/bin/open', ['-a', 'Mail'], { label: 'open', timeout: 30 });
+      end?.(world.tasks[0]);
+      await assert.rejects(result, said);
+      assert.deepEqual(world.files, {});
     }
   });
 

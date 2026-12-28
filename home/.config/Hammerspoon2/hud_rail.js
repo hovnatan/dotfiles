@@ -29,7 +29,6 @@ function eyeBreakTile(eye) {
   if (eye.stopped) {
     return { ...tile, title: 'Eye Break Stopped', sub: 'Reload Hammerspoon', badge: 'OFF', badgeTone: 'red' };
   }
-  tile.quick = { key: 'e', action: 'eye_break_due' };
   if (eye.due) return { ...tile, title: 'Eye Break', badge: eye.title, badgeTone: eye.dueTone };
   if (eye.snoozed) return { ...tile, title: 'Break Snoozed', badge: eye.snoozed, badgeTone: 'red' };
   return { ...tile, title: 'Eye Break', badge: eye.title };

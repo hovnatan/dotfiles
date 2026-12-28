@@ -4,7 +4,8 @@
   date and time under it, and the pane of the tile hovered or, at first, of the app in
   front.
 
-    hud.js    calls render({rail, panes, activePane, colors, sizes, switchMode, icons}),
+    hud.js    calls render({rail, panes, keys, activePane, colors, sizes, switchMode,
+              icons}),
               setIcons(icons) once app icons are ready, and moveSelection(delta),
               commit() and startSearch(): the steps, end and Search of a Switch (cmd_tab.js)
     the page  sends {action: "pick", pane, id} | {action: "run", id} | {action: "cancel"}

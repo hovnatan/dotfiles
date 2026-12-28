@@ -25,5 +25,4 @@ require('./mic_mute.js');
 require('./hud.js');
 require('./cmd_tab.js');
 require('./appearance.js');
-require('./mpv_night_shift.js');
 require('./chrome_names_server.js');

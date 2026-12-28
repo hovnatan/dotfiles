@@ -332,15 +332,21 @@ test('h steps down and l up through every tile; Enter/Space pick the pane row, o
   assert.equal(messages.length, 0, 'the Shortcuts pane has no row to pick');
 });
 
+test('the key of an action runs it whatever tile is active, and is a letter in Search', () => {
+  const { hud, doc, messages } = makeEnv();
+  hud.render(samplePayload({ keys: { t: 'night_shift' } }));
+  doc.dispatch('keydown', { key: 't' });
+  assert.deepEqual(messages.pop(), { action: 'run', id: 'night_shift' });
+  doc.dispatch('keydown', { key: 't', metaKey: true });
+  doc.dispatch('keydown', { key: 's' });
+  doc.dispatch('keydown', { key: 't' });
+  assert.equal(messages.length, 0);
+});
+
 test('a click on a tile does what Enter does there; a tile key opens it', () => {
   const { hud, doc, ids, messages } = makeEnv();
-  const payload = samplePayload();
-  payload.rail[2].quick = { key: 'e', action: 'eye_break_due' };
-  hud.render(payload);
+  hud.render(samplePayload());
   const tiles = ids.rail.querySelectorAll('.tile');
-
-  doc.dispatch('keydown', { key: 'e' });
-  assert.deepEqual(messages.pop(), { action: 'run', id: 'eye_break_due' }, 'quick key still fires');
 
   doc.dispatch('keydown', { key: 'b' });
   assert.deepEqual([lit(ids), messages.length], [[2], 0]);

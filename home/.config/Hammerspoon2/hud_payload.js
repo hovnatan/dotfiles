@@ -1,5 +1,5 @@
-// What the HUD's page is given to render: the Rail, a Pane for each Tile that has one, and
-// the icons it does not hold yet.
+// What the HUD's page is given to render: the Rail, a Pane for each Tile that has one, the
+// keys that run an action whatever Tile is active, and the icons it does not hold yet.
 //
 //   const { payload, frontPane } = build({ app: { bundle, name }, windows: windows.all() })
 //   sent(payload.icons)     once the page has them
@@ -22,6 +22,8 @@ const PINNED = [
   { pane: 'rex_windows', bundle: rex.BUNDLE_ID, key: 'r', name: 'Rex' },
   { pane: 'chrome_windows', bundle: chrome.BUNDLE_ID, key: 'c', name: 'Chrome' },
 ];
+
+const actionKeys = (eye) => ({ ...(eye.stopped ? {} : { e: 'eye_break_due' }), t: 'night_shift' });
 
 // Panes whose rows bring a window forward, by the row's id.
 const WINDOW_PANES = new Set(['app_windows', 'all_windows', ...PINNED.map(({ pane }) => pane)]);
@@ -98,6 +100,7 @@ function create({ log, icons, sessions }) {
     const payload = {
       rail: rail.tiles({ eye, mic: micMute.status(), notifications: notificationCount(), lists, appearance }),
       panes,
+      keys: actionKeys(eye),
       activePane: front.windows.length >= 2 ? front.pane : 'all_windows',
       icons: newIcons([...bundles].filter(Boolean), appearance),
       colors: theme.palette(appearance),

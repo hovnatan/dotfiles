@@ -21,6 +21,7 @@ const eyeBreaks = require('./eye_breaks.js');
 const hudIcons = require('./hud_icons.js');
 const hudPayload = require('./hud_payload.js');
 const micMute = require('./mic_mute.js');
+const nightShift = require('./night_shift.js');
 const panel = require('./panel.js');
 const rexSessions = require('./rex_sessions.js');
 const shortcuts = require('./shortcuts.js');
@@ -81,16 +82,17 @@ const sessions = rexSessions.create({ log, report });
 const content = hudPayload.create({ log, icons, sessions });
 
 // Not picks, a break included: its screen takes no keyboard.
-const RAIL_ACTIONS = {
+const ACTIONS = {
   mic_mute: micMute.toggle,
   clear_notifications: clearNotifications.clearAll,
   eye_break_due: eyeBreaks.dueBreakNow,
+  night_shift: nightShift.toggle,
 };
 
 function runAction(id) {
-  if (!Object.hasOwn(RAIL_ACTIONS, id)) fail(`unknown rail action: ${id}`);
+  if (!Object.hasOwn(ACTIONS, id)) fail(`unknown action: ${id}`);
   view.close(`action ${id}`);
-  guarded(RAIL_ACTIONS[id]);
+  guarded(ACTIONS[id]);
 }
 
 // Closes for the window `id`, which comes forward; returns whether it did.
@@ -215,6 +217,7 @@ for (const [keys, desc] of [
   ['E', 'Start due eye break'],
   ['M', 'Toggle mic mute'],
   ['N', 'Clear notifications'],
+  ['T', 'Night Shift off / back to its schedule'],
   ['/ / ?', 'Shortcuts'],
   ['S', 'Search active pane (also during Switch)'],
   ['J / K / ↑ / ↓', 'Next / previous row (⌃N / ⌃P / ⇥)'],

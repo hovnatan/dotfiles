@@ -136,14 +136,13 @@ func scheduled(_ status: Status) -> (on: Bool, why: String) {
   }
 }
 
-let usage = "usage: night_shift.swift status|off|resume"
+let usage = "usage: night_shift.swift status|toggle"
 guard CommandLine.arguments.count == 2 else {
   fail(usage)
 }
 let now = status()
 guard now.available else {
-  print("Night Shift is not available on this Mac: nothing done")
-  exit(0)
+  fail("Night Shift is not available on this Mac")
 }
 
 func yesNo(_ value: Bool) -> String { value ? "yes" : "no" }
@@ -152,22 +151,14 @@ switch CommandLine.arguments[1] {
 case "status":
   print(
     "enabled=\(yesNo(now.enabled)) mode=\(mode(now).name) scheduled=\(yesNo(scheduled(now).on))")
-case "off":
+case "toggle":
   if now.enabled {
     setEnabled(false)
-    print("was on: turned off")
+    print("turned off")
   } else {
-    print("already off")
-  }
-case "resume":
-  let (on, why) = scheduled(now)
-  if now.enabled {
-    print("already on")
-  } else if on {
-    setEnabled(true)
-    print("turned on (\(why))")
-  } else {
-    print("left off (\(why))")
+    let (on, why) = scheduled(now)
+    if on { setEnabled(true) }
+    print("\(on ? "turned on" : "left off") (\(why))")
   }
 default:
   fail(usage)

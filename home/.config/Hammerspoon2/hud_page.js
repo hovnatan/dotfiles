@@ -49,6 +49,7 @@ function initHud(doc, win) {
   const state = {
     rail: [],
     panes: {},
+    keys: {},
     switchMode: null,
     searchOrigin: null,
     tile: -1,
@@ -463,6 +464,7 @@ function initHud(doc, win) {
     }
     state.rail = data.rail || [];
     state.panes = data.panes || {};
+    state.keys = data.keys || {};
     state.switchMode = data.switchMode || null;
     stopSearch();
     hoverArmed = false;
@@ -547,10 +549,9 @@ function initHud(doc, win) {
       pickRow(Number(lower) - 1);
     } else if (bare) {
       const lookup = lower === '?' ? '/' : lower;
-      const quick = state.rail.find((t) => t.quick && t.quick.key === lookup);
       const i = state.rail.findIndex((t) => t.key === lookup);
-      if (quick) {
-        send({ action: 'run', id: quick.quick.action });
+      if (Object.hasOwn(state.keys, lookup)) {
+        send({ action: 'run', id: state.keys[lookup] });
       } else if (i === -1) {
         return;
       } else {

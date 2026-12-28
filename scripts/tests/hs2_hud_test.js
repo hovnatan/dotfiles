@@ -37,6 +37,7 @@ function setUp({ eyeStatus = eye(), banners = () => [], ...setup } = {}) {
       'eye_breaks.js': { status: () => eyeStatus, dueBreakNow: () => ran.push('due'), choose: (id) => ran.push(id) },
       'mic_mute.js': { status: () => ({ muted: true, device: 'Desk mic' }), toggle: () => ran.push('mic') },
       'clear_notifications.js': { bannersIfRunning: () => banners(), clearAll: () => ran.push('clear') },
+      'night_shift.js': { toggle: () => ran.push('night') },
     },
     ...setup,
   });
@@ -175,6 +176,13 @@ test('the rail says how the eye breaks, the microphone and the banners stand', (
   assert.equal(tile('eye_breaks').badge, 'OFF');
 });
 
+test('E and T run actions; E does nothing once the eye breaks have stopped', () => {
+  setUp().toggle();
+  assert.deepEqual(page.data().keys, { e: 'eye_break_due', t: 'night_shift' });
+  setUp({ eyeStatus: eye({ stopped: true }) }).toggle();
+  assert.deepEqual(page.data().keys, { t: 'night_shift' });
+});
+
 test('banners that cannot be read are marked so, and the HUD still opens', () => {
   setUp({
     banners() {
@@ -204,12 +212,13 @@ test('a window picked comes forward; one that has closed gives the keyboard back
   assert.equal(world.activated.at(-1), CHROME.bundleID);
 });
 
-test('a rail action or a break picked runs after the keyboard is back', () => {
+test('an action or a break picked runs after the keyboard is back', () => {
   const hud = setUp();
   for (const [message, what] of [
     [{ action: 'run', id: 'mic_mute' }, 'mic'],
     [{ action: 'run', id: 'clear_notifications' }, 'clear'],
     [{ action: 'run', id: 'eye_break_due' }, 'due'],
+    [{ action: 'run', id: 'night_shift' }, 'night'],
     [{ action: 'pick', pane: 'eye_breaks', id: 'due' }, 'due'],
     [{ action: 'pick', pane: 'eye_breaks', id: 'long_snooze' }, 'long_snooze'],
   ]) {
