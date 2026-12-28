@@ -118,8 +118,6 @@
     # lazygit -- terminal UI for git: staging hunks, interactive
     # rebase, branches and stashes in one view (2026-11-02)
     pkgs.lazygit
-    # Sophisticated file transfer program
-    pkgs.lftp
     # markdownlint-cli2 -- Markdown linter; rules for projects without
     # a config of their own in home/.config/markdownlint, this repo's
     # in .markdownlint-cli2.yaml, CI checks
