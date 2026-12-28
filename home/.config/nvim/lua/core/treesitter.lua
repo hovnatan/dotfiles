@@ -4,8 +4,8 @@
 --   zc / zo / za  close / open / toggle the fold under the cursor
 --   zM / zR       close / open all    zm / zr  one level more / less
 --
--- All closed on entry (foldlevelstart=0, core/options.lua). For a .jsonl file, :Jsonl
--- (core/jsonl.lua).
+-- How many levels are open on entry: 'foldlevelstart' (core/options.lua). For a .jsonl
+-- file, :Jsonl (core/jsonl.lua).
 
 -- Parsers nvim-treesitter builds: official Tree-sitter and language/tooling orgs only
 -- (personal-account parsers such as fish, typst and zsh are left out). To add a language,
