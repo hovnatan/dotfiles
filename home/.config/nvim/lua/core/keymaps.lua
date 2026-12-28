@@ -25,6 +25,9 @@ vim.keymap.set("n", ",cl", "<cmd> :let @+=join([@%,  line('.')], ':')<CR>", opts
 vim.keymap.set("n", ",h", "/[^\\d0-\\d127]<CR>", opts)
 vim.keymap.set("i", "<C-l>", [[(&spell == 0 ? '' : '<c-g>u<Esc>[s1z=`]a<c-g>u')]], { expr = true })
 vim.keymap.set("n", "<S-Tab>", ":bnext<CR>", opts)
+vim.keymap.set("n", "<Tab>", "za", { desc = "Toggle the fold under the cursor" })
+-- Without its own mapping <C-i> (forward in the jumplist) would run <Tab>'s.
+vim.keymap.set("n", "<C-i>", "<C-i>")
 vim.keymap.set("n", "<space><space>", "<C-^>", opts)
 -- -: the current file's folder as a listing, cursor on the file; in a listing,
 -- the folder above (nvim's built-in directory browser, :h dir-mappings).
