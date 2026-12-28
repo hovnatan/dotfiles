@@ -1,6 +1,6 @@
 // What the tests of home/.config/Hammerspoon2/hud_page.js share (hud_page_test.js,
-// hud_page_icons_test.js): the page on a fake DOM, a payload to render, and
-// the runner (node_runner.js). A test file ends with finish().
+// hud_page_icons_test.js, hud_page_shortcuts_test.js): the page on a fake DOM, a payload
+// to render, and the runner (node_runner.js). A test file ends with finish().
 const path = require('node:path');
 const { repo, test, finish } = require('./node_runner.js');
 
@@ -9,18 +9,9 @@ const { FakeElement } = require('./hud_page_doubles.js');
 
 function makeEnv() {
   const ids = Object.fromEntries(
-    [
-      'shell',
-      'rail',
-      'pane',
-      'pane-title',
-      'pane-search',
-      'pane-hint',
-      'pane-body',
-      'pane-footer',
-      'clock-date',
-      'clock-time',
-    ].map((id) => [id, new FakeElement()]),
+    ['shell', 'rail', 'pane', 'pane-search', 'pane-count', 'pane-body', 'pane-footer', 'clock-date', 'clock-time'].map(
+      (id) => [id, new FakeElement()],
+    ),
   );
   const doc = Object.assign(new FakeElement(), {
     documentElement: new FakeElement(),
@@ -80,7 +71,6 @@ function samplePayload(extra = {}) {
       all_windows: {
         kind: 'list',
         searchTitle: 'All Windows',
-        hint: 'still searching',
         empty: 'No windows',
         selected: 1,
         rows: [
@@ -116,9 +106,13 @@ function samplePayload(extra = {}) {
       },
       shortcuts: {
         kind: 'shortcuts',
-        title: 'Hammerspoon Shortcuts',
-        hint: '1 active',
-        groups: [{ name: 'HUD', items: [{ keys: 'S', desc: 'Search active pane' }] }],
+        searchTitle: 'Shortcuts',
+        opensInSearch: true,
+        rows: [
+          { group: 'Global', keys: '⌥M', desc: 'Mic mute', names: 'alt option', disabled: true },
+          { group: 'HUD', keys: 'S', desc: 'Search active pane', names: '', disabled: true },
+          { group: 'Global', keys: '⌘←', desc: 'Window to the left half', names: 'cmd command', disabled: true },
+        ],
       },
     },
     activePane: 'all_windows',

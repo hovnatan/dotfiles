@@ -242,10 +242,9 @@ test('a page that drew something else is alerted', () => {
 
 test("the Shortcuts pane lists the HUD's own keys under HUD", () => {
   setUp().toggle();
-  const { groups, hint } = page.data().panes.shortcuts;
-  const own = groups.find(({ name }) => name === 'HUD').items.map(({ keys }) => keys);
+  const { rows } = page.data().panes.shortcuts;
+  const own = rows.filter(({ group }) => group === 'HUD').map(({ keys }) => keys);
   for (const keys of ['R', 'C', 'S', 'Q']) assert(own.includes(keys), keys);
-  assert.match(hint, /^\d+ active$/);
 });
 
 const icons = test('icons go to the page once; a plain one until the rendered is ready', async () => {

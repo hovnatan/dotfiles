@@ -2,12 +2,13 @@
 //
 //   shortcuts.bind(['alt'], '0', { group: 'Global', desc: '...' }, fn)
 //   shortcuts.register({ group: 'Ghostty', keys: '⌃V', desc: '...' })
-//   shortcuts.list()                   -> [{ name: 'Global', items: [{ keys, desc }, ...] }, ...]
+//   shortcuts.list()                   -> [{ group: 'Global', keys, desc, names }, ...]
 //   shortcuts.keysFor('eye_break_due') -> '⌥9', of an entry given that `id`
 //
-// Groups list in the order they were first registered; hotkeys bound past bind() come
-// last, under "Other".
+// `names` are the words for the modifiers in `keys`, for a search. Hotkeys bound past
+// bind() come last, under "Other".
 const GLYPHS = { ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘' };
+const SPOKEN = { ctrl: 'ctrl control', alt: 'alt option', shift: 'shift', cmd: 'cmd command' };
 const KEY_NAMES = {
   escape: 'Esc',
   return: '↩',
@@ -56,16 +57,23 @@ function keysFor(id) {
   return entry.keys;
 }
 
+const namesOf = (keys) =>
+  Object.keys(GLYPHS)
+    .filter((mod) => keys.includes(GLYPHS[mod]))
+    .map((mod) => SPOKEN[mod])
+    .join(' ');
+
 function list() {
-  const groups = new Map();
-  const add = (group, item) => groups.set(group, [...(groups.get(group) ?? []), item]);
-  for (const { group, keys, desc } of entries) add(group, { keys, desc });
   const registered = new Set(entries.map((entry) => entry.keys));
-  for (const { mods, key, message } of hs.hotkey.getHotkeys()) {
-    const keys = combo(mods, String(key));
-    if (!registered.has(keys)) add('Other', { keys, desc: message || '(unlabeled hotkey)' });
-  }
-  return [...groups].map(([name, items]) => ({ name, items }));
+  const others = hs.hotkey
+    .getHotkeys()
+    .map(({ mods, key, message }) => ({
+      group: 'Other',
+      keys: combo(mods, String(key)),
+      desc: message || '(unlabeled hotkey)',
+    }))
+    .filter(({ keys }) => !registered.has(keys));
+  return [...entries, ...others].map(({ group, keys, desc }) => ({ group, keys, desc, names: namesOf(keys) }));
 }
 
 module.exports = { register, bind, keysFor, list };

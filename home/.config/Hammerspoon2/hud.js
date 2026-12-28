@@ -218,7 +218,7 @@ for (const [keys, desc] of [
   ['M', 'Toggle mic mute'],
   ['N', 'Clear notifications'],
   ['T', 'Night Shift off / back to its schedule'],
-  ['/ / ?', 'Shortcuts'],
+  ['/ / ?', 'Shortcuts (type to search)'],
   ['S', 'Search active pane (also during Switch)'],
   ['J / K / ↑ / ↓', 'Next / previous row (⌃N / ⌃P / ⇥)'],
   ['H / L / ← / →', 'Next / previous rail tile'],

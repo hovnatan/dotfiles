@@ -80,8 +80,6 @@ function create({ log, icons, sessions }) {
       selected: previousRow(list),
       rows: list.map(({ id }) => byId.get(id)),
     });
-    const groups = shortcuts.list();
-    const count = groups.reduce((sum, { items }) => sum + items.length, 0);
     const panes = {
       all_windows: pane('All Windows', 'No windows', all),
       eye_breaks: {
@@ -91,7 +89,12 @@ function create({ log, icons, sessions }) {
         selected: 0,
         rows: eye.rows,
       },
-      shortcuts: { kind: 'shortcuts', title: 'Hammerspoon Shortcuts', hint: `${count} active`, groups },
+      shortcuts: {
+        kind: 'shortcuts',
+        searchTitle: 'Shortcuts',
+        opensInSearch: true,
+        rows: shortcuts.list().map((shortcut) => ({ ...shortcut, disabled: true })),
+      },
     };
     for (const list of lists) {
       panes[list.pane] = pane(`${list.name} Windows`, `No ${list.name} windows`, list.windows);

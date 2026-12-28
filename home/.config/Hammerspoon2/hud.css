@@ -156,26 +156,16 @@ body {
   visibility: hidden;
 }
 .pane-header {
-  display: flex;
+  display: none;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   height: var(--header);
   margin: 0 var(--body-pad);
   padding: 0 8px;
-  border-bottom: var(--hairline);
+  border-bottom: 0.5px solid AccentColor;
   flex: 0 0 auto;
 }
-.pane-title {
-  font-size: var(--font-heading);
-  font-weight: 400;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 #pane-search {
-  display: none;
   flex: 1 1 auto;
   min-width: 0;
   border: 0;
@@ -193,15 +183,9 @@ body {
   color: -apple-system-secondary-label;
 }
 #shell.searching .pane-header {
-  border-bottom-color: AccentColor;
+  display: flex;
 }
-#shell.searching .pane-title {
-  display: none;
-}
-#shell.searching #pane-search {
-  display: block;
-}
-.pane-hint {
+.pane-count {
   font-size: var(--font-tag);
   color: -apple-system-secondary-label;
   white-space: nowrap;
@@ -211,15 +195,8 @@ body {
   overflow-y: auto;
   padding: var(--body-pad);
 }
-#shell:not(.searching) .pane-header:has(.pane-title:empty) {
-  order: 1;
-  border: 0;
-  &:has(.pane-hint:empty) {
-    display: none;
-  }
-  & + #pane-body {
-    padding-top: 0;
-  }
+#shell:not(.searching) #pane-body {
+  padding-top: 0;
 }
 .pane-footer {
   flex: 0 0 auto;

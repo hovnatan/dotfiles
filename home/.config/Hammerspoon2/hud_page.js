@@ -8,6 +8,10 @@ function rowSearchText(row) {
     row.status?.text,
     row.app,
     row.detail,
+    row.group,
+    row.keys,
+    row.desc,
+    row.names,
   ]
     .filter(Boolean)
     .join(' ')
@@ -16,7 +20,6 @@ function rowSearchText(row) {
 
 function filterRows(rows, query) {
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return rows;
   return rows.filter((row) => {
     const haystack = rowSearchText(row);
     return tokens.every((tok) => haystack.includes(tok));
@@ -38,9 +41,8 @@ function initHud(doc, win) {
   const shell = doc.getElementById('shell');
   const railEl = doc.getElementById('rail');
   const paneEl = doc.getElementById('pane');
-  const paneTitleEl = doc.getElementById('pane-title');
   const paneSearchEl = doc.getElementById('pane-search');
-  const paneHintEl = doc.getElementById('pane-hint');
+  const paneCountEl = doc.getElementById('pane-count');
   const paneBodyEl = doc.getElementById('pane-body');
   const paneFooterEl = doc.getElementById('pane-footer');
   const clockDateEl = doc.getElementById('clock-date');
@@ -121,8 +123,7 @@ function initHud(doc, win) {
 
   function paneRows() {
     const pane = state.panes[activePane()];
-    if (pane?.kind !== 'list') return [];
-    return filterRows(pane.rows || [], paneSearchEl.value);
+    return filterRows(pane?.rows ?? [], paneSearchEl.value);
   }
 
   function firstEnabled(rows, preferred) {
@@ -174,8 +175,11 @@ function initHud(doc, win) {
 
   function moveSelection(delta) {
     const rows = paneRows();
-    const enabledCount = rows.filter((r) => !r.disabled).length;
-    if (enabledCount === 0) return;
+    // Nothing to select, as in the Shortcuts pane: it scrolls.
+    if (rows.every((r) => r.disabled)) {
+      paneBodyEl.scrollBy({ top: delta * 40 });
+      return;
+    }
     let idx = state.selected;
     for (let step = 0; step < rows.length; step++) {
       idx = (idx + delta + rows.length) % rows.length;
@@ -186,6 +190,11 @@ function initHud(doc, win) {
     }
   }
 
+  // A pane that opens in Search holds on to it once something is typed: until then the
+  // arrows and the hover that go to another Tile still do.
+  const searchHolds = () =>
+    state.searchOrigin && !(state.panes[activePane()].opensInSearch && paneSearchEl.value === '');
+
   function stopSearch() {
     state.searchOrigin = null;
     shell.classList.remove('searching');
@@ -193,31 +202,17 @@ function initHud(doc, win) {
     paneSearchEl.blur();
   }
 
-  function renderHint() {
-    const pane = state.panes[activePane()];
-    if (state.searchOrigin) {
-      paneHintEl.textContent = `${paneRows().length} / ${(pane.rows || []).length}`;
-    } else if (state.switchMode) {
-      paneHintEl.textContent = '';
-    } else {
-      paneHintEl.textContent = pane.hint || '';
-    }
-  }
-
   function startSearch() {
     state.switchMode = null;
     shell.classList.remove('switching');
     const pane = state.panes[activePane()];
     if (!pane) return;
-    if (pane.kind === 'list') {
-      state.searchOrigin = { selected: state.selected, scrollTop: paneBodyEl.scrollTop };
-      shell.classList.add('searching');
-      paneSearchEl.placeholder = `Search ${pane.searchTitle}…`;
-      paneSearchEl.focus();
-      // The header Search brings back takes its height from the body: scroll the selection back into view.
-      selectRow(state.selected);
-    }
-    renderHint();
+    state.searchOrigin = { selected: state.selected, scrollTop: paneBodyEl.scrollTop };
+    shell.classList.add('searching');
+    paneSearchEl.placeholder = `Search ${pane.searchTitle}…`;
+    paneSearchEl.focus();
+    // The header Search brings back takes its height from the body: scroll the selection back into view.
+    selectRow(state.selected);
   }
 
   function buildKeys(text) {
@@ -237,16 +232,20 @@ function initHud(doc, win) {
     return wrap;
   }
 
+  function renderEmpty() {
+    state.selected = -1;
+    const empty = doc.createElement('div');
+    empty.className = 'empty';
+    empty.textContent =
+      paneSearchEl.value.trim() !== '' ? 'No matches' : state.panes[activePane()].empty || 'Nothing here';
+    paneBodyEl.replaceChildren(empty);
+  }
+
   function renderRows(preferred) {
     const paneId = activePane();
-    const pane = state.panes[paneId];
     const rows = paneRows();
     if (rows.length === 0) {
-      state.selected = -1;
-      const empty = doc.createElement('div');
-      empty.className = 'empty';
-      empty.textContent = paneSearchEl.value.trim() !== '' ? 'No matches' : pane.empty || 'Nothing here';
-      paneBodyEl.replaceChildren(empty);
+      renderEmpty();
       return;
     }
 
@@ -330,6 +329,42 @@ function initHud(doc, win) {
     selectRow(firstEnabled(rows, preferred));
   }
 
+  function renderShortcuts() {
+    const rows = paneRows();
+    if (rows.length === 0) {
+      renderEmpty();
+      return;
+    }
+    state.selected = -1;
+    const nodes = [...Map.groupBy(rows, ({ group }) => group)].map(([group, items]) => {
+      const section = doc.createElement('div');
+      section.className = 'sc-group';
+      const name = doc.createElement('div');
+      name.className = 'sc-group-name';
+      name.textContent = group;
+      section.append(name);
+      items.forEach((item) => {
+        const row = doc.createElement('div');
+        row.className = 'sc-row';
+        const desc = doc.createElement('div');
+        desc.className = 'sc-desc';
+        desc.textContent = item.desc;
+        row.append(buildKeys(item.keys), desc);
+        section.append(row);
+      });
+      return section;
+    });
+    paneBodyEl.replaceChildren(...nodes);
+    paneBodyEl.scrollTop = 0;
+  }
+
+  function renderBody(preferred) {
+    const pane = state.panes[activePane()];
+    if (pane.kind === 'shortcuts') renderShortcuts();
+    else renderRows(preferred);
+    paneCountEl.textContent = `${paneRows().length} / ${pane.rows.length}`;
+  }
+
   function renderPane(paneId) {
     if (paneId === null) {
       state.selected = -1;
@@ -339,37 +374,10 @@ function initHud(doc, win) {
     const pane = state.panes[paneId];
     if (!pane) throw new Error(`rail tile names pane "${paneId}", which the payload does not carry`);
     paneEl.classList.remove('hidden');
-    paneTitleEl.textContent = pane.title || '';
     paneFooterEl.textContent = pane.footer || '';
     paneFooterEl.classList.toggle('hidden', !pane.footer);
-    renderHint();
 
-    if (pane.kind === 'shortcuts') {
-      state.selected = -1;
-      const nodes = (pane.groups || []).map((group) => {
-        const section = doc.createElement('div');
-        section.className = 'sc-group';
-        const name = doc.createElement('div');
-        name.className = 'sc-group-name';
-        name.textContent = group.name;
-        section.append(name);
-        group.items.forEach((item) => {
-          const row = doc.createElement('div');
-          row.className = 'sc-row';
-          const desc = doc.createElement('div');
-          desc.className = 'sc-desc';
-          desc.textContent = item.desc;
-          row.append(buildKeys(item.keys), desc);
-          section.append(row);
-        });
-        return section;
-      });
-      paneBodyEl.replaceChildren(...nodes);
-      paneBodyEl.scrollTop = 0;
-      return;
-    }
-
-    renderRows(typeof pane.selected === 'number' ? pane.selected : 0);
+    renderBody(typeof pane.selected === 'number' ? pane.selected : 0);
   }
 
   function selectTile(i, force = false) {
@@ -377,7 +385,9 @@ function initHud(doc, win) {
     tileEls[state.tile]?.classList.remove('active');
     tileEls[i]?.classList.add('active');
     state.tile = i;
+    stopSearch();
     renderPane(activePane());
+    if (state.panes[activePane()]?.opensInSearch) startSearch();
   }
 
   function openTile(i) {
@@ -385,16 +395,15 @@ function initHud(doc, win) {
     if (!state.rail[i].pane) activate();
   }
 
-  function renderRowsAt(selected, scrollTop) {
-    renderRows(selected);
+  function renderBodyAt(selected, scrollTop) {
+    renderBody(selected);
     paneBodyEl.scrollTop = scrollTop;
   }
 
   function leaveSearch() {
     const { selected, scrollTop } = state.searchOrigin;
     stopSearch();
-    renderRowsAt(selected, scrollTop);
-    renderHint();
+    renderBodyAt(selected, scrollTop);
   }
 
   function renderRail() {
@@ -425,13 +434,13 @@ function initHud(doc, win) {
       }
 
       el.addEventListener('mousemove', () => {
-        if (state.switchMode || state.searchOrigin || !hoverArmed) return;
+        if (state.switchMode || searchHolds() || !hoverArmed) return;
         selectTile(i);
       });
       el.addEventListener('click', () => {
         if (state.searchOrigin) {
-          leaveSearch();
-          openTile(i);
+          if (i === state.tile) leaveSearch();
+          else openTile(i);
         } else {
           selectTile(i);
           activate();
@@ -466,7 +475,6 @@ function initHud(doc, win) {
     state.panes = data.panes || {};
     state.keys = data.keys || {};
     state.switchMode = data.switchMode || null;
-    stopSearch();
     hoverArmed = false;
     hoverOrigin = null;
     shell.classList.toggle('switching', Boolean(state.switchMode));
@@ -482,7 +490,7 @@ function initHud(doc, win) {
     renderRail();
     tileEls[state.tile]?.classList.add('active');
     const pane = state.panes[activePane()];
-    if (pane?.kind === 'list') renderRowsAt(state.selected, paneBodyEl.scrollTop);
+    if (pane?.kind === 'list') renderBodyAt(state.selected, paneBodyEl.scrollTop);
   }
 
   function cycleTile(delta) {
@@ -492,8 +500,7 @@ function initHud(doc, win) {
   }
 
   paneSearchEl.addEventListener('input', () => {
-    renderRows(0);
-    renderHint();
+    renderBody(0);
   });
 
   const moves = {
@@ -512,38 +519,34 @@ function initHud(doc, win) {
     const lower = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     // Ctrl-M as in a terminal, where it is Return.
     const enter = e.key === 'Enter' || key === 'ctrl+m';
+    // The Rail's order: ← goes down it.
+    const sideways = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
 
     if (state.searchOrigin) {
       if (move !== undefined) {
         moveSelection(move);
-        e.preventDefault();
       } else if (enter) {
         pickRow(state.selected);
-        e.preventDefault();
       } else if (e.key === 'Escape') {
         leaveSearch();
-        e.preventDefault();
+      } else if (sideways !== undefined && !searchHolds()) {
+        cycleTile(sideways);
+      } else {
+        return;
       }
+      e.preventDefault();
       return;
     }
 
     if (move !== undefined || (bare && (lower === 'j' || lower === 'k'))) {
-      const delta = move !== undefined ? move : lower === 'j' ? 1 : -1;
-      const pane = state.panes[activePane()];
-      if (pane && pane.kind === 'shortcuts') {
-        paneBodyEl.scrollBy({ top: delta * 40 });
-      } else {
-        moveSelection(delta);
-      }
-    } else if (e.key === 'ArrowRight' || (bare && lower === 'l')) {
-      cycleTile(-1);
-    } else if (e.key === 'ArrowLeft' || (bare && lower === 'h')) {
-      cycleTile(1);
+      moveSelection(move !== undefined ? move : lower === 'j' ? 1 : -1);
+    } else if (sideways !== undefined || (bare && (lower === 'h' || lower === 'l'))) {
+      cycleTile(sideways ?? (lower === 'h' ? 1 : -1));
     } else if (enter || (bare && e.key === ' ')) {
       activate();
     } else if (e.key === 'Escape' || (bare && lower === 'q')) {
       send({ action: 'cancel' });
-    } else if (bare && lower === 's' && state.panes[activePane()]?.kind === 'list') {
+    } else if (bare && lower === 's') {
       startSearch();
     } else if (bare && lower >= '1' && lower <= '9') {
       pickRow(Number(lower) - 1);

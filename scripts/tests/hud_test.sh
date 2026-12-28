@@ -15,6 +15,7 @@ command -v node >/dev/null || {
 }
 node "$REPO/scripts/tests/hud_page_test.js" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/hud_page_icons_test.js" "$REPO" "$EVENT_LOG_FILE"
+node "$REPO/scripts/tests/hud_page_shortcuts_test.js" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_hud_extension_background_test.mjs" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_hud_window_names_test.mjs" "$REPO" "$EVENT_LOG_FILE"
 node "$REPO/scripts/tests/chrome_hud_window_sets_test.mjs" "$REPO" "$EVENT_LOG_FILE"

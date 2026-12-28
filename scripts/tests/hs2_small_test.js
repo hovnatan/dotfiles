@@ -24,22 +24,19 @@ test('shortcuts: one that something else holds throws, and is not listed', () =>
   assert.deepEqual(shortcuts.list(), []);
 });
 
-test('shortcuts: groups in the order first seen, hotkeys bound elsewhere last', () => {
+test('shortcuts: listed with the names of their modifiers, hotkeys bound elsewhere last', () => {
   const shortcuts = ui.load('shortcuts.js');
   shortcuts.register({ group: 'Global', keys: 'A', desc: 'a' });
   shortcuts.register({ group: 'HUD', keys: 'B', desc: 'b' });
   shortcuts.bind(['alt'], 'c', { group: 'Global', desc: 'c' }, () => {});
   hs.hotkey.bind(['cmd'], 'd', () => {});
+  shortcuts.register({ group: 'Global', keys: 'Left ⌘', desc: 'e' });
   assert.deepEqual(shortcuts.list(), [
-    {
-      name: 'Global',
-      items: [
-        { keys: 'A', desc: 'a' },
-        { keys: '⌥C', desc: 'c' },
-      ],
-    },
-    { name: 'HUD', items: [{ keys: 'B', desc: 'b' }] },
-    { name: 'Other', items: [{ keys: '⌘D', desc: '(unlabeled hotkey)' }] },
+    { group: 'Global', keys: 'A', desc: 'a', names: '' },
+    { group: 'HUD', keys: 'B', desc: 'b', names: '' },
+    { group: 'Global', keys: '⌥C', desc: 'c', names: 'alt option' },
+    { group: 'Global', keys: 'Left ⌘', desc: 'e', names: 'cmd command' },
+    { group: 'Other', keys: '⌘D', desc: '(unlabeled hotkey)', names: 'cmd command' },
   ]);
 });
 

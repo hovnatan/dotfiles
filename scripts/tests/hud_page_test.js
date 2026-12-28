@@ -68,11 +68,10 @@ test('a Row separates tags and detail with bullets in .row-meta', () => {
   assert.equal(tags[1][0].style.width, undefined);
 });
 
-test('Switch shows no hint and hands off to Search while preserving selection', () => {
+test('Switch hands off to Search while preserving selection', () => {
   const { hud, ids, doc, messages } = makeEnv();
   hud.render(samplePayload({ switchMode: '⌘⇥' }));
   assert.equal(ids.shell.classList.contains('switching'), true);
-  assert.equal(ids['pane-hint'].textContent, '');
 
   // Row index 1 (id 201) is initially selected; step to row index 2 (id 102).
   hud.moveSelection(1);
@@ -82,7 +81,7 @@ test('Switch shows no hint and hands off to Search while preserving selection', 
   assert.equal(ids.shell.classList.contains('searching'), true);
   assert.equal(ids['pane-search'].focused, true);
   assert.equal(ids['pane-search'].placeholder, 'Search All Windows…');
-  assert.equal(ids['pane-hint'].textContent, '4 / 4');
+  assert.equal(ids['pane-count'].textContent, '4 / 4');
 
   // Enter immediately (empty query) picks the preserved selection (id 102).
   assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
@@ -95,7 +94,7 @@ test('startSearch straight after render opens in Search, focused at once', () =>
   hud.startSearch();
   assert.equal(ids.shell.classList.contains('searching'), true);
   assert.equal(ids.shell.classList.contains('switching'), false);
-  assert.equal(ids['pane-hint'].textContent, '4 / 4');
+  assert.equal(ids['pane-count'].textContent, '4 / 4');
   assert.equal(ids['pane-search'].focused, true);
   assert.deepEqual(messages, []);
 });
@@ -108,7 +107,7 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   // Typing "gh" matches Ghostty windows 101 and 102 in MRU order and selects index 0 (101).
   ids['pane-search'].value = 'gh';
   ids['pane-search'].dispatch('input');
-  assert.equal(ids['pane-hint'].textContent, '2 / 4');
+  assert.equal(ids['pane-count'].textContent, '2 / 4');
   assert.equal(ids['pane-body'].querySelectorAll('.row').length, 2);
 
   // Regular letters, digits, and left/right arrows are not swallowed by document keydown.
@@ -131,7 +130,7 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
 
   ids['pane-search'].value = 'zzzz';
   ids['pane-search'].dispatch('input');
-  assert.equal(ids['pane-hint'].textContent, '0 / 4');
+  assert.equal(ids['pane-count'].textContent, '0 / 4');
   assert.equal(ids['pane-body'].children[0].textContent, 'No matches');
   assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
   assert.equal(messages.length, 0);
@@ -140,7 +139,6 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   assert.deepEqual(messages, []);
   assert.equal(ids['pane-search'].value, '');
   assert.equal(ids['pane-search'].focused, false);
-  assert.equal(ids['pane-hint'].textContent, 'still searching');
   assert.equal(ids['pane-body'].querySelectorAll('.row').length, 4);
   assert.equal(doc.dispatch('keydown', { key: 'Escape' }), true);
   assert.deepEqual(messages.pop(), { action: 'cancel' });
@@ -189,15 +187,9 @@ test('Ctrl+M picks as Return does, in a list and in Search', () => {
   assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
 });
 
-test('bare s starts Search in normal HUD mode on list panes only, and re-render resets Search', () => {
+test('bare s starts Search in normal HUD mode, and re-render resets Search', () => {
   const { hud, ids, doc } = makeEnv();
-  hud.render(samplePayload({ activePane: 'shortcuts' }));
-  assert.equal(doc.dispatch('keydown', { key: 's' }), false, 's is a no-op on shortcuts pane');
-  assert.equal(ids.shell.classList.contains('searching'), false);
-
   hud.render(samplePayload({ activePane: 'eye_breaks' }));
-  assert.equal(ids['pane-title'].textContent, '');
-  assert.equal(ids['pane-hint'].textContent, '');
   assert.equal(ids['pane-footer'].textContent, 'Last idle: 7m (12:05-12:12)', 'eye_breaks footer shown');
   assert.equal(ids['pane-footer'].classList.contains('hidden'), false);
   assert.equal(doc.dispatch('keydown', { key: 's' }), true, 's prevented so it is not typed');
@@ -212,7 +204,6 @@ test('bare s starts Search in normal HUD mode on list panes only, and re-render 
   hud.render(samplePayload({ activePane: 'all_windows' }));
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.equal(ids['pane-search'].value, '');
-  assert.equal(ids['pane-hint'].textContent, 'still searching');
   assert.equal(ids['pane-footer'].textContent, '', 'pane without footer clears it');
   assert.equal(ids['pane-footer'].classList.contains('hidden'), true);
 });
@@ -248,7 +239,6 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   tiles[0].dispatch('click');
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.deepEqual(lit(ids), [0]);
-  assert.equal(ids['pane-hint'].textContent, '');
   assert.deepEqual(messages, []);
   assert.equal(ids['pane-body'].querySelectorAll('.row').length, 2);
   doc.dispatch('keydown', { key: 'Enter' });
@@ -305,7 +295,7 @@ test('one rail tile is highlighted at most, whatever the pointer rests on', () =
   assert.deepEqual(lit(ids), [3], 'an action tile is selected by hover too');
 });
 
-test('h steps down and l up through every tile; Enter/Space pick the pane row, or run an action-only tile', () => {
+test('h and ← step down the tiles, l and → up, the arrows past Shortcuts too; Enter/Space pick the pane row, or run an action-only tile', () => {
   const { hud, doc, ids, messages } = makeEnv();
   const payload = samplePayload({ activePane: 'eye_breaks' });
   payload.rail.push({ id: 'clear', actionId: 'clear_notifications', key: 'c', title: 'Clear Notifications' });
@@ -319,7 +309,7 @@ test('h steps down and l up through every tile; Enter/Space pick the pane row, o
   press(' ');
   assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
   press('h');
-  press('h');
+  press('ArrowLeft');
   assert.deepEqual(lit(ids), [5]);
   press('Enter');
   assert.deepEqual(messages.pop(), { action: 'run', id: 'clear_notifications' });
