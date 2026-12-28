@@ -236,35 +236,58 @@ fi
 agy_settings=~/.gemini/antigravity-cli/settings.json
 agy_title_cmd=$HOME/.dotfiles/scripts/agy_title.sh
 agy_statusline_cmd=$HOME/.dotfiles/scripts/agy_statusline.sh
-agy_allow='["command(git push)","command(git add)","command(git commit)"]'
-# shellcheck disable=SC2016 # jq's variables
-agy_merge='. + $defaults | .permissions.allow |= (. // []) + ($allow - (. // []))'
 if ! command -v jq >/dev/null; then
   warn "jq is not installed; skipping $agy_settings defaults"
-elif ! agy_defaults=$(jq -n \
-  --arg title_cmd "$agy_title_cmd" \
-  --arg statusline_cmd "$agy_statusline_cmd" \
-  --argjson schemes "$agy_schemes" \
-  '{
-     altScreenMode: "always",
-     model: "Gemini 4 Neon (XHigh)",
-     title: {type: "command", command: $title_cmd, enabled: true},
-     statusLine: {type: "command", command: $statusline_cmd, enabled: true}
-   } + $schemes'); then
-  warn "could not build $agy_settings defaults"
-elif ! jq -e --argjson defaults "$agy_defaults" --argjson allow "$agy_allow" \
-  ". == ($agy_merge)" "$agy_settings" >/dev/null 2>&1; then
-  mkdir -p "$(dirname "$agy_settings")"
-  agy_settings_in=/dev/null
-  [ -f "$agy_settings" ] && agy_settings_in=$agy_settings
-  if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
-    && jq -s --argjson defaults "$agy_defaults" --argjson allow "$agy_allow" \
-      ".[0] // {} | $agy_merge" "$agy_settings_in" >"$agy_settings_new" \
-    && chmod 600 "$agy_settings_new" \
-    && mv "$agy_settings_new" "$agy_settings"; then
-    echo "agy: updated $agy_settings ($(jq -r 'keys_unsorted | join(", ")' <<<"$agy_defaults"), permissions.allow)"
-  else
-    rm -f "${agy_settings_new:-}"
-    warn "could not update $agy_settings"
+else
+  if ! agy_defaults=$(jq -n \
+    --arg title_cmd "$agy_title_cmd" \
+    --arg statusline_cmd "$agy_statusline_cmd" \
+    --argjson schemes "$agy_schemes" \
+    '{
+       altScreenMode: "always",
+       model: "Gemini 4 Neon (XHigh)",
+       title: {type: "command", command: $title_cmd, enabled: true},
+       statusLine: {type: "command", command: $statusline_cmd, enabled: true}
+     } + $schemes'); then
+    warn "could not build $agy_settings defaults"
+  elif ! jq -e --argjson defaults "$agy_defaults" \
+    '. == (. + $defaults)' "$agy_settings" >/dev/null 2>&1; then
+    mkdir -p "$(dirname "$agy_settings")"
+    agy_settings_in=/dev/null
+    [ -f "$agy_settings" ] && agy_settings_in=$agy_settings
+    if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
+      && jq -s --argjson defaults "$agy_defaults" \
+        '(.[0] // {}) + $defaults' "$agy_settings_in" >"$agy_settings_new" \
+      && chmod 600 "$agy_settings_new" \
+      && mv "$agy_settings_new" "$agy_settings"; then
+      echo "agy: updated $agy_settings ($(jq -r 'keys_unsorted | join(", ")' <<<"$agy_defaults"))"
+    else
+      rm -f "${agy_settings_new:-}"
+      warn "could not update $agy_settings"
+    fi
+  fi
+
+  # Until 2026-12-28 this script merged command(git push/add/commit) into
+  # permissions.allow; Auto mode runs git add/commit in the sandbox, and
+  # command(git push) prefix-matched --force/--delete and skipped Auto's review.
+  # Delete this block after 2027-02-28: every machine has run it by then, and
+  # from then on those rules would be somebody's own choice.
+  agy_drop_allow='["command(git push)","command(git add)","command(git commit)"]'
+  if [ -f "$agy_settings" ] && jq -e --argjson drop "$agy_drop_allow" \
+    '(.permissions.allow | type == "array") and ((.permissions.allow - $drop) != .permissions.allow)' \
+    "$agy_settings" >/dev/null 2>&1; then
+    if agy_settings_new=$(mktemp "$agy_settings.XXXXXX") \
+      && jq --argjson drop "$agy_drop_allow" \
+        '.permissions.allow -= $drop
+         | if .permissions.allow == [] then del(.permissions.allow) else . end
+         | if .permissions == {} then del(.permissions) else . end' \
+        "$agy_settings" >"$agy_settings_new" \
+      && chmod 600 "$agy_settings_new" \
+      && mv "$agy_settings_new" "$agy_settings"; then
+      echo "agy: removed stale git rules from $agy_settings (permissions.allow)"
+    else
+      rm -f "${agy_settings_new:-}"
+      warn "could not remove stale git rules from $agy_settings"
+    fi
   fi
 fi
