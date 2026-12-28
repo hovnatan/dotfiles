@@ -131,8 +131,8 @@
     # neovim -- fish's EDITOR and its n/tc/jc abbreviations; upstream's
     # release build, from neovim.nix (2026-12-14)
     neovim
-    # Node 24 LTS: app_web pins 24 (.nvmrc, CI node-version: 24)
-    pkgs.nodejs_24
+    # Node 26, the active LTS (2026-12-27)
+    pkgs.nodejs_26
     # Swiss-army knife of markup format conversion
     pkgs.pandoc
     # playwright CLI; its wrapper defaults PLAYWRIGHT_BROWSERS_PATH to

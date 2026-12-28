@@ -8,11 +8,11 @@
 { pkgs, system }:
 
 let
-  version = "4.11.0";
+  version = "4.17.0";
   release = {
-    x86_64-linux = { arch = "linux_amd64"; hash = "sha256-+uvSXY0nUTuVqqu/2jtz+AxwWcAaU73mXc8um6b4mvs="; };
-    aarch64-linux = { arch = "linux_arm64"; hash = "sha256-uK5HrlVFJAzc0h7IWkClbeom5/BzIHM6blJmGIwbZtw="; };
-    aarch64-darwin = { arch = "macOS_arm64"; hash = "sha256-1mBJaSQksekQFN95KzgABwnFNhQp4/F/U+ZHINiuq7w="; };
+    x86_64-linux = { arch = "linux_amd64"; hash = "sha256-mJ4FmRHlhiocZYcGZ4i+pr9PdF5YmTVvSfJRWLtD8Hg="; };
+    aarch64-linux = { arch = "linux_arm64"; hash = "sha256-Zeu65CDY/hq42/t3IEqXQkU8BS97EQNTF0ttCSeGlQU="; };
+    aarch64-darwin = { arch = "macOS_arm64"; hash = "sha256-yX/mYICi6TybYqbO4L1ZE56UNXO9HkulsvrWhcJmt98="; };
   }.${system};
 in
 pkgs.stdenvNoCC.mkDerivation {

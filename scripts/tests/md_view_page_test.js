@@ -1,6 +1,6 @@
 // Unit tests for the md-view skill's page.js (home/.agents/skills/md-view/): what a table cell counts as,
 // how two compare, which column a table's written order follows, and what a click on a heading does next.
-// Runs under Node 24 from scripts/tests/md_view_test.sh. What the script does to a page (the keys, the help)
+// Runs under Node from scripts/tests/md_view_test.sh. What the script does to a page (the keys, the help)
 // needs a browser and is not checked here.
 const assert = require('node:assert/strict');
 const path = require('node:path');

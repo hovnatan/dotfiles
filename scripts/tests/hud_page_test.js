@@ -1,6 +1,6 @@
 // Unit tests for home/.config/Hammerspoon2/hud_page.js (Search filtering, Switch-to-Search
 // handoff, bare s in normal HUD mode, keyboard and mouse behavior).
-// Runs under Node 24 from scripts/tests/hud_test.sh.
+// Runs under Node from scripts/tests/hud_test.sh.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

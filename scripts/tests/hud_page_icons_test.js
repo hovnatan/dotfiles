@@ -1,6 +1,6 @@
 // Unit tests for the icons home/.config/Hammerspoon2/hud_page.js draws: a Row's app icon
 // and Emblem, a Tile's icon or symbol, and icons that arrive late.
-// Runs under Node 24 from scripts/tests/hud_test.sh.
+// Runs under Node from scripts/tests/hud_test.sh.
 const assert = require('node:assert/strict');
 const { makeEnv, samplePayload, lit, test, finish } = require('./hud_page_harness.js');
 
