@@ -9,7 +9,7 @@ function fish_prompt --description 'Write out the prompt'
         set suffix '#'
         set -q fish_color_cwd_root; and set color_cwd $fish_color_cwd_root
     end
-    set -l bold_cwd (set_color --bold $color_cwd)
+    set -l cwd (set_color $color_cwd)
 
     set -l prompt_status
     if test $last_status -ne 0
@@ -21,7 +21,7 @@ function fish_prompt --description 'Write out the prompt'
     # whole and every command starts in the same column.
     echo
     set -l prpwd (prompt_pwd --dir-length 0)
-    set -l left (string join '' $bold_cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
+    set -l left (string join '' $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The right side ends one column short of the edge, under the tmux bar's
     # clock (status-right ends in a space, tmux's status.conf):
