@@ -133,3 +133,24 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.bo.bufhidden = "delete"
   end,
 })
+
+-- incsearch moves to a match inside a closed fold but leaves the fold closed until Enter,
+-- so folds are off while a search is typed. Not in a window where zi had them off already.
+-- The pattern is a glob: a bare "?" would match ":" and every other command line too.
+local search = "[/\\?]"
+vim.api.nvim_create_autocmd("CmdlineEnter", {
+  pattern = search,
+  callback = function()
+    if not vim.wo.foldenable then
+      return
+    end
+    vim.wo[0][0].foldenable = false
+    vim.api.nvim_create_autocmd("CmdlineLeave", {
+      pattern = search,
+      once = true,
+      callback = function()
+        vim.wo[0][0].foldenable = true
+      end,
+    })
+  end,
+})
