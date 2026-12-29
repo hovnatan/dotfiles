@@ -53,6 +53,10 @@ vim.keymap.set("n", "<C-w>j", ":wincmd h<CR>", opts)
 vim.keymap.set("n", "<C-w>k", ":wincmd l<CR>", opts)
 vim.keymap.set("n", "<C-w>h", ":wincmd j<CR>", opts)
 vim.keymap.set("n", "<C-w>l", ":wincmd k<CR>", opts)
+-- o cycles back, as w cycles on; :only closes the other windows. With Ctrl still held
+-- too, or a slow finger closes them.
+vim.keymap.set("n", "<C-w>o", "<C-w>W", opts)
+vim.keymap.set("n", "<C-w><C-o>", "<C-w>W", opts)
 
 vim.keymap.set("n", "*", function()
   vim.fn.execute("normal! *N")

@@ -237,9 +237,11 @@ rex.action({
 -- The rest of tmux's prefix keys (home/.config/tmux/keys.conf), under the same
 -- Ctrl-A. Not the same as there: tabs count from 1, x does not ask
 -- (Shift-Cmd-T reopens the pane), l goes back through the panes last used
--- instead of between two tabs, S hides the sidebar, and Ctrl-S has the
--- sidebar list the tabs whose programs report to Rex, where it went to the next
--- bell (not pane.view_activity: the app, 1.0.0, refuses it as not available).
+-- instead of between two tabs, w cycles the panes and o cycles them backwards
+-- (the app, 1.0.2, refuses pane.go_to, its picker, as not available), S hides
+-- the sidebar, and Ctrl-S has the sidebar list the tabs whose programs report
+-- to Rex, where it went to the next bell (not pane.view_activity: the app,
+-- 1.0.0, refuses it as not available).
 -- A string and not a function that binds: `rex keymap` and Rex's warnings
 -- name the line that calls rex.bind.
 local prefix = "ctrl+a>"
@@ -259,20 +261,22 @@ rex.bind(prefix .. "left", "pane.focus.left")
 rex.bind(prefix .. "right", "pane.focus.right")
 rex.bind(prefix .. "up", "pane.focus.up")
 rex.bind(prefix .. "down", "pane.focus.down")
-rex.bind(prefix .. "o", "pane.focus_next")
+rex.bind(prefix .. "j", "pane.focus.left")
+rex.bind(prefix .. "k", "pane.focus.right")
+rex.bind(prefix .. "w", "pane.focus_next")
+rex.bind(prefix .. "o", "pane.focus_previous")
 rex.bind(prefix .. "l", "client.navigate.back")
 rex.bind(prefix .. "z", "pane.zoom")
 rex.bind(prefix .. "x", "client.close")
 
 rex.bind(prefix .. "s", "session.switch")
 rex.bind(prefix .. "ctrl+s", "client.sidebar.activity.toggle")
-rex.bind(prefix .. "w", "pane.go_to")
 rex.bind(prefix .. "shift+c", "session.new")
 
 rex.bind(prefix .. "[", "pane.copy_mode.enter")
 rex.bind(prefix .. "/", "search_history")
 rex.bind(prefix .. "]", "pane.paste")
-rex.bind(prefix .. "k", "com.superlogical.terminal.clear")
+rex.bind(prefix .. "shift+k", "com.superlogical.terminal.clear")
 rex.bind(prefix .. "tab", "extrakto")
 
 rex.bind(prefix .. "shift+s", "client.sidebar.toggle")

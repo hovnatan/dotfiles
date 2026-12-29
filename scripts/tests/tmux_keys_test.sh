@@ -15,7 +15,7 @@
 #                                        at the bottom, copy mode gone
 #   click on a window in the bar      -> that window selected
 #   Ctrl-click on one                 -> it and the current window swapped
-#   prefix k in a pane whose program  -> history and screen both empty (not
+#   prefix K in a pane whose program  -> history and screen both empty (not
 #   clears at Ctrl-l                     one screen left in history)
 #   prefix / then 123, Enter; q,      -> on line 123 while typing, kept at
 #   prefix [, n                          Enter, found again by n
@@ -23,6 +23,7 @@
 #                                        second from 500, not from where
 #                                        the first search started)
 #   v, then / 123                     -> the selection kept, up to 123
+#   prefix j, then k, in a split      -> the left pane, then the right one
 #   prefix z, z; a drag on the border -> zoomed, unzoomed; the left pane 10
 #   10 columns left; prefix x, y         columns narrower; the pane closed
 #
@@ -125,7 +126,7 @@ got="$(tw display -p -t "=w:$first" '#{window_id}') $(tw display -p -t "=w:$last
   || fail "Ctrl-click on the bar: windows $first and $last hold $got, wanted $last_id $first_id"
 tw kill-window -t "$last_id"
 
-# prefix k: the history and the screen both empty afterwards. The pane's
+# prefix K: the history and the screen both empty afterwards. The pane's
 # program clears its screen at Ctrl-l, as a shell does, and tmux scrolls a
 # cleared screen into history (scroll-on-clear): history cleared before the
 # Ctrl-l kept one screen of it (10 lines of `seq 50` in an 80x10 pane).
@@ -141,10 +142,10 @@ chmod +x "$WORK/clears_at_ctrl_l"
 tw new-window -t =w: "$WORK/clears_at_ctrl_l"
 sleep 0.5
 before=$(tw display -p -t =w: '#{history_size}')
-send_keys '\x01k'
+send_keys '\x01K'
 got="$(tw display -p -t =w: '#{history_size}') '$(tw capture-pane -p -t =w: | tr -d ' \n')'"
-[ "$before" -gt 0 ] && [ "$got" = "0 ''" ] && pass "prefix k: history ($before lines) and screen both cleared" \
-  || fail "prefix k: history before $before; after it, history and screen: $got"
+[ "$before" -gt 0 ] && [ "$got" = "0 ''" ] && pass "prefix K: history ($before lines) and screen both cleared" \
+  || fail "prefix K: history before $before; after it, history and screen: $got"
 tw kill-window
 
 # prefix /: incremental search up. Each key typed moves to the nearest match,
@@ -194,13 +195,19 @@ send_keys '\r'
   || fail "v then / 123: cursor line and selection '$got', wanted '123 1'"
 tw kill-window
 
-# Panes: in a window split left | right, prefix z zooms the current pane and
-# back; a drag on the border between them (SGR press, motion with button 1
+# Panes: in a window split left | right, from the right one, prefix j goes to
+# the left pane and k back; prefix z zooms the current pane and back; a drag on the border between them (SGR press, motion with button 1
 # held, release; the bar takes row 1) resizes them; prefix x asks, and y
 # closes the current pane.
 tw new-window -t =w: 'sleep 100'
 tw split-window -h -t =w: 'sleep 100'
 sleep 0.3
+send_keys '\x01j'
+got=$(tw display -p -t =w: '#{pane_at_left}#{pane_at_right}')
+send_keys '\x01k'
+got="$got $(tw display -p -t =w: '#{pane_at_left}#{pane_at_right}')"
+[ "$got" = "10 01" ] && pass "prefix j is the left pane, prefix k the right one" \
+  || fail "prefix j, then k: at left, at right: $got, wanted 10 01"
 send_keys '\x01z'
 a=$(tw display -p -t =w: '#{window_zoomed_flag}')
 send_keys '\x01z'

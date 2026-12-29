@@ -2,9 +2,9 @@
 #
 # rex_prefix_keys_test.sh -- the Ctrl-A keys of home/.config/rex/init.lua, and
 # copy mode's Y, on a real Rex server with no app attached: that the config has
-# no error, that the keys whose spelling is not plain are bound, and that
-# Ctrl-A / and Y each ask the app for their two steps, which fails with no app
-# to do them. Needs rex; ~1 s.
+# no error, that the pane movement keys and those whose spelling is not plain
+# are bound, and that Ctrl-A / and Y each ask the app for their two steps, which
+# fails with no app to do them. Needs rex; ~1 s.
 #
 # Not checked: a misspelled action of the app's, which a server takes as it is.
 #
@@ -28,6 +28,11 @@ bound() {
 bound ctrl+a pane.send_key
 bound 'shift+\' pane.split.right
 bound / search_history
+bound w pane.focus_next
+bound o pane.focus_previous
+bound j pane.focus.left
+bound k pane.focus.right
+bound shift+k com.superlogical.terminal.clear
 
 grep -qF "copy/shift+y yank_and_paste " "$WORK/keymap" && pass "copy mode's Y is yank_and_paste" \
   || fail "copy mode's Y is not yank_and_paste: $(grep -F copy/ "$WORK/keymap")"
