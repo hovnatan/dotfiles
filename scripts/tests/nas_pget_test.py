@@ -116,10 +116,14 @@ def start(
     remote: Path | list[str],
     dest: Path,
     fault: str = "",
-) -> subprocess.Popen[str]:
+) -> Callable[..., str]:
+    """Start a download; what is returned ends it, by a signal if given one."""
     urls = remote if isinstance(remote, list) else [url(remote)]
     connections(dest).unlink(missing_ok=True)
-    return subprocess.Popen(
+    # A file: nothing reads a pipe while the download runs, and macOS lets one
+    # hold as little as 512 bytes when many are open.
+    printed = tempfile.TemporaryFile("w+", dir=WORK, encoding="utf-8")  # noqa: SIM115
+    process = subprocess.Popen(
         [sys.executable, SCRIPT, *urls, dest],
         env={
             **os.environ,
@@ -128,10 +132,21 @@ def start(
             "FAULT": fault,
             "COUNT": str(connections(dest)),
         },
-        stdout=subprocess.PIPE,
+        stdout=printed,
         stderr=subprocess.STDOUT,
-        text=True,
     )
+
+    def end(status: int, sent: signal.Signals | None = None) -> str:
+        if sent:
+            process.send_signal(sent)
+        process.wait(timeout=20 if sent else 120)
+        with printed:
+            printed.seek(0)
+            out = printed.read()
+        assert process.returncode == status, f"status {process.returncode}:\n{out}"
+        return out
+
+    return end
 
 
 def pget(
@@ -140,10 +155,7 @@ def pget(
     fault: str = "",
     status: int = 0,
 ) -> str:
-    process = start(remote, dest, fault)
-    out, _ = process.communicate(timeout=120)
-    assert process.returncode == status, f"status {process.returncode}:\n{out}"
-    return out
+    return start(remote, dest, fault)(status)
 
 
 def new_dest() -> Path:
@@ -192,11 +204,19 @@ def folder_comes_whole_with_a_notice_for_each_film() -> None:
 def several_come_in_the_order_given_small_ones_first() -> None:
     dest = new_dest()
     given = [FILM, EP_02, SHOW / "empty", TEXT]
-    out = pget([url(source) for source in given], dest)
+    urls = [url(source) for source in given]
+    # In the order they are begun: with 16 connections a later one can be done
+    # first. What gets through here is less than the first film.
+    end = start(urls, dest, "stuck:200000")
+    text, state = dest / TEXT.name, dest / f"{FILM.name}.nas-pget-state"
+    until(lambda: text.exists() and text.read_bytes() == TEXT.read_bytes())
+    until(lambda: state.exists() and json.loads(state.read_text("utf-8"))["have"])
+    out = end(130, signal.SIGINT)
+    assert not (dest / EP_02.name).exists(), out
+
+    pget(urls, dest)
     for source in given:
         assert_same(source, dest / source.name)
-    done = re.findall(r" done: .*/(.*), \d+ bytes, md5", out)
-    assert done == [TEXT.name, FILM.name, EP_02.name], out
 
 
 def several_that_cannot_go_together_are_refused() -> None:
@@ -230,7 +250,7 @@ def copies_not_compared_are_said_and_checked_again() -> None:
 
 def dead_connections_are_made_again() -> None:
     dest = new_dest()
-    out = pget(EP_01, dest, "cut:3000000")
+    out = pget(EP_01, dest, "cut:300000")
     assert out.count("ssh ended; again in") == 4, out  # noqa: PLR2004
     assert_same(EP_01, dest / EP_01.name)
 
@@ -256,11 +276,9 @@ def stopped_it_keeps_what_came_end_first_and_carries_on() -> None:
         return bool(have) and have[0][0] < size - TAIL
 
     # 20 MiB in all: the tail and some of the start.
-    process = start(EP_02, dest, "stuck:1310720")
+    end = start(EP_02, dest, "stuck:1310720")
     until(is_past_the_tail)
-    process.send_signal(signal.SIGINT)
-    out, _ = process.communicate(timeout=20)
-    assert process.returncode == 130, out  # noqa: PLR2004
+    out = end(130, signal.SIGINT)
     assert "run the same command again" in out, out
     assert is_past_the_tail(), out
     # Its last 16 MiB, then the rest from the start: what is missing before the
@@ -285,11 +303,10 @@ def stopped_it_keeps_what_came_end_first_and_carries_on() -> None:
 
 def two_runs_on_one_file_are_refused() -> None:
     dest = new_dest()
-    first = start(EP_02, dest, "stuck:100000")
+    end_first = start(EP_02, dest, "stuck:100000")
     until((dest / f"{EP_02.name}.nas-pget-state").exists)
     out = pget(EP_02, dest, status=1)
-    first.send_signal(signal.SIGTERM)
-    first.communicate(timeout=20)
+    end_first(130, signal.SIGTERM)
     assert "another nas_pget.py is downloading" in out, out
 
 
