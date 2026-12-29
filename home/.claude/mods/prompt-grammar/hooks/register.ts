@@ -1,5 +1,5 @@
 // prompt-grammar -- checks the grammar, punctuation and phrasing of each prompt
-// I type and shows the slips in a toast.
+// I type, shows the slips in a toast and keeps them in a file per session.
 //
 //   prompt typed --> prompt.submit: the prompt goes on as typed, at once
 //                        |
@@ -7,27 +7,34 @@
 //                    Opus: [{ wrong, fixed, why, explain, examples }]
 //                        |
 //                        +--> a toast
-//                        +--> $.state checks --> the Grammar pane (/grammar),
-//                             each slip explained, with two examples
+//                        +--> <plugin data>/<session id>.md, each slip
+//                        |    explained, with two examples
 //                        +--> event_log_note.sh: "<folder> <id> 2 slips: ..."
 //
-// /grammar opens a pane listing the last prompts with slips, and closes it
-// when it is shown; nothing opens it unasked.
+// /grammar opens that file in nvim (pane.lua) in a Rex pane on the right, and
+// closes the pane when it is open; nothing opens it unasked. It closes with
+// the session, /clear included. The command runs at once, mid-turn too. The
+// files stay, to study later.
 //
 // Loaded by CLAUDE_CODE_PLUGIN_DIRS in home/.claude/settings.json. Each check
 // is a line in ~/.dotfiles/.logs/*_claude_prompt_grammar/events.log.
 
-import type { EngineInterface, PromptSubmitInput, Register } from 'claude-code';
+import type { EngineInterface, ProcessRunInit, PromptSubmitInput, Register } from 'claude-code';
 import { atom, read, update } from 'claude-code';
 
-import type { Outcome, Slip } from '../types';
+// why: the reason in a few words, for the toast and the log; explain and
+// examples: the reason spelled out, for the file.
+type Slip = { wrong: string; fixed: string; why: string; explain: string; examples: string[] };
 
-const PANE = 'grammar';
+type Outcome = { status: 'clean' } | { status: 'slips'; slips: Slip[] } | { status: 'failed'; why: string };
 
-// A const of this file: the engine takes a state reference only that way.
-const CHECKS = { plugin: 'prompt-grammar', key: 'checks' } as const;
-const checks = atom(CHECKS, [], { shape: 'checks-4' });
-const KEPT = 30;
+const pane = atom({ plugin: 'prompt-grammar', key: 'pane' } as const, null);
+
+// Of the split, in percent.
+const PANE_WIDTH = 40;
+
+// rex's exit code for a block that is not there.
+const REX_NOT_FOUND = 3;
 
 // Of one answer, thinking included.
 const MAX_TOKENS = 4000;
@@ -67,6 +74,9 @@ const isMine = (e: PromptSubmitInput): boolean =>
 const ends = (text: string): string =>
   text.length <= 2 * END ? text : `${text.slice(0, END)}\n[...]\n${text.slice(-END)}`;
 
+// session: the one it was typed in; a /clear can come before its check ends.
+type Prompt = { session: string; at: number; text: string };
+
 const words = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 // Thrown at an answer of any other shape: shown as a failed check, not read as clean.
@@ -104,11 +114,51 @@ const toast = ($: EngineInterface, text: string): void => {
   $.ui.toast(text, { timeoutMs: 12000 });
 };
 
+const run = async ($: EngineInterface, argv: readonly string[], init?: ProcessRunInit): Promise<string> => {
+  const ran = await $.process.run(argv, init);
+  if (ran.exitCode !== 0) throw new Error(`${argv[0]} exited with ${ran.exitCode}: ${ran.stderr.trim()}`);
+
+  return ran.stdout;
+};
+
+const fileOf = async ($: EngineInterface, session: string): Promise<string> => {
+  const { CLAUDE_PLUGIN_DATA: folder } = await $.process.hookEnv();
+  if (!folder) throw new Error('Claude Code gave the mod no CLAUDE_PLUGIN_DATA');
+
+  return `${folder}/${session}.md`;
+};
+
+// tee -a and not $.fs.write: two checks can end together, and one session can
+// be open in two terminals. An append loses neither's slips.
+const append = async ($: EngineInterface, file: string, text: string): Promise<void> => {
+  await run($, ['tee', '-a', file], { stdin: text });
+};
+
+const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
+
+const two = (n: number): string => String(n).padStart(2, '0');
+
+const minute = (ms: number): string => {
+  const at = new Date(ms);
+
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+};
+
+const section = (slip: Slip): string =>
+  [
+    `## ${oneLine(slip.wrong)} -> ${oneLine(slip.fixed)}`,
+    oneLine(slip.explain),
+    slip.examples.map((example) => `- ${oneLine(example)}`).join('\n'),
+  ].join('\n\n');
+
+const entry = (prompt: Prompt, slips: Slip[]): string =>
+  [`# ${minute(prompt.at)} ${oneLine(prompt.text).slice(0, 200)}`, ...slips.map(section), ''].join('\n\n');
+
 // The mod is home/.claude/mods/prompt-grammar/ of the repo: its scripts are
 // four folders up.
-const note = async ($: EngineInterface, event: string): Promise<void> => {
+const note = async ($: EngineInterface, session: string, event: string): Promise<void> => {
   const cwd = await $.session.cwd();
-  const who = `${cwd.slice(cwd.lastIndexOf('/') + 1)} ${(await $.session.id()).slice(0, 8)}`;
+  const who = `${cwd.slice(cwd.lastIndexOf('/') + 1)} ${session.slice(0, 8)}`;
   const logged = await $.process.run([
     `${$.plugin.root}/../../../../scripts/event_log_note.sh`,
     'claude_prompt_grammar',
@@ -118,7 +168,7 @@ const note = async ($: EngineInterface, event: string): Promise<void> => {
   if (logged.exitCode !== 0) toast($, `the check is not in the log: ${logged.stderr.trim()}`);
 };
 
-const judged = async ($: EngineInterface, text: string): Promise<Outcome> => {
+const judged = async ($: EngineInterface, { session, text }: Prompt): Promise<Outcome> => {
   // Opus thinks before it answers. Sonnet does not here, and to some prompts
   // more than half its answers were a list, a sentence taking it back and a
   // second list.
@@ -137,7 +187,7 @@ const judged = async ($: EngineInterface, text: string): Promise<Outcome> => {
 
     return slips.length === 0 ? { status: 'clean' } : { status: 'slips', slips };
   } catch (err) {
-    await note($, `unread answer: ${JSON.stringify(asked.text)}`);
+    await note($, session, `unread answer: ${JSON.stringify(asked.text)}`);
     const isCut = asked.usage.output_tokens >= MAX_TOKENS;
 
     return { status: 'failed', why: isCut ? `the model's answer was cut at ${MAX_TOKENS} tokens` : words(err) };
@@ -153,93 +203,89 @@ const logLine = (outcome: Outcome): string => {
   return `${slips.length} ${slips.length === 1 ? 'slip' : 'slips'}: ${slips.map(shown).join('; ')}`;
 };
 
-const check = async ($: EngineInterface, id: number, text: string): Promise<void> => {
+const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   // A call the engine refuses to send (a model not allowed here) rejects.
-  const outcome = await judged($, text).catch((err): Outcome => ({ status: 'failed', why: words(err) }));
-  await update($, checks, (list) =>
-    outcome.status === 'clean'
-      ? list.filter((one) => one.id !== id)
-      : list.map((one) => (one.id === id ? { ...one, outcome } : one)),
-  );
+  const outcome = await judged($, prompt).catch((err): Outcome => ({ status: 'failed', why: words(err) }));
 
   if (outcome.status === 'failed') toast($, `prompt not checked: ${outcome.why}`);
   if (outcome.status === 'slips') toast($, outcome.slips.map(shown).join('; '));
 
-  await note($, logLine(outcome));
+  await note($, prompt.session, logLine(outcome));
+
+  if (outcome.status === 'slips') {
+    await append($, await fileOf($, prompt.session), entry(prompt, outcome.slips));
+  }
+};
+
+// Whether one was there to close: I may have quit nvim myself.
+const closePane = async ($: EngineInterface): Promise<boolean> => {
+  const block = await read($, pane);
+  if (block === null) return false;
+
+  const ran = await $.process.run(['rex', 'block', 'close', block]);
+  if (ran.exitCode !== 0 && ran.exitCode !== REX_NOT_FOUND) {
+    throw new Error(`rex block close exited with ${ran.exitCode}: ${ran.stderr.trim()}`);
+  }
+  await update($, pane, () => null);
+
+  return ran.exitCode === 0;
+};
+
+const openPane = async ($: EngineInterface, beside: string, file: string): Promise<void> => {
+  // nvim watches only a file that was there when it opened it.
+  await append($, file, '');
+
+  const where = ['-b', beside, '--split=right', `--ratio=${PANE_WIDTH}`, '--focus', '--label=Grammar'];
+  const nvim = ['nvim', '-n', '-R', '-S', `${$.plugin.root}/pane.lua`, file];
+  const made = JSON.parse(await run($, ['rex', 'split', ...where, '--json', '--', ...nvim])) as { block_ids: string[] };
+  const block = made.block_ids[0];
+  if (!block) throw new Error('rex split named no new block');
+
+  await update($, pane, () => block);
+};
+
+const toggle = async ($: EngineInterface): Promise<string> => {
+  if (await closePane($)) return 'Grammar pane closed.';
+
+  const file = await fileOf($, await $.session.id());
+  const beside = await $.env.get('REX_BLOCK');
+  if (!beside) return `Not in a Rex pane, so none was opened. The slips of this session go to ${file}`;
+  await openPane($, beside, file);
+
+  return 'Grammar pane opened.';
 };
 
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'grammar',
-      description: 'Show or hide the grammar slips of my prompts in a pane',
+      description: 'Show or hide the grammar slips of my prompts in a Rex pane',
+      immediate: true,
     });
 
     return next(e);
   });
 
-  on('command.run', { command: 'grammar' }, async ($) => {
-    if ((await $.ui.panes()).some((pane) => pane.id === PANE && pane.isShown)) {
-      await $.ui.close({ id: PANE });
+  on('command.run', { command: 'grammar' }, async ($) => ({
+    text: await toggle($).catch((err) => `Grammar pane: ${words(err)}`),
+    isTextDisplayOnly: true as const,
+  }));
 
-      return { text: 'Grammar pane closed.', isTextDisplayOnly: true as const };
-    }
+  on('session.end', async ($, e, next) => {
+    await closePane($);
 
-    const opened = await $.ui.open({ id: PANE, title: 'Grammar' });
-
-    return {
-      text: opened.isPlaced ? 'Grammar pane opened.' : `Grammar pane not drawn: ${opened.reason}`,
-      isTextDisplayOnly: true as const,
-    };
+    return next(e);
   });
 
   on('prompt.submit', async ($, e, next) => {
     const entered = await next(e);
     if ('drop' in entered || !isMine(e)) return entered;
 
-    let id = 0;
-    await update($, checks, (list) => {
-      id = (list.at(-1)?.id ?? 0) + 1;
-
-      return [...list, { id, prompt: e.text.trim().slice(0, 200) }].slice(-KEPT);
-    });
+    const prompt = { session: await $.session.id(), at: await $.clock.now(), text: e.text };
 
     // From a timer, so this hook returns without waiting for the model.
-    $.clock.after(0, () => void check($, id, e.text).catch((err) => toast($, `prompt not checked: ${words(err)}`)));
+    $.clock.after(0, () => void check($, prompt).catch((err) => toast($, `prompt-grammar: ${words(err)}`)));
 
     return entered;
-  });
-
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e);
-    const list = await read($, checks);
-
-    return (
-      <Box flexDirection="column">
-        {list.length === 0 && <Text dimColor>No slips yet.</Text>}
-        {list.toReversed().map((one) => (
-          <Box flexDirection="column" marginBottom={1}>
-            <Text dimColor wrap="truncate-end">
-              {one.prompt}
-            </Text>
-            {one.outcome === undefined && <Text dimColor>checking</Text>}
-            {one.outcome?.status === 'failed' && <Text color="warning">not checked: {one.outcome.why}</Text>}
-            {one.outcome?.status === 'slips' &&
-              one.outcome.slips.map((slip) => (
-                <Box flexDirection="column">
-                  <Text color="error">- {slip.wrong}</Text>
-                  <Text color="success">
-                    + {slip.fixed} <Text dimColor>({slip.why})</Text>
-                  </Text>
-                  <Text>{slip.explain}</Text>
-                  {slip.examples.map((example) => (
-                    <Text dimColor>e.g. {example}</Text>
-                  ))}
-                </Box>
-              ))}
-          </Box>
-        ))}
-      </Box>
-    );
   });
 };

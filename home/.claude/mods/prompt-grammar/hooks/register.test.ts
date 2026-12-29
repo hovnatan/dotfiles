@@ -1,14 +1,21 @@
 // What prompt-grammar does with a prompt, case by case. Nothing sits beneath
-// the mod in a test: engine() stands for the model, the event log, the pane
-// and the clock the check waits on.
+// the mod in a test: engine() stands for the model, the event log, the files,
+// Rex and the clock the check waits on.
 
 import type { TestBody } from 'claude-code/testing';
 import { expect, mock, test } from 'claude-code/testing';
 
-type Engine = { answer?: string; outputTokens?: number; modelFails?: true; modelRefused?: true };
+type Engine = {
+  answer?: string;
+  outputTokens?: number;
+  modelFails?: true;
+  modelRefused?: true;
+  outsideRex?: true;
+  rexFails?: true;
+};
 
 const USAGE = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
-const RAN = { stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false };
+const RAN = { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false };
 const TWO_SLIPS = JSON.stringify([
   {
     wrong: 'would it better',
@@ -27,42 +34,59 @@ const TWO_SLIPS = JSON.stringify([
 ]);
 const PROMPT = 'would it better to push the branch with fix?';
 
-const PANE = {
-  plugin: 'prompt-grammar',
-  component: 'Pane',
-  requestId: 'grammar',
-  surface: 'terminal',
-  props: {
-    title: 'Grammar',
-    isFocused: false,
-    bodyColumns: 40,
-    placement: 'dock',
-    scroll: { offset: 0, bodyRows: 20 },
-    view: {},
-  },
-} as const;
+const FILE = '/data/4f1c9a2e-0000.md';
 
 const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const asked: { model: string; system: string; prompt: string }[] = [];
   const toasts: string[] = [];
   const logged: string[] = [];
-  const opened: string[] = [];
-  const closed: string[] = [];
+  const files: Record<string, string> = {};
+  const registered: { name: string; immediate?: true }[] = [];
+  const splits: string[][] = [];
+  const blocks: string[] = [];
   const clock = mock.clock(on, { now: 1_000_000 });
 
   on('session.id', () => ({ value: '4f1c9a2e-0000' }));
   on('session.cwd', () => ({ value: '/work/backend' }));
   on('session.start', (_, e) => ({ cwd: e.cwd }));
-  on('command.register', () => ({ value: { command: 'grammar' } }));
+  on('command.register', (_, e) => {
+    registered.push({ name: e.name, immediate: e.immediate });
+
+    return { value: { command: 'grammar' } };
+  });
   on('prompt.submit', (_, e) => ({ text: e.text }));
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }));
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }));
+  mock.env(on, how.outsideRex ? {} : { REX_BLOCK: 'block:claude' });
   on('process.run', (_, e) => {
     const script = e.argv[0] ?? '';
+    if (script === 'tee' && e.argv[1] === '-a') {
+      const file = e.argv[2] ?? '';
+      files[file] = (files[file] ?? '') + (e.init?.stdin ?? '');
+
+      return { value: RAN };
+    }
+    if (script === 'rex' && how.rexFails) return { value: { ...RAN, exitCode: 1, stderr: 'no server\n' } };
+    if (script === 'rex' && e.argv[1] === 'split') {
+      splits.push([...e.argv]);
+      const block = `block:${splits.length}`;
+      blocks.push(block);
+
+      return { value: { ...RAN, stdout: JSON.stringify({ block_ids: [block] }) } };
+    }
+    if (script === 'rex' && e.argv[1] === 'block' && e.argv[2] === 'close') {
+      const at = blocks.indexOf(e.argv[3] ?? '');
+      if (at === -1) return { value: { ...RAN, exitCode: 3, stderr: 'not found' } };
+      blocks.splice(at, 1);
+
+      return { value: RAN };
+    }
     if (!script.endsWith('/../../../../scripts/event_log_note.sh') || e.argv[1] !== 'claude_prompt_grammar') {
       throw new Error(`a process the mod should not run: ${e.argv.join(' ')}`);
     }
     logged.push(e.argv.slice(2).join(' '));
 
-    return { value: { ...RAN, exitCode: 0 } };
+    return { value: RAN };
   });
   on('model.complete', (_, e) => {
     asked.push({ model: e.model, system: e.system ?? '', prompt: e.prompt });
@@ -79,23 +103,7 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
 
     return { value: undefined };
   });
-  on('ui.open', (_, e) => {
-    opened.push(e.id);
-
-    return { value: { isPlaced: true } };
-  });
-  on('ui.panes', () => ({
-    value: opened
-      .filter((id) => !closed.includes(id))
-      .map((id) => ({ id, title: id, isShown: true, isFocused: false, isPlaced: true })),
-  }));
-  on('ui.close', (_, e) => {
-    closed.push(e.id);
-
-    return { value: undefined };
-  });
-
-  return { asked, toasts, logged, opened, closed, clock };
+  return { asked, toasts, logged, files, registered, splits, blocks, clock };
 };
 
 type Kind = 'composer' | 'bridge' | 'sdk' | 'task-notification';
@@ -114,17 +122,16 @@ const typed = async (
   return entered;
 };
 
-// The pane as drawn, a line per Text, top to bottom.
-const pane = async ($: Parameters<TestBody>[0]): Promise<string> => {
-  const ui = await $.ui.mount(PANE);
-  const texts = (await ui.findAll({ type: 'Text' })).map((one) => one.text ?? '');
-  await ui.unmount();
+const grammar = ($: Parameters<TestBody>[0]) =>
+  $.command.run({
+    command: 'grammar',
+    args: '',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 80 },
+  });
 
-  return texts.join('\n');
-};
-
-test('slips are a toast, logged, and listed in the pane once it is asked for', async ($, on) => {
-  const { asked, logged, opened, toasts, clock } = engine(on, { answer: TWO_SLIPS });
+test('slips are a toast, logged, and explained in the file of the session', async ($, on) => {
+  const { asked, logged, files, splits, toasts, clock } = engine(on, { answer: TWO_SLIPS });
 
   expect(await typed($, clock, PROMPT)).toEqual({ text: PROMPT });
 
@@ -132,7 +139,7 @@ test('slips are a toast, logged, and listed in the pane once it is asked for', a
   expect(asked[0]?.model).toBe('opus');
   expect(asked[0]?.prompt).toBe(`<message>\n${PROMPT}\n</message>`);
   expect(asked[0]?.system).toContain('JSON array');
-  expect(opened).toEqual([]);
+  expect(splits).toEqual([]);
   expect(toasts).toEqual([
     '"would it better" -> "would it be better" (missing "be"); "with fix" -> "with the fix" (missing article)',
   ]);
@@ -140,14 +147,17 @@ test('slips are a toast, logged, and listed in the pane once it is asked for', a
     'backend 4f1c9a2e 2 slips: "would it better" -> "would it be better" (missing "be"); "with fix" -> "with the fix" (missing article)',
   ]);
 
-  const drawn = await pane($);
-  expect(drawn).toContain(PROMPT);
-  expect(drawn).toContain('- would it better');
-  expect(drawn).toContain('+ would it be better');
-  expect(drawn).toContain('(missing article)');
-  expect(drawn).toContain('An adjective such as "better" needs the verb "be" in front of it.');
-  expect(drawn).toContain('e.g. Would it be faster to rebase?');
-  expect(drawn).toContain('e.g. Open the file.');
+  expect(Object.keys(files)).toEqual([FILE]);
+  expect(files[FILE]).toMatch(/^# \d{4}-\d\d-\d\d \d\d:\d\d would it better to push the branch with fix\?\n\n/);
+  expect(files[FILE]).toContain(`## would it better -> would it be better
+
+An adjective such as "better" needs the verb "be" in front of it.
+
+- Would it be faster to rebase?
+- It would be easier to start over.
+
+## with fix -> with the fix
+`);
 });
 
 test('the prompt enters before its check is asked for', async ($, on) => {
@@ -155,29 +165,31 @@ test('the prompt enters before its check is asked for', async ($, on) => {
 
   await $.prompt.submit({ text: PROMPT, wait: false, origin: { kind: 'composer' } });
   expect(asked).toHaveLength(0);
-  expect(await pane($)).toContain('checking');
 
   await clock.advance(1);
   expect(asked).toHaveLength(1);
 });
 
-test('a clean prompt is logged and left out of the pane', async ($, on) => {
-  const { logged, clock } = engine(on);
+test('a clean prompt is logged and left out of the file', async ($, on) => {
+  const { logged, files, clock } = engine(on);
 
   await typed($, clock, 'can you run the tests again?');
 
   expect(logged).toEqual(['backend 4f1c9a2e clean']);
-  expect(await pane($)).toBe('No slips yet.');
+  expect(files).toEqual({});
 });
 
-test('the newest prompt is drawn first', async ($, on) => {
-  const { clock } = engine(on, { answer: TWO_SLIPS });
+test('a later prompt goes after the ones before it', async ($, on) => {
+  const { files, clock } = engine(on, { answer: TWO_SLIPS });
 
   await typed($, clock, 'can you run the tests again?');
   await typed($, clock, 'and what is the status now?');
 
-  const drawn = await pane($);
-  expect(drawn.indexOf('and what is the status now?')).toBeLessThan(drawn.indexOf('can you run the tests again?'));
+  const written = files[FILE] ?? '';
+  expect(written).toContain('can you run the tests again?');
+  expect(written.indexOf('and what is the status now?')).toBeGreaterThan(
+    written.indexOf('can you run the tests again?'),
+  );
 });
 
 test('what I did not type, or is too short, is not checked', async ($, on) => {
@@ -195,7 +207,6 @@ test('what I did not type, or is too short, is not checked', async ($, on) => {
   await clock.advance(1);
 
   expect(asked).toHaveLength(0);
-  expect(await pane($)).toBe('No slips yet.');
 });
 
 test('a prompt sent over Remote Control is checked', async ($, on) => {
@@ -213,7 +224,6 @@ test('no answer from the model is a failed check, said on screen and in the log'
 
   expect(logged).toEqual(['backend 4f1c9a2e FAILED, no answer from the model (empty-reply)']);
   expect(toasts).toEqual(['prompt not checked: no answer from the model (empty-reply)']);
-  expect(await pane($)).toContain('not checked: no answer from the model (empty-reply)');
 });
 
 test('an answer that is not the list asked for fails the check, and is not read as clean', async ($, on) => {
@@ -227,7 +237,7 @@ test('an answer that is not the list asked for fails the check, and is not read 
   ]);
 });
 
-test('a call the engine refuses is a failed check, in the pane and the log', async ($, on) => {
+test('a call the engine refuses is a failed check, on screen and in the log', async ($, on) => {
   const { logged, toasts, clock } = engine(on, { modelRefused: true });
 
   await typed($, clock, PROMPT);
@@ -235,7 +245,6 @@ test('a call the engine refuses is a failed check, in the pane and the log', asy
   const why = 'prompt-grammar: $.model.complete: the model opus is not allowed here';
   expect(logged).toEqual([`backend 4f1c9a2e FAILED, ${why}`]);
   expect(toasts).toEqual([`prompt not checked: ${why}`]);
-  expect(await pane($)).toContain(`not checked: ${why}`);
 });
 
 test('an answer cut at the token cap says so', async ($, on) => {
@@ -271,25 +280,58 @@ test('a list taken back and written again fails the check, and the log keeps the
   expect(logged[1]).toContain("FAILED, the model's answer is not JSON (");
 });
 
-test('/grammar opens the pane, and closes it when it is shown', async ($, on) => {
-  const { opened, closed } = engine(on);
-  const grammar = () =>
-    $.command.run({
-      command: 'grammar',
-      args: '',
-      origin: { kind: 'composer' },
-      presentation: { isFullscreen: false, columns: 80 },
-    });
+test('/grammar opens the file in a Rex pane, and closes the pane when it is open', async ($, on) => {
+  const { files, splits, blocks } = engine(on);
+
+  expect(await grammar($)).toEqual({ text: 'Grammar pane opened.', isTextDisplayOnly: true });
+  expect(files).toEqual({ [FILE]: '' });
+  expect(splits).toHaveLength(1);
+  expect(splits[0]?.join(' ')).toContain('rex split -b block:claude --split=right');
+  expect(splits[0]).toContain('--focus');
+  expect(splits[0]?.at(-1)).toBe(FILE);
+
+  expect(await grammar($)).toEqual({ text: 'Grammar pane closed.', isTextDisplayOnly: true });
+  expect(blocks).toEqual([]);
+});
+
+test('/grammar runs at once while Claude works, not from the queue', async ($, on) => {
+  const { registered } = engine(on);
 
   await $.session.start({ cwd: '/work/backend', surface: 'terminal', isInteractive: true });
 
-  expect(await grammar()).toEqual({ text: 'Grammar pane opened.', isTextDisplayOnly: true });
-  expect(opened).toEqual(['grammar']);
-  expect(closed).toEqual([]);
+  expect(registered).toEqual([{ name: 'grammar', immediate: true }]);
+});
 
-  expect(await grammar()).toEqual({ text: 'Grammar pane closed.', isTextDisplayOnly: true });
-  expect(opened).toEqual(['grammar']);
-  expect(closed).toEqual(['grammar']);
+test('/grammar opens a new pane after I quit nvim in the last one', async ($, on) => {
+  const { blocks } = engine(on);
+
+  await grammar($);
+  blocks.length = 0;
+
+  expect((await grammar($)).text).toBe('Grammar pane opened.');
+  expect(blocks).toEqual(['block:2']);
+});
+
+test('the pane closes with the session', async ($, on) => {
+  const { blocks } = engine(on);
+
+  await grammar($);
+  await $.session.end({ reason: 'clear', sessionId: '4f1c9a2e-0000', resume: { id: '4f1c9a2e-0000' } });
+
+  expect(blocks).toEqual([]);
+});
+
+test('outside Rex /grammar names the file', async ($, on) => {
+  const { splits } = engine(on, { outsideRex: true });
+
+  expect((await grammar($)).text).toContain(FILE);
+  expect(splits).toEqual([]);
+});
+
+test('a Rex that fails is said in the answer of /grammar', async ($, on) => {
+  engine(on, { rexFails: true });
+
+  expect((await grammar($)).text).toBe('Grammar pane: rex exited with 1: no server');
 });
 
 test('a long prompt, most of it a paste, is sent as its two ends', async ($, on) => {
