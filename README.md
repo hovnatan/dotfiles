@@ -327,7 +327,7 @@ To work in a session, open the machine in the Rex app (`rex hosts`).
 
 ## Dropbox on a VM
 
-`dropbox-mount.service` mounts one Dropbox folder at `~/Dropbox` with rclone. Opt-in
+`dropbox-mount.service` mounts one Dropbox folder at `~/hov-shared` with rclone. Opt-in
 per machine. Use a Dropbox app of your own, of type "App folder", so the machine's
 token reaches `Apps/<app name>/` and nothing else: create it as in
 <https://rclone.org/dropbox/#get-your-own-dropbox-app-id>. Then, from a machine with

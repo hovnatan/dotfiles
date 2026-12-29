@@ -1,5 +1,5 @@
 [Unit]
-Description=Dropbox app folder mounted at ~/Dropbox (rclone)
+Description=Dropbox app folder mounted at ~/hov-shared (rclone)
 # Never give up: at boot the network can come up well after this unit.
 StartLimitIntervalSec=0
 
@@ -7,8 +7,8 @@ StartLimitIntervalSec=0
 Type=notify
 # The system's fusermount3, which is setuid; Nix's cannot be.
 Environment=PATH=/usr/bin:/bin
-ExecStartPre=/usr/bin/mkdir -p %h/Dropbox
-ExecStart=%h/.nix-profile/bin/rclone mount dropbox: %h/Dropbox --vfs-cache-mode full --vfs-cache-max-size 20G
+ExecStartPre=/usr/bin/mkdir -p %h/hov-shared
+ExecStart=%h/.nix-profile/bin/rclone mount dropbox: %h/hov-shared --vfs-cache-mode full --vfs-cache-max-size 20G
 Restart=on-failure
 RestartSec=30
 # rclone's exit on the TERM of a stop.
