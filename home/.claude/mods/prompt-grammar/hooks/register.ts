@@ -10,19 +10,14 @@
 //                        +--> <plugin data>/<session id>.md, each slip
 //                        |    explained, with two examples
 //                        |        |
-//                        |        v  (where ~/.config/prompt-grammar/upload-to names one)
-//                        |    rclone copy --> <remote>:<folder>/<machine>/
+//                        |        v  (where this machine has ~/hov-shared)
+//                        |    ~/hov-shared/grammar/<machine>/
 //                        +--> event_log_note.sh: "<folder> <id> 2 slips: ..."
 //
 // /grammar opens that file in nvim (pane.lua) in a Rex pane on the right, and
 // closes the pane when it is open; nothing opens it unasked. It closes with
 // the session, /clear included. The command runs at once, mid-turn too. The
 // files stay, to study later.
-//
-// upload-to holds one line, an rclone remote and a folder in it
-// ("dropbox:grammar"), and is kept per machine: without it nothing leaves the
-// machine. An upload takes every file the remote lacks, so one that failed is
-// made up for by the next.
 //
 // Loaded by CLAUDE_CODE_PLUGIN_DIRS in home/.claude/settings.json. Each check
 // is a line in ~/.dotfiles/.logs/*_claude_prompt_grammar/events.log.
@@ -43,8 +38,6 @@ const PANE_WIDTH = 40;
 
 // rex's exit code for a block that is not there.
 const REX_NOT_FOUND = 3;
-
-const UPLOAD_TIMEOUT_MS = 120_000;
 
 // Of one answer, thinking included.
 const MAX_TOKENS = 4000;
@@ -131,12 +124,14 @@ const run = async ($: EngineInterface, argv: readonly string[], init?: ProcessRu
   return ran.stdout;
 };
 
-const fileOf = async ($: EngineInterface, session: string): Promise<string> => {
+const dataFolder = async ($: EngineInterface): Promise<string> => {
   const { CLAUDE_PLUGIN_DATA: folder } = await $.process.hookEnv();
   if (!folder) throw new Error('Claude Code gave the mod no CLAUDE_PLUGIN_DATA');
 
-  return `${folder}/${session}.md`;
+  return folder;
 };
+
+const fileOf = async ($: EngineInterface, session: string): Promise<string> => `${await dataFolder($)}/${session}.md`;
 
 // tee -a and not $.fs.write: two checks can end together, and one session can
 // be open in two terminals. An append loses neither's slips.
@@ -175,31 +170,17 @@ const note = async ($: EngineInterface, session: string, event: string): Promise
   if (logged.exitCode !== 0) toast($, `the check is not in the log: ${logged.stderr.trim()}`);
 };
 
-// Null where this machine uploads nothing.
-const uploadTo = async ($: EngineInterface): Promise<string | null> => {
+// The whole folder each time: the next copy makes up for one that failed.
+const share = async ($: EngineInterface): Promise<void> => {
   const home = await $.env.get('HOME');
   if (!home) throw new Error('HOME is not set');
-  const file = `${home}/.config/prompt-grammar/upload-to`;
-  if (!(await $.fs.exists(file))) return null;
-
-  const to = (await $.fs.read(file)).trim();
-  // rclone takes a name with no colon for a local folder, and would fill it.
-  if (!/^[^:/\s]+:[^\n]+$/.test(to)) {
-    throw new Error(`${file} holds ${JSON.stringify(to)}, not one line like dropbox:grammar`);
-  }
-
-  return to;
-};
-
-const upload = async ($: EngineInterface, file: string): Promise<void> => {
-  const to = await uploadTo($);
-  if (to === null) return;
+  if (!(await $.fs.exists(`${home}/hov-shared`))) return;
 
   const machine = (await run($, [script($, 'machine_name.sh')])).trim();
-  const folder = file.slice(0, file.lastIndexOf('/'));
-  // /grammar leaves an empty file in a session with no slips.
-  const only = ['--include', '*.md', '--min-size', '1B'];
-  await run($, ['rclone', 'copy', folder, `${to}/${machine}`, ...only], { timeoutMs: UPLOAD_TIMEOUT_MS });
+  const to = `${home}/hov-shared/grammar/${machine}/`;
+  // --min-size: /grammar leaves an empty file in a session with no slips.
+  const only = ['--include=*.md', '--exclude=*', '--min-size=1'];
+  await run($, ['rsync', '-rt', '--mkpath', ...only, `${await dataFolder($)}/`, to]);
 };
 
 const judged = async ($: EngineInterface, { session, text }: Prompt): Promise<Outcome> => {
@@ -247,11 +228,10 @@ const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   await note($, prompt.session, logLine(outcome));
 
   if (outcome.status === 'slips') {
-    const file = await fileOf($, prompt.session);
-    await append($, file, entry(prompt, outcome.slips));
-    await upload($, file).catch(async (err) => {
-      toast($, `slips not uploaded: ${words(err)}`);
-      await note($, prompt.session, `UPLOAD FAILED, ${words(err)}`);
+    await append($, await fileOf($, prompt.session), entry(prompt, outcome.slips));
+    await share($).catch(async (err) => {
+      toast($, `slips not shared: ${words(err)}`);
+      await note($, prompt.session, `NOT SHARED, ${words(err)}`);
     });
   }
 };
