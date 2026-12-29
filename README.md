@@ -325,6 +325,24 @@ systemctl --user disable claude-rex    # no start at boot any more
 
 To work in a session, open the machine in the Rex app (`rex hosts`).
 
+## Dropbox on a VM
+
+`dropbox-mount.service` mounts one Dropbox folder at `~/Dropbox` with rclone. Opt-in
+per machine. Use a Dropbox app of your own, of type "App folder", so the machine's
+token reaches `Apps/<app name>/` and nothing else: create it as in
+<https://rclone.org/dropbox/#get-your-own-dropbox-app-id>. Then, from a machine with
+a browser:
+
+```bash
+ssh -L 53682:localhost:53682 <host>
+rclone config    # remote named dropbox, with the app's key and secret
+sudo loginctl enable-linger $USER
+systemctl --user enable --now ~/.dotfiles/home/.config/systemd/user/dropbox-mount.service
+```
+
+After a pull that changes the unit: `systemctl --user daemon-reload`, then
+`systemctl --user restart dropbox-mount`.
+
 ## tmux snapshots: sessions back after a reboot
 
 Every tmux server in tmux's own socket folder snapshots its sessions every 10 minutes: each
