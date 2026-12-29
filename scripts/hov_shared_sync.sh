@@ -20,12 +20,13 @@
 #   hov_shared_sync.sh force   one sync that lets those deletions through. Not
 #                              all of them: rclone syncs no empty folder.
 #
-# State: ~/.local/state/hov-shared-sync/, bisync's listings and `failing`,
-# there while syncs fail, with the reason.
+# State: ~/.local/state/hov-shared-sync/, bisync's listings; `failing`, there
+# while syncs fail, with the reason; `announced`, there from the notification
+# of a failure to the one of the recovery.
 # Log: ~/.dotfiles/.logs/<UTC day>_hov_shared_sync/events.log, a line per file
 # moved and per failure, with rclone's output beside it once per reason. The
-# first failure and the recovery are notifications too on a Mac; on Linux the failed
-# unit says it (systemctl --user --failed).
+# first failure and the recovery are notifications too: on a Mac's screen, from
+# Linux on my phone. One that is not delivered is tried again by the next sync.
 set -uo pipefail
 
 REMOTE=dropbox:
@@ -41,7 +42,11 @@ event_log_daily hov_shared_sync || exit 1
 . "$(dirname "$0")/lib/launch_agent.sh"
 
 announce() {
-  [ "$(uname)" != Darwin ] || notify "$@"
+  if [ "$(uname)" = Darwin ]; then
+    notify "$@"
+  else
+    push "$(uname -n): $1" "$2"
+  fi
 }
 
 # The listings are what tells a deletion from a new file: not in rclone's
@@ -60,7 +65,9 @@ sync() {
     if [ -e "$STATE/failing" ]; then
       rm "$STATE/failing"
       log "recovered"
-      announce "hov-shared: syncing again" "the last sync passed"
+    fi
+    if [ -e "$STATE/announced" ]; then
+      announce "hov-shared: syncing again" "the last sync passed" && rm "$STATE/announced"
     fi
     return 0
   fi
@@ -85,7 +92,7 @@ sync() {
   was=
   [ ! -e "$STATE/failing" ] || was=$(cat "$STATE/failing")
   printf '%s\n' "$why" >"$STATE/failing"
-  [ -n "$was" ] || announce "hov-shared: sync failed" "$why"
+  [ -e "$STATE/announced" ] || { announce "hov-shared: sync failed" "$why" && : >"$STATE/announced"; }
   if [ "$why" = "$was" ]; then
     rm "$out"
   else
@@ -113,6 +120,9 @@ case ${1:-} in
       die "the timer would stop when you log out: sudo loginctl enable-linger $(id -un), then run this again"
     fi
     rclone listremotes | grep -qx "$REMOTE" || die "rclone has no remote '$REMOTE' here: rclone config (docs/hov-shared.md)"
+    if [ "$(uname)" = Linux ] && ! { [ -s "$PUSHOVER/token" ] && [ -s "$PUSHOVER/user" ]; }; then
+      die "a failed sync could not be told: $PUSHOVER/token and user are missing (the private dotfiles: run dotup)"
+    fi
     mkdir -p "$FOLDER" "$STATE" || exit 1
     # A resync, unlike a plain sync, fails where a file changes under it.
     resync || resync || resync || exit 1

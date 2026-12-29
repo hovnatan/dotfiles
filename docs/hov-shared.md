@@ -38,10 +38,17 @@ sudo loginctl enable-linger $USER    # Linux only: sync while logged out too
 ~/.dotfiles/scripts/hov_shared_sync.sh setup
 ```
 
+On Linux this needs the Pushover credentials in `~/.config/pushover/`, from the private
+dotfiles.
+
 ## Day to day
 
 `hov_shared_sync.sh` with no argument syncs at once. Its header has the rest: conflicts,
-deletions, the log, and how a failure shows.
+deletions and the log.
+
+When syncs start to fail, and when they work again, you are told once: by a notification
+on a Mac, on your phone (Pushover) from Linux. Each machine guards against mass deletions
+by itself, so a large one let through with `force` may need it on the others too.
 
 ## Grammar slips in it
 

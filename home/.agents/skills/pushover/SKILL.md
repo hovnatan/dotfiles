@@ -24,6 +24,7 @@ curl -sf --max-time 10 \
 From Python, stdlib `urllib` does the same (`POST` JSON with
 `Content-Type: application/json` and keys `token`, `user`, `title`, `message` —
 no dependencies needed). The push at a finished turn nobody looks at
-(`~/.dotfiles/home/.claude/mods/session-done/`) and Hammerspoon's eye breaks
-(`~/.dotfiles/home/.config/Hammerspoon2/pushover.js`) read the same two files. Never
-print or log the token or user key.
+(`~/.dotfiles/home/.claude/mods/session-done/`), Hammerspoon's eye breaks
+(`~/.dotfiles/home/.config/Hammerspoon2/pushover.js`) and `push` for shell scripts
+(`~/.dotfiles/scripts/lib/notify.sh`) read the same two files. Never print or log the
+token or user key.

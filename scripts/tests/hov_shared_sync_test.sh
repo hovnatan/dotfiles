@@ -2,7 +2,7 @@
 # hov_shared_sync_test.sh -- end-to-end checks for
 # scripts/hov_shared_sync.sh. A throwaway HOME, where rclone's remote
 # "dropbox" is a folder beside it; stubs record what would go to osascript,
-# launchctl and systemctl. Needs rclone; a few seconds.
+# curl (Pushover), launchctl and systemctl. Needs rclone; a few seconds.
 #
 #   refused    no remote, or no setup yet: said, nothing made
 #   setup      both sides' files on both sides, the agent loaded
@@ -12,6 +12,8 @@
 #   deletions  most files gone on one side: stopped, the other side keeps
 #              them, one notification; "syncing again" once it is mended;
 #              `force` lets the deletions through
+#   offline    a notification not delivered is sent by the next sync; a
+#              failure over before that is not told at all
 #   emptied    a side with no files at all: stopped, `setup` brings them back
 set -uo pipefail
 
@@ -30,7 +32,22 @@ THEIRS=$WORK/dropbox
 NOTES=$WORK/notifications
 mkdir -p "$H" "$THEIRS" "$WORK/bin"
 : >"$NOTES"
-printf '#!/bin/sh\necho "$7: $8" >>"%s"\n' "$NOTES" >"$WORK/bin/osascript"
+cat >"$WORK/bin/osascript" <<STUB
+#!/bin/sh
+[ ! -e "$WORK/offline" ] || exit 1
+echo "\$7: \$8" >>"$NOTES"
+STUB
+cat >"$WORK/bin/curl" <<STUB
+#!/bin/sh
+[ ! -e "$WORK/offline" ] || exit 6
+for arg; do
+  case \$arg in title=*) title=\${arg#*=} ;; message=*) message=\${arg#*=} ;; esac
+done
+case "\$*" in
+  *"token=a-token "*"user=a-user "*https://api.pushover.net/1/messages.json) echo "\$title: \$message" >>"$NOTES" ;;
+  *) exit 22 ;;
+esac
+STUB
 printf '#!/bin/sh\necho "$*" >>"%s"\n[ "$1" != print ]\n' "$WORK/launchctl" >"$WORK/bin/launchctl"
 printf '#!/bin/sh\necho "$*" >>"%s"\n' "$WORK/systemctl" >"$WORK/bin/systemctl"
 printf '#!/bin/sh\ncat "%s"\n' "$WORK/linger" >"$WORK/bin/loginctl"
@@ -46,8 +63,6 @@ check() {
   shift
   if "$@"; then pass "$what"; else fail "$what: $(tail -n 5 "$WORK/out")"; fi
 }
-# notified <what> <command...>: a check on the notifications, which are a Mac's.
-notified() { [ "$(uname)" = Linux ] || check "$@"; }
 same() { diff -r -x .DS_Store "$MINE" "$THEIRS" >>"$WORK/out" 2>&1; }
 
 : >"$WORK/rclone.conf"
@@ -63,6 +78,11 @@ if [ "$(uname)" = Linux ]; then
   run setup
   check "refused: setup without lingering" grep -q 'enable-linger' "$WORK/out"
   echo yes >"$WORK/linger"
+  run setup
+  check "refused: setup without Pushover's credentials" grep -q 'pushover/token and user are missing' "$WORK/out"
+  mkdir -p "$H/.config/pushover"
+  echo a-token >"$H/.config/pushover/token"
+  echo a-user >"$H/.config/pushover/user"
 fi
 mkdir -p "$MINE" "$THEIRS/sub"
 echo mine >"$MINE/mine.md"
@@ -92,6 +112,7 @@ check "setup: tries again where a file changed under it" run setup
 check "setup: it had failed once" grep -q ' FAIL ' "$WORK/out"
 rm "$WORK/bin/rclone"
 rm "$H"/.dotfiles/.logs/*/*_bisync.log
+check "setup: the failure and the recovery are told" [ "$(grep -cE 'sync failed|syncing again' "$NOTES")" = 2 ]
 : >"$NOTES"
 
 echo new >"$MINE/new.md"
@@ -125,12 +146,38 @@ before=$(find "$THEIRS" -type f | wc -l)
 run && fail "deletions: a sync with most files gone passed" || pass "deletions: the sync is stopped"
 run
 check "deletions: the other side keeps its files" [ "$(find "$THEIRS" -type f | wc -l)" -eq "$before" ]
-notified "deletions: one notification for two failures" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
+check "deletions: one notification for two failures" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
 check "deletions: rclone's output is kept once for two failures" [ "$(find "$H/.dotfiles/.logs" -name '*_bisync.log' | wc -l)" -eq 1 ]
-notified "deletions: it says what to do" grep -q 'sync failed: more than half .* force$' "$NOTES"
+check "deletions: it says what to do" grep -q 'sync failed: more than half .* force$' "$NOTES"
 mv "$WORK"/aside/* "$MINE/"
 check "deletions: passes once the files are back" run
-notified "deletions: and says so" grep -q 'syncing again' "$NOTES"
+check "deletions: and says so" grep -q 'syncing again' "$NOTES"
+
+: >"$NOTES"
+mv "$MINE"/*.md "$MINE"/*.conflict* "$WORK/aside/"
+: >"$WORK/offline"
+run
+check "offline: the log says it was not delivered" grep -q 'ERROR .*sync failed' "$WORK/out"
+rm "$WORK/offline"
+run
+run
+check "offline: told once by the next sync" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
+mv "$WORK"/aside/* "$MINE/"
+: >"$WORK/offline"
+run
+rm "$WORK/offline"
+run
+run
+check "offline: so is the recovery" [ "$(grep -c 'syncing again' "$NOTES")" = 1 ]
+: >"$NOTES"
+mv "$MINE"/*.md "$MINE"/*.conflict* "$WORK/aside/"
+: >"$WORK/offline"
+run
+rm "$WORK/offline"
+mv "$WORK"/aside/* "$MINE/"
+check "offline: the sync passes again" run
+check "offline: a failure nobody was told of is not told as over" [ ! -s "$NOTES" ]
+
 rm "$MINE"/*.md "$MINE"/*.conflict*
 check "deletions: force lets them through" run force
 check "deletions: both sides are the same" same
