@@ -213,13 +213,10 @@ main() {
   local status=0
   bash ~/.dotfiles/scripts/setup_user_symlinks.sh || status=$?
 
-  # systemd runs a unit as it last read it: a pulled change to an installed
-  # claude-tmux.service (opt-in, scripts/setup_claude_tmux_service.sh) would
-  # otherwise wait for a manual reload, and the next boot would run the old
-  # ExecStart against the new script. Cheap and idempotent. claude-rex.service
-  # needs none here: the installer reloads on every machine with Rex.
-  if [ "$(uname)" = Linux ] && [ -e ~/.config/systemd/user/claude-tmux.service ]; then
-    echo "--- systemctl --user daemon-reload (claude-tmux.service is installed)"
+  # systemd runs a unit as it last read it: a pulled change would otherwise wait
+  # for a manual reload.
+  if [ "$(uname)" = Linux ] && [ -d ~/.config/systemd/user ]; then
+    echo "--- systemctl --user daemon-reload"
     systemctl --user daemon-reload || status=1
   fi
 

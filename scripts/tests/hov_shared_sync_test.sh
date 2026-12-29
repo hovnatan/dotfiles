@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# check.sh runs-on: Darwin
-#
 # hov_shared_sync_test.sh -- end-to-end checks for
-# scripts/macos/hov_shared_sync.sh. A throwaway HOME, where rclone's remote
-# "dropbox" is a folder beside it; stubs record what would go to osascript
-# and launchctl. Needs rclone; a few seconds.
+# scripts/hov_shared_sync.sh. A throwaway HOME, where rclone's remote
+# "dropbox" is a folder beside it; stubs record what would go to osascript,
+# launchctl and systemctl. Needs rclone; a few seconds.
 #
 #   refused    no remote, or no setup yet: said, nothing made
 #   setup      both sides' files on both sides, the agent loaded
@@ -14,6 +12,7 @@
 #   deletions  most files gone on one side: stopped, the other side keeps
 #              them, one notification; "syncing again" once it is mended;
 #              `force` lets the deletions through
+#   emptied    a side with no files at all: stopped, `setup` brings them back
 set -uo pipefail
 
 command -v rclone >/dev/null || {
@@ -33,10 +32,13 @@ mkdir -p "$H" "$THEIRS" "$WORK/bin"
 : >"$NOTES"
 printf '#!/bin/sh\necho "$7: $8" >>"%s"\n' "$NOTES" >"$WORK/bin/osascript"
 printf '#!/bin/sh\necho "$*" >>"%s"\n[ "$1" != print ]\n' "$WORK/launchctl" >"$WORK/bin/launchctl"
+printf '#!/bin/sh\necho "$*" >>"%s"\n' "$WORK/systemctl" >"$WORK/bin/systemctl"
+printf '#!/bin/sh\ncat "%s"\n' "$WORK/linger" >"$WORK/bin/loginctl"
+echo yes >"$WORK/linger"
 chmod +x "$WORK"/bin/*
 
 run() {
-  HOME=$H RCLONE_CONFIG=$WORK/rclone.conf PATH="$WORK/bin:$PATH" "$REPO/scripts/macos/hov_shared_sync.sh" "$@" >"$WORK/out" 2>&1
+  HOME=$H RCLONE_CONFIG=$WORK/rclone.conf PATH="$WORK/bin:$PATH" "$REPO/scripts/hov_shared_sync.sh" "$@" >"$WORK/out" 2>&1
 }
 # check <what> <command...>
 check() {
@@ -44,6 +46,8 @@ check() {
   shift
   if "$@"; then pass "$what"; else fail "$what: $(tail -n 5 "$WORK/out")"; fi
 }
+# notified <what> <command...>: a check on the notifications, which are a Mac's.
+notified() { [ "$(uname)" = Linux ] || check "$@"; }
 same() { diff -r -x .DS_Store "$MINE" "$THEIRS" >>"$WORK/out" 2>&1; }
 
 : >"$WORK/rclone.conf"
@@ -54,6 +58,12 @@ check "refused: setup without the remote" grep -q "no remote 'dropbox:'" "$WORK/
 check "refused: no folder made" [ ! -e "$MINE" ]
 
 printf '[dropbox]\ntype = alias\nremote = %s\n' "$THEIRS" >"$WORK/rclone.conf"
+if [ "$(uname)" = Linux ]; then
+  echo no >"$WORK/linger"
+  run setup
+  check "refused: setup without lingering" grep -q 'enable-linger' "$WORK/out"
+  echo yes >"$WORK/linger"
+fi
 mkdir -p "$MINE" "$THEIRS/sub"
 echo mine >"$MINE/mine.md"
 echo theirs >"$THEIRS/sub/a (10:2:2026).md"
@@ -61,7 +71,28 @@ for n in 1 2 3 4; do echo "$n" >"$THEIRS/$n.md"; done
 check "setup passes" run setup
 check "setup: both sides hold every file" same
 check "setup: 6 files" [ "$(find "$MINE" -type f | wc -l)" -eq 6 ]
-check "setup: the agent is loaded" grep -q "^bootstrap gui/$(id -u) .*com.hovnatan.hov-shared-sync.plist" "$WORK/launchctl"
+if [ "$(uname)" = Darwin ]; then
+  loaded=(grep -q "^bootstrap gui/$(id -u) .*com.hovnatan.hov-shared-sync.plist" "$WORK/launchctl")
+else
+  loaded=(grep -q '^--user enable --now .*/hov-shared-sync.timer$' "$WORK/systemctl")
+fi
+check "setup: it is scheduled" "${loaded[@]}"
+
+cat >"$WORK/bin/rclone" <<STUB
+#!/bin/sh
+if [ "\$1" = bisync ] && [ ! -e "$WORK/failed_once" ]; then
+  : >"$WORK/failed_once"
+  echo "2026/12/29 12:06:38 ERROR : Bisync aborted. Must run --resync to recover."
+  exit 7
+fi
+exec "$(command -v rclone)" "\$@"
+STUB
+chmod +x "$WORK/bin/rclone"
+check "setup: tries again where a file changed under it" run setup
+check "setup: it had failed once" grep -q ' FAIL ' "$WORK/out"
+rm "$WORK/bin/rclone"
+rm "$H"/.dotfiles/.logs/*/*_bisync.log
+: >"$NOTES"
 
 echo new >"$MINE/new.md"
 echo changed and longer >"$THEIRS/1.md"
@@ -85,6 +116,7 @@ printf '{"Session":"x","PID":"1","TimeRenewed":"%s","TimeExpires":"2099-01-01T00
 check "overlap: a sync beside another one leaves" run
 check "overlap: and says so" grep -q 'another sync is running' "$WORK/out"
 check "overlap: no notification" [ ! -s "$NOTES" ]
+run setup && fail "overlap: setup passed without its sync" || pass "overlap: setup says it did not sync"
 rm "$lock"
 
 mkdir "$WORK/aside"
@@ -93,13 +125,19 @@ before=$(find "$THEIRS" -type f | wc -l)
 run && fail "deletions: a sync with most files gone passed" || pass "deletions: the sync is stopped"
 run
 check "deletions: the other side keeps its files" [ "$(find "$THEIRS" -type f | wc -l)" -eq "$before" ]
-check "deletions: one notification for two failures" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
-check "deletions: it says what to do" grep -q 'sync failed: more than half .* force$' "$NOTES"
+notified "deletions: one notification for two failures" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
+check "deletions: rclone's output is kept once for two failures" [ "$(find "$H/.dotfiles/.logs" -name '*_bisync.log' | wc -l)" -eq 1 ]
+notified "deletions: it says what to do" grep -q 'sync failed: more than half .* force$' "$NOTES"
 mv "$WORK"/aside/* "$MINE/"
 check "deletions: passes once the files are back" run
-check "deletions: and says so" grep -q 'syncing again' "$NOTES"
+notified "deletions: and says so" grep -q 'syncing again' "$NOTES"
 rm "$MINE"/*.md "$MINE"/*.conflict*
 check "deletions: force lets them through" run force
 check "deletions: both sides are the same" same
+rm -r "${MINE:?}"/*
+run
+check "emptied: says how to bring the files back" grep -q 'no files left.* setup' "$WORK/out"
+check "emptied: setup does" run setup
+check "emptied: both sides are the same" same
 
 finish

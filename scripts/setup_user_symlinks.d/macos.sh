@@ -3,21 +3,11 @@
 # macos.sh -- setup_user_symlinks.sh's part for a Mac: mpv, Hammerspoon,
 # the launch agents, system settings and Zathura.app. Nothing on Linux.
 
-# load_agent <label>: (re)load a launch agent linked in ~/Library/LaunchAgents.
-# bootout returns before the old process has exited, and a bootstrap until then
-# fails with "5: Input/output error", leaving the agent unloaded.
-load_agent() {
-  local agent
-  agent="gui/$(id -u)/$1"
-  if launchctl print "$agent" >/dev/null 2>&1; then
-    launchctl bootout "$agent"
-    for _ in $(seq 100); do
-      launchctl print "$agent" >/dev/null 2>&1 || break
-      sleep 0.1
-    done
-  fi
-  launchctl bootstrap "${agent%/*}" ~/Library/LaunchAgents/"$1".plist \
-    || warn "launch agent $1 is not loaded (launchctl, above); re-run scripts/setup_user_symlinks.sh"
+# shellcheck source=scripts/lib/launch_agent.sh
+. ~/.dotfiles/scripts/lib/launch_agent.sh
+
+agent() {
+  load_agent "$1" || warn "launch agent $1 is not loaded (launchctl, above); re-run scripts/setup_user_symlinks.sh"
 }
 
 # macOS only
@@ -61,17 +51,14 @@ if [ "$(uname)" = "Darwin" ]; then
   fi
 
   # Login key remaps (caps lock -> ctrl, PC menu key -> right option)
-  mkdir -p ~/Library/LaunchAgents
   keyremap_label=com.hovnatan.keyremap
-  ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$keyremap_label".plist ~/Library/LaunchAgents/
-  load_agent "$keyremap_label"
+  agent "$keyremap_label"
 
   # Recurring tasks (scripts/periodic.sh): hourly, and at load, so this
   # install runs whatever is overdue. Reloaded every install, which picks
   # up an edited plist.
   periodic_label=com.hovnatan.periodic
-  ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$periodic_label".plist ~/Library/LaunchAgents/
-  load_agent "$periodic_label"
+  agent "$periodic_label"
 
   # What a closed Rex block left running ends with it
   # (home/.config/rex/reap-listen.sh, which waits while no Rex server runs).
@@ -79,11 +66,16 @@ if [ "$(uname)" = "Darwin" ]; then
   # rex: launchd would start a listener that fails, over and over.
   rex_reap_label=com.hovnatan.rex-reap
   if [ -x /opt/homebrew/bin/rex ]; then
-    ln -sf ~/.dotfiles/home/Library/LaunchAgents/"$rex_reap_label".plist ~/Library/LaunchAgents/
-    load_agent "$rex_reap_label"
+    agent "$rex_reap_label"
   else
     warn "Rex is not installed yet (cask rex-app in the Brewfile), so nothing ends what its closed blocks leave running:
        brew bundle --file ~/.dotfiles/Brewfile, then re-run scripts/setup_user_symlinks.sh"
+  fi
+
+  # ~/hov-shared, on a Mac that opted in: its link is hov_shared_sync.sh setup's.
+  hov_shared_label=com.hovnatan.hov-shared-sync
+  if [ -L ~/Library/LaunchAgents/"$hov_shared_label".plist ]; then
+    agent "$hov_shared_label"
   fi
 
   # D-Bus session bus, over which scripts/appearance.sh recolours the zathura
@@ -96,7 +88,7 @@ if [ "$(uname)" = "Darwin" ]; then
     warn "dbus is not installed yet, so open zathura windows will not follow light/dark:
        nix profile upgrade nix (dotup does it after this script), then re-run scripts/setup_user_symlinks.sh"
   elif ! launchctl print "gui/$(id -u)/$dbus_label" 2>/dev/null | grep -q 'state = running'; then
-    load_agent "$dbus_label"
+    agent "$dbus_label"
     for _ in $(seq 50); do
       [ -S ~/.cache/bus ] && break
       sleep 0.1

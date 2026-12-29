@@ -20,9 +20,10 @@ Situational policy (remote runs, pushover) lives in skills under
 Everything outside `home/` is repo tooling that never lands in `$HOME`:
 `scripts/` (the executables, invoked by absolute path; a script only one skill
 runs sits in that skill's folder instead), `claude_tmux_session/`,
-`claude_rex_session/`, `nix/`, `apt/`, `docs/` (handoffs for one-off migrations), `.devcontainer/`,
-`docker/`. `scripts/setup_user_symlinks.sh` performs the install and, with its parts
-in `scripts/setup_user_symlinks.d/`, is the authoritative map of what goes where.
+`claude_rex_session/`, `nix/`, `apt/`, `docs/` (setup guides, handoffs for one-off
+migrations), `.devcontainer/`, `docker/`. `scripts/setup_user_symlinks.sh` performs the
+install and, with its parts in `scripts/setup_user_symlinks.d/`, is the authoritative
+map of what goes where.
 Nothing in this repo is on `PATH`; `~/.local/bin` is the PATH directory.
 
 To install on a new machine:
@@ -31,6 +32,10 @@ To install on a new machine:
 git clone https://github.com/hovnatan/dotfiles.git ~/.dotfiles
 bash -x ~/.dotfiles/scripts/setup_user_symlinks.sh
 ```
+
+The installer leaves out what is opt-in per machine: the Claude Code managers
+([tmux](#claude-code-in-tmux-from-boot-vms), [Rex](#claude-code-in-rex-from-boot-vms))
+and [the shared Dropbox folder](#a-dropbox-folder-on-every-machine).
 
 ## Updating a machine after another one pushed
 
@@ -327,28 +332,9 @@ To work in a session, open the machine in the Rex app (`rex hosts`).
 
 ## A Dropbox folder on every machine
 
-`dropbox-mount.service` mounts one Dropbox folder at `~/hov-shared` with rclone. Opt-in
-per machine. Use a Dropbox app of your own, of type "App folder", so the machine's
-token reaches `Apps/<app name>/` and nothing else: create it as in
-<https://rclone.org/dropbox/#get-your-own-dropbox-app-id>. Then, from a machine with
-a browser:
-
-```bash
-ssh -L 53682:localhost:53682 <host>
-rclone config    # remote named dropbox, with the app's key and secret
-sudo loginctl enable-linger $USER
-systemctl --user enable --now ~/.dotfiles/home/.config/systemd/user/dropbox-mount.service
-```
-
-After a pull that changes the unit: `systemctl --user daemon-reload`, then
-`systemctl --user restart dropbox-mount`.
-
-A Mac syncs the folder every 5 minutes instead, as macOS keeps terminals out of a
-mount. After its own `rclone config`:
-
-```bash
-~/.dotfiles/scripts/macos/hov_shared_sync.sh setup
-```
+`~/hov-shared` is one Dropbox folder, synced every 5 minutes, with no access to the
+rest of the account. Opt-in per machine, after a Dropbox login:
+[docs/hov-shared.md](docs/hov-shared.md).
 
 ## tmux snapshots: sessions back after a reboot
 

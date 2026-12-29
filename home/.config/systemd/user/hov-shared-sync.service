@@ -1,0 +1,9 @@
+[Unit]
+Description=One sync of ~/hov-shared with its Dropbox folder
+
+[Service]
+Type=oneshot
+# Nix's profile first, for bash 5 and rclone: the user manager's own PATH has
+# neither.
+Environment=PATH=%h/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.dotfiles/scripts/hov_shared_sync.sh
