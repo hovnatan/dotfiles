@@ -325,7 +325,7 @@ systemctl --user disable claude-rex    # no start at boot any more
 
 To work in a session, open the machine in the Rex app (`rex hosts`).
 
-## Dropbox on a VM
+## A Dropbox folder on every machine
 
 `dropbox-mount.service` mounts one Dropbox folder at `~/hov-shared` with rclone. Opt-in
 per machine. Use a Dropbox app of your own, of type "App folder", so the machine's
@@ -342,6 +342,13 @@ systemctl --user enable --now ~/.dotfiles/home/.config/systemd/user/dropbox-moun
 
 After a pull that changes the unit: `systemctl --user daemon-reload`, then
 `systemctl --user restart dropbox-mount`.
+
+A Mac syncs the folder every 5 minutes instead, as macOS keeps terminals out of a
+mount. After its own `rclone config`:
+
+```bash
+~/.dotfiles/scripts/macos/hov_shared_sync.sh setup
+```
 
 ## tmux snapshots: sessions back after a reboot
 

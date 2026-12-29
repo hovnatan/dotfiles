@@ -41,7 +41,7 @@ jobs:
             nixpkgs#tmuxPlugins.tmux-thumbs nixpkgs#bashInteractive \
             nixpkgs#python3 nixpkgs#nodejs_26 nixpkgs#fzf nixpkgs#zsh \
             nixpkgs#atuin nixpkgs#sqlite nixpkgs#coreutils-prefixed nixpkgs#uv \
-            nixpkgs#openssh nixpkgs#jq nixpkgs#pandoc
+            nixpkgs#openssh nixpkgs#jq nixpkgs#pandoc nixpkgs#rclone
           echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
 
       # systemd-run --user and systemctl --user need the runner's user

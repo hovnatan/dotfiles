@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ~/hov-shared in step with its Dropbox folder, every 5 minutes and at
+     login: scripts/macos/hov_shared_sync.sh, whose `setup` loads this on the
+     Macs that want it. launchd never starts it twice at once. Through sh, as
+     launchd expands no $HOME; Nix's profile first on PATH, for rclone. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.hovnatan.hov-shared-sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>PATH="$HOME/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:$PATH" exec "$HOME/.dotfiles/scripts/macos/hov_shared_sync.sh"</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>
