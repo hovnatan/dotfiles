@@ -12,6 +12,8 @@ type Engine = {
   modelRefused?: true;
   outsideRex?: true;
   rexFails?: true;
+  uploadTo?: string;
+  uploadFails?: true;
 };
 
 const USAGE = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
@@ -35,6 +37,7 @@ const TWO_SLIPS = JSON.stringify([
 const PROMPT = 'would it better to push the branch with fix?';
 
 const FILE = '/data/4f1c9a2e-0000.md';
+const UPLOAD_TO = '/home/me/.config/prompt-grammar/upload-to';
 
 const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const asked: { model: string; system: string; prompt: string }[] = [];
@@ -44,6 +47,7 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const registered: { name: string; immediate?: true }[] = [];
   const splits: string[][] = [];
   const blocks: string[] = [];
+  const uploads: string[][] = [];
   const clock = mock.clock(on, { now: 1_000_000 });
 
   on('session.id', () => ({ value: '4f1c9a2e-0000' }));
@@ -57,7 +61,13 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   on('prompt.submit', (_, e) => ({ text: e.text }));
   on('session.end', (_, e) => ({ sessionId: e.sessionId }));
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_DATA: '/data' } }));
-  mock.env(on, how.outsideRex ? {} : { REX_BLOCK: 'block:claude' });
+  mock.env(on, { HOME: '/home/me', ...(how.outsideRex ? {} : { REX_BLOCK: 'block:claude' }) });
+  on('fs.exists', (_, e) => ({ value: e.path === UPLOAD_TO && how.uploadTo !== undefined }));
+  on('fs.read', (_, e) => {
+    if (e.path !== UPLOAD_TO) throw new Error(`a file the mod should not read: ${e.path}`);
+
+    return { value: how.uploadTo ?? '' };
+  });
   on('process.run', (_, e) => {
     const script = e.argv[0] ?? '';
     if (script === 'tee' && e.argv[1] === '-a') {
@@ -81,6 +91,12 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
 
       return { value: RAN };
     }
+    if (script.endsWith('/../../../../scripts/machine_name.sh')) return { value: { ...RAN, stdout: 'mbp\n' } };
+    if (script === 'rclone') {
+      uploads.push([...e.argv]);
+
+      return { value: how.uploadFails ? { ...RAN, exitCode: 1, stderr: 'no such remote\n' } : RAN };
+    }
     if (!script.endsWith('/../../../../scripts/event_log_note.sh') || e.argv[1] !== 'claude_prompt_grammar') {
       throw new Error(`a process the mod should not run: ${e.argv.join(' ')}`);
     }
@@ -103,7 +119,7 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
 
     return { value: undefined };
   });
-  return { asked, toasts, logged, files, registered, splits, blocks, clock };
+  return { asked, toasts, logged, files, registered, splits, blocks, uploads, clock };
 };
 
 type Kind = 'composer' | 'bridge' | 'sdk' | 'task-notification';
@@ -190,6 +206,56 @@ test('a later prompt goes after the ones before it', async ($, on) => {
   expect(written.indexOf('and what is the status now?')).toBeGreaterThan(
     written.indexOf('can you run the tests again?'),
   );
+});
+
+test('slips are uploaded under the name of the machine, where upload-to names a remote', async ($, on) => {
+  const { files, uploads, clock } = engine(on, { answer: TWO_SLIPS, uploadTo: 'dropbox:grammar\n' });
+
+  await typed($, clock, PROMPT);
+
+  expect(files[FILE]).toContain('## with fix -> with the fix');
+  expect(uploads).toEqual([
+    ['rclone', 'copy', '/data', 'dropbox:grammar/mbp', '--include', '*.md', '--min-size', '1B'],
+  ]);
+});
+
+test('nothing is uploaded without upload-to', async ($, on) => {
+  const { uploads, clock } = engine(on, { answer: TWO_SLIPS });
+
+  await typed($, clock, PROMPT);
+
+  expect(uploads).toEqual([]);
+});
+
+test('a clean prompt uploads nothing', async ($, on) => {
+  const { uploads, clock } = engine(on, { uploadTo: 'dropbox:grammar\n' });
+
+  await typed($, clock, PROMPT);
+
+  expect(uploads).toEqual([]);
+});
+
+test('an upload that fails is said on screen and in the log, and the slips stay in the file', async ($, on) => {
+  const { files, logged, toasts, clock } = engine(on, {
+    answer: TWO_SLIPS,
+    uploadTo: 'dropbox:grammar',
+    uploadFails: true,
+  });
+
+  await typed($, clock, PROMPT);
+
+  expect(files[FILE]).toContain('## with fix -> with the fix');
+  expect(toasts.at(-1)).toBe('slips not uploaded: rclone exited with 1: no such remote');
+  expect(logged.at(-1)).toBe('backend 4f1c9a2e UPLOAD FAILED, rclone exited with 1: no such remote');
+});
+
+test('an upload-to with no remote in it is refused, as rclone would fill a local folder', async ($, on) => {
+  const { toasts, uploads, clock } = engine(on, { answer: TWO_SLIPS, uploadTo: 'grammar\n' });
+
+  await typed($, clock, PROMPT);
+
+  expect(uploads).toEqual([]);
+  expect(toasts.at(-1)).toBe(`slips not uploaded: ${UPLOAD_TO} holds "grammar", not one line like dropbox:grammar`);
 });
 
 test('what I did not type, or is too short, is not checked', async ($, on) => {

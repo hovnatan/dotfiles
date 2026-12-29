@@ -9,12 +9,20 @@
 //                        +--> a toast
 //                        +--> <plugin data>/<session id>.md, each slip
 //                        |    explained, with two examples
+//                        |        |
+//                        |        v  (where ~/.config/prompt-grammar/upload-to names one)
+//                        |    rclone copy --> <remote>:<folder>/<machine>/
 //                        +--> event_log_note.sh: "<folder> <id> 2 slips: ..."
 //
 // /grammar opens that file in nvim (pane.lua) in a Rex pane on the right, and
 // closes the pane when it is open; nothing opens it unasked. It closes with
 // the session, /clear included. The command runs at once, mid-turn too. The
 // files stay, to study later.
+//
+// upload-to holds one line, an rclone remote and a folder in it
+// ("dropbox:grammar"), and is kept per machine: without it nothing leaves the
+// machine. An upload takes every file the remote lacks, so one that failed is
+// made up for by the next.
 //
 // Loaded by CLAUDE_CODE_PLUGIN_DIRS in home/.claude/settings.json. Each check
 // is a line in ~/.dotfiles/.logs/*_claude_prompt_grammar/events.log.
@@ -35,6 +43,8 @@ const PANE_WIDTH = 40;
 
 // rex's exit code for a block that is not there.
 const REX_NOT_FOUND = 3;
+
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 // Of one answer, thinking included.
 const MAX_TOKENS = 4000;
@@ -156,16 +166,40 @@ const entry = (prompt: Prompt, slips: Slip[]): string =>
 
 // The mod is home/.claude/mods/prompt-grammar/ of the repo: its scripts are
 // four folders up.
+const script = ($: EngineInterface, name: string): string => `${$.plugin.root}/../../../../scripts/${name}`;
+
 const note = async ($: EngineInterface, session: string, event: string): Promise<void> => {
   const cwd = await $.session.cwd();
   const who = `${cwd.slice(cwd.lastIndexOf('/') + 1)} ${session.slice(0, 8)}`;
-  const logged = await $.process.run([
-    `${$.plugin.root}/../../../../scripts/event_log_note.sh`,
-    'claude_prompt_grammar',
-    who,
-    event,
-  ]);
+  const logged = await $.process.run([script($, 'event_log_note.sh'), 'claude_prompt_grammar', who, event]);
   if (logged.exitCode !== 0) toast($, `the check is not in the log: ${logged.stderr.trim()}`);
+};
+
+// Null where this machine uploads nothing.
+const uploadTo = async ($: EngineInterface): Promise<string | null> => {
+  const home = await $.env.get('HOME');
+  if (!home) throw new Error('HOME is not set');
+  const file = `${home}/.config/prompt-grammar/upload-to`;
+  if (!(await $.fs.exists(file))) return null;
+
+  const to = (await $.fs.read(file)).trim();
+  // rclone takes a name with no colon for a local folder, and would fill it.
+  if (!/^[^:/\s]+:[^\n]+$/.test(to)) {
+    throw new Error(`${file} holds ${JSON.stringify(to)}, not one line like dropbox:grammar`);
+  }
+
+  return to;
+};
+
+const upload = async ($: EngineInterface, file: string): Promise<void> => {
+  const to = await uploadTo($);
+  if (to === null) return;
+
+  const machine = (await run($, [script($, 'machine_name.sh')])).trim();
+  const folder = file.slice(0, file.lastIndexOf('/'));
+  // /grammar leaves an empty file in a session with no slips.
+  const only = ['--include', '*.md', '--min-size', '1B'];
+  await run($, ['rclone', 'copy', folder, `${to}/${machine}`, ...only], { timeoutMs: UPLOAD_TIMEOUT_MS });
 };
 
 const judged = async ($: EngineInterface, { session, text }: Prompt): Promise<Outcome> => {
@@ -213,7 +247,12 @@ const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   await note($, prompt.session, logLine(outcome));
 
   if (outcome.status === 'slips') {
-    await append($, await fileOf($, prompt.session), entry(prompt, outcome.slips));
+    const file = await fileOf($, prompt.session);
+    await append($, file, entry(prompt, outcome.slips));
+    await upload($, file).catch(async (err) => {
+      toast($, `slips not uploaded: ${words(err)}`);
+      await note($, prompt.session, `UPLOAD FAILED, ${words(err)}`);
+    });
   }
 };
 
