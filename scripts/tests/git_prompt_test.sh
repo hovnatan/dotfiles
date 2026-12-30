@@ -65,11 +65,11 @@ HOME="$WORK/home" TMPDIR="$WORK/tmp" PATH="$WORK/bin:$PATH" \
   tm -f /dev/null new-session -d -s t -x 200 -y 40 fish --no-config -C "$init"
 
 screen() { tm capture-pane -p -t t; }
-# <git part> <command line>: the last prompt has exactly these
+# <git part> [<typed text>]: the last prompt has exactly these
 prompt_is() {
   local lines
   lines=$(screen | grep -v '^$' | tail -2)
-  [[ "$(head -1 <<<"$lines")" =~ (busy|clean)\ +"$1"(\ |$) ]] && [ "$(tail -1 <<<"$lines")" = "$2" ]
+  [[ "$(head -1 <<<"$lines")" =~ (busy|clean)\ +"$1"(\ |$) ]] && [ "$(tail -1 <<<"$lines")" = "╰─${2:+ $2}" ]
 }
 shows() { screen | grep -qF -- "$1"; }
 status_held() { [ -s "$WORK/status_pids" ]; }
@@ -85,17 +85,17 @@ expect() {
 type_line() { tm send-keys -t t -l "$1" && tm send-keys -t t Enter; }
 
 expect "git status is held by the gate" status_held
-expect "the branch alone while git status runs" prompt_is "(main)" ">"
+expect "the branch alone while git status runs" prompt_is "(main)"
 tm send-keys -t t -l "echo typed"
-expect "the line takes typing meanwhile" prompt_is "(main)" "> echo typed"
+expect "the line takes typing meanwhile" prompt_is "(main)" "echo typed"
 touch "$WORK/gate"
-expect "the markers follow, the typed text kept" prompt_is "(main *%>)" "> echo typed"
+expect "the markers follow, the typed text kept" prompt_is "(main *%>)" "echo typed"
 
 rm "$WORK/gate" "$WORK/status_pids"
 type_line ""
 expect "a new prompt starts a new git status" status_held
 type_line "command sleep 98 & set -g mine \$last_pid"
-expect "the next prompt" prompt_is "(main)" ">"
+expect "the next prompt" prompt_is "(main)"
 type_line "test \$last_pid = \$mine; and echo last_pid_(echo kept)"
 expect "\$last_pid is the user's own job" shows last_pid_kept
 type_line "kill \$mine; wait; jobs; echo jobs_(jobs | count)"
@@ -105,7 +105,7 @@ rm "$WORK/status_pids"
 type_line ""
 expect "git status is held again" status_held
 tm send-keys -t t C-t
-expect "a key that changes directory: the other branch" prompt_is "(other)" ">"
+expect "a key that changes directory: the other branch" prompt_is "(other)"
 type_line "exit"
 tmux_gone() { ! tm has-session 2>/dev/null; }
 expect "one exit closes the shell" tmux_gone

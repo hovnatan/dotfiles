@@ -2,11 +2,12 @@ function fish_prompt --description 'Write out the prompt'
     set -l last_status $status
 
     set -l normal (set_color normal)
+    set -l dim (set_color --dim)
 
     set -l color_cwd $fish_color_cwd
-    set -l suffix '>'
+    set -l root_mark
     if contains -- "$USER" root toor
-        set suffix '#'
+        set root_mark (set_color --bold)"#$normal"
         set -q fish_color_cwd_root; and set color_cwd $fish_color_cwd_root
     end
     set -l cwd (set_color $color_cwd)
@@ -16,12 +17,10 @@ function fish_prompt --description 'Write out the prompt'
         set prompt_status ' ' (set_color $fish_color_status) "[$last_status]" "$normal"
     end
 
-    # A blank line above each prompt separates it from the previous command's
-    # output; two lines below it, the path indented two columns to line up with
-    # the cursor after "$suffix ".
+    echo
     echo
     set -l prpwd (prompt_pwd --dir-length 0)
-    set -l left (string join '' '  ' $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
+    set -l left (string join '' $dim '╭─ ' $normal $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The right side ends one column short of the edge, under the tmux bar's
     # clock (status-right ends in a space, tmux's status.conf):
@@ -36,5 +35,5 @@ function fish_prompt --description 'Write out the prompt'
         set left $left(string repeat -n $gap ' ')$right
     end
     echo $left
-    echo -n "$suffix "
+    echo -n "$dim╰─$normal$root_mark "
 end
