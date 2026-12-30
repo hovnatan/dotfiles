@@ -83,6 +83,10 @@ esac
 #             claude_{rex,tmux}_session/.claude/skills/.
 #   rex       home/.agents/skills/rex/, written by `rex skill setup`, which
 #             also updates it: never edit it by hand.
+#   agentsview  agentsview-finding-history, written below by `agentsview
+#             skills install` where AgentsView is installed. Claude Code gets
+#             its own variant, a real directory in ~/.claude/skills; the other
+#             agents' lands in home/.agents/skills/ and git ignores it.
 #   plugin    Matt Pocock's (mattpocock/skills), as a plugin in each agent, so
 #             they have a namespace (mattpocock-skills:tdd) and leave Claude
 #             Code its own /code-review: declared for Claude Code in
@@ -114,6 +118,7 @@ if [ ! -L ~/.claude/skills ]; then
   mkdir -p ~/.claude/skills
   for skill in "$skills"/*/; do
     [ -f "${skill}SKILL.md" ] || continue
+    [ "$(basename "$skill")" != agentsview-finding-history ] || continue
     # A real directory here is e.g. a skill installed by `npx skills add`: the
     # user decides which copy wins.
     link_dir "${skill%/}" ~/.claude/skills/"$(basename "$skill")" "remove or move it, then re-run"
@@ -129,6 +134,15 @@ if [ ! -L ~/.claude/skills ]; then
         ;;
     esac
   done
+  if command -v agentsview >/dev/null; then
+    if agentsview_skills=$(agentsview skills install 2>&1); then
+      # Only what changed: not the "up to date" lines, nor the setup tips.
+      sed -n -e '/^up to date /d' -e "\\|$HOME/|p" <<<"$agentsview_skills"
+    else
+      echo "$agentsview_skills" >&2
+      warn "agentsview skills install failed (message above)"
+    fi
+  fi
 fi
 
 # claude, codex, agy and pi -- each from its vendor's installer rather than
