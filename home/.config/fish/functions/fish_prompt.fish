@@ -17,11 +17,11 @@ function fish_prompt --description 'Write out the prompt'
     end
 
     # A blank line above each prompt separates it from the previous command's
-    # output; two lines below it, the command on the last so the path stays
-    # whole and every command starts in the same column.
+    # output; two lines below it, the path indented two columns to line up with
+    # the cursor after "$suffix ".
     echo
     set -l prpwd (prompt_pwd --dir-length 0)
-    set -l left (string join '' $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
+    set -l left (string join '' '  ' $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The right side ends one column short of the edge, under the tmux bar's
     # clock (status-right ends in a space, tmux's status.conf):
