@@ -261,19 +261,32 @@ got="$(tw display -p -t =w: '#{pane_in_mode}') $(tw capture-pane -p -t =w: | gre
   || fail "User3 outside copy mode: '$got', wanted '0 >'"
 tw kill-window
 
-# Same for a three-line prompt (fish_prompt.fish with its top rule): User2
-# skips the live prompt's rule at cursor_y - 2, and User3 back to it exits copy
-# mode.
-tw new-window -t =w: "printf '\033]133;A\arule1\nprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\arule2\nprompt2\n> cmd2\n'; seq 101 130; printf '\033]133;A\arule3\nprompt3\n> '; exec sleep 100"
+# Same from a tall prompt with a multi-line command being typed: the jump does
+# not depend on how far the cursor is below the live prompt's mark.
+tw new-window -t =w: "printf '\033]133;A\atop1\n\nprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\atop2\n\nprompt2\n> cmd2\n'; seq 101 130; printf '\033]133;A\atop3\n\nprompt3\n> begin\n  a\n  b\nend'; exec sleep 100"
 sleep 0.5
 send_keys '\x1b[5;30003~'
 got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
-[ "$got" = "1 rule2" ] && pass "User2 (Cmd-Up) skips live three-line prompt rule to rule2" \
-  || fail "User2 from live three-line prompt: '$got', wanted '1 rule2'"
+[ "$got" = "1 top2" ] && pass "User2 (Cmd-Up) skips the live prompt above a multi-line command" \
+  || fail "User2 from a multi-line command: '$got', wanted '1 top2'"
 send_keys '\x1b[5;30004~'
 got=$(tw display -p -t =w: '#{pane_in_mode}')
-[ "$got" = 0 ] && pass "User3 (Cmd-Down) back to live three-line prompt leaves copy mode" \
-  || fail "User3 at live three-line prompt: pane_in_mode '$got', wanted 0"
+[ "$got" = 0 ] && pass "User3 (Cmd-Down) back to it leaves copy mode" \
+  || fail "User3 at the prompt of a multi-line command: pane_in_mode '$got', wanted 0"
+tw kill-window
+
+# While a command runs (133;C) the last prompt is that command's own: User2
+# lands on it, and User3 there stays in copy mode.
+tw new-window -t =w: "printf '\033]133;A\aprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\aprompt2\n> cmd2\n\033]133;C\a'; seq 101 103; exec sleep 100"
+sleep 0.5
+send_keys '\x1b[5;30003~'
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 prompt2" ] && pass "User2 (Cmd-Up) while a command runs: its own prompt" \
+  || fail "User2 while a command runs: '$got', wanted '1 prompt2'"
+send_keys '\x1b[5;30004~'
+got=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
+[ "$got" = "1 prompt2" ] && pass "User3 (Cmd-Down) there stays in copy mode" \
+  || fail "User3 while a command runs: '$got', wanted '1 prompt2'"
 tw kill-window
 
 log_stamped
