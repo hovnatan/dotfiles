@@ -14,7 +14,6 @@
 #   tmux                 the file, as it loads        at once (told below)
 #   Rex                  the file (init.lua's         at once (told below)
 #                          apply_theme action)
-#   fish                 the file, at every prompt    at the next prompt
 #   nvim                 the file, at start           when reopened
 #
 # This machine only. The file is tracked, so dotup brings it to the others and
@@ -40,7 +39,7 @@ case $# in
 esac
 [ -f "$TMUX_DIR/colors-$theme.conf" ] || die "no theme '$theme': theme.sh [gruvbox|flexoki]"
 if [ $# -eq 1 ]; then
-  # Before the name is written: fish and nvim read it from then on.
+  # Before the name is written: nvim reads it from then on.
   "$(dirname "$0")/appearance.sh" --check "$theme"
   printf '%s\n' "$theme" >"$FILE.new.$$"
   mv -f "$FILE.new.$$" "$FILE"
