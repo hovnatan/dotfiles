@@ -74,12 +74,12 @@ ended() {
   return 1
 }
 # claude_of <session> [<window>]: the pid of the claude under the shell of that
-# window, 0 by default, once up.
+# window, 0 by default, once its args.<pid> is written.
 claude_of() {
   local shell_pid pid
   for _ in $(seq 100); do
     shell_pid=$(t display -p -t "=$1:${2:-0}" '#{pane_pid}' 2>/dev/null)
-    pid=$(pgrep -P "${shell_pid:-0}" -x claude) && echo "$pid" && return
+    pid=$(pgrep -P "${shell_pid:-0}" -x claude) && [ -s "$WORK/args.$pid" ] && echo "$pid" && return
     sleep 0.1
   done
   return 1
