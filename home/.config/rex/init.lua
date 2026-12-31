@@ -270,6 +270,7 @@ rex.bind(prefix .. "o", "pane.focus_previous")
 rex.bind(prefix .. "l", "client.navigate.back")
 rex.bind(prefix .. "z", "pane.zoom")
 rex.bind(prefix .. "x", "client.close")
+rex.bind(prefix .. "shift+x", "pane.close_others")
 
 rex.bind(prefix .. "s", "session.switch")
 rex.bind(prefix .. "ctrl+s", "client.sidebar.activity.toggle")
