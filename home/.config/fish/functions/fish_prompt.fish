@@ -20,7 +20,7 @@ function fish_prompt --description 'Write out the prompt'
     echo
     echo
     set -l prpwd (prompt_pwd --dir-length 0)
-    set -l left (string join '' $dim '╭─ ' $normal $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
+    set -l left (string join '' $dim '┏━ ' $normal $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The right side ends one column short of the edge, under the tmux bar's
     # clock (status-right ends in a space, tmux's status.conf):
@@ -35,5 +35,5 @@ function fish_prompt --description 'Write out the prompt'
         set left $left(string repeat -n $gap ' ')$right
     end
     echo $left
-    echo -n "$dim╰─$normal$root_mark "
+    echo -n "$dim┗━$normal$root_mark "
 end

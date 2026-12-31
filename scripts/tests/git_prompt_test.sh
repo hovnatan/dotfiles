@@ -69,7 +69,7 @@ screen() { tm capture-pane -p -t t; }
 prompt_is() {
   local lines
   lines=$(screen | grep -v '^$' | tail -2)
-  [[ "$(head -1 <<<"$lines")" =~ (busy|clean)\ +"$1"(\ |$) ]] && [ "$(tail -1 <<<"$lines")" = "╰─${2:+ $2}" ]
+  [[ "$(head -1 <<<"$lines")" =~ (busy|clean)\ +"$1"(\ |$) ]] && [ "$(tail -1 <<<"$lines")" = "┗━${2:+ $2}" ]
 }
 shows() { screen | grep -qF -- "$1"; }
 status_held() { [ -s "$WORK/status_pids" ]; }
