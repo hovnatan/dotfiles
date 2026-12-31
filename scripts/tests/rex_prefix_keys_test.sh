@@ -36,7 +36,7 @@ bound shift+x pane.close_others
 bound c new_tab
 bound m move_here
 bound shift+m move_out
-bound shift+1 pane.move_to_new_tab
+bound shift+1 move_this_out
 
 grep -qF "copy/shift+y yank_and_paste " "$WORK/keymap" && pass "copy mode's Y is yank_and_paste" \
   || fail "copy mode's Y is not yank_and_paste: $(grep -F copy/ "$WORK/keymap")"

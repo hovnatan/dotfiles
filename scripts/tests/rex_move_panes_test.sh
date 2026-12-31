@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# rex_move_panes_test.sh -- the `move_here`, `move_out` and `new_tab` actions of
-# home/.config/rex/init.lua (Ctrl-A m, Ctrl-A M, Cmd-T) on a real Rex server: what
-# new_tab asks the app for and where its tab goes; and for the other two, what their
-# pickers list, where the picked pane and the focus go, and what a closed picker
-# and a list of nothing do. Needs rex and jq; ~2 s.
+# rex_move_panes_test.sh -- the `move_here`, `move_out`, `move_this_out` and
+# `new_tab` actions of home/.config/rex/init.lua (Ctrl-A m, Ctrl-A M, Ctrl-A !,
+# Cmd-T) on a real Rex server: what they ask the app for, where a new tab goes,
+# what the pickers list, where the picked pane and the focus go, and what a closed
+# picker and a list of nothing do. Needs rex and jq; ~2 s.
 #
 # The picker and the queue are the app's, and no app is attached: a script puts
 # stand-ins in place of rex.ui.pick and rex.client.queue and runs the action from
@@ -53,6 +53,7 @@ rx new work --shell none -- cat >/dev/null || fail "no session"
 rx block rename -s work here >/dev/null || fail "no label"
 says "move_here in a session of one tab" "no other tab to move here" "$(act move_here "$CANCEL")"
 says "move_out in a tab of one pane" "this tab has no other pane" "$(act move_out "$CANCEL")"
+says "move_this_out in a tab of one pane" "this tab has no other pane" "$(act move_this_out '')"
 
 rx run -s work --focus=false --label titled --shell none -- \
   sh -c 'printf "\033]2;NeogitStatus\007"; exec cat' >/dev/null
@@ -80,6 +81,8 @@ rx focus -s work here >/dev/null
 is "this pane is the app's to move, its tab then put in place" \
   $'pane.move_to_new_tab\nplace_new_tab' \
   "$(act move_out 'return asked.items[2].id' | grep -v '|' | cut -f1)"
+is "move_this_out does that without a picker" $'pane.move_to_new_tab\nplace_new_tab' \
+  "$(act move_this_out '' | cut -f1)"
 
 # The test opens the tab itself, after the first try to place it.
 queued=$(act new_tab '')

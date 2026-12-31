@@ -369,6 +369,15 @@ rex.action({
 })
 
 rex.action({
+  name = "move_this_out",
+  title = "Move This Pane to a New Tab After This One",
+  run = function(ctx)
+    assert(#pane_rows(ctx.block_id, true) > 1, "this tab has no other pane")
+    queue_tab("pane.move_to_new_tab", ctx.block_id)
+  end,
+})
+
+rex.action({
   name = "search_history",
   title = "Search Up the History",
   run = function()
@@ -414,7 +423,7 @@ rex.bind(prefix .. "x", "client.close")
 rex.bind(prefix .. "shift+x", "pane.close_others")
 rex.bind(prefix .. "m", "move_here")
 rex.bind(prefix .. "shift+m", "move_out")
-rex.bind(prefix .. "shift+1", "pane.move_to_new_tab") -- !
+rex.bind(prefix .. "shift+1", "move_this_out") -- !
 
 rex.bind(prefix .. "s", "session.switch")
 rex.bind(prefix .. "ctrl+s", "client.sidebar.activity.toggle")
