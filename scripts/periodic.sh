@@ -5,7 +5,7 @@
 #
 #   launchd, hourly --> periodic.sh
 #     for each task in <repo>/scripts/periodic/*.sh of
-#         ~/.dotfiles and the private repos (scripts/lib/private_repos.sh)
+#         ~/.dotfiles, ~/.dotfiles-private
 #       due?  now - last success >= its `# period:`     (never run: due)
 #         no  -> skip, silently
 #         yes -> run it under its `# timeout:` (default 1h)
@@ -25,7 +25,7 @@
 # Due is measured from the last success, not a calendar slot, so a Mac asleep
 # or off past a due time runs the task once at the next hourly check, and a
 # failing one is retried hourly until it passes. Tasks naming a host or an
-# internal document go in a private repo's scripts/periodic/ (AGENTS.md).
+# internal document go in ~/.dotfiles-private/scripts/periodic/.
 #
 # State: ${XDG_STATE_HOME:-~/.local/state}/periodic/<task>.last_ok (epoch
 # seconds of the last success) and <task>.failing (present while it fails).
@@ -45,16 +45,15 @@ set -uo pipefail
 . "$(dirname "$0")/lib/event_log.sh"
 # shellcheck source=scripts/lib/notify.sh
 . "$(dirname "$0")/lib/notify.sh"
-# shellcheck source=scripts/lib/private_repos.sh
-. "$(dirname "$0")/lib/private_repos.sh"
 event_log_daily periodic || exit 1
 LOG_DIR=$(dirname "$EVENT_LOG_FILE")
 
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/periodic
 mkdir -p "$STATE"
+# Not the work repo: others can push to it, and these run unattended.
 TASK_DIRS=(
   "$HOME/.dotfiles/scripts/periodic"
-  "${PRIVATE_REPOS[@]/%//scripts/periodic}"
+  "$HOME/.dotfiles-private/scripts/periodic"
 )
 DEFAULT_TIMEOUT=3600
 

@@ -32,10 +32,11 @@ SCRIPT="$REPO/scripts/periodic.sh"
 WORK=$(mktemp -d)
 H="$WORK/home"
 PUB="$H/.dotfiles/scripts/periodic"
-PRIV="$H/.hov-bq-dotfiles/scripts/periodic"
+PRIV="$H/.dotfiles-private/scripts/periodic"
+WORK_REPO="$H/.hov-bq-dotfiles/scripts/periodic"
 STATE="$H/.local/state/periodic"
 NOTES="$WORK/notifications"
-mkdir -p "$PUB" "$PRIV" "$WORK/bin"
+mkdir -p "$PUB" "$PRIV" "$WORK_REPO" "$WORK/bin"
 : >"$NOTES"
 
 trap drop_work EXIT
@@ -67,7 +68,9 @@ notes() { grep -c "$1" "$NOTES"; }
 
 task "$PUB" weekly '# period: 7d' "echo weekly >>'$WORK/ran'"
 task "$PRIV" private '# period: 1d' "echo private >>'$WORK/ran'"
+task "$WORK_REPO" work_repo '# period: 1d' "echo work_repo >>'$WORK/ran'"
 run
+[ "$(ran work_repo)" = 0 ] && pass "a task in the work repo is not run" || fail "a task in the work repo ran"
 if [ "$(ran weekly)" = 1 ] && [ "$(ran private)" = 1 ]; then
   pass "due: never-run tasks ran, the private repo's too"
 else
