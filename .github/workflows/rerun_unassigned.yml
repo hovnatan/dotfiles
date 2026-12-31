@@ -1,7 +1,7 @@
 # Rerun a macOS job that GitHub gave no machine. Such a job waits 15 minutes and
 # is cancelled without a step run ("The job was not acquired by Runner of type
-# hosted"). Once a run, and never a job that ran: a test that fails has to
-# stay red.
+# hosted"). Up to three times a run, and never a job that ran: a test that fails
+# has to stay red.
 name: rerun unassigned
 on:
   workflow_run:
@@ -13,7 +13,7 @@ jobs:
   rerun:
     if: |
       github.event.workflow_run.conclusion != 'success'
-      && github.event.workflow_run.run_attempt == 1
+      && github.event.workflow_run.run_attempt <= 3
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
