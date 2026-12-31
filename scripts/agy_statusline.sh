@@ -119,48 +119,47 @@ if [ -n "$effort" ]; then
   eff=" ${ecolor}${elabel}${RST}"
 fi
 
-path=""
-if [ -n "$cwd" ]; then
-  case "$cwd" in
+# abbreviate_path <path>: ~ for the home directory, 2 characters of each parent
+# (3 of a dotted one), the last part whole
+abbreviate_path() {
+  local full_path=$1 path part
+  case "$full_path" in
     "$HOME") full_path="~" ;;
-    "$HOME"/*) full_path="~${cwd#"$HOME"}" ;;
-    *) full_path="$cwd" ;;
+    "$HOME"/*) full_path="~${full_path#"$HOME"}" ;;
   esac
 
-  old_ifs=$IFS
-  IFS='/'
+  local IFS='/'
   set -f
   # shellcheck disable=SC2086  # intentional split on / with globbing disabled
   set -- $full_path
   set +f
-  IFS=$old_ifs
 
   if [ "$#" -le 1 ]; then
-    path="$full_path"
-  else
-    first="$1"
-    shift
-    if [ "$first" = "~" ]; then
-      # shellcheck disable=SC2088  # display text, not a path to expand
-      path="~/"
-    else
-      path="/"
-    fi
-    while [ "$#" -gt 1 ]; do
-      part="$1"
-      if [ -n "$part" ]; then
-        case $part in
-          .??*) part=${part%"${part#???}"} ;;
-          ??*) part=${part%"${part#??}"} ;;
-        esac
-        path="${path}${part}/"
-      else
-        path="${path}/"
-      fi
-      shift
-    done
-    path="${path}${1}"
+    printf '%s\n' "$full_path"
+    return
   fi
+  if [ "$1" = "~" ]; then
+    # shellcheck disable=SC2088  # display text, not a path to expand
+    path="~/"
+  else
+    path="/"
+  fi
+  shift
+  while [ "$#" -gt 1 ]; do
+    part=$1
+    case $part in
+      .??*) part=${part%"${part#???}"} ;;
+      ??*) part=${part%"${part#??}"} ;;
+    esac
+    path="${path}${part}/"
+    shift
+  done
+  printf '%s\n' "${path}${1}"
+}
+
+path=""
+if [ -n "$cwd" ]; then
+  path=$(abbreviate_path "$cwd")
 fi
 
 timeout_bin=""

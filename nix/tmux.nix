@@ -7,12 +7,15 @@
 
 let
   version = "3.8a";
-  nixpkgsVersion = pkgs.tmux.version;
+  warnIfRedundant = import ./warn-if-redundant.nix {
+    inherit (pkgs) lib;
+    name = "tmux";
+    inherit version;
+    nixpkgsVersion = pkgs.tmux.version;
+    remedy = "delete this file and take pkgs.tmux again (nix/flake.nix, nix/packages.nix, LOCAL_OK in scripts/check_nix_flake.sh, .github/workflows/tests.yml)";
+  };
 in
-# scripts/check_nix_flake.sh fails on an evaluation warning, so the lock bump
-# that makes this file redundant is stopped there.
-pkgs.lib.warnIf (pkgs.lib.versionAtLeast nixpkgsVersion version)
-  "nix/tmux.nix: the pinned nixpkgs has tmux ${nixpkgsVersion}; delete this file and take pkgs.tmux again (nix/flake.nix, nix/packages.nix, LOCAL_OK in scripts/check_nix_flake.sh, .github/workflows/tests.yml)"
+warnIfRedundant
   pkgs.tmux.overrideAttrs
 {
   inherit version;

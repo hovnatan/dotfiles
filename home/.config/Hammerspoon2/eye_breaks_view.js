@@ -1,6 +1,7 @@
 // What the eye-break state (eye_breaks_core.js) shows at a moment. The menu bar and the
 // edge tab show one number: the time until the next break is due, then how long it has
 // been.
+const { clockParts } = require('./clock_text.js');
 const core = require('./eye_breaks_core.js');
 
 // Ahead it is rounded up, so that the last minute reads "1m", not "0m"; behind, down.
@@ -9,16 +10,12 @@ const when = (seconds) => (seconds > 0 ? `due in ${core.fmt(seconds + 59)}` : `$
 
 const span = (seconds) => (seconds < 60 ? `${seconds}s` : core.fmt(seconds));
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const timeText = (seconds) => {
-  const t = new Date(seconds * 1000);
-  return [t.getHours(), t.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
-};
+const partsAt = (seconds) => clockParts(new Date(seconds * 1000));
+const timeText = (seconds) => partsAt(seconds).time;
 
 function clockText(now) {
-  const t = new Date(now * 1000);
-  return `${DAYS[t.getDay()]} ${t.getDate()} ${MONTHS[t.getMonth()]} · ${timeText(now)}`;
+  const { date, time } = partsAt(now);
+  return `${date} · ${time}`;
 }
 
 // What to show at `now`:

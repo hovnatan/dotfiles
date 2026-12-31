@@ -259,8 +259,9 @@ if [ -z "$cache_expires" ]; then
          else . end)
       | select(.anchor != null)
       | (.anchor | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) + .ttl | floor'
-    cache_expires=$(tail -c 2000000 "$transcript" 2>/dev/null | jq -rRn "$infer" 2>/dev/null)
-    if [ -z "$cache_expires" ] && [ $(($(wc -c <"$transcript"))) -gt 2000000 ]; then
+    tail_bytes=2000000
+    cache_expires=$(tail -c "$tail_bytes" "$transcript" 2>/dev/null | jq -rRn "$infer" 2>/dev/null)
+    if [ -z "$cache_expires" ] && [ $(($(wc -c <"$transcript"))) -gt "$tail_bytes" ]; then
       cache_expires=$(jq -rRn "$infer" "$transcript" 2>/dev/null)
     fi
   fi

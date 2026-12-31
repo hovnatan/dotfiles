@@ -24,7 +24,7 @@ t new-session -d -s cl2 sleep 100000
 read -r o1 _ < <(orphan_in cl1)
 read -r o2 _ < <(orphan_in cl2)
 t kill-session -t =cl1
-if [ -n "$o1" ] && gone "$o1"; then pass "closing a session stops what it left in the background (pid $o1)"; else
+if [ -n "$o1" ] && ended "$o1"; then pass "closing a session stops what it left in the background (pid $o1)"; else
   fail "pid ${o1:-none} outlived its session cl1 ($(ps -o args= -p "${o1:-0}"))"
 fi
 alive "${o2:-}" && pass "and leaves another session's (pid $o2) running" \
@@ -32,7 +32,7 @@ alive "${o2:-}" && pass "and leaves another session's (pid $o2) running" \
 
 read -r o pane < <(orphan_in cl2)
 kill "$(t display -p -t "$pane" '#{pane_pid}')" # its program exits: pane-exited
-gone "${o:-0}" && pass "a pane whose program exits: its orphan (pid $o) stopped" \
+ended "${o:-0}" && pass "a pane whose program exits: its orphan (pid $o) stopped" \
   || fail "a pane whose program exited left its orphan (pid ${o:-none}) running"
 
 # A window of two orphan panes: kill-pane closes one (after-kill-pane, the
@@ -41,11 +41,11 @@ read -r o_a pane_a < <(orphan_in cl2)
 w=$(t display -p -t "$pane_a" '#{window_id}')
 read -r o_b pane_b < <(orphan_in cl2 "$w")
 t kill-pane -t "$pane_b"
-gone "${o_b:-0}" && alive "${o_a:-}" \
+ended "${o_b:-0}" && alive "${o_a:-}" \
   && pass "kill-pane: its orphan (pid $o_b) stopped, the other pane's kept" \
   || fail "kill-pane: orphans ${o_b:-none} (should go), ${o_a:-none} (should stay)"
 t kill-window -t "$w"
-gone "${o_a:-0}" && pass "kill-window: the orphan of the pane it closed (pid $o_a) stopped" \
+ended "${o_a:-0}" && pass "kill-window: the orphan of the pane it closed (pid $o_a) stopped" \
   || fail "kill-window left its orphan (pid ${o_a:-none}) running"
 
 t new-session -d -s cl5 sleep 100000
@@ -53,7 +53,7 @@ read -r a _ < <(orphan_in cl5)
 read -r b _ < <(orphan_in cl5)
 read -r c _ < <(orphan_in cl5)
 t kill-session -t =cl5
-gone "${a:-0}" && gone "${b:-0}" && gone "${c:-0}" && pass "a three-window session closed: all three orphans stopped" \
+ended "${a:-0}" && ended "${b:-0}" && ended "${c:-0}" && pass "a three-window session closed: all three orphans stopped" \
   || fail "a three-window session closed: left: $(ps -o pid=,args= -p "${a:-0},${b:-0},${c:-0}" | tr '\n' ';')"
 
 # A session started as another closes is not taken for a leftover: tmux moves a
@@ -106,13 +106,13 @@ alive "${o_other:-}" && pass "a reap leaves another live server's leftover" \
   || fail "the reap of one socket took another live server's job"
 other_pid=$(tmux_other display -p '#{pid}')
 tmux_other kill-server
-gone "$other_pid" || fail "server $other_pid outlived kill-server by 5 s"
+ended "$other_pid" || fail "server $other_pid outlived kill-server by 5 s"
 reap "$SOCKPATH"
 sleep 0.5
 alive "${o_other:-}" && pass "and that server's once it is gone" \
   || fail "the reap of one socket took a dead server's job"
 reap "${SOCKPATH%/*}/other"
-gone "${o_other:-0}" && pass "the reap of its own socket stops it" \
+ended "${o_other:-0}" && pass "the reap of its own socket stops it" \
   || fail "the reap of its own socket left job ${o_other:-none}"
 
 # A login's bus address stays: tmux reaches systemd through
@@ -126,7 +126,7 @@ hand new-session -d -s h1 sleep 100000
 hand new-session -d -s h2 sleep 100000
 read -r o_h _ < <(orphan_in h1 "" hand)
 hand kill-session -t =h1
-gone "${o_h:-0}" && pass "a hand-started server's closed session: its orphan (pid $o_h) stopped" \
+ended "${o_h:-0}" && pass "a hand-started server's closed session: its orphan (pid $o_h) stopped" \
   || fail "a hand-started server's closed session left job ${o_h:-none}"
 hand kill-server
 
@@ -137,7 +137,7 @@ t kill-session -t =manager
 t kill-session -t =cl2
 sleep 0.5
 start_unit
-if [ -n "$o2" ] && gone "$o2" && gone "${o_last:-0}"; then pass "the next start sweeps what the last session left"; else
+if [ -n "$o2" ] && ended "$o2" && ended "${o_last:-0}"; then pass "the next start sweeps what the last session left"; else
   fail "pids $o2, ${o_last:-none} survived the server and the next start"
 fi
 claude_of manager >/dev/null && pass "and comes up" || fail "no claude after the sweep's start"

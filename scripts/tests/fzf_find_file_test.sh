@@ -56,24 +56,25 @@ shell_shows() { [[ "$(screen | grep -v '^$' | tail -1)" == *"$1" ]]; }
 fd_gone() { ! kill -0 "$(cat "$WORK/fd_pid")" 2>/dev/null; }
 
 pick() {
+  local what=$1 typed=$2 want_line=$3 want_dir=$4
   rm -f "$WORK/fd_pid" "$WORK/fd_dir"
   tm send-keys -t "$shell_pane" C-u
-  [ -n "$2" ] && tm send-keys -t "$shell_pane" -l "$2"
+  [ -n "$typed" ] && tm send-keys -t "$shell_pane" -l "$typed"
   tm send-keys -t "$shell_pane" C-o
   if ! until_ok 10 fzf_loaded; then
-    fail "$1: fzf never loaded the stub's 4 lines; shell pane: $(screen)"
+    fail "$what: fzf never loaded the stub's 4 lines; shell pane: $(screen)"
     return
   fi
   local start=$EPOCHREALTIME
   tm send-keys -t t Enter
-  if until_ok 3 shell_shows "$3"; then
-    pass "$1: '$3' on the line $(awk "BEGIN { printf \"%.1f\", $EPOCHREALTIME - $start }") s after Enter"
+  if until_ok 3 shell_shows "$want_line"; then
+    pass "$what: '$want_line' on the line $(awk "BEGIN { printf \"%.1f\", $EPOCHREALTIME - $start }") s after Enter"
   else
-    fail "$1: '$3' not on the line within 3 s of Enter; pane: $(screen)"
+    fail "$what: '$want_line' not on the line within 3 s of Enter; pane: $(screen)"
   fi
-  until_ok 3 fd_gone && pass "$1: fd killed when fzf exited" || fail "$1: fd still running"
-  [ "$(cat "$WORK/fd_dir")" = "$4" ] && pass "$1: fd looked in '$4'" \
-    || fail "$1: fd looked in '$(cat "$WORK/fd_dir")', not '$4'"
+  until_ok 3 fd_gone && pass "$what: fd killed when fzf exited" || fail "$what: fd still running"
+  [ "$(cat "$WORK/fd_dir")" = "$want_dir" ] && pass "$what: fd looked in '$want_dir'" \
+    || fail "$what: fd looked in '$(cat "$WORK/fd_dir")', not '$want_dir'"
 }
 
 until_ok 5 shell_shows "ready>" || {

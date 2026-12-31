@@ -26,17 +26,6 @@ function filterRows(rows, query) {
   });
 }
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function clockText(now) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return {
-    date: `${DAYS[now.getDay()]} ${now.getDate()} ${MONTHS[now.getMonth()]}`,
-    time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
-  };
-}
-
 function initHud(doc, win) {
   const shell = doc.getElementById('shell');
   const railEl = doc.getElementById('rail');
@@ -448,7 +437,7 @@ function initHud(doc, win) {
   let clockTimer = null;
   function tickClock() {
     const now = new win.Date();
-    const { date, time } = clockText(now);
+    const { date, time } = win.clockParts(now);
     clockDateEl.textContent = date;
     clockTimeEl.textContent = time;
     win.clearTimeout(clockTimer);
@@ -567,5 +556,5 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined') {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { clockText, filterRows, initHud };
+  module.exports = { filterRows, initHud };
 }

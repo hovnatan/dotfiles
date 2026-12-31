@@ -33,26 +33,6 @@ link_file ~/.dotfiles/home/AGENTS_global_instructions.md ~/.pi/agent/AGENTS.md \
   "merge it into ~/.dotfiles/home/AGENTS_global_instructions.md, remove it and re-run"
 link_file ~/.dotfiles/home/.pi/agent/models.json ~/.pi/agent/models.json \
   "merge it into ~/.dotfiles/home/.pi/agent/models.json, remove it and re-run"
-# Claude Code's own idle bell, back on. From 2026-11-19 to 2026-11-20 the
-# session-done mod (home/.claude/mods/session-done/) rang in its place, and
-# turned it off by setting messageIdleNotifThresholdMs in claude's state file
-# to 2^31-1 ms: a key with no settings.json form, which outlives the mod.
-# Where that value is still there the key goes, and the engine rings a minute
-# after a turn's end again, its default; any other value is the person's own
-# and stays. Delete this block after
-# 2026-12-31: every machine has run it by then, and from then on that value
-# in the file would be somebody's own choice.
-claude_state="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
-if grep -Eqs '"messageIdleNotifThresholdMs": *2147483647' "$claude_state"; then
-  if claude_state_new=$(mktemp "$claude_state.XXXXXX") \
-    && jq 'del(.messageIdleNotifThresholdMs)' "$claude_state" >"$claude_state_new" \
-    && mv "$claude_state_new" "$claude_state"; then
-    echo "turned Claude Code's own idle bell back on (messageIdleNotifThresholdMs out of $claude_state)"
-  else
-    rm -f "$claude_state_new"
-    warn "could not turn Claude Code's own idle bell back on: jq 'del(.messageIdleNotifThresholdMs)' on $claude_state failed"
-  fi
-fi
 # Claude Code watches this directory, and "New custom theme..." in /theme writes
 # here, so themes made there land in the repo too.
 link_dir ~/.dotfiles/home/.claude/themes ~/.claude/themes \
@@ -121,7 +101,7 @@ if [ ! -L ~/.claude/skills ]; then
   for old in ~/.claude/skills/*; do
     [ -L "$old" ] && [ ! -e "$old" ] || continue
     case $(readlink "$old") in
-      "$HOME"/.dotfiles/home/.agents/skills/* | "$HOME"/.dotfiles/home/.claude/skills/*)
+      "$HOME"/.dotfiles/home/.agents/skills/*)
         rm "$old" && echo "removed $old (its skill left the repo)"
         ;;
     esac

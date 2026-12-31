@@ -27,8 +27,10 @@ const ANSWER_MS = 3000;
 
 export type Place = { in: 'tmux' | 'Rex'; pane: string };
 
-const ANSWERS = ['yes', 'no', 'gone', 'failed'] as const;
-export type Answer = { is: (typeof ANSWERS)[number]; said: string };
+export type NoPushByDesign = { is: 'no push by design'; why: string };
+
+const ANSWER_BY_EXIT_STATUS = ['yes', 'no', 'gone', 'failed'] as const;
+export type Answer = { is: (typeof ANSWER_BY_EXIT_STATUS)[number]; said: string };
 
 let inputAt: number | null = null;
 
@@ -36,7 +38,7 @@ export async function heardInput($: EngineInterface): Promise<void> {
   inputAt = await $.clock.now();
 }
 
-export async function place($: EngineInterface): Promise<Place | string> {
+export async function place($: EngineInterface): Promise<{ is: 'found'; at: Place } | NoPushByDesign> {
   const tmux = await $.env.get('TMUX');
   if (tmux !== undefined && tmux !== '') {
     const pane = await $.env.get('TMUX_PANE');
@@ -46,18 +48,18 @@ export async function place($: EngineInterface): Promise<Place | string> {
       );
     }
 
-    return { in: 'tmux', pane };
+    return { is: 'found', at: { in: 'tmux', pane } };
   }
 
   const block = await $.env.get('REX_BLOCK');
-  if (block === undefined || block === '') return 'not in tmux or Rex';
+  if (block === undefined || block === '') return { is: 'no push by design', why: 'not in tmux or Rex' };
 
-  return { in: 'Rex', pane: block };
+  return { is: 'found', at: { in: 'Rex', pane: block } };
 }
 
 async function askTmux($: EngineInterface, what: 'pane' | 'session-name', pane: string): Promise<Answer> {
   const ran = await $.process.run([script($, 'tmux_watched.sh'), what, pane], { timeoutMs: ANSWER_MS });
-  const is = ANSWERS[ran.exitCode];
+  const is = ANSWER_BY_EXIT_STATUS[ran.exitCode];
   if (is === undefined) throw new Error(`tmux_watched.sh ${what}: exit ${ran.exitCode}: ${ran.stderr.trim()}`);
 
   return { is, said: ran.stdout.trim() };

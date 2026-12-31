@@ -34,7 +34,7 @@
 // ever logged.
 import type { EngineInterface } from 'claude-code';
 import { fail, folder, note, script, seconds, words } from './log';
-import { type Answer, isWatched, type Place, place, sessionName } from './watched';
+import { type Answer, isWatched, type NoPushByDesign, type Place, place, sessionName } from './watched';
 
 const POLL_MS = 5000;
 
@@ -60,9 +60,9 @@ async function readSecret($: EngineInterface, path: string): Promise<string | nu
   return value;
 }
 
-async function where($: EngineInterface): Promise<Here | string> {
-  const at = await place($);
-  if (typeof at === 'string') return at;
+async function where($: EngineInterface): Promise<{ is: 'found'; here: Here } | NoPushByDesign> {
+  const placed = await place($);
+  if (placed.is === 'no push by design') return placed;
 
   const home = await $.env.get('HOME');
   if (home === undefined) throw new Error('HOME is not set, so ~/.config/pushover cannot be found');
@@ -71,14 +71,14 @@ async function where($: EngineInterface): Promise<Here | string> {
   const tokenPath = `${dir}/token`;
   const user = await readSecret($, userPath);
   const token = await readSecret($, tokenPath);
-  if (user === null && token === null) return 'no pushover config';
+  if (user === null && token === null) return { is: 'no push by design', why: 'no pushover config' };
   if (user === null) throw new Error(`${userPath} is missing (while ${tokenPath} exists)`);
   if (token === null) throw new Error(`${tokenPath} is missing (while ${userPath} exists)`);
 
   const debounce = seconds('CLAUDE_PUSH_DEBOUNCE_SECONDS', await $.env.get('CLAUDE_PUSH_DEBOUNCE_SECONDS'), 600);
   const url = (await $.env.get('CLAUDE_PUSHOVER_URL')) ?? 'https://api.pushover.net/1/messages.json';
 
-  return { at, user, token, debounce, url };
+  return { is: 'found', here: { at: placed.at, user, token, debounce, url } };
 }
 
 const lost = (here: Here, answer: Answer): string | null => {
@@ -196,11 +196,12 @@ export async function cancelPush($: EngineInterface, why: string): Promise<void>
 export async function armPush($: EngineInterface, how: string): Promise<void> {
   if (wait !== null) throw new Error('armPush: a push is pending already; cancelPush comes first');
 
-  let here: Here | string;
+  let here: Here;
   let seen: Answer;
   try {
-    here = await where($);
-    if (typeof here === 'string') return note($, `push: none, ${here}`);
+    const target = await where($);
+    if (target.is === 'no push by design') return note($, `push: none, ${target.why}`);
+    here = target.here;
     seen = await isWatched($, here.at);
   } catch (err) {
     return fail($, 'push', words(err));

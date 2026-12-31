@@ -160,8 +160,9 @@ run && fail "outage: the sync passed" || pass "outage: the sync fails"
 check "outage: one failure is in the log" grep -q ' FAIL ' "$WORK/out"
 check "outage: and is not told" [ ! -s "$NOTES" ]
 run
-check "outage: the second is, with Dropbox's error and no HTML" \
+check "outage: the second is, with Dropbox's error" \
   grep -q 'hov-shared: sync failed: sub: error reading destination directory: Dropbox error 500$' "$NOTES"
+check "outage: and no HTML" [ "$(grep -c '<' "$NOTES")" = 0 ]
 run
 check "outage: and the third is not" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
 rm "$WORK/bin/rclone" "$H"/.dotfiles/.logs/*/*_bisync.log

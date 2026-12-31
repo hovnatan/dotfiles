@@ -7,7 +7,10 @@
 //   const inputs = require('./mic_inputs.js').create(fail, log);
 //   inputs.setMuted(true)        -> null, or why there was nothing to mute
 //   inputs.isMuted(device)
-//
+const APPLIED = 'applied';
+const REFUSED = 'refused';
+const SKIPPED = 'skipped';
+
 // hs.audiodevice (2.0.0) reads inputMuted as false and takes a new value without a word on
 // an input that has no mute, so each change is read back.
 function create(fail, log) {
@@ -21,26 +24,26 @@ function create(fail, log) {
 
   function setVolume(device, volume) {
     device.inputVolume = volume;
-    return Math.abs(device.inputVolume - volume) < 0.05;
+    return Math.abs(device.inputVolume - volume) < 0.05 ? APPLIED : REFUSED;
   }
 
   function skip({ uid, name }, why) {
     if (!skipped.has(uid)) log(`skipping ${name}: ${why}`);
     skipped.add(uid);
-    return null;
+    return SKIPPED;
   }
 
   function apply(device, muted) {
-    const done = change(device, muted);
-    return done === false && device.transportType === 'virtual' ? skip(device, 'virtual, and refuses') : done;
+    const outcome = change(device, muted);
+    return outcome === REFUSED && device.transportType === 'virtual' ? skip(device, 'virtual, and refuses') : outcome;
   }
 
   function change(device, muted) {
     const { uid } = device;
     device.inputMuted = muted;
     if (muted && device.inputMuted) muteControl.add(uid);
-    if (muteControl.has(uid)) return device.inputMuted === muted;
-    if (device.inputMuted !== muted && !muted) return false;
+    if (muteControl.has(uid)) return device.inputMuted === muted ? APPLIED : REFUSED;
+    if (device.inputMuted !== muted && !muted) return REFUSED;
 
     const volume = device.inputVolume;
     if (volume === null) return skip(device, 'no mute or gain control');
@@ -63,9 +66,9 @@ function create(fail, log) {
     } finally {
       applying = false;
     }
-    const refused = results.filter(([, done]) => done === false).map(([name]) => name);
+    const refused = results.filter(([, outcome]) => outcome === REFUSED).map(([name]) => name);
     if (refused.length > 0) fail(`could not ${muted ? 'mute' : 'unmute'}: ${refused.join(', ')}`);
-    return results.some(([, done]) => done) ? null : 'no controllable input devices';
+    return results.some(([, outcome]) => outcome === APPLIED) ? null : 'no controllable input devices';
   }
 
   return {

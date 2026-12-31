@@ -29,10 +29,9 @@ done
 . "$(dirname "$0")/lib.sh"
 UNIT="cttest-$$"
 WORK=$(mktemp -d)
-# Not under $WORK: a socket path has about 100 characters to live in. Every
-# `tmux` below rests on these lines: an empty TMUX_TMPDIR, or a TMUX left by a
+# Every `tmux` below rests on these lines: an empty TMUX_TMPDIR, or a TMUX left by a
 # pane this runs in, would mean the live server.
-TMUX_TMPDIR=$(mktemp -d /tmp/cttest.XXXXXX) || exit 1
+TMUX_TMPDIR=$(socket_dir cttest) || exit 1
 export TMUX_TMPDIR
 unset TMUX TMUX_PANE
 H="$WORK/home"
@@ -67,7 +66,7 @@ orphan_in() {
   done
 }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; } # not `kill -0 0`: that succeeds
-gone() {
+ended() {
   for _ in $(seq 50); do
     kill -0 "$1" 2>/dev/null || return 0
     sleep 0.1
@@ -91,7 +90,7 @@ stop_server() {
   local pid
   pid=$(t display -p '#{pid}' 2>/dev/null) || return 0
   t kill-server
-  gone "$pid" || fail "server $pid outlived kill-server by 5 s"
+  ended "$pid" || fail "server $pid outlived kill-server by 5 s"
 }
 
 cleanup() {

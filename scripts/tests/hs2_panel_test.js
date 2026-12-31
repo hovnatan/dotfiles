@@ -12,8 +12,8 @@ const ROWS = [
   { id: 'a', title: 'one', detail: '1' },
   { id: 'b', title: 'two', detail: '2' },
 ];
-const DRAW = 1;
-const BLANK = 0.3;
+const DRAW_SECONDS = 1;
+const BLANK_SECONDS = 0.3;
 let picked;
 let cancels;
 
@@ -47,7 +47,7 @@ test('it opens in place, the glass seen with its page, and takes the keyboard a 
   assert.deepEqual(world.activated, []);
   world.page.messages.panel({ action: 'drawn', opening: 1 });
   assert.deepEqual(world.activated, ['self']);
-  assert(!world.timers.some(({ seconds }) => seconds === DRAW));
+  assert(!world.timers.some(({ seconds }) => seconds === DRAW_SECONDS));
 });
 
 test('it is in the middle of the screen of the focused window', () => {
@@ -98,7 +98,7 @@ test('the window is parked once its page is blank, or after a moment without wor
 
   setUp();
   send({ action: 'cancel' });
-  d.runTimers(BLANK);
+  d.runTimers(BLANK_SECONDS);
   assert(parked());
 });
 
@@ -130,7 +130,7 @@ test('the glass goes with the page, not before it', () => {
   setUp();
   page.drawn();
   send({ action: 'cancel' });
-  d.runTimers(BLANK);
+  d.runTimers(BLANK_SECONDS);
   assert.equal(lastGlass(), 'hide');
 });
 
@@ -141,7 +141,7 @@ test('opened again while going, it stays', () => {
   ask.show(ROWS);
   page.blank(1);
   page.blanked(1);
-  d.runTimers(BLANK);
+  d.runTimers(BLANK_SECONDS);
   assert.equal(lastGlass(), 'place');
   page.drawn();
   assert.equal(lastGlass(), 'show');
@@ -174,7 +174,7 @@ test('another panel takes its place: glass, page, and the app the keyboard goes 
   assert.equal(cancels, 1);
   page.drawn();
   under.messages.panel({ action: 'blank', opening: 1 });
-  d.runTimers(BLANK);
+  d.runTimers(BLANK_SECONDS);
   assert.deepEqual([parked(under), parked(), lastGlass()], [true, false, 'show']);
   send({ action: 'cancel' });
   assert.deepEqual(world.activated, ['self', 'self', d.chrome.bundleID]);
@@ -189,7 +189,7 @@ test("Hammerspoon's own coming forward leaves it up", () => {
 
 test('a page that never draws is closed, alerted, and the keyboard given back', () => {
   setUp();
-  d.runTimers(DRAW);
+  d.runTimers(DRAW_SECONDS);
   assert.deepEqual(world.activated, [d.chrome.bundleID]);
   assert.equal(cancels, 1);
   assert.match(world.alerts[0], /did not draw/);
@@ -250,6 +250,7 @@ test('a page has its styles and scripts put in place of their tags, and no other
   panel.create({ name: 'hud', page: 'hud.html', radius: 1, log, failure, handlers: {} });
   assert(!/<link|<script src/.test(world.page.html));
   assert.match(world.page.html, /contextmenu/);
+  assert.match(world.page.html, /function clockParts\(/);
   assert.equal(world.page.html.match(/-->/g).length, 1);
   const { read } = hs.fs;
   hs.fs.read = (file) => read(file).replace('<script src="hud_page.js">', '<script defer src="hud_page.js">');

@@ -10,6 +10,7 @@ import json
 import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -20,11 +21,18 @@ from scipy import ndimage
 Image.MAX_IMAGE_PIXELS = None
 
 
+class JoinReach(NamedTuple):
+    """How far each cell of ink reaches to join others, in cells of the 100 dpi grid."""
+
+    x_cells: int
+    y_cells: int
+
+
 INK_BELOW = 128
 # A JPEG's white is not clean, so its is higher.
 INK_BELOW_JPEG = 160
-JOIN = (10, 7)
-JOIN_FINE = (3, 2)
+JOIN = JoinReach(x_cells=10, y_cells=7)
+JOIN_FINE = JoinReach(x_cells=3, y_cells=2)
 SPECK_MAX_INK_PX = 60
 SPECK_MAX_CELLS = 6
 PREVIEW_LONG_SIDE = 1500
@@ -80,7 +88,7 @@ def deskewed_gray(page: Page) -> Image.Image:
 def find_regions(
     gray: Image.Image,
     page: Page,
-    join: tuple[int, int],
+    join: JoinReach,
 ) -> tuple[list[dict], int]:
     """Return the page's regions of ink, numbered in reading order, and the specks.
 
@@ -95,7 +103,7 @@ def find_regions(
     padded[: ink.shape[0], : ink.shape[1]] = ink
     counts = padded.reshape(rows, f, cols, f).sum(axis=(1, 3))
     cells = counts > 0
-    reach = np.ones((2 * join[1] + 1, 2 * join[0] + 1), dtype=bool)
+    reach = np.ones((2 * join.y_cells + 1, 2 * join.x_cells + 1), dtype=bool)
     labels, n = ndimage.label(ndimage.binary_dilation(cells, structure=reach))
     labels = np.where(cells, labels, 0)
     regions, specks = [], 0
@@ -158,7 +166,7 @@ def draw_preview(gray: Image.Image, regions: list[dict], target: Path) -> None:
     partial.rename(target)
 
 
-def prepared(page: Page, previews: Path, join: tuple[int, int]) -> tuple[dict, int]:
+def prepared(page: Page, previews: Path, join: JoinReach) -> tuple[dict, int]:
     """Find one page's regions and draw them; return its record and speck count."""
     gray = deskewed_gray(page)
     regions, specks = find_regions(gray, page, join)

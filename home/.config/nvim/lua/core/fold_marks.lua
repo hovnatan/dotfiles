@@ -12,6 +12,8 @@
 -- unreadable on a closed fold's background.
 local ns = vim.api.nvim_create_namespace("fold_marks")
 
+local OPEN_MARK = "  ▾"
+
 -- Files, and read-only copies of one (a diff's old side, :Jsonl). Not the panels of
 -- plugins, which draw their own signs.
 local function has_marks(buf)
@@ -58,7 +60,7 @@ local function mark(win, line)
     -- ">2" where a fold starts; the number -1 on a new line, until it is parsed.
     if vim.startswith(tostring(vim.treesitter.foldexpr(line)), ">") then
       -- A low priority comes first: before gitsigns' blame, where on_mark() expects it.
-      return { virt_text = { { "  ▾", "SpecialKey" } }, virt_text_pos = "eol", priority = 1 }
+      return { virt_text = { { OPEN_MARK, "SpecialKey" } }, virt_text_pos = "eol", priority = 1 }
     end
   end)
 end
@@ -88,7 +90,13 @@ local function on_mark(pos)
     return pos.screenrow == vim.fn.screenpos(pos.winid, pos.line, 1).row
       and pos.wincol - vim.fn.getwininfo(pos.winid)[1].textoff > opts.virt_text_win_col
   end
-  return pos.column > #vim.fn.getbufoneline(buf, pos.line) and pos.coladd >= 1 and pos.coladd <= 4
+  -- nvim leaves the cell right after the text empty and draws "eol" text from the next one.
+  local mark_start = 1
+  local mark_end = mark_start + vim.fn.strdisplaywidth(OPEN_MARK)
+  local extra_target_cells = 1
+  return pos.column > #vim.fn.getbufoneline(buf, pos.line)
+    and pos.coladd >= mark_start
+    and pos.coladd < mark_end + extra_target_cells
 end
 
 -- Quick clicks in a row arrive as the numbered keys. The click itself is not passed on:

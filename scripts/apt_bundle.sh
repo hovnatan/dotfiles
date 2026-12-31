@@ -48,12 +48,15 @@
 
 set -euo pipefail
 
-say() { echo "$*"; }
-
 # set -e stops the script with the failed command's own status, which can be
-# 1 -- check's "drift". So drift and die exit through finish, and any other
+# 1 -- check's "drift". So drift and fatal exit through finish, and any other
 # failed exit is turned into 2 here.
 chosen_exit=
+log_started=
+report_error() {
+  local line="apt_bundle.sh: error: $*"
+  if [ -n "$log_started" ]; then log "$line" >&2; else echo "$line" >&2; fi
+}
 finish() {
   chosen_exit=1
   exit "$1"
@@ -61,18 +64,18 @@ finish() {
 on_exit() {
   local status=$?
   if [ "$status" -eq 0 ] || [ -n "$chosen_exit" ]; then return; fi
-  say "apt_bundle.sh: error: stopped on a failed command (status $status), see above" >&2
+  report_error "stopped on a failed command (status $status), see above"
   exit 2
 }
 trap on_exit EXIT
 
-# Sourced before this script's own die, which has to be the one left standing:
-# it exits 2, through finish.
 # shellcheck source=scripts/lib/event_log.sh
 . "$(dirname "$0")/lib/event_log.sh"
+# shellcheck source=scripts/lib/os_release.sh
+. "$(dirname "$0")/lib/os_release.sh"
 
-die() {
-  say "apt_bundle.sh: error: $*" >&2
+fatal() {
+  report_error "$*"
   finish 2
 }
 
@@ -82,7 +85,7 @@ only=()
 action=${1:-}
 case $action in
   check | install) shift ;;
-  *) die "$usage" ;;
+  *) fatal "$usage" ;;
 esac
 if [ "$action" = install ] && [ "${1:-}" = --yes ]; then
   apt_yes=(--yes)
@@ -90,23 +93,20 @@ if [ "$action" = install ] && [ "${1:-}" = --yes ]; then
 fi
 if [ "${1:-}" = --only ]; then
   shift
-  [ $# -gt 0 ] || die "--only takes the packages to keep to; $usage"
+  [ $# -gt 0 ] || fatal "--only takes the packages to keep to; $usage"
   only=("$@")
   shift $#
 fi
-[ $# -eq 0 ] || die "$usage"
+[ $# -eq 0 ] || fatal "$usage"
 aptfile=$(cd "$(dirname "$0")/.." && pwd)/apt/Aptfile
 keys_dir=${aptfile%/*}/keys
 
 # The repositories are Ubuntu's (a Debian box would get packages built for
 # another distribution), so anything else is refused rather than guessed at.
-[ -r /etc/os-release ] || die "no /etc/os-release: apt_bundle.sh is for Ubuntu boxes"
-# shellcheck disable=SC1091  # the box's own file, not part of the repo
-os_id=$(. /etc/os-release && echo "${ID:-}")
-[ "$os_id" = ubuntu ] || die "this box is '$os_id', not ubuntu: the Aptfile's repositories are Ubuntu's"
-# shellcheck disable=SC1091
-codename=$(. /etc/os-release && echo "${VERSION_CODENAME:-}")
-[ -n "$codename" ] || die "/etc/os-release has no VERSION_CODENAME"
+[ -r /etc/os-release ] || fatal "no /etc/os-release: apt_bundle.sh is for Ubuntu boxes"
+is_ubuntu || fatal "this box is '$(os_release ID)', not ubuntu: the Aptfile's repositories are Ubuntu's"
+codename=$(os_release VERSION_CODENAME)
+[ -n "$codename" ] || fatal "/etc/os-release has no VERSION_CODENAME"
 arch=$(dpkg --print-architecture)
 
 sources_dir=/etc/apt/sources.list.d
@@ -128,37 +128,37 @@ parse_aptfile() {
     case ${words[0]} in
       '#'*) ;;
       repo)
-        [ "${#words[@]}" -ge 5 ] || die "$aptfile:$n: repo needs <name> <uri> <suite> <component>..., got: $line"
+        [ "${#words[@]}" -ge 5 ] || fatal "$aptfile:$n: repo needs <name> <uri> <suite> <component>..., got: $line"
         name=${words[1]}
-        [[ $name =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "$aptfile:$n: repo name '$name' is not lower-case letters, digits and dashes"
-        [ -z "${repo_uri[$name]:-}" ] || die "$aptfile:$n: repo '$name' is listed twice"
-        [[ ${words[2]} == https://* ]] || die "$aptfile:$n: repo '$name': uri '${words[2]}' is not https://"
-        [ -f "$keys_dir/$name.asc" ] || die "$aptfile:$n: repo '$name' has no signing key: $keys_dir/$name.asc is missing (the Aptfile's header says how to vendor one)"
+        [[ $name =~ ^[a-z0-9][a-z0-9-]*$ ]] || fatal "$aptfile:$n: repo name '$name' is not lower-case letters, digits and dashes"
+        [ -z "${repo_uri[$name]:-}" ] || fatal "$aptfile:$n: repo '$name' is listed twice"
+        [[ ${words[2]} == https://* ]] || fatal "$aptfile:$n: repo '$name': uri '${words[2]}' is not https://"
+        [ -f "$keys_dir/$name.asc" ] || fatal "$aptfile:$n: repo '$name' has no signing key: $keys_dir/$name.asc is missing (the Aptfile's header says how to vendor one)"
         repos+=("$name")
         repo_uri[$name]=${words[2]}
         repo_suite[$name]=${words[3]}
         repo_components[$name]=${words[*]:4}
         ;;
       pin)
-        [ "${#words[@]}" -eq 3 ] || die "$aptfile:$n: pin takes <package> <repo>, got: $line"
+        [ "${#words[@]}" -eq 3 ] || fatal "$aptfile:$n: pin takes <package> <repo>, got: $line"
         name=${words[1]}
         # apt skips a preferences file whose name holds anything but letters,
         # digits, dots, dashes and underscores, and the file is named for the
         # package: a name with a + (g++) would be a pin apt never reads.
-        [[ $name =~ ^[a-z0-9][a-z0-9.-]+$ ]] || die "$aptfile:$n: pin: '$name' is not a package name of lower-case letters, digits, dots and dashes"
-        [ -z "${pin_repo[$name]:-}" ] || die "$aptfile:$n: package '$name' is pinned twice"
-        [ -n "${repo_uri[${words[2]}]:-}" ] || die "$aptfile:$n: pin '$name': repo '${words[2]}' is not listed above it"
+        [[ $name =~ ^[a-z0-9][a-z0-9.-]+$ ]] || fatal "$aptfile:$n: pin: '$name' is not a package name of lower-case letters, digits, dots and dashes"
+        [ -z "${pin_repo[$name]:-}" ] || fatal "$aptfile:$n: package '$name' is pinned twice"
+        [ -n "${repo_uri[${words[2]}]:-}" ] || fatal "$aptfile:$n: pin '$name': repo '${words[2]}' is not listed above it"
         pins+=("$name")
         pin_repo[$name]=${words[2]}
         ;;
       apt)
-        [ "${#words[@]}" -eq 2 ] || die "$aptfile:$n: apt takes one package name, got: $line"
+        [ "${#words[@]}" -eq 2 ] || fatal "$aptfile:$n: apt takes one package name, got: $line"
         name=${words[1]}
-        [[ $name =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || die "$aptfile:$n: '$name' is not an apt package name"
-        [[ " ${packages[*]} " != *" $name "* ]] || die "$aptfile:$n: package '$name' is listed twice"
+        [[ $name =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || fatal "$aptfile:$n: '$name' is not an apt package name"
+        [[ " ${packages[*]} " != *" $name "* ]] || fatal "$aptfile:$n: package '$name' is listed twice"
         packages+=("$name")
         ;;
-      *) die "$aptfile:$n: unknown entry '${words[0]}' (an entry is 'repo ...', 'pin <package> <repo>' or 'apt <package>'): $line" ;;
+      *) fatal "$aptfile:$n: unknown entry '${words[0]}' (an entry is 'repo ...', 'pin <package> <repo>' or 'apt <package>'): $line" ;;
     esac
   done <"$aptfile"
 }
@@ -169,7 +169,7 @@ keep_only() {
   local name
   local -a kept_pins=() kept_repos=()
   for name in "${only[@]}"; do
-    [[ " ${packages[*]} " == *" $name "* ]] || die "--only $name: $aptfile lists no such package"
+    [[ " ${packages[*]} " == *" $name "* ]] || fatal "--only $name: $aptfile lists no such package"
     [ -n "${pin_repo[$name]:-}" ] || continue
     kept_pins+=("$name")
     [[ " ${kept_repos[*]} " == *" ${pin_repo[$name]} "* ]] || kept_repos+=("${pin_repo[$name]}")
@@ -301,40 +301,40 @@ write_repo() {
   "${as_root[@]}" install -d -m 0755 "$keyrings_dir"
   "${as_root[@]}" install -m 0644 "$keys_dir/$name.asc" "$keyrings_dir/$name.asc"
   render_sources "$name" | "${as_root[@]}" install -m 0644 /dev/stdin "$sources_dir/$name.sources"
-  say "repo $name: wrote $sources_dir/$name.sources and $keyrings_dir/$name.asc"
+  log "repo $name: wrote $sources_dir/$name.sources and $keyrings_dir/$name.asc"
 }
 
 write_pin() {
   local package=$1
   "${as_root[@]}" install -d -m 0755 "$preferences_dir"
   render_pin "$package" | "${as_root[@]}" install -m 0644 /dev/stdin "$preferences_dir/$package"
-  say "pin $package: wrote $preferences_dir/$package"
+  log "pin $package: wrote $preferences_dir/$package"
 }
 
 install_all() {
   event_log_start apt_bundle
-  say() { log "$*"; }
+  log_started=1
 
   if [ -z "$(drift_report)" ]; then
-    say "nothing to do: $(in_step_line)"
+    log "nothing to do: $(in_step_line)"
     return
   fi
 
   as_root=()
   if [ "$(id -u)" -ne 0 ]; then
-    command -v sudo >/dev/null || die "not root and no sudo on PATH: run as root, or install sudo"
+    command -v sudo >/dev/null || fatal "not root and no sudo on PATH: run as root, or install sudo"
     as_root=(sudo)
   fi
 
   # Refused before anything is written, so the box's apt stays usable.
   local rivals
   rivals=$(rival_report)
-  [ -z "$rivals" ] || die "${rivals//$'\n'/; }"
+  [ -z "$rivals" ] || fatal "${rivals//$'\n'/; }"
 
   # Every repo is https (parse_aptfile), which apt cannot verify on a box
   # without CA certificates: a minimal image, not a server install.
   if [ "${#repos[@]}" -gt 0 ] && [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
-    die "no CA certificates on this box (/etc/ssl/certs/ca-certificates.crt), so apt cannot verify an https repository; first: sudo apt-get install ca-certificates"
+    fatal "no CA certificates on this box (/etc/ssl/certs/ca-certificates.crt), so apt cannot verify an https repository; first: sudo apt-get install ca-certificates"
   fi
 
   local name missing
@@ -347,19 +347,19 @@ install_all() {
   mapfile -t missing < <(missing_packages)
 
   # Also when only a package is missing: the box's lists may predate it.
-  say "apt-get update"
+  log "apt-get update"
   "${as_root[@]}" apt-get update \
-    || die "apt-get update failed (its message above says why); the Aptfile's repositories are already in place under $sources_dir: fix the cause and rerun"
+    || fatal "apt-get update failed (its message above says why); the Aptfile's repositories are already in place under $sources_dir: fix the cause and rerun"
   if [ "${#missing[@]}" -gt 0 ]; then
-    say "apt-get install ${missing[*]}"
+    log "apt-get install ${missing[*]}"
     "${as_root[@]}" apt-get install "${apt_yes[@]}" -- "${missing[@]}" \
-      || die "apt-get install did not go through (declined at its prompt, or its error above); rerun when ready"
+      || fatal "apt-get install did not go through (declined at its prompt, or its error above); rerun when ready"
   fi
 
   local drift
   drift=$(drift_report)
-  [ -z "$drift" ] || die "still out of step after the install: ${drift//$'\n'/; }"
-  say "$(in_step_line)"
+  [ -z "$drift" ] || fatal "still out of step after the install: ${drift//$'\n'/; }"
+  log "$(in_step_line)"
 }
 
 parse_aptfile

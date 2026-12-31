@@ -44,8 +44,7 @@ done
 . "$(dirname "$0")/lib.sh"
 WORK=$(mktemp -d)
 H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/extraktotest.XXXXXX)
+SOCKDIR=$(socket_dir extraktotest) || exit 1
 SOCK="$SOCKDIR/default"
 TMUX_BIN=$(command -v tmux)
 # extrakto runs from the server's PATH: this tmux (a distro one found first

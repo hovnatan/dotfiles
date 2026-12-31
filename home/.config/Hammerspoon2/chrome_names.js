@@ -63,11 +63,11 @@ function create({ guarded, report }, log) {
 
   const secondsLeft = (entry) => (entry.deadline === null ? READ_TIMEOUT : entry.deadline - Date.now() / 1000);
 
-  function expired(entry) {
-    if (secondsLeft(entry) > 0) return false;
+  const isExpired = (entry) => secondsLeft(entry) <= 0;
+
+  function giveUp(entry) {
     queue = queue.filter((other) => other !== entry);
     finish(entry, `${labelFor(entry.change)} took over ${CHANGE_TIMEOUT} s while waiting. ${ASKING}`);
-    return true;
   }
 
   async function runOne(entry) {
@@ -90,7 +90,10 @@ function create({ guarded, report }, log) {
     running = true;
     while (queue.length > 0) {
       const entry = queue[0];
-      if (expired(entry)) continue;
+      if (isExpired(entry)) {
+        giveUp(entry);
+        continue;
+      }
       queue.shift();
       await runOne(entry);
     }
@@ -122,7 +125,7 @@ function create({ guarded, report }, log) {
   function result(ticket) {
     const entry = tickets.get(ticket);
     if (!entry) throw new Error(`unknown names ticket ${JSON.stringify(ticket)} (Hammerspoon may have reloaded)`);
-    if (queue.includes(entry)) expired(entry);
+    if (queue.includes(entry) && isExpired(entry)) giveUp(entry);
     if (!entry.done) return { ok: true, ended: false };
     return { ok: true, ended: true, error: entry.error, windows };
   }

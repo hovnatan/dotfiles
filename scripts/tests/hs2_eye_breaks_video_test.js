@@ -205,8 +205,8 @@ test('the long break snoozed', () => {
   eq(edgeTabLine(view.at(s, at(107))), '+32m long', '30 min on the long one is back');
 });
 
-test('a snooze ends under a video', () => {
-  const s = start({ snoozeFor: 5 * 60 });
+test('a snooze that ends before a glimpse would come shows the edge tab over a video', () => {
+  const s = start({ snoozeFor: core.defaults.glimpseEvery / 3 });
   work(s, at(0), at(20));
   core.snooze(s, at(20));
   expect(work(s, at(20), at(26), { watching: chrome }), 'edge_tab_hidden@1500 edge_tab_glimpse@1500');

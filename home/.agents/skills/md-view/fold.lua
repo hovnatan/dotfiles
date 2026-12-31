@@ -50,11 +50,17 @@ local function mark_long(rows)
   end
 end
 
+local function is_foot_row(row)
+  local label = pandoc.utils.stringify(row.cells[1].contents):lower()
+  local first_word, next_char = label:match("^(%a+)(.?)")
+  local is_hyphenated_name = next_char == "-"
+  return FOOT_NAMES[first_word] and not is_hyphenated_name
+end
+
 function Table(tbl)
   local rows = #tbl.bodies == 1 and tbl.bodies[1].body
   if rows and #rows > 1 and #tbl.foot.rows == 0 then
-    local name = pandoc.utils.stringify(rows[#rows].cells[1].contents):lower():match("^%a+%-?")
-    if FOOT_NAMES[name] then
+    if is_foot_row(rows[#rows]) then
       tbl.foot.rows:insert(rows:remove())
     end
   end

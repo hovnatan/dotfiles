@@ -18,7 +18,7 @@ MIN_DPI = 100
 
 MM_PER_INCH = 25.4
 
-STEPS = ("deskew", "select-content", "page-layout", "output")
+PER_PAGE_STEPS = ("deskew", "select-content", "page-layout", "output")
 
 Polygon = list[tuple[float, float]]
 Box = list[float]
@@ -114,7 +114,10 @@ def load_pages(root: ET.Element) -> list[Page]:
     }
     images = {i.get("id", ""): i for i in child(root, "images")}
     split = {i.get("id", ""): i for i in child(root, "filters/page-split")}
-    steps = {"page-split": split, **{step: step_pages(root, step) for step in STEPS}}
+    steps = {
+        "page-split": split,
+        **{step: step_pages(root, step) for step in PER_PAGE_STEPS},
+    }
     pages = []
     for number, el in enumerate(child(root, "pages"), start=1):
         page_id, image_id = el.get("id", ""), el.get("imageId", "")

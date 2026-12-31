@@ -98,7 +98,7 @@ each_link() {
   "$1" "$ZATHURA_THEME" "$theme-$mode"
 }
 
-check() {
+require_pointable() {
   local link=$1 file=${1%/*}/$2
   [ -d "${file%/*}" ] || die "${file%/*} missing: is ${link%/*} linked to ~/.dotfiles? Run ~/.dotfiles/scripts/setup_user_symlinks.sh"
   [ -f "$file" ] || die "$file missing: is '$theme' a theme?"
@@ -127,12 +127,12 @@ point() {
 }
 
 if [ "${1:-}" = --check ]; then
-  for mode in light dark; do each_link check; done
+  for mode in light dark; do each_link require_pointable; done
   log "the links can be pointed at $theme"
   exit 0
 fi
 # All are checked before one is moved, so a failure leaves no mix of themes.
-each_link check
+each_link require_pointable
 each_link point
 
 if ! command -v zathura >/dev/null; then
@@ -142,12 +142,12 @@ fi
 command -v dbus-send >/dev/null || die "dbus-send missing: apply the Nix package set (dotup)"
 # At a login launchd starts the bus beside whatever runs this (Hammerspoon,
 # a tmux server).
-BUS_WAIT=5
-for ((i = 0; i < BUS_WAIT * 10; i++)); do
+BUS_WAIT_SECONDS=5
+for ((i = 0; i < BUS_WAIT_SECONDS * 10; i++)); do
   [ -S "$ZATHURA_BUS" ] && break
   sleep 0.1
 done
-[ -S "$ZATHURA_BUS" ] || die "no session bus at $ZATHURA_BUS after $BUS_WAIT s: on macOS scripts/macos/dbus_session.sh keeps it (its log: ~/.dotfiles/.logs/*_dbus_session/events.log), installed by ~/.dotfiles/scripts/setup_user_symlinks.sh"
+[ -S "$ZATHURA_BUS" ] || die "no session bus at $ZATHURA_BUS after $BUS_WAIT_SECONDS s: on macOS scripts/macos/dbus_session.sh keeps it (its log: ~/.dotfiles/.logs/*_dbus_session/events.log), installed by ~/.dotfiles/scripts/setup_user_symlinks.sh"
 
 names=$(zathura_bus_send --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.ListNames \
   | sed -n 's/.*"\(org\.pwmt\.zathura\.PID-[0-9]*\)".*/\1/p')

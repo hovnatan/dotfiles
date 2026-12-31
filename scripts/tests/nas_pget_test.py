@@ -27,8 +27,10 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(0, f"{sys.argv[1]}/scripts")
 sys.path.insert(0, f"{sys.argv[1]}/scripts/lib")
 from event_log import EventLog
+from nas_pget import CONNECTIONS, WINDOW
 from nas_queue import CHUNK, MIB, TAIL
 
 REPO, LOG = Path(sys.argv[1]), Path(sys.argv[2])
@@ -100,6 +102,10 @@ def set_up() -> None:
     }.items():
         path.write_bytes(os.urandom(size))
         os.utime(path, (1_700_000_000, 1_700_000_000))
+
+
+def stuck_after(total: int) -> str:
+    return f"stuck:{total // CONNECTIONS}"
 
 
 def connections(dest: Path) -> Path:
@@ -201,7 +207,7 @@ def several_come_in_the_order_given_small_ones_first() -> None:
     dest = new_dest()
     given = [FILM, EP_02, SHOW / "empty", TEXT]
     urls = [url(source) for source in given]
-    end = start(urls, dest, "stuck:200000")
+    end = start(urls, dest, stuck_after(3 * MIB))
     text, state = dest / TEXT.name, dest / f"{FILM.name}.nas-pget-state"
     until(lambda: text.exists() and text.read_bytes() == TEXT.read_bytes())
     until(lambda: state.exists() and json.loads(state.read_text("utf-8"))["have"])
@@ -269,7 +275,7 @@ def stopped_it_keeps_what_came_end_first_and_carries_on() -> None:
             have[:] = json.loads(state.read_text(encoding="utf-8"))["have"]
         return bool(have) and have[0][0] < size - TAIL
 
-    end = start(EP_02, dest, "stuck:1310720")
+    end = start(EP_02, dest, stuck_after(TAIL + 4 * MIB))
     until(is_past_the_tail)
     out = end(130, signal.SIGINT)
     assert "run the same command again" in out, out
@@ -277,7 +283,7 @@ def stopped_it_keeps_what_came_end_first_and_carries_on() -> None:
     queued = [*range(size - TAIL, size, CHUNK), *range(0, size - TAIL, CHUNK)]
     came = [any(start <= at < end for start, end in have) for at in queued]
     last = max(i for i, is_here in enumerate(came) if is_here)
-    assert came[:last].count(False) <= 16 * 8, have
+    assert came[:last].count(False) <= CONNECTIONS * WINDOW, have
     assert copy.stat().st_size == size
 
     at = have[0][0]
@@ -293,7 +299,7 @@ def stopped_it_keeps_what_came_end_first_and_carries_on() -> None:
 
 def two_runs_on_one_file_are_refused() -> None:
     dest = new_dest()
-    end_first = start(EP_02, dest, "stuck:100000")
+    end_first = start(EP_02, dest, stuck_after(2 * MIB))
     until((dest / f"{EP_02.name}.nas-pget-state").exists)
     out = pget(EP_02, dest, status=1)
     end_first(130, signal.SIGTERM)

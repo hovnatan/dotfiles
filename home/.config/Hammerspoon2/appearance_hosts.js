@@ -12,9 +12,12 @@ const latest = require('./latest.js');
 const rex = require('./rex.js');
 const { run } = require('./run.js');
 
-const RETRY = 60; // seconds
-const TIMEOUT = 30; // seconds
+const RETRY_SECONDS = 60;
+const TIMEOUT_SECONDS = 30;
 const NO_CONNECTION = 255; // ssh's
+
+const SETTLED = 'settled';
+const ASK_AGAIN = 'ask again';
 
 // ControlPath: a shared connection that went stale while the Mac slept hangs, as
 // ConnectTimeout does not cover it.
@@ -33,7 +36,7 @@ function create({ report }, log) {
     const said = oneLine(err);
     if (unreached.get(what) === said) return;
     unreached.set(what, said);
-    log(`${what} not reached, asked every ${RETRY} s: ${said}`);
+    log(`${what} not reached, asked every ${RETRY_SECONDS} s: ${said}`);
   }
 
   async function attempt(...command) {
@@ -48,25 +51,28 @@ function create({ report }, log) {
   async function tell(endpoint, mode) {
     const label = `appearance.sh ${mode} on ${endpoint}`;
     settled.delete(endpoint);
-    const result = await attempt('/usr/bin/ssh', [...SSH_OPTIONS, endpoint, remote(mode)], { label, timeout: TIMEOUT });
-    if (!result) return true;
+    const result = await attempt('/usr/bin/ssh', [...SSH_OPTIONS, endpoint, remote(mode)], {
+      label,
+      timeout: TIMEOUT_SECONDS,
+    });
+    if (!result) return ASK_AGAIN;
     if (result.code === NO_CONNECTION) {
       notReached(endpoint, result.err);
-      return true;
+      return ASK_AGAIN;
     }
     unreached.delete(endpoint);
     settled.set(endpoint, mode);
     if (result.code !== 0) report(new Error(`${label} failed (exit ${result.code}): ${result.out}${result.err}`));
     else log(`${endpoint}: ${mode}`);
-    return false;
+    return SETTLED;
   }
 
   async function round(mode) {
-    const list = await attempt(...rex.command('hosts', '--json'), { label: 'rex hosts', timeout: TIMEOUT });
-    if (!list) return true;
+    const list = await attempt(...rex.command('hosts', '--json'), { label: 'rex hosts', timeout: TIMEOUT_SECONDS });
+    if (!list) return ASK_AGAIN;
     if (list.code === rex.NO_SERVER) {
       notReached('rex hosts', list.err);
-      return true;
+      return ASK_AGAIN;
     }
     unreached.delete('rex hosts');
     if (list.code !== 0) throw new Error(`rex hosts failed (exit ${list.code}): ${list.out}${list.err}`);
@@ -76,12 +82,12 @@ function create({ report }, log) {
       if (!ssh) log(`a host with no ssh endpoint is not told: ${JSON.stringify(host.endpoints)}`);
       else if (settled.get(ssh) !== mode) told.push(tell(ssh, mode));
     }
-    return (await Promise.all(told)).includes(true);
+    return (await Promise.all(told)).includes(ASK_AGAIN) ? ASK_AGAIN : SETTLED;
   }
 
   const push = latest(async (mode) => {
     timer?.stop();
-    if (await round(mode)) timer = hs.timer.doAfter(RETRY, () => push(mode));
+    if ((await round(mode)) === ASK_AGAIN) timer = hs.timer.doAfter(RETRY_SECONDS, () => push(mode));
   }, report);
 
   return { push };

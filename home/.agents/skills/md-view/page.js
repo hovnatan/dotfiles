@@ -15,6 +15,8 @@ function compare(a, b, sign) {
 
 const SIGN = { ascending: 1, descending: -1 };
 
+const FEWEST_STEPS_NOT_BY_CHANCE = 3;
+
 function orderedColumn(columns) {
   let best = null;
   columns.forEach((values, column) => {
@@ -25,7 +27,8 @@ function orderedColumn(columns) {
         if (order < 0) steps++;
         return order <= 0;
       });
-      if (ordered && steps >= 3 && (!best || steps > best.steps)) best = { column, direction, steps };
+      if (ordered && steps >= FEWEST_STEPS_NOT_BY_CHANCE && (!best || steps > best.steps))
+        best = { column, direction, steps };
     }
   });
   return best && { column: best.column, direction: best.direction };
@@ -41,7 +44,7 @@ function initPage(document, window) {
   const max = Math.max(0, ...folds.map((d) => +d.dataset.level));
   const help = document.querySelector('.help-popup');
   let level = 0;
-  let hover = null;
+  let hoveredFold = null;
   let pending = false;
 
   const setLevel = (n) => {
@@ -54,12 +57,12 @@ function initPage(document, window) {
     else if (key === 'M') setLevel(0);
     else if (key === 'r') setLevel(level + 1);
     else if (key === 'm') setLevel(level - 1);
-    else if (hover && key === 'a') hover.open = !hover.open;
-    else if (hover && key === 'o') hover.open = true;
-    else if (hover && key === 'c') hover.open = false;
-    else if (hover && key === 'O') {
-      hover.open = true;
-      for (const d of hover.querySelectorAll('details.fold')) d.open = true;
+    else if (hoveredFold && key === 'a') hoveredFold.open = !hoveredFold.open;
+    else if (hoveredFold && key === 'o') hoveredFold.open = true;
+    else if (hoveredFold && key === 'c') hoveredFold.open = false;
+    else if (hoveredFold && key === 'O') {
+      hoveredFold.open = true;
+      for (const d of hoveredFold.querySelectorAll('details.fold')) d.open = true;
     }
   };
   const reveal = () => {
@@ -100,7 +103,7 @@ function initPage(document, window) {
     if (th && tables.has(th.closest('table'))) sortBy(th);
   });
   document.addEventListener('mouseover', (e) => {
-    hover = e.target.closest('details.fold');
+    hoveredFold = e.target.closest('details.fold');
   });
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;

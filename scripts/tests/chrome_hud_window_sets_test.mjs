@@ -7,6 +7,8 @@ import { finish, loadModule, test } from './node_runner.js';
 const { createWindowSets } = await loadModule('chrome_extensions/hud', 'window_sets.mjs');
 const { saveAction, setRows } = await loadModule('chrome_extensions/hud', 'popup_rows.mjs');
 
+const OTHER_PROFILES_WINDOW = 900;
+
 let nextId;
 const page = (url) => ({ id: String(nextId++), title: `Title of ${url}`, url });
 const folder = (title, ...children) => ({ id: String(nextId++), title, children });
@@ -26,7 +28,7 @@ function setUp({ bars = () => [[]], open = [], nameWindow = async () => {} } = {
   const tabsOf = (windowId) => open.find((win) => win.id === windowId).tabs;
   const calls = [];
   const names = new Map(open.filter((win) => win.name).map((win) => [win.id, win.name]));
-  names.set(900, 'gsuite');
+  names.set(OTHER_PROFILES_WINDOW, 'gsuite');
   const chromeApi = {
     bookmarks: {
       getTree: async () => structuredClone([tree]),

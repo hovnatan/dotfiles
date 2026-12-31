@@ -39,8 +39,7 @@ need rex
 
 WORK=$(mktemp -d) || exit 1
 H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/rextest.XXXXXX) || exit 1
+SOCKDIR=$(socket_dir rextest) || exit 1
 EP="unix://$SOCKDIR/s.sock"
 P="$(dirname "$(command -v rex)"):/usr/bin:/bin"
 

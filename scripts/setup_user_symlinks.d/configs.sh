@@ -85,7 +85,7 @@ fi
 # AgentsView config: ~/.agentsview/config.toml stays a machine-local file
 # because AgentsView writes generated auth_token / cursor_secret and UI
 # settings there.
-machine=$(machine_name)
+machine=$(private_machine_dir)
 agentsview_sources=()
 for agentsview_src in \
   ~/.dotfiles-private/agentsview/remote_hosts.toml \

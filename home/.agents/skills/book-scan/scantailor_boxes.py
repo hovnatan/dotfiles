@@ -93,7 +93,7 @@ from scantailor_run import BoxError, Log, read_jsonl
 
 # ScanTailor finds its box on a 150 dpi grid, this script on a 100 dpi one.
 TOLERANCE_MM = 1.0
-EDGE_MM = 5
+JUNK_SHEET_MIN_EDGE_MM = 5
 
 
 def revise(pages: list[Page], verdicts: dict[int, dict]) -> list[dict]:
@@ -224,7 +224,7 @@ def could_cost_content(region: dict, row: dict, record: dict) -> bool:
     """Say whether a region is junk outside the kept box and off the scan edge."""
     x0, y0, x1, y1 = region["box"]
     width, height = record["size"]
-    near = EDGE_MM / MM_PER_INCH * record["dpi"]
+    near = JUNK_SHEET_MIN_EDGE_MM / MM_PER_INCH * record["dpi"]
     kept = row["revised_box"]
     inside = kept and (
         x0 >= kept[0] and y0 >= kept[1] and x1 <= kept[2] and y1 <= kept[3]
@@ -240,8 +240,8 @@ def junk_cells(
 ) -> list[Image.Image]:
     """Crop each junk region that could have cost content.
 
-    That is one outside the kept box and more than EDGE_MM from every scan
-    edge: where a page number or a footnote mark judged junk would be.
+    That is one outside the kept box and more than JUNK_SHEET_MIN_EDGE_MM from
+    every scan edge: where a page number or a footnote mark judged junk would be.
     """
     cell_px = 260
     font = ImageFont.load_default(size=18)

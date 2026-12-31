@@ -33,7 +33,7 @@ type Outcome = { status: 'clean' } | { status: 'slips'; slips: Slip[] } | { stat
 
 const pane = atom({ plugin: 'prompt-grammar', key: 'pane' } as const, null);
 
-const PANE_WIDTH = 40;
+const PANE_WIDTH_PCT = 40;
 
 const REX_NOT_FOUND = 3;
 
@@ -43,7 +43,7 @@ const MIN_WORDS = 4;
 
 // A prompt arrives with its pastes expanded, and a pasted log is not my
 // writing.
-const END = 1000;
+const CHARS_KEPT_PER_END = 1000;
 
 const RULES = `You check the English grammar, punctuation and phrasing of one message. Its writer is a non-native speaker typing to a coding agent in a terminal, who wants to learn from every slip.
 
@@ -68,7 +68,9 @@ const isMine = (e: PromptSubmitInput): boolean =>
   e.text.trim().split(/\s+/).length >= MIN_WORDS;
 
 const ends = (text: string): string =>
-  text.length <= 2 * END ? text : `${text.slice(0, END)}\n[...]\n${text.slice(-END)}`;
+  text.length <= 2 * CHARS_KEPT_PER_END
+    ? text
+    : `${text.slice(0, CHARS_KEPT_PER_END)}\n[...]\n${text.slice(-CHARS_KEPT_PER_END)}`;
 
 type Prompt = { session: string; at: number; text: string };
 
@@ -167,8 +169,8 @@ const share = async ($: EngineInterface): Promise<void> => {
 
   const machine = (await run($, [script($, 'machine_name.sh')])).trim();
   const to = `${home}/hov-shared/grammar/${machine}/`;
-  const only = ['--include=*.md', '--exclude=*', '--min-size=1'];
-  await run($, ['rsync', '-rt', '--mkpath', ...only, `${await dataFolder($)}/`, to]);
+  const onlyFilesWithSlips = ['--include=*.md', '--exclude=*', '--min-size=1'];
+  await run($, ['rsync', '-rt', '--mkpath', ...onlyFilesWithSlips, `${await dataFolder($)}/`, to]);
 };
 
 const judged = async ($: EngineInterface, { session, text }: Prompt): Promise<Outcome> => {
@@ -241,7 +243,7 @@ const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   }
 };
 
-const onPane = async ($: EngineInterface, action: 'inspect' | 'close'): Promise<boolean> => {
+const actIfPaneExists = async ($: EngineInterface, action: 'inspect' | 'close'): Promise<boolean> => {
   const block = await read($, pane);
   if (block === null) return false;
 
@@ -254,14 +256,14 @@ const onPane = async ($: EngineInterface, action: 'inspect' | 'close'): Promise<
 };
 
 const closePane = async ($: EngineInterface): Promise<boolean> => {
-  const wasOpen = await onPane($, 'close');
+  const wasOpen = await actIfPaneExists($, 'close');
   await update($, pane, () => null);
 
   return wasOpen;
 };
 
 const openPane = async ($: EngineInterface, beside: string, file: string, isFocused: boolean): Promise<void> => {
-  const where = ['-b', beside, '--split=right', `--ratio=${PANE_WIDTH}`, `--focus=${isFocused}`, '--label=Grammar'];
+  const where = ['-b', beside, '--split=right', `--ratio=${PANE_WIDTH_PCT}`, `--focus=${isFocused}`, '--label=Grammar'];
   const nvim = ['nvim', '-n', '-R', '-S', `${$.plugin.root}/pane.lua`, file];
   const made = JSON.parse(await run($, ['rex', 'split', ...where, '--json', '--', ...nvim])) as { block_ids: string[] };
   const block = made.block_ids[0];
@@ -273,7 +275,7 @@ const openPane = async ($: EngineInterface, beside: string, file: string, isFocu
 const showSlips = async ($: EngineInterface, session: string): Promise<boolean> => {
   const beside = await $.env.get('REX_BLOCK');
   if (!beside || session !== (await $.session.id())) return false;
-  if (!(await onPane($, 'inspect'))) await openPane($, beside, await fileOf($, session), false);
+  if (!(await actIfPaneExists($, 'inspect'))) await openPane($, beside, await fileOf($, session), false);
 
   return true;
 };

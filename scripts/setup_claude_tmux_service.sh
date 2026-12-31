@@ -23,7 +23,6 @@ fi
 
 mkdir -p ~/.config/systemd/user
 ln -sfn ~/.dotfiles/home/.config/systemd/user/claude-tmux.service ~/.config/systemd/user/claude-tmux.service
-rm -f ~/.config/claude-tmux.env ~/.config/claude-tmux.conf
 
 # Without lingering, the user manager only runs while you are logged in, so the
 # service would not start at boot and would die when you disconnect.

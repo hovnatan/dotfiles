@@ -93,12 +93,12 @@ function dueAt(s, now) {
   return { due, shortIn, longIn, snoozedFor };
 }
 
+const isLongRest = (s, lasted) => lasted >= s.cfg.longBreakLength;
+
 function rest(s, now, lasted) {
-  const long = lasted >= s.cfg.longBreakLength;
   s.lastRestAt = now;
   s.edgeTabUpAt = null;
-  if (long) s.lastLongRestAt = now;
-  return long;
+  if (isLongRest(s, lasted)) s.lastLongRestAt = now;
 }
 
 // edgeTabUpAt: the last tick with nothing hiding the edge tab, or the start of the last
@@ -150,12 +150,15 @@ function tickWatching(s, now, idle, watching, events) {
   if (watching) Object.assign(s.watch, { app: watching, to: now });
 }
 
-function tickAway(s, now, isAway, unseen, events) {
+function tickAway(s, now, isAway, startedAgo, events) {
   const { cfg } = s;
   if (isAway) {
-    s.awaySince ??= now - unseen;
+    s.awaySince ??= now - startedAgo;
     const away = now - s.awaySince;
-    if (away >= cfg.breakLength) s.awayRest = { long: rest(s, now, away) };
+    if (away >= cfg.breakLength) {
+      rest(s, now, away);
+      s.awayRest = { long: isLongRest(s, away) };
+    }
   } else if (s.awaySince) {
     if (s.awayRest) {
       const away = now - s.awaySince;

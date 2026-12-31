@@ -203,11 +203,15 @@ rex.action({
 })
 rex.bind("shift+cmd+f", "extrakto")
 
-local function tab_after(block_id)
-  local here, windows = describe(block_id).window_id, assert(rex.session.view({})).windows
-  for tab, window in ipairs(windows) do
-    if window.window_id == here then
-      return windows[tab + 1] and windows[tab + 1].window_id, windows[#windows].window_id
+local function session_tabs()
+  return assert(rex.session.view({})).windows
+end
+
+local function tab_after(tabs, block_id)
+  local here = describe(block_id).window_id
+  for i, tab in ipairs(tabs) do
+    if tab.window_id == here then
+      return tabs[i + 1] and tabs[i + 1].window_id
     end
   end
   error("no tab of this session holds " .. block_id)
@@ -219,7 +223,8 @@ end
 -- server. It makes it only between actions, so what moves the tab is one of its
 -- own that never waits: with no tab yet it queues itself again.
 local function queue_tab(action, block_id)
-  local before, last = tab_after(block_id)
+  local tabs = session_tabs()
+  local before, last = tab_after(tabs, block_id), tabs[#tabs].window_id
   rex.client.queue(action)
   if before then
     rex.client.queue("place_new_tab", { last = last, before = before, tries = 100 })
@@ -244,8 +249,8 @@ rex.action({
   title = "Place New Tab (a step of other actions)",
   args = { last = "string", before = "string", tries = "integer" },
   run = function(_, args)
-    local windows = assert(rex.session.view({})).windows
-    local newest = windows[#windows].window_id
+    local tabs = session_tabs()
+    local newest = tabs[#tabs].window_id
     if newest ~= args.last then
       assert(rex.session.move_window({ window_id = newest, before_window_id = args.before }))
     elseif args.tries > 1 then
@@ -271,22 +276,45 @@ local function pane_title(block)
   return foreground and foreground.name or block.label
 end
 
--- The pane here_id is last, as Enter takes the first.
-local function pane_rows(here_id, in_here)
+local function pane_row(block, detail)
+  return { id = block.block_id, title = pane_title(block), detail = detail }
+end
+
+local function panes_of(tab)
+  local panes = {}
+  for _, layer in ipairs(tab.layers) do
+    for _, block in ipairs(layer.blocks) do
+      table.insert(panes, block)
+    end
+  end
+  return panes
+end
+
+local function rows_of_other_tabs(here_id)
   local here, rows = describe(here_id), {}
-  for tab, window in ipairs(assert(rex.session.view({})).windows) do
-    local wanted = (window.window_id == here.window_id) == in_here
-    for _, layer in ipairs(wanted and window.layers or {}) do
-      for _, block in ipairs(layer.blocks) do
+  for i, tab in ipairs(session_tabs()) do
+    if tab.window_id ~= here.window_id then
+      for _, block in ipairs(panes_of(tab)) do
+        table.insert(rows, pane_row(block, "Tab " .. i))
+      end
+    end
+  end
+  return rows
+end
+
+-- The pane here_id is last, as Enter takes the first.
+local function rows_of_this_tab(here_id)
+  local here, rows = describe(here_id), {}
+  for i, tab in ipairs(session_tabs()) do
+    if tab.window_id == here.window_id then
+      for _, block in ipairs(panes_of(tab)) do
         if block.block_id ~= here_id then
-          table.insert(rows, { id = block.block_id, title = pane_title(block), detail = "Tab " .. tab })
+          table.insert(rows, pane_row(block, "Tab " .. i))
         end
       end
     end
   end
-  if in_here then
-    table.insert(rows, { id = here_id, title = pane_title(here), detail = "This pane" })
-  end
+  table.insert(rows, pane_row(here, "This pane"))
   return rows
 end
 
@@ -301,7 +329,7 @@ rex.action({
   title = "Move a Tab Here…",
   description = "Pick a pane of another tab: it moves to the right of this one, which keeps the focus.",
   run = function(ctx)
-    local others = pane_rows(ctx.block_id, false)
+    local others = rows_of_other_tabs(ctx.block_id)
     assert(#others > 0, "this session has no other tab to move here")
     local picked = pick_pane("Move a tab here", others)
     if not picked then
@@ -318,7 +346,7 @@ rex.action({
   title = "Move a Pane to a New Tab…",
   description = "Pick a pane of this tab: it gets a tab of its own, right after this one.",
   run = function(ctx)
-    local here = pane_rows(ctx.block_id, true)
+    local here = rows_of_this_tab(ctx.block_id)
     assert(#here > 1, "this tab has no other pane")
     local picked = pick_pane("Move a pane to a new tab", here)
     if not picked then
@@ -331,7 +359,7 @@ rex.action({
     -- The app's action moves the focused pane alone. On the server a tab cannot
     -- be made around a pane that exists: it starts with another, closed once the
     -- picked one is beside it.
-    local before = tab_after(ctx.block_id)
+    local before = tab_after(session_tabs(), ctx.block_id)
     local made = assert(rex.session.new_window({
       focus = false,
       layout = {
@@ -353,7 +381,7 @@ rex.action({
   name = "move_this_out",
   title = "Move This Pane to a New Tab After This One",
   run = function(ctx)
-    assert(#pane_rows(ctx.block_id, true) > 1, "this tab has no other pane")
+    assert(#rows_of_this_tab(ctx.block_id) > 1, "this tab has no other pane")
     queue_tab("pane.move_to_new_tab", ctx.block_id)
   end,
 })

@@ -19,8 +19,7 @@ done
 . "$(dirname "$0")/lib.sh"
 WORK=$(mktemp -d)
 H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/hooktest.XXXXXX)
+SOCKDIR=$(socket_dir hooktest) || exit 1
 SOCK="$SOCKDIR/hooks"
 TMUX_BIN=$(command -v tmux)
 

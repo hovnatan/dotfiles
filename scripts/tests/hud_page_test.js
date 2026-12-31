@@ -4,7 +4,17 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { repo, clockText, filterRows, makeEnv, samplePayload, lit, test, finish } = require('./hud_page_harness.js');
+const {
+  repo,
+  clockParts,
+  filterRows,
+  makeEnv,
+  armHover,
+  samplePayload,
+  lit,
+  test,
+  finish,
+} = require('./hud_page_harness.js');
 
 test('filterRows matches multi-token case-insensitive substrings across title, tag, Emblem, app, detail in MRU order', () => {
   const rows = samplePayload().panes.all_windows.rows;
@@ -205,8 +215,7 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   hud.render(samplePayload());
   hud.startSearch();
 
-  doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
-  doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
+  armHover(doc);
 
   const tiles = ids.rail.querySelectorAll('.tile');
   tiles[0].dispatch('mousemove');
@@ -265,8 +274,7 @@ test('one rail tile is highlighted at most, whatever the pointer rests on', () =
   tiles[2].dispatch('mousemove');
   assert.deepEqual(lit(ids), [4], 'unarmed hover changes nothing');
 
-  doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
-  doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
+  armHover(doc);
   tiles[2].dispatch('mousemove');
   assert.deepEqual(lit(ids), [2]);
   doc.dispatch('keydown', { key: 'ArrowLeft' });
@@ -340,7 +348,7 @@ test('a click on a tile does what Enter does there; a tile key opens it', () => 
 });
 
 test('the clock under the rail shows the date and time at render and turns over on the minute', () => {
-  assert.deepEqual(clockText(new Date(2027, 0, 3, 9, 5)), { date: 'Sun 3 Jan', time: '09:05' });
+  assert.deepEqual(clockParts(new Date(2027, 0, 3, 9, 5)), { date: 'Sun 3 Jan', time: '09:05' });
 
   const { hud, ids, clock } = makeEnv();
   hud.render(samplePayload());

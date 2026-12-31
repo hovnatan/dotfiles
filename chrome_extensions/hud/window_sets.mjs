@@ -5,10 +5,11 @@
 // Loading `gsuite` puts the folder's pages in a window in place of its tabs, and
 // names it. Opening it brings forward the window of that name, or loads it in a
 // new one.
+import { isTabGone } from './tab_gone.mjs';
+
 export const SETS_FOLDER = 'Windows';
 
 const BLANK_TAB_RE = /^(chrome:\/\/newtab\/?|chrome:\/\/new-tab-page\/?|about:blank)?$/;
-const NO_TAB_RE = /no tab with id/i;
 
 const isFolder = (node) => node.url === undefined;
 
@@ -81,7 +82,7 @@ export function createWindowSets(chromeApi, names) {
         try {
           await tabs.remove([id]);
         } catch (cleanupErr) {
-          if (!NO_TAB_RE.test(String(cleanupErr))) {
+          if (!isTabGone(cleanupErr)) {
             console.error('HUD Windows: rollback could not remove tab:', cleanupErr);
           }
         }

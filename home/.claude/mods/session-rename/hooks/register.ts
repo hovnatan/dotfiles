@@ -89,16 +89,24 @@ import { atom, read } from 'claude-code';
 const NAME_KEPT = { plugin: 'session-rename', key: 'name' } as const;
 const current = atom(NAME_KEPT, null);
 
+const MIN_WORDS = 2;
+const MAX_WORDS_ASKED = 5;
+const EXTRA_WORDS_ACCEPTED = 1;
+
 const ASK =
-  'Name the conversation above for a session list: 2 to 5 lowercase words joined ' +
+  `Name the conversation above for a session list: ${MIN_WORDS} to ${MAX_WORDS_ASKED} lowercase words joined ` +
   'by hyphens (fix-login-redirect), about what it is doing. Answer with the name ' +
   'alone: no punctuation, no explanation.';
 
 const OPENING = 4;
 const LATEST = 24;
-const CUT = 400;
+const CHARS_KEPT_PER_MESSAGE = 400;
 
-const NAME = /^[a-z0-9]+(-[a-z0-9]+){1,5}$/;
+const isName = (text: string): boolean => {
+  const count = text.split('-').length;
+
+  return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(text) && count >= MIN_WORDS && count <= MAX_WORDS_ASKED + EXTRA_WORDS_ACCEPTED;
+};
 
 const BY_HAND = '/rename <name> sets one.';
 
@@ -128,7 +136,7 @@ const said = (
     m.content.flatMap((b) => {
       const text = b.type === 'text' && typeof b.text === 'string' ? b.text.trim() : '';
 
-      return text === '' || text.startsWith('<') ? [] : [`${m.role}: ${text.slice(0, CUT)}`];
+      return text === '' || text.startsWith('<') ? [] : [`${m.role}: ${text.slice(0, CHARS_KEPT_PER_MESSAGE)}`];
     }),
   );
 
@@ -220,7 +228,7 @@ export const register: Register = (on) => {
       if (!made.isAnswered) return kept(`no name from the model (${made.reason}). ${BY_HAND}`);
 
       const what = made.text.trim();
-      if (!NAME.test(what)) return kept(`the model's answer is not a name ("${what.slice(0, 40)}"). ${BY_HAND}`);
+      if (!isName(what)) return kept(`the model's answer is not a name ("${what.slice(0, 40)}"). ${BY_HAND}`);
 
       name = folderOf(old, machine) + what;
     } else if (!name.startsWith(`${machine}/`)) {

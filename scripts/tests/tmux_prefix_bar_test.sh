@@ -27,33 +27,10 @@
 
 set -uo pipefail
 
-command -v tmux >/dev/null || {
-  echo "tmux_prefix_bar_test.sh: tmux not on PATH" >&2
-  exit 1
-}
-
-# shellcheck source=scripts/tests/lib.sh
-. "$(dirname "$0")/lib.sh"
+# shellcheck source=scripts/tests/tmux_two_servers_lib.sh
+. "$(dirname "$0")/tmux_two_servers_lib.sh"
 CONF="$REPO/home/.config/tmux/status.conf"
-WORK=$(mktemp -d)
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/pfxtest.XXXXXX)
-TMUX_BIN=$(command -v tmux)
 ESC=$'\033'
-
-# Both servers get an empty environment: no TMUX to refuse the nesting, and
-# nothing of the machine's own config.
-clean() { env -i HOME="$WORK" PATH=/usr/bin:/bin SHELL=/bin/sh TERM=xterm-256color "$@"; }
-outer() { clean "$TMUX_BIN" -S "$SOCKDIR/outer" "$@"; }
-inner() { clean "$TMUX_BIN" -S "$SOCKDIR/inner" "$@"; }
-
-cleanup() {
-  inner kill-server 2>/dev/null
-  outer kill-server 2>/dev/null
-  rm -rf "$SOCKDIR"
-  drop_work
-}
-trap cleanup EXIT
 
 grep -E '^set-option -g (@bell_held|@bell_marker|status-right|status-right-length|window-status-current-style) ' \
   "$CONF" >"$WORK/bar.conf"

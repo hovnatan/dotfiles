@@ -4,7 +4,9 @@
 const path = require('node:path');
 const { repo, test, finish } = require('./node_runner.js');
 
-const { clockText, filterRows, initHud } = require(path.join(repo, 'home/.config/Hammerspoon2/hud_page.js'));
+const config = path.join(repo, 'home/.config/Hammerspoon2');
+const { clockParts } = require(path.join(config, 'clock_text.js'));
+const { filterRows, initHud } = require(path.join(config, 'hud_page.js'));
 const { FakeElement } = require('./hud_page_doubles.js');
 
 function makeEnv() {
@@ -21,6 +23,7 @@ function makeEnv() {
   const messages = [];
   const clock = { now: new Date(2026, 11, 10, 14, 32, 40, 250), timers: new Set() };
   const win = {
+    clockParts,
     webkit: { messageHandlers: { hud: { postMessage: (m) => messages.push(m) } } },
     Date: class extends Date {
       constructor() {
@@ -36,6 +39,12 @@ function makeEnv() {
   };
   const hud = initHud(doc, win);
   return { hud, doc, ids, messages, clock };
+}
+
+const PAST_HOVER_MOVE_PX = 10;
+function armHover(doc) {
+  doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
+  doc.dispatch('mousemove', { clientX: PAST_HOVER_MOVE_PX, clientY: 0 });
 }
 
 function samplePayload(extra = {}) {
@@ -122,4 +131,4 @@ function lit(ids) {
   return ids.rail.querySelectorAll('.tile').flatMap((t, i) => (t.classList.contains('active') ? [i] : []));
 }
 
-module.exports = { repo, clockText, filterRows, makeEnv, samplePayload, lit, test, finish };
+module.exports = { repo, clockParts, filterRows, makeEnv, armHover, samplePayload, lit, test, finish };

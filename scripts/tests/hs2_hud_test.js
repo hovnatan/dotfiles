@@ -247,7 +247,7 @@ test("the Shortcuts pane lists the HUD's own keys under HUD", () => {
   for (const keys of ['R', 'C', 'S', 'Q']) assert(own.includes(keys), keys);
 });
 
-const icons = test('icons go to the page once; a plain one until the rendered is ready', async () => {
+test('icons go to the page once; a plain one until the rendered is ready', async () => {
   const hud = setUp({ windows: wins([101, CHROME], [2, CHROME]) });
   hud.toggle();
   answer();
@@ -265,4 +265,4 @@ const icons = test('icons go to the page once; a plain one until the rendered is
   assert.deepEqual(page.data().icons, {});
 });
 
-icons.then(finish);
+finish();

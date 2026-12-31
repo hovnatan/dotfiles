@@ -47,7 +47,7 @@ release() {
   git -C "$dir" add . && git -C "$dir" commit -qm "$2" && git -C "$dir" rev-parse HEAD
 }
 
-pin() {
+write_init_and_lock() {
   local p json='{"plugins":{}}'
   echo 'vim.pack.add({' >"$XDG_CONFIG_HOME/nvim/init.lua"
   for p in "$@"; do
@@ -84,7 +84,7 @@ one1=$(release one 'vim.g.one = 1')
 one2=$(release one 'vim.g.one = 2')
 two1=$(release two 'vim.g.two = 1')
 
-pin "one=$one1" "two=$two1"
+write_init_and_lock "one=$one1" "two=$two1"
 apply
 check "missing plugins are installed" 0 "one: not installed, now at ${one1:0:8}"
 at one "$one1"
@@ -96,7 +96,7 @@ apply
 check "at the pins: nothing to do, no source asked" 0 "already applied: 2 plugins"
 mv "$WORK/away" "$WORK/src"
 
-pin "one=$one2" "two=$two1"
+write_init_and_lock "one=$one2" "two=$two1"
 apply
 check "a pin moved on is followed" 0 "one: at ${one1:0:8}, now at ${one2:0:8}"
 at one "$one2"
@@ -105,13 +105,13 @@ if grep -q "one: at ${one1:0:8}, now at ${one2:0:8}" "$HOME"/.dotfiles/.logs/*_n
   pass "  the event log has it"
 else fail "  the event log lacks it"; fi
 
-pin "one=$one1" "two=$two1"
+write_init_and_lock "one=$one1" "two=$two1"
 apply
 check "a pin moved back is followed" 0 "one: at ${one2:0:8}, now at ${one1:0:8}"
 at one "$one1"
 
 one3=$(release one 'vim.g.one = 3')
-pin "one=$one3" "two=$two1"
+write_init_and_lock "one=$one3" "two=$two1"
 mv "$WORK/src/one" "$WORK/one_away"
 apply
 check "a source gone is an error" 1 "one is at ${one1:0:8}, its pin is ${one3:0:8}"
@@ -120,19 +120,19 @@ lock_kept
 mv "$WORK/one_away" "$WORK/src/one"
 
 three1=$(release three 'vim.g.three = 1')
-pin "one=$one1" "two=$two1" "three=$three1"
+write_init_and_lock "one=$one1" "two=$two1" "three=$three1"
 mv "$WORK/src/three" "$WORK/three_away"
 apply
 check "a new plugin that cannot be fetched is an error" 1 "three is not installed, its pin is ${three1:0:8}"
 lock_kept
 
-pin "one=$one1"
+write_init_and_lock "one=$one1"
 apply
 check "a plugin dropped from the lockfile is an error" 1 "not in the lockfile: two"
 lock_kept
 
 one4=$(release one 'error("broken release")')
-pin "one=$one4" "two=$two1"
+write_init_and_lock "one=$one4" "two=$two1"
 apply
 check "a commit that breaks nvim's start is an error" 1 "broken release"
 

@@ -72,7 +72,11 @@ function loadenv() {
   if [[ -f "$env_file" ]]; then
     echo "Loading environment variables from: $env_file"
 
-    local orig_env=$(env)
+    local _loadenv_name
+    local -A _loadenv_before
+    for _loadenv_name in ${(k)parameters[(R)*export*]}; do
+      _loadenv_before[$_loadenv_name]=${(P)_loadenv_name}
+    done
 
     # localoptions restores allexport state on return
     setopt localoptions allexport
@@ -81,14 +85,11 @@ function loadenv() {
 
     echo "\nNewly set/modified environment variables:"
     echo "======================================="
-    local new_env=$(env)
-
-    while IFS= read -r line; do
-      if ! echo "$orig_env" | grep -Fq "$line"; then
-        local var_name="${line%%=*}"
-        echo "$var_name=${(P)var_name}"
+    for _loadenv_name in ${(ok)parameters[(R)*export*]}; do
+      if (( ! ${+_loadenv_before[$_loadenv_name]} )) || [[ ${_loadenv_before[$_loadenv_name]} != "${(P)_loadenv_name}" ]]; then
+        echo "$_loadenv_name"
       fi
-    done < <(echo "$new_env")
+    done
 
     echo "\nEnvironment variables loaded successfully"
     return 0

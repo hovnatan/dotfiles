@@ -43,15 +43,17 @@ gone() { ! kill -0 "$1" 2>/dev/null; }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
 ended() { [ -n "$1" ] && until_ok 10 gone "$1"; }
 
-BASE=$((400000 + $$ % 100000)) # numbers no other run holds
+# job_code <n>: what the shell of job n runs: idle, in a line that is this run's
+# alone, by $WORK, and that job's, by the number.
+job_code() { echo "read -r -t $((400000 + $1)) <>$WORK/never"; }
 JOB="python3 -c 'import os, sys; os.setsid(); os.execv(sys.argv[1], sys.argv[1:])' $COPY_BASH -c"
 # session_with_job <label> <n> [idle seconds]: a session whose block leaves a
 # job in a session of its own, which Rex does not end, and idles.
 session_with_job() {
   rx new "$1" --shell none -- sh -c \
-    "($JOB 'read -r -t $((BASE + $2)) <>$WORK/never' </dev/null >/dev/null 2>&1 &); exec sleep ${3:-300}" >/dev/null
+    "($JOB '$(job_code "$2")' </dev/null >/dev/null 2>&1 &); exec sleep ${3:-300}" >/dev/null
 }
-job_of() { until_ok 5 pgrep -f -- "^$COPY_BASH -c read -r -t $((BASE + $1)) "; }
+job_of() { until_ok 5 pgrep -f -- "^$COPY_BASH -c $(job_code "$1")\$"; }
 
 listens=0
 listen() {
@@ -74,7 +76,7 @@ own_cleanup() {
   clean tmux -S "$TMUX_SOCK" kill-server 2>/dev/null
   rx2 server stop >/dev/null 2>&1
   [ "$OS" = Linux ] && systemctl --user stop "$UNIT" 2>/dev/null
-  pkill -f -- "^$COPY_BASH -c read -r -t ($(seq $((BASE + 1)) $((BASE + 7)) | paste -sd '|' -)) " # a failure leaves them
+  pkill -f -- "^$COPY_BASH -c read -r -t [0-9]+ <>$WORK/never\$" # a failure leaves them
 }
 
 if [ "$OS" = Linux ]; then
@@ -107,7 +109,7 @@ reap_log | grep -q -E "reaped .*\b$killed\b" && pass "the stop is logged with th
   || fail "no reap line for $killed: $(reap_log | tail -n3)"
 
 rx new nest --shell none -- sh -c \
-  "tmux -S $TMUX_SOCK -f /dev/null new-session -d -s n \"($JOB 'read -r -t $((BASE + 5)) <>$WORK/never' </dev/null >/dev/null 2>&1 &); exec sleep 300\"; exec sleep 300" >/dev/null
+  "tmux -S $TMUX_SOCK -f /dev/null new-session -d -s n \"($JOB '$(job_code 5)' </dev/null >/dev/null 2>&1 &); exec sleep 300\"; exec sleep 300" >/dev/null
 in_tmux=$(job_of 5)
 nested=$(clean tmux -S "$TMUX_SOCK" display -p '#{pid}')
 rx kill nest
@@ -152,7 +154,7 @@ rc=$?
 
 if [ "$OS" = Darwin ]; then
   (env -i HOME="$H" PATH="$P" REX_SERVER="$EP2" REX_BLOCK=block:01a20000-0000-7000-8000-000000000000 \
-    sh -c "$JOB 'read -r -t $((BASE + 7)) <>$WORK/never' </dev/null >/dev/null 2>&1 &")
+    sh -c "$JOB '$(job_code 7)' </dev/null >/dev/null 2>&1 &")
   other=$(job_of 7)
 fi
 

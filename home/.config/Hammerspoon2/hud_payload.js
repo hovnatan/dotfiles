@@ -28,7 +28,7 @@ const WINDOW_PANES = new Set(['app_windows', 'all_windows', ...PINNED.map(({ pan
 const previousRow = (list) => (windows.leadsWithCurrent(list) && list.length >= 2 ? 1 : 0);
 
 function create({ log, icons, sessions }) {
-  const held = new Map();
+  const pageIcons = new Map();
 
   function notificationCount() {
     try {
@@ -58,7 +58,7 @@ function create({ log, icons, sessions }) {
       if (url) wanted[iconKey(appearance, bundle)] = url;
       else wanted[iconKey('fallback', bundle)] = icons.fallback(bundle);
     }
-    return Object.fromEntries(Object.entries(wanted).filter(([key, url]) => url && held.get(key) !== url));
+    return Object.fromEntries(Object.entries(wanted).filter(([key, url]) => url && pageIcons.get(key) !== url));
   }
 
   function build({ app, windows: all }) {
@@ -109,7 +109,7 @@ function create({ log, icons, sessions }) {
   return {
     build,
     sent(urls) {
-      for (const [key, url] of Object.entries(urls)) held.set(key, url);
+      for (const [key, url] of Object.entries(urls)) pageIcons.set(key, url);
     },
   };
 }

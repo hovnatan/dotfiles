@@ -11,7 +11,7 @@
 //   page --rendered, in its next animation frame: "painted"--> the glass seen with it
 //        --a frame later: "drawn"--> Hammerspoon activated, for the keyboard; onSeen(), for
 //             what would hold up the opening
-//        none within DRAW seconds --> closed, the keyboard given back, alerted
+//        none within DRAW_SECONDS --> closed, the keyboard given back, alerted
 //   page --any other action--> handlers[action](message)
 //   the keyboard lost (a click elsewhere, Cmd-Tab) --> closed, onDismiss(); nothing
 //        activated, the user went somewhere
@@ -43,8 +43,9 @@
 // One panel is up at a time: there is one glass, and one keyboard to give back.
 const glass = require('./glass.js');
 
-const DRAW = 1; // seconds the page has to say it has drawn
-const BLANK = 0.3; // seconds the page has to say it is blank
+// How long the page has to say it has drawn, and that it is blank.
+const DRAW_SECONDS = 1;
+const BLANK_SECONDS = 0.3;
 const DIR = hs.appinfo.configDir;
 // Kept: looking it up took 7 to 15 ms of an opening.
 const self = hs.application.fromPID(hs.appinfo.pid);
@@ -80,7 +81,7 @@ function blankPanel(opening) {
   });
 }`;
 
-let up = null;
+let dismissOpen = null; // dismiss() of the panel that is up
 let previous = null;
 
 // The app the user has in front: with a panel up that is Hammerspoon to macOS, and the app
@@ -89,7 +90,7 @@ const appInFront = () => previous ?? hs.application.frontmost();
 
 // The page's blur does not always come when another app is clicked.
 hs.application.on('didActivate', (app) => {
-  if (app.pid !== hs.appinfo.pid) up?.(`${app.bundleID} came forward`);
+  if (app.pid !== hs.appinfo.pid) dismissOpen?.(`${app.bundleID} came forward`);
 });
 require('./shutdown.js').add(() => previous?.activate(false));
 
@@ -146,9 +147,10 @@ function create({
 }) {
   const { fail, guarded } = failure;
   let loaded = false;
-  let opening = 0;
+  let openingId = 0;
   let askedAt = 0;
-  let timer = null;
+  let drawDeadline = null;
+  let blankDeadline = null;
 
   const view = hs.ui
     .webview()
@@ -165,11 +167,13 @@ function create({
     .acceptFirstClick(true)
     .webview(view);
 
-  const isOpen = () => up === dismiss;
+  const isOpen = () => dismissOpen === dismiss;
 
-  function stopTimer() {
-    timer?.stop();
-    timer = null;
+  function stopDeadlines() {
+    drawDeadline?.stop();
+    blankDeadline?.stop();
+    drawDeadline = null;
+    blankDeadline = null;
   }
 
   function park() {
@@ -183,18 +187,18 @@ function create({
   }
 
   function afterBlank() {
-    stopTimer();
-    if (!up) glass.hide();
+    stopDeadlines();
+    if (!dismissOpen) glass.hide();
     park();
   }
 
   function hide(why, giveBack) {
     const before = previous;
-    up = null;
+    dismissOpen = null;
     previous = null;
-    stopTimer();
-    view.execJS(`blankPanel(${opening})`);
-    timer = hs.timer.doAfter(BLANK, () => guarded(afterBlank));
+    stopDeadlines();
+    view.execJS(`blankPanel(${openingId})`);
+    blankDeadline = hs.timer.doAfter(BLANK_SECONDS, () => guarded(afterBlank));
     if (giveBack) before?.activate(false);
     log(`closed: ${why}${giveBack && before ? `, back to ${before.bundleID}` : ''}`);
     onClose();
@@ -213,17 +217,17 @@ function create({
       log('page loaded');
     } else if (action === 'blur') {
       if (isOpen()) dismiss('lost the keyboard');
-    } else if (which !== opening) {
-      log(`${action} opening ${which}, now at ${opening}: dropped`);
+    } else if (which !== openingId) {
+      log(`${action} opening ${which}, now at ${openingId}: dropped`);
     } else if (action === 'painted' && isOpen()) {
       glass.show();
-      log(`painted: opening ${opening}, in ${Date.now() - askedAt} ms`);
+      log(`painted: opening ${openingId}, in ${Date.now() - askedAt} ms`);
     } else if (action === 'drawn' && isOpen()) {
-      stopTimer();
+      stopDeadlines();
       window.show();
       self.activate(true);
       onSeen();
-    } else if (action === 'blank' && !up) {
+    } else if (action === 'blank' && !dismissOpen) {
       glass.hide();
     } else if (action === 'blanked' && !isOpen()) {
       afterBlank();
@@ -258,27 +262,27 @@ function create({
     show(data, at, check) {
       if (!loaded) fail('its page is still loading (Hammerspoon has just reloaded?): try again in a moment');
       askedAt = Date.now();
-      stopTimer();
-      opening += 1;
-      const current = opening;
+      stopDeadlines();
+      openingId += 1;
+      const current = openingId;
       const front = hs.application.frontmost();
       const before = front && front.pid !== hs.appinfo.pid ? front : previous;
-      if (up && !isOpen()) up(`the ${name} panel opens`);
+      if (dismissOpen && !isOpen()) dismissOpen(`the ${name} panel opens`);
       previous = before;
-      up = dismiss;
+      dismissOpen = dismiss;
       glass.place(at, radius);
       window.allowKeyboardFocus(true).setFrame(at);
       evaluate(`return drawPanel(${current}, ${at.w}, ${at.h}, ${JSON.stringify(data)})`, (result) => {
-        if (current !== opening) return;
+        if (current !== openingId) return;
         const place = `${at.w}x${at.h} at (${at.x}, ${at.y})`;
         log(`shown: ${check(result)}, ${place}; in front before: ${previous?.bundleID ?? 'none'}`);
       });
-      timer = hs.timer.doAfter(DRAW, () => guarded(neverDrawn));
+      drawDeadline = hs.timer.doAfter(DRAW_SECONDS, () => guarded(neverDrawn));
 
       function neverDrawn() {
         hide('never drawn', true);
         onDismiss();
-        fail(`the page did not draw within ${DRAW} s, so closed`);
+        fail(`the page did not draw within ${DRAW_SECONDS} s, so closed`);
       }
     },
 

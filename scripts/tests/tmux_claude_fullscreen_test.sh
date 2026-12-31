@@ -3,7 +3,7 @@
 # tmux_claude_fullscreen_test.sh -- in a full-screen coding agent (Claude Code,
 # agy, codex), the keys that scroll a pane's history are the agent's own
 # instead: Ctrl-u and Ctrl-d are passed on as PgUp and PgDn (the @claude_pane,
-# @agent_pane, @agent_fullscreen, C-d and C-u lines of
+# @agent_pane, @agent_fullscreen, @has_selection, C-d and C-u lines of
 # home/.config/tmux/keys.conf). Anywhere else they are tmux's own, and prefix /
 # (`bind-key /`) is tmux's search in every pane, those agents' included. Two
 # throwaway tmux servers, so no live session is touched; about 3 s.
@@ -28,43 +28,20 @@
 
 set -uo pipefail
 
-command -v tmux >/dev/null || {
-  echo "tmux_claude_fullscreen_test.sh: tmux not on PATH" >&2
-  exit 1
-}
-
-# shellcheck source=scripts/tests/lib.sh
-. "$(dirname "$0")/lib.sh"
+# shellcheck source=scripts/tests/tmux_two_servers_lib.sh
+. "$(dirname "$0")/tmux_two_servers_lib.sh"
 CONF="$REPO/home/.config/tmux/keys.conf"
-WORK=$(mktemp -d)
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/fullscreentest.XXXXXX)
-TMUX_BIN=$(command -v tmux)
-
-# Both servers get an empty environment: no TMUX to refuse the nesting, and
-# nothing of the machine's own config.
-clean() { env -i HOME="$WORK" PATH=/usr/bin:/bin SHELL=/bin/sh TERM=xterm-256color "$@"; }
-outer() { clean "$TMUX_BIN" -S "$SOCKDIR/outer" "$@"; }
-inner() { clean "$TMUX_BIN" -S "$SOCKDIR/inner" "$@"; }
-
-cleanup() {
-  inner kill-server 2>/dev/null
-  outer kill-server 2>/dev/null
-  rm -rf "$SOCKDIR"
-  drop_work
-}
-trap cleanup EXIT
 
 {
-  grep -E '^set-option -g (@claude_pane|@agent_pane|@agent_fullscreen) ' "$CONF"
+  grep -E '^set-option -g (@claude_pane|@agent_pane|@agent_fullscreen|@has_selection) ' "$CONF"
   sed -n '/^bind-key -n C-d /,/^}$/p' "$CONF"
   sed -n '/^bind-key -n C-u /,/^}$/p' "$CONF"
   sed -n '/^bind-key \/ /,/^}$/p' "$CONF"
 } >"$WORK/keys.conf"
-if [ "$(wc -l <"$WORK/keys.conf")" -eq 14 ]; then
-  pass "keys.conf has the lines: the three rules, and C-d, C-u and prefix / with their blocks"
+if [ "$(wc -l <"$WORK/keys.conf")" -eq 15 ]; then
+  pass "keys.conf has the lines: the four rules, and C-d, C-u and prefix / with their blocks"
 else
-  fail "keys.conf: expected 14 lines, got: $(cat "$WORK/keys.conf")"
+  fail "keys.conf: expected 15 lines, got: $(cat "$WORK/keys.conf")"
 fi
 
 # standin.sh <alternate|normal> <bytes file>: the program in a window.

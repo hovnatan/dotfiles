@@ -32,7 +32,9 @@ const app = (bundleID, name) => ({
 const chrome = app(CHROME, 'Google Chrome');
 const slack = app(SLACK, 'Slack');
 
-const icon = (title, x, y = 994, subrole = 'AXApplicationDockItem') => ({
+const ICON_TOP = { dockShown: 994, dockHidden: 1085 };
+
+const icon = (title, x, y = ICON_TOP.dockShown, subrole = 'AXApplicationDockItem') => ({
   title,
   subrole,
   frame: { x, y, w: 65, h: 81 },
@@ -335,6 +337,7 @@ module.exports = {
   app,
   chrome,
   slack,
+  ICON_TOP,
   icon,
   window,
   focusEvents,

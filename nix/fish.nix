@@ -11,10 +11,12 @@
 
 let
   inherit (nixpkgs-fish.legacyPackages.${system}) fish;
-  nixpkgsVersion = pkgs.fish.version;
+  warnIfRedundant = import ./warn-if-redundant.nix {
+    inherit (pkgs) lib;
+    name = "fish";
+    inherit (fish) version;
+    nixpkgsVersion = pkgs.fish.version;
+    remedy = "delete this file and the nixpkgs-fish input and take pkgs.fish again (nix/flake.nix, nix/packages.nix, .github/workflows/configs.yml, tests.yml), or bump the input";
+  };
 in
-# scripts/check_nix_flake.sh fails on an evaluation warning, so the lock bump
-# that makes this file redundant is stopped there.
-pkgs.lib.warnIf (pkgs.lib.versionAtLeast nixpkgsVersion fish.version)
-  "nix/fish.nix: the pinned nixpkgs has fish ${nixpkgsVersion}; delete this file and the nixpkgs-fish input and take pkgs.fish again (nix/flake.nix, nix/packages.nix, .github/workflows/configs.yml, tests.yml), or bump the input"
-  fish
+warnIfRedundant fish

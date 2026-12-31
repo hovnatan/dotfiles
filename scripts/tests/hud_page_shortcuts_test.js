@@ -2,7 +2,7 @@
 // it opens in, and the ways out of it.
 // Runs under Node from scripts/tests/hud_test.sh.
 const assert = require('node:assert/strict');
-const { filterRows, makeEnv, samplePayload, lit, test, finish } = require('./hud_page_harness.js');
+const { filterRows, makeEnv, armHover, samplePayload, lit, test, finish } = require('./hud_page_harness.js');
 
 test('filterRows finds a shortcut by group, keys, description and the names of its modifiers', () => {
   const { rows } = samplePayload().panes.shortcuts;
@@ -65,8 +65,7 @@ test('the Shortcuts pane is left by arrows and hover until something is typed, b
   doc.dispatch('keydown', { key: 'ArrowLeft' });
   assert.deepEqual([lit(ids), searching()], [[4], [true, true]]);
 
-  doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
-  doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
+  armHover(doc);
   tiles()[1].dispatch('mousemove');
   assert.deepEqual([lit(ids), searching()], [[1], [false, false]]);
   tiles()[4].dispatch('mousemove');

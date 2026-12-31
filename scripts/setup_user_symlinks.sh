@@ -11,7 +11,7 @@
 # half-installed over one unrelated file.
 
 # The rest is in parts by topic (setup_user_symlinks.d/), sourced below in
-# this order so they share warn(), machine_name(), link_dir() and link_file().
+# this order so they share warn(), private_machine_dir(), link_dir() and link_file().
 parts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/setup_user_symlinks.d
 part() {
   [ -f "$parts/$1.sh" ] || {
@@ -28,8 +28,7 @@ warn() {
   failed=1
 }
 
-# machine_name: this machine's directory name under the private repo's machines/.
-machine_name() {
+private_machine_dir() {
   if [ "$(uname)" = Darwin ]; then
     scutil --get LocalHostName
   else
@@ -69,10 +68,8 @@ cd ~ || exit 1
 # The file is linked rather than the directory, as ~/.config/tmux can be a
 # real one. Where it is already a link into this repo the config is reached
 # through it, and a link here would point at itself.
-if [ -L ~/.tmux.conf ]; then
-  rm ~/.tmux.conf
-elif [ -e ~/.tmux.conf ]; then
-  warn "$HOME/.tmux.conf is a real file, which tmux reads as well as ~/.config/tmux/tmux.conf; move it aside and re-run"
+if [ -e ~/.tmux.conf ]; then
+  warn "$HOME/.tmux.conf exists, which tmux reads as well as ~/.config/tmux/tmux.conf; move it aside and re-run"
 fi
 [ -L ~/.config/tmux ] || link_file ~/.dotfiles/home/.config/tmux/tmux.conf ~/.config/tmux/tmux.conf "move it aside and re-run"
 

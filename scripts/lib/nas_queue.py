@@ -83,6 +83,7 @@ class Download:
         self.state = path.with_name(f"{path.name}.nas-pget-state")
         self.came = bytearray(-(-size // CHUNK))
         self.missing = size
+        self.all_came = threading.Event()
         self.fd = -1
         self.is_dirty = False
         self.is_finished = False
@@ -106,6 +107,8 @@ class Download:
                 raise DownloadError(msg)
             self.missing = 0
             self.is_finished = True
+        if not self.missing:
+            self.all_came.set()
 
     def _resume(self) -> None:
         state = json.loads(self.state.read_text(encoding="utf-8"))
@@ -153,9 +156,11 @@ class Download:
             msg = f"short write to {self.path}: is the disk full?"
             raise DownloadError(msg)
         self.came[chunk.index] = 1
-        self.is_dirty = True
-        # Last: at 0 the main thread closes the file.
         self.missing -= len(data)
+        self.is_dirty = True
+        if not self.missing:
+            # From here on the main thread may close the file.
+            self.all_came.set()
 
     def save(self) -> None:
         """Record the chunks that came, their data on disk before the record."""
@@ -260,7 +265,7 @@ class ChunkQueue:
 
     def store(self, chunk: Chunk, data: bytes) -> None:
         """Write a chunk that came, unless another connection brought it."""
-        # Under the lock: the file is closed once its last chunk is counted.
+        # Under the lock: a second copy must not be written to a closed file.
         with self.lock:
             if chunk.has_come:
                 return

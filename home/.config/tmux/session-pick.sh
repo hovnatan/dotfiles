@@ -44,13 +44,13 @@ who="session-pick ${client#/dev/}"
 
 ago() {
   if [ "$1" -lt 60 ]; then
-    since=${1}s
+    echo "${1}s"
   elif [ "$1" -lt 3600 ]; then
-    since=$(($1 / 60))m
+    echo "$(($1 / 60))m"
   elif [ "$1" -lt 86400 ]; then
-    since=$(($1 / 3600))h
+    echo "$(($1 / 3600))h"
   else
-    since=$(($1 / 86400))d
+    echo "$(($1 / 86400))d"
   fi
 }
 
@@ -80,7 +80,7 @@ rows() {
     mark=''
     [ "$attached" = 0 ] || mark='  (attached)'
     [ "$id" != "$here" ] || mark='  (current)'
-    ago "$((now - used))"
+    since=$(ago "$((now - used))")
     printf -v row '%s:%s\t%-*s  %s%s %-7s  %s ago%s\n' "$id" "$window" "$wide" "$name" "$label" \
       "$windows" "$noun" "$since" "$mark"
     if [ "$id" = "$here" ]; then own=$row; else rest+=$row; fi

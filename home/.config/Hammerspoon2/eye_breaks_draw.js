@@ -34,12 +34,12 @@ const centered = (text, textSize, textColor, frame, extra = {}) => ({
 //       (     3m     |   and no key or mouse for 3 of them, once that is a minute
 //        +-----------|
 const TAB = theme.edgeTab;
-const DOUBLES_IN = 5;
+const MINUTES_PER_ADDED_HEIGHT = 5;
 const MAX_SHARE = 1 / 3;
 
 function tabLayout({ text, due, overdueMinutes, idle }, screen) {
   const lines = TAB.h + (idle ? TAB.idleH : 0);
-  const grown = Math.floor(TAB.h * (1 + overdueMinutes / DOUBLES_IN));
+  const grown = Math.floor(TAB.h * (1 + overdueMinutes / MINUTES_PER_ADDED_HEIGHT));
   const h = Math.max(lines, Math.min(grown, Math.floor(screen.h * MAX_SHARE)));
   const top = (h - lines) / 2;
   const ink = { hex: theme.pill.text };
@@ -91,10 +91,12 @@ function breakElements({ w, h }, long, shortLength) {
     ...(long ? [`Up for ${shortLength}, it counts as a short break when cancelled or closed`] : []),
     'Locked, the break runs on, and its end is sent to the phone',
   ];
-  return [
+  const clock = line('', 22, DARK.sub, mid - 216, 32);
+  const countdown = line('', 48, DARK.fg, mid, 64);
+  const elements = [
     fill({ hex: DARK['shell-bg'], alpha: 0.94 }),
-    line('', 22, DARK.sub, mid - 216, 32), // CLOCK
-    line('', 48, DARK.fg, mid, 64), // COUNT
+    clock,
+    countdown,
     line(long ? 'Long break' : 'Look away', 64, DARK.fg, mid - 160, 84),
     line(long ? 'Get up and walk off' : 'Rest your eyes on something far off', 22, DARK.sub, mid - 60, 32),
     ...button('cancel', 'Cancel This Break', 0),
@@ -102,14 +104,13 @@ function breakElements({ w, h }, long, shortLength) {
     ...button('lock', 'Lock Screen', 2),
     ...hints.map((hint, i) => line(hint, 15, DARK.meta, mid + 170 + 26 * i, 24)),
   ];
+  return { elements, clockAt: elements.indexOf(clock), countdownAt: elements.indexOf(countdown) };
 }
-const CLOCK = 1;
-const COUNT = 2;
 
 function create(cfg, act) {
   let tab = null;
   let tabShown = null;
-  let screens = null; // { long, canvases, esc }
+  let screens = null; // { long, esc, shown: [{ canvas, clockAt, countdownAt }] }
 
   const newCanvas = (frame, level) => hs.canvas.create(frame).level(level).behaviorList(ON_TOP).clickActivating(false);
 
@@ -145,22 +146,23 @@ function create(cfg, act) {
   }
 
   function closeBreakScreen() {
-    const { canvases, esc } = screens ?? { canvases: [] };
+    const { shown, esc } = screens ?? { shown: [] };
     screens = null;
-    for (const canvas of canvases) canvas.destroy(0);
+    for (const { canvas } of shown) canvas.destroy(0);
     esc?.destroy();
   }
 
   // The display is not kept awake under it: a long break outlasts its sleep timer, and the
   // Mac should lock with nobody at it.
   function openBreakScreen(long) {
-    screens = { long, canvases: [], esc: hs.hotkey.bind([], 'escape', act.closeBreak, null, null) };
+    screens = { long, shown: [], esc: hs.hotkey.bind([], 'escape', act.closeBreak, null, null) };
     for (const screen of hs.screen.all()) {
       const frame = screen.fullFrame;
       const canvas = newCanvas(frame, 'screenSaver');
-      screens.canvases.push(canvas);
+      const { elements, clockAt, countdownAt } = breakElements(frame, long, span(cfg.breakLength));
+      screens.shown.push({ canvas, clockAt, countdownAt });
       canvas
-        .appendElements(breakElements(frame, long, span(cfg.breakLength)))
+        .appendElements(elements)
         .mouseCallback((_canvas, message, id) => {
           if (message === 'mouseDown') act[id]?.();
         })
@@ -175,9 +177,9 @@ function create(cfg, act) {
     if (!what || screens?.long !== what.long) closeBreakScreen();
     if (!what) return;
     if (!screens) openBreakScreen(what.long);
-    for (const canvas of screens.canvases) {
-      canvas.setElementAttribute(CLOCK, 'text', clockText(what.now));
-      canvas.setElementAttribute(COUNT, 'text', count(what));
+    for (const { canvas, clockAt, countdownAt } of screens.shown) {
+      canvas.setElementAttribute(clockAt, 'text', clockText(what.now));
+      canvas.setElementAttribute(countdownAt, 'text', count(what));
     }
   }
 

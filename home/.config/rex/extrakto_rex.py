@@ -39,8 +39,8 @@ GRAB_KEY = "ctrl-g"
 HELP_KEY = "ctrl-l"
 FILTER_ORDER = ["word", "all", "line"]
 GRAB_ORDER = ["tab", "session", "server"]
-RECENT_HISTORY = 10
-BATCH = 32
+LINES_ABOVE_SCREEN = 10
+REX_AT_ONCE = 32
 COPY_TIMEOUT_S = 10
 
 BOLD, YELLOW, OFF = "\033[1m", "\033[0;33m", "\033[0m"
@@ -62,7 +62,7 @@ class PickerError(Exception):
 def rex_all(commands: list[list[str]]) -> list[str]:
     """Run rex side by side on lists of arguments, a batch at a time, in order."""
     out: list[str] = []
-    for start in range(0, len(commands), BATCH):
+    for start in range(0, len(commands), REX_AT_ONCE):
         procs = [
             subprocess.Popen(  # noqa: S603 - our own rex arguments
                 # REX_SERVER names the server; a missing one is not started.
@@ -71,7 +71,7 @@ def rex_all(commands: list[list[str]]) -> list[str]:
                 encoding="utf-8",
                 errors="ignore",
             )
-            for args in commands[start : start + BATCH]
+            for args in commands[start : start + REX_AT_ONCE]
         ]
         for proc in procs:
             stdout, _ = proc.communicate()
@@ -176,7 +176,7 @@ class Picker:
         texts: list[str] = []
         for size, text in zip(out[0::2], out[1::2], strict=True):
             lines = text.split("\n")
-            texts += lines[-(json.loads(size)["rows"] + RECENT_HISTORY + 1) :]
+            texts += lines[-(json.loads(size)["rows"] + LINES_ABOVE_SCREEN + 1) :]
         self.log.note(
             f"captured {len(panes)} panes of the {self.area} "
             f"in {(time.monotonic() - started) * 1000:.0f} ms",

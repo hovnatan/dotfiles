@@ -57,7 +57,7 @@ start_unit
 [ "$(claude_of manager)" = "$c1" ] && pass "a second start leaves the running claude" \
   || fail "after a second start: claude $(claude_of manager), was $c1"
 kill "$c1"
-gone "$c1" || fail "claude $c1 ignored TERM"
+ended "$c1" || fail "claude $c1 ignored TERM"
 sleep 0.3
 t has-session -t =manager 2>/dev/null && [ "$(t display -p -t =manager:0 '#{pane_pid}')" = "$shell_pid" ] \
   && pass "claude quitting leaves the shell and the session" || fail "claude quit and the session went"

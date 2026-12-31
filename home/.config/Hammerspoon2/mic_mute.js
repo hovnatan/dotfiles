@@ -22,13 +22,14 @@ const shortcuts = require('./shortcuts.js');
 const theme = require('./ui_theme.js');
 const toast = require('./toast.js');
 
-let muted = false;
+let mutedAtRest = false; // with no press held; the release of one goes back to it
 let press = null; // { talking, at, timer } while Option-M, pressed when muted, is held
 let watched = null;
 let sound = null;
 let shownToast = null;
 
 const { menu, show } = pill.create('mic_mute');
+const isLive = () => press !== null || !mutedAtRest;
 const deviceName = () => hs.audiodevice.defaultInputDevice()?.name ?? 'none';
 
 const FACES = {
@@ -39,7 +40,7 @@ const FACES = {
 };
 
 function render() {
-  let face = FACES[muted ? 'muted' : 'live'];
+  let face = FACES[mutedAtRest ? 'muted' : 'live'];
   if (press) face = FACES.talking;
   if (!hs.audiodevice.defaultInputDevice()) face = FACES.none;
   show(face.title, face.fill);
@@ -50,9 +51,9 @@ function say(message, tone, seconds = TOAST) {
   shownToast?.close();
   shownToast = toast.show(message, { tone, seconds, fadeIn: 0.05 });
 }
-const sayState = (note = '') => say(`Mic ${muted ? 'muted' : 'live'}${note}`, muted ? 'edge' : 'red');
+const sayState = (note = '') => say(`Mic ${mutedAtRest ? 'muted' : 'live'}${note}`, mutedAtRest ? 'edge' : 'red');
 
-function cue(name = muted ? 'Tink' : 'Pop') {
+function cue(name = mutedAtRest ? 'Tink' : 'Pop') {
   sound?.stop();
   sound = hs.sound.named(name);
   if (!sound) fail(`no system sound named ${name}`);
@@ -65,7 +66,7 @@ function endPress() {
   press = null;
 }
 
-function set(wanted, source) {
+function apply(wanted, source) {
   const why = inputs.setMuted(wanted);
   if (why) {
     log(`${source}: ${why}`);
@@ -73,30 +74,26 @@ function set(wanted, source) {
     say('No mic available', 'amber');
     return false;
   }
-  muted = wanted;
   return true;
 }
 
 function setState(wanted, source) {
   endPress();
-  if (!set(wanted, source)) return;
+  if (!apply(wanted, source)) return;
+  mutedAtRest = wanted;
   render();
   cue();
   sayState();
-  log(`${source}: ${muted ? 'muted' : 'unmuted'} (${deviceName()})`);
+  log(`${source}: ${mutedAtRest ? 'muted' : 'unmuted'} (${deviceName()})`);
 }
 
 function onPress() {
-  // A press while talking: the release before it was missed, and the mic is live.
-  const wasTalking = press !== null;
-  endPress();
-  if (!muted || wasTalking) {
+  // Live with a press held: its release was missed.
+  if (isLive()) {
     setState(true, 'hotkey');
     return;
   }
-  if (!set(false, 'hotkey')) return;
-  // muted is what a release goes back to.
-  muted = true;
+  if (!apply(false, 'hotkey')) return;
   press = { talking: false, at: Date.now() };
   press.timer = hs.timer.doAfter(HOLD, () =>
     guarded(() => {
@@ -116,14 +113,13 @@ function onRelease() {
   if (talking) {
     // Muted again first: the rest only says so.
     const why = inputs.setMuted(true);
-    muted = true;
     render();
     cue();
     sayState();
     log(`push-to-talk: over after ${((Date.now() - at) / 1000).toFixed(2)} s (${why ?? deviceName()})`);
     return;
   }
-  muted = false;
+  mutedAtRest = false;
   render();
   sayState();
   log(`hotkey: unmuted (${deviceName()})`);
@@ -132,11 +128,11 @@ function onRelease() {
 function onInputChange() {
   if (inputs.isApplying() || press || !watched) return;
   const actual = inputs.isMuted(watched);
-  if (actual === muted) return;
-  muted = actual;
+  if (actual === mutedAtRest) return;
+  mutedAtRest = actual;
   render();
   sayState(' (external)');
-  log(`external: ${watched.name} ${muted ? 'muted' : 'live'}`);
+  log(`external: ${watched.name} ${mutedAtRest ? 'muted' : 'live'}`);
 }
 const inputChanged = () => guarded(onInputChange);
 
@@ -152,11 +148,11 @@ function watchDefault() {
 
 function onDevices(event) {
   watchDefault();
-  if (muted && !press) {
+  if (!isLive()) {
     const why = inputs.setMuted(true);
     log(`audio ${event}: muted what is there now (${why ?? deviceName()})`);
   } else if (!press && watched && inputs.isMuted(watched)) {
-    muted = true;
+    mutedAtRest = true;
     log(`audio ${event}: the new default ${watched.name} is muted`);
   } else {
     log(`audio ${event}: default is ${deviceName()}`);
@@ -170,7 +166,6 @@ function onAway() {
   if (!press) return;
   endPress();
   inputs.setMuted(true);
-  muted = true;
   shownToast?.close();
   render();
   log('screen lock or sleep while talking: muted again');
@@ -178,7 +173,7 @@ function onAway() {
 hs.power.on('screensDidLock', () => guarded(onAway));
 hs.power.on('systemWillSleep', () => guarded(onAway));
 
-const toggle = () => setState(!muted, 'toggle');
+const toggle = () => setState(!mutedAtRest, 'toggle');
 menu.setClickCallback(() => guarded(toggle));
 shortcuts.bind(
   ['alt'],
@@ -189,11 +184,11 @@ shortcuts.bind(
 );
 
 watchDefault();
-muted = watched !== null && inputs.isMuted(watched);
+mutedAtRest = watched !== null && inputs.isMuted(watched);
 render();
-log(`loaded: ${muted ? 'muted' : 'live'} (${deviceName()})`);
+log(`loaded: ${mutedAtRest ? 'muted' : 'live'} (${deviceName()})`);
 
 module.exports = {
   toggle,
-  status: () => ({ muted, device: deviceName() }),
+  status: () => ({ muted: mutedAtRest, device: deviceName() }),
 };

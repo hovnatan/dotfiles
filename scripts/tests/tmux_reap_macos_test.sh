@@ -19,9 +19,10 @@ mkfifo "$WORK/never"
 # reap-panes-macos.sh by way of the real hooks. The job is a bash that is not
 # an Apple binary, whose environment ps would hide: COPY_BASH, as macOS lets
 # only those run copied (`command -v bash` can be /bin/bash). Its parent
-# exits, so it is detached. Each carries a number of its own, to be found by.
+# exits, so it is detached. Each is found by its timeout, and told from another
+# run's by $WORK.
 BASH_BIN=$COPY_BASH
-GONE=$((300000 + $$ % 100000)) STAY=$((GONE + 100000)) RETRY=$((GONE + 200000)) # numbers no other run holds
+GONE=300001 STAY=300002 RETRY=300003
 # detached_job <timeout>: a pane that leaves a job behind and idles; prints
 # the pane's id.
 detached_job() {
@@ -30,7 +31,7 @@ detached_job() {
 }
 job_of() { # <timeout>: the job's pid, once it is up. Anchored: the pane's
   # own sh -c line holds the same words until it execs.
-  until_ok 3 pgrep -f -- "^$BASH_BIN -c read -r -t $1 "
+  until_ok 3 pgrep -f -- "^$BASH_BIN -c read -r -t $1 <>$WORK/never\$"
 }
 ended() { until_ok 6 gone "$1"; } # <pid>: true once it has exited, within 6 s
 
@@ -98,7 +99,7 @@ out=$(flaky_reap)
 [ -n "$retry_job" ] && ended "$retry_job" && pass "a list-panes that fails at first is waited for" \
   || fail "job ${retry_job:-none} outlived a reap whose list-panes failed 3 times: $out"
 tw_stop
-pkill -f -- "read -r -t ($GONE|$STAY|$RETRY) " # a failure above leaves them
+pkill -f -- "^$BASH_BIN -c read -r -t [0-9]+ <>$WORK/never\$" # a failure above leaves them
 
 log_stamped
 

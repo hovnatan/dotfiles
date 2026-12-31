@@ -11,41 +11,50 @@ const logPath = process.argv[3];
 assert(repo, 'pass the repo path');
 assert(logPath, 'pass the event log path');
 
-let scenario = 'setup';
 let failures = 0;
+let queue = Promise.resolve();
+let running = 'setup';
+let finished = false;
 
-function note(msg) {
+function note(scenario, msg) {
   const line = `${new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')} [${scenario}] ${msg}\n`;
   fs.appendFileSync(logPath, line);
   process.stdout.write(line);
 }
 
-// An async fn gives a promise back: await it before the next test.
+// A promise that never settles leaves node nothing to wait for, so it exits as if all was
+// well. 1 is an error node has printed.
+process.on('exit', (code) => {
+  if (finished || code === 1) return;
+  note(running, 'FAIL: node ran out of work before finish(): a test that never ends, or no finish()');
+  process.exitCode = 1;
+});
+
+// Each test starts once the one before has ended, awaited or not. The promise given back
+// is for a caller with something of its own to do after.
 function test(name, fn) {
-  scenario = name;
-  const pass = () => note('PASS');
-  const fail = (err) => {
-    failures += 1;
-    note(`FAIL: ${err.stack || err}`);
-  };
-  try {
-    const result = fn();
-    if (result instanceof Promise) {
-      return result.then(pass, fail);
+  queue = queue.then(async () => {
+    running = name;
+    try {
+      await fn();
+      note(name, 'PASS');
+    } catch (err) {
+      failures += 1;
+      note(name, `FAIL: ${err.stack || err}`);
     }
-    pass();
-  } catch (err) {
-    fail(err);
-  }
+  });
+  return queue;
 }
 
 function finish() {
-  scenario = 'summary';
-  if (failures > 0) {
-    note(`FAILED: ${failures} scenario(s)`);
-    process.exit(1);
-  }
-  note('ALL PASSED');
+  queue.then(() => {
+    finished = true;
+    if (failures > 0) {
+      note('summary', `FAILED: ${failures} scenario(s)`);
+      process.exit(1);
+    }
+    note('summary', 'ALL PASSED');
+  });
 }
 
 const loadModule = (...parts) => import(pathToFileURL(path.join(repo, ...parts)).href);

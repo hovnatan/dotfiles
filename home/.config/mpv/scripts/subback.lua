@@ -17,8 +17,8 @@
 --
 -- No keys here: input.conf binds both by name.
 
-local seek_amount = -5
-local margin = 1
+local seek_seconds = -5
+local margin_seconds = 1
 
 local flash_until = nil
 
@@ -39,7 +39,7 @@ mp.observe_property("time-pos", "number", function(_, pos)
   end
 end)
 
--- Pressing Shift+LEFT within `margin` of the end (or paused at EOF under
+-- Pressing Shift+LEFT within `margin_seconds` of the end (or paused at EOF under
 -- keep-open=yes) sets flash_until past the file's duration, so time-pos never
 -- reaches it.
 mp.observe_property("eof-reached", "bool", function(_, eof)
@@ -60,7 +60,7 @@ end)
 -- osd-auto: a script's command draws no seek bar unless it asks, as a key
 -- bound in input.conf does.
 local function seek_back()
-  mp.commandv("osd-auto", "seek", seek_amount, "relative+exact")
+  mp.commandv("osd-auto", "seek", seek_seconds, "relative+exact")
 end
 
 mp.add_key_binding(nil, "seek-back", seek_back, { repeatable = true })
@@ -73,6 +73,6 @@ mp.add_key_binding(nil, "flash-subs-on-back", function()
     return
   end
 
-  flash_until = pressed_at + margin
+  flash_until = pressed_at + margin_seconds
   mp.set_property("sub-visibility", "yes")
 end, { repeatable = true })

@@ -144,7 +144,7 @@ class Run:
         self.files = [f for f in files if not f.is_finished]
         self.unnoticed = [f for f in self.files if f.size > TAIL and not _is_ready(f)]
         self.unverified = 0
-        self.queue = ChunkQueue([f for f in self.files if f.missing])
+        self.queue = ChunkQueue([f for f in self.files if not f.all_came.is_set()])
         self.stop = threading.Event()
         self.error: Exception | None = None
 
@@ -198,7 +198,7 @@ class Run:
         for file in list(self.files):
             # Read before the notice: a file that completes after it is left
             # for the next round, or it would be done without one.
-            is_whole = not file.missing
+            is_whole = file.all_came.is_set()
             if file in self.unnoticed and _is_ready(file):
                 self.unnoticed.remove(file)
                 self._notice(file)

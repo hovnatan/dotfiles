@@ -15,12 +15,15 @@ let
     aarch64-darwin = { arch = "macos-arm64"; hash = "sha256-5zcMUw0JPw4wkftJoCUfVBv6LcrcCfOazHhSHg8BHEc="; };
   }.${system};
   inherit (pkgs.stdenv.hostPlatform) isLinux;
-  nixpkgsVersion = pkgs.neovim-unwrapped.version;
+  warnIfRedundant = import ./warn-if-redundant.nix {
+    inherit (pkgs) lib;
+    name = "neovim";
+    inherit version;
+    nixpkgsVersion = pkgs.neovim-unwrapped.version;
+    remedy = "delete this file and take pkgs.neovim again (nix/flake.nix, nix/packages.nix, LOCAL_OK in scripts/check_nix_flake.sh, .github/workflows/configs.yml, tests.yml)";
+  };
 in
-# scripts/check_nix_flake.sh fails on an evaluation warning, so the lock bump
-# that makes this file redundant is stopped there.
-pkgs.lib.warnIf (pkgs.lib.versionAtLeast nixpkgsVersion version)
-  "nix/neovim.nix: the pinned nixpkgs has neovim ${nixpkgsVersion}; delete this file and take pkgs.neovim again (nix/flake.nix, nix/packages.nix, LOCAL_OK in scripts/check_nix_flake.sh, .github/workflows/configs.yml, tests.yml)"
+warnIfRedundant
   pkgs.stdenvNoCC.mkDerivation
 {
   pname = "neovim-bin";

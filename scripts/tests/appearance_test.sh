@@ -64,8 +64,7 @@ done
 SCRIPT="$REPO/scripts/appearance.sh"
 WORK=$(mktemp -d)
 H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/apptest.XXXXXX)
+SOCKDIR=$(socket_dir apptest) || exit 1
 TMUX_BIN=$(command -v tmux)
 
 cleanup() {
@@ -272,6 +271,7 @@ else
   fail "refused: $(cat "$WORK/out")"
 fi
 
+cp "$H/.config/zathura/gruvbox-dark" "$WORK/gruvbox-dark"
 echo 'map r recolor' >>"$H/.config/zathura/gruvbox-dark"
 if run zathura dark; then
   fail "theme file: a map line passed"
@@ -280,8 +280,8 @@ elif grep -q 'not a set line: map r recolor' "$WORK/out"; then
 else
   fail "theme file: $(cat "$WORK/out")"
 fi
+mv "$WORK/gruvbox-dark" "$H/.config/zathura/gruvbox-dark"
 
-sed -i.bak '$d' "$H/.config/zathura/gruvbox-dark"
 rm "$H/bin/zathura"
 ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
 grep -hE "^(set-hook -g client-(dark|light)-theme(\[[0-9]+\])? |set-option -g @(dim|bar)_(dark|light) |set-option -gF status-style |set-option -s theme |if-shell -F '#\{==:#\{client_theme\})" \
@@ -302,59 +302,7 @@ else
   fail "tmux: $("$TMUX_BIN" -V) refused the hooks: $(cat "$WORK/out")"
 fi
 
-python3 - "$TMUX_BIN" "$SOCKDIR/tmux" "$H" >"$WORK/client.out" 2>&1 <<'PYEOF'
-import os, pty, select, subprocess, sys, time
-tmux, sock, home = sys.argv[1:]
-links = {home + "/.claude/themes/current.json": "variants/gruvbox-%s.json", home + "/.config/zathura/theme": "gruvbox-%s"}
-want = {"light": {"window-style": "bg=#ebdbb2", "status-style": "fg=#3c3836,bg=#d5c4a1"},
-        "dark": {"window-style": "bg=#1d2021", "status-style": "fg=#ebdbb2,bg=#504945"}}
-bar_sgr = {"light": b"48;2;213;196;161", "dark": b"48;2;80;73;69"}  # the bg above, as the pty sees it
-drawn = b""  # what the client was sent since the last report
-pid, fd = pty.fork()
-if pid == 0:
-    env = {"HOME": home, "PATH": "/usr/bin:/bin", "TERM": "xterm-256color"}
-    os.execve(tmux, [tmux, "-S", sock, "attach", "-t", "=t"], env)
-
-def drain(seconds):
-    global drawn
-    end = time.time() + seconds
-    while time.time() < end:
-        if select.select([fd], [], [], 0.1)[0]:
-            try: drawn += os.read(fd, 65536)
-            except OSError: return
-
-def found():
-    return {l: (os.readlink(l) if os.path.islink(l) else None) for l in links}
-
-def styles():
-    # window-style is a window option, status-style a session one
-    get = lambda flags, name: subprocess.run([tmux, "-S", sock, "show-options", flags, name], capture_output=True,
-                                             text=True, env={"HOME": home, "PATH": "/usr/bin:/bin"}).stdout.strip()
-    return {"window-style": get("-gwv", "window-style"), "status-style": get("-gv", "status-style")}
-
-drain(1)
-for mode, report in (("light", b"\x1b[?997;2n"), ("dark", b"\x1b[?997;1n"), ("light", b"\x1b[?997;2n")):
-    drawn = b""
-    os.write(fd, report)
-    end = time.time() + 5
-    while time.time() < end and (any(found()[l] != links[l] % mode for l in links) or styles() != want[mode]
-                                 or bar_sgr[mode] not in drawn):
-        drain(0.1)
-    wrong = {l: t for l, t in found().items() if t != links[l] % mode}
-    if styles() != want[mode]:
-        wrong.update(styles())
-    if bar_sgr[mode] not in drawn:
-        wrong["drawn"] = "no %r" % bar_sgr[mode]
-    print(mode, "ok" if not wrong else "not followed: %s" % wrong, flush=True)
-
-subprocess.run([tmux, "-S", sock, "set-option", "-wgu", "window-style"], env={"HOME": home, "PATH": "/usr/bin:/bin"})
-subprocess.run([tmux, "-S", sock, "set-option", "-gu", "status-style"], env={"HOME": home, "PATH": "/usr/bin:/bin"})
-os.write(fd, b"\x02R")
-end = time.time() + 5
-while time.time() < end and styles() != want["light"]:
-    drain(0.1)
-print("reload", "ok" if styles() == want["light"] else "left the styles at %r" % styles(), flush=True)
-PYEOF
+python3 "$REPO/scripts/tests/tmux_theme_client.py" "$TMUX_BIN" "$SOCKDIR/tmux" "$H" >"$WORK/client.out" 2>&1
 if [ "$(tr '\n' ' ' <"$WORK/client.out")" = "light ok dark ok light ok reload ok " ]; then
   pass "tmux: the links, the dimmed panes and the bar's colours follow the client's theme, light, dark, light, and a reload"
 else
@@ -363,9 +311,10 @@ fi
 
 rm "$H/.dotfiles/scripts"
 mkdir "$H/.dotfiles/scripts"
+STALE_RUN_DELAY=1 # seconds
 cat >"$H/.dotfiles/scripts/appearance.sh" <<SH
 #!/usr/bin/env bash
-if [ "\$1" = dark ]; then sleep 1; fi
+if [ "\$1" = dark ]; then sleep $STALE_RUN_DELAY; fi
 exec "$REPO/scripts/appearance.sh" "\$@"
 SH
 chmod +x "$H/.dotfiles/scripts/appearance.sh"
@@ -374,7 +323,7 @@ python3 "$PTY_CLIENT" "$TMUX_BIN" "$SOCKDIR/tmux" "$H" t --keys "$WORK/stale_key
 stale=$!
 sleep 1
 printf '%s\n' '\x1b[?997;1n\x1b[?997;2n\x1b[?997;2n' >"$WORK/stale_keys"
-sleep 3
+sleep $((STALE_RUN_DELAY + 2))
 kill "$stale"
 ended=$(readlink "$H/.claude/themes/current.json")
 if [ "$ended" = variants/gruvbox-light.json ]; then

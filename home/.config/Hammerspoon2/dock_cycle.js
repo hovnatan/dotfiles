@@ -24,10 +24,10 @@ const { create: createTap, modsOf } = require('./tap.js');
 const windows = require('./windows.js');
 
 let dockPid = null;
-let list = null;
+let iconList = null; // the Dock's own, as accessibility shows it
 let armedIcon = null;
 let walk = null; // { bundle, ids, index, at, frame }
-let pressed = false;
+let downSwallowed = false;
 
 // The frames assume a Dock at the bottom; update() says so of one on a side. A click is
 // the icon's down to the screen's edge. Never on a hidden Dock's, whose top is below it.
@@ -61,14 +61,14 @@ function disarm(why) {
   armedIcon = null;
   // A button held across this: its up goes to the Dock, which makes nothing of one
   // without its down.
-  pressed = false;
+  downSwallowed = false;
   // The Dock hiding under a pointer that stays put is no leaving.
   if (walk && !onIcon(walk.frame, hs.mouse.absolutePosition())) endWalk('pointer left the icon');
 }
 
 // The icon the Dock has selected: the one under the pointer, or the last one it was on.
 function selectedIcon() {
-  const icon = list.attributeValue('AXSelectedChildren')?.[0];
+  const icon = iconList.attributeValue('AXSelectedChildren')?.[0];
   return icon?.subrole === 'AXApplicationDockItem' ? icon : null;
 }
 
@@ -88,7 +88,7 @@ function update(frontApp) {
     disarm('no icon of the front app under the pointer');
     return;
   }
-  const orientation = list.attributeValue('AXOrientation');
+  const orientation = iconList.attributeValue('AXOrientation');
   if (orientation !== 'AXHorizontalOrientation') {
     fail(`the Dock is on a side of the screen (${orientation}); only one at the bottom is handled`);
   }
@@ -157,14 +157,14 @@ function onUp() {
 }
 
 function onButton(event) {
-  const wasPressed = pressed;
-  pressed = false;
+  const upIsOurs = downSwallowed;
+  downSwallowed = false;
   if (event.code === TYPES.leftMouseDown) {
-    pressed = onDown(event);
-    return pressed;
+    downSwallowed = onDown(event);
+    return downSwallowed;
   }
-  if (wasPressed) onUp();
-  return wasPressed;
+  if (upIsOurs) onUp();
+  return upIsOurs;
 }
 const tap = createTap([TYPES.leftMouseDown, TYPES.leftMouseUp], onButton, failure);
 
@@ -179,19 +179,19 @@ function followDock() {
     return;
   }
   if (dock.pid === dockPid) return;
-  const icons = dock
+  const found = dock
     .axElement()
     ?.children()
     .find((child) => child.role === 'AXList');
-  if (!icons) fail(`the Dock (pid ${dock.pid}) shows no list of icons to accessibility`);
-  hs.ax.on(icons, HOVER, onHover);
-  list = icons;
+  if (!found) fail(`the Dock (pid ${dock.pid}) shows no list of icons to accessibility`);
+  hs.ax.on(found, HOVER, onHover);
+  iconList = found;
   dockPid = dock.pid;
   log(`watching the Dock (pid ${dockPid})`);
 }
 
 followDock();
-if (!list) fail('the Dock is not running');
+if (!iconList) fail('the Dock is not running');
 
 hs.application.on('didActivate', (app) =>
   guarded(() => {

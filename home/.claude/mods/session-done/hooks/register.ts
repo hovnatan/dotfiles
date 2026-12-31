@@ -146,8 +146,8 @@ type Task = { id: string; type: string };
 type Left = { tasks: readonly Task[] | undefined; wakeups: readonly unknown[] | undefined };
 
 type Verdict =
-  | { is: 'waiting'; how: string; beside: string }
-  | { is: 'working'; on: string; isShellsAlone: boolean }
+  | { is: 'waiting'; outcome: string; serversNote: string }
+  | { is: 'working'; heldBy: string; isShellsAlone: boolean }
   | { is: 'unknown'; why: string }
   | null;
 
@@ -159,7 +159,7 @@ let quiet: { cancel: () => void } | null = null;
 
 const isShell = (t: Task): boolean => t.type === 'shell';
 
-const notDone = (on: string): string => `stop: not done, ${on}, no push`;
+const notDone = (heldBy: string): string => `stop: not done, ${heldBy}, no push`;
 
 async function settle($: EngineInterface, why: string): Promise<void> {
   quiet?.cancel();
@@ -172,9 +172,9 @@ const verdict = (reason: TurnCompleteReason, said: Left | null, known: ReadonlyS
     case 'aborted':
       return null;
     case 'refusal':
-      return { is: 'waiting', how: 'refused', beside: '' };
+      return { is: 'waiting', outcome: 'refused', serversNote: '' };
     case 'error':
-      return { is: 'waiting', how: 'ended on an API error', beside: '' };
+      return { is: 'waiting', outcome: 'ended on an API error', serversNote: '' };
     case 'answer': {
       if (said === null) return { is: 'unknown', why: 'the turn ended with no Stop before it' };
       const { tasks, wakeups } = said;
@@ -188,16 +188,16 @@ const verdict = (reason: TurnCompleteReason, said: Left | null, known: ReadonlyS
       if (holding.length > 0) {
         return {
           is: 'working',
-          on: `background tasks running (${holding.map((t) => t.type).join(', ')})`,
+          heldBy: `background tasks running (${holding.map((t) => t.type).join(', ')})`,
           isShellsAlone: wakeups.length === 0 && holding.every(isShell),
         };
       }
       if (wakeups.length > 0)
-        return { is: 'working', on: `${wakeups.length} wakeup(s) scheduled`, isShellsAlone: false };
+        return { is: 'working', heldBy: `${wakeups.length} wakeup(s) scheduled`, isShellsAlone: false };
 
-      const beside = tasks.length === 0 ? '' : ` beside ${tasks.length} shell(s) from before the last prompt`;
+      const serversNote = tasks.length === 0 ? '' : ` beside ${tasks.length} shell(s) from before the last prompt`;
 
-      return { is: 'waiting', how: 'done', beside };
+      return { is: 'waiting', outcome: 'done', serversNote };
     }
     default:
       return { is: 'unknown', why: `the turn ended for a reason this mod does not know ("${reason satisfies never}")` };
@@ -206,23 +206,23 @@ const verdict = (reason: TurnCompleteReason, said: Left | null, known: ReadonlyS
 
 // Nothing may escape: a timer's callback has no caller to tell, so the log is
 // where a failure is said.
-async function wentQuiet($: EngineInterface, on: string, waited: number): Promise<void> {
+async function wentQuiet($: EngineInterface, heldBy: string, waited: number): Promise<void> {
   servers = lastShells;
 
   try {
-    await note($, `quiet: no turn for ${waited}s with ${on}, taken for waiting`);
-    await armPush($, `went quiet with ${on}`);
+    await note($, `quiet: no turn for ${waited}s with ${heldBy}, taken for waiting`);
+    await armPush($, `went quiet with ${heldBy}`);
   } catch (err) {
     await note($, `quiet: FAILED, ${words(err)}`);
   }
 }
 
-async function holdQuiet($: EngineInterface, on: string): Promise<void> {
+async function holdQuiet($: EngineInterface, heldBy: string): Promise<void> {
   let wait: number;
   try {
     wait = seconds('CLAUDE_SESSION_QUIET_SECONDS', await $.env.get('CLAUDE_SESSION_QUIET_SECONDS'), 600);
   } catch (err) {
-    return fail($, 'stop', `${words(err)}; ${on}: no push`);
+    return fail($, 'stop', `${words(err)}; ${heldBy}: no push`);
   }
 
   // A timer cancelled as it fires may still call back: only the wait that
@@ -230,10 +230,10 @@ async function holdQuiet($: EngineInterface, on: string): Promise<void> {
   const timer = $.clock.after(wait * 1000, () => {
     if (quiet !== timer) return;
     quiet = null;
-    void wentQuiet($, on, wait);
+    void wentQuiet($, heldBy, wait);
   });
   quiet = timer;
-  await note($, `${notDone(on)}; waiting if no turn starts in ${wait}s`);
+  await note($, `${notDone(heldBy)}; waiting if no turn starts in ${wait}s`);
 }
 
 export const register: Register = (on) => {
@@ -293,14 +293,14 @@ export const register: Register = (on) => {
 
     switch (is.is) {
       case 'working':
-        await (is.isShellsAlone ? holdQuiet($, is.on) : note($, notDone(is.on)));
+        await (is.isShellsAlone ? holdQuiet($, is.heldBy) : note($, notDone(is.heldBy)));
         break;
       case 'unknown':
         await fail($, 'stop', `${is.why}, so whether the session is done is unknown: no push`);
         break;
       case 'waiting':
-        await note($, `stop: ${is.how}${is.beside}`);
-        await armPush($, is.how);
+        await note($, `stop: ${is.outcome}${is.serversNote}`);
+        await armPush($, is.outcome);
         break;
     }
 

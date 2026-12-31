@@ -2,10 +2,10 @@
 const assert = require('node:assert/strict');
 const { test, finish } = require('./node_runner.js');
 const d = require('./hs2_doubles.js');
-const { world, icon, window, logged } = d;
+const { world, ICON_TOP, icon, window, logged } = d;
 
 const CHROME_ICON = icon('Google Chrome', 848);
-const CHROME_HIDDEN = icon('Google Chrome', 848, 1085);
+const CHROME_HIDDEN = icon('Google Chrome', 848, ICON_TOP.dockHidden);
 const SLACK_ICON = icon('Slack', 913);
 const ON_CHROME = { x: 880, y: 1040 };
 const ON_SLACK = { x: 945, y: 1040 };
@@ -71,8 +71,8 @@ test('an icon named while the Dock slides in arms the tap', () => {
 test('a folder, the Trash, or an icon with no title or frame does not arm', () => {
   d.load('dock_cycle.js');
   for (const other of [
-    icon('Google Chrome', 848, 994, 'AXFolderDockItem'),
-    icon('Trash', 848, 994, 'AXTrashDockItem'),
+    icon('Google Chrome', 848, ICON_TOP.dockShown, 'AXFolderDockItem'),
+    icon('Trash', 848, ICON_TOP.dockShown, 'AXTrashDockItem'),
     icon(null, 848),
     { ...CHROME_ICON, frame: null },
   ]) {
@@ -154,7 +154,9 @@ test('a click off the icon is left alone, and stops the tap', () => {
     leftAlone();
     assert(!tapRuns());
     assert(
-      logged(`disarmed: click off the icon: pointer (${pointer.x}, ${pointer.y}), icon (848, 994) 65 x 81`),
+      logged(
+        `disarmed: click off the icon: pointer (${pointer.x}, ${pointer.y}), icon (848, ${ICON_TOP.dockShown}) 65 x 81`,
+      ),
       world.logged.at(-1),
     );
   }

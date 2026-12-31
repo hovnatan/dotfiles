@@ -32,6 +32,9 @@
 
 set -euo pipefail
 
+# shellcheck source=scripts/lib/os_release.sh
+. "$(dirname "$0")/lib/os_release.sh"
+
 update_repo() {
   local dir=$1
   cd "$dir"
@@ -104,13 +107,6 @@ apt_drift() {
   local rc=0
   ~/.dotfiles/scripts/apt_bundle.sh check 2>&1 | sed 's/^/  /' || rc=$?
   [ "$rc" -le 1 ]
-}
-
-# Asked the way scripts/apt_bundle.sh asks, so the two cannot disagree: that
-# script exits 2 on any other box, which would fail the update.
-is_ubuntu() {
-  # shellcheck disable=SC1091  # the box's own file, not part of the repo
-  [ -r /etc/os-release ] && (. /etc/os-release && [ "${ID:-}" = ubuntu ])
 }
 
 # The entry is found by its original URL, not assumed to be named `nix`:

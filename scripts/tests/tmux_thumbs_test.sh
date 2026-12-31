@@ -32,8 +32,7 @@ THUMBS_SH="$HOME/.nix-profile/share/tmux-plugins/tmux-thumbs/tmux-thumbs.sh"
 . "$(dirname "$0")/lib.sh"
 WORK=$(mktemp -d)
 H="$WORK/home"
-# Unix socket paths are capped near 104 bytes, so not under $WORK.
-SOCKDIR=$(mktemp -d /tmp/thumbstest.XXXXXX)
+SOCKDIR=$(socket_dir thumbstest) || exit 1
 SOCK="$SOCKDIR/default"
 TMUX_BIN=$(command -v tmux)
 SERVER_PATH="$(dirname "$TMUX_BIN"):$(dirname "$(command -v bash)"):/usr/bin:/bin"

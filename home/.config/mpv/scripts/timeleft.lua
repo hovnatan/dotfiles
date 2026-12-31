@@ -15,7 +15,7 @@
 --
 -- No keys here: input.conf binds both by name.
 
-local osd_duration = 3
+local osd_seconds = 3
 
 -- Drawn as an ASS overlay pinned top-right ({\an9}) rather than through
 -- mp.osd_message: that one lands at mpv's OSD position, top-left, and the
@@ -46,7 +46,7 @@ local function flash(text)
   if hide_timer then
     hide_timer:kill()
   end
-  hide_timer = mp.add_timeout(osd_duration, hide)
+  hide_timer = mp.add_timeout(osd_seconds, hide)
 end
 
 local function fmt_hms(secs)

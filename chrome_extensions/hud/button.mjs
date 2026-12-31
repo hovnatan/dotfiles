@@ -3,11 +3,12 @@
 //
 // Chrome keeps a badge per tab, not per window, and drops it as the tab
 // navigates, so each tab is painted with its window's, again at each load.
+import { isTabGone } from './tab_gone.mjs';
+
 const BADGE_LETTERS = 4;
 const DEFAULT_TITLE = 'Window sets';
 const NAME_COLOR = '#45556b';
 const ERROR_COLOR = '#c2261b';
-const NO_TAB_RE = /no tab with id/i;
 
 export function createButton({ action, tabs }, session) {
   async function paint({ id: tabId, windowId }, { windowNames, setError }) {
@@ -18,7 +19,7 @@ export function createButton({ action, tabs }, session) {
         action.setTitle({ tabId, title: name || DEFAULT_TITLE }),
       ]);
     } catch (err) {
-      if (!NO_TAB_RE.test(String(err))) {
+      if (!isTabGone(err)) {
         throw err;
       }
     }

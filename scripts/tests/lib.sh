@@ -16,6 +16,8 @@
 #                                    <key>= line
 #   find_copy_bash <scratch dir>     COPY_BASH: a bash whose copy runs, for a
 #                                    pane that runs bash under another name
+#   socket_dir <name>                a new directory, printed, whose path is
+#                                    short enough for a Unix socket in it
 #   dbus_send_stub <bin dir>         a dbus-send there that records its
 #                                    calls and stands in for the bus
 #   theme_home <home>                the directories appearance.sh links in,
@@ -39,6 +41,10 @@ fail() {
   log "FAIL $*"
   failures=$((failures + 1))
 }
+
+# socket_dir <name>: not under $WORK, as a Unix socket's path is capped near
+# 104 bytes and macOS's TMPDIR takes half of that.
+socket_dir() { mktemp -d "/tmp/$1.XXXXXX"; }
 
 # dbus_send_stub <bin dir>: a dbus-send in that directory, for a test that
 # puts it first on PATH. Each call is a line in $CALLS, the destination and
