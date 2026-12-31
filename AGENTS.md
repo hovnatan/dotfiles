@@ -42,7 +42,7 @@ It is kept short on purpose - every line here is paid on every session.
   are safe beside live sessions.
 - This repo is public, commit messages included. Host names, IPs, tailnet names and
   internal documents go in the private repos (`~/.dotfiles-private` personal,
-  `~/.hov-dotfiles-private` work, which colleagues can read; each with its machines'
+  `~/.hov-bq-dotfiles` work, which colleagues can read; each with its machines'
   own files such as `~/.ssh/local_config*`; see GLOSSARY.md) or in machine-local state
   (fish universal variables); tracked files and commits use placeholders (`<host>`,
   `vm`). Removing one after a push means rewriting history and force-pushing.

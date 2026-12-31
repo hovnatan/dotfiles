@@ -47,7 +47,7 @@ dotup            # alias for ~/.dotfiles/scripts/update.sh
 ```
 
 It fast-forwards `~/.dotfiles` (and the private repos `~/.dotfiles-private` and
-`~/.hov-dotfiles-private` when cloned) from origin, prints the pulled commit range,
+`~/.hov-bq-dotfiles` when cloned) from origin, prints the pulled commit range,
 re-runs `setup_user_symlinks.sh` so new files get linked (and a missing agent CLI
 installed; see "Nix packages"), reports Brewfile drift (macOS) or Aptfile drift (Ubuntu;
 see "Apt packages"), applies the pinned Nix package set (where Nix is installed; see

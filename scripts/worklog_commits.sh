@@ -90,7 +90,7 @@ START=$(gdate -u -d "$1" +%FT%TZ 2>/dev/null) || die "cannot parse START: $1"
 END=$(gdate -u -d "$2" +%FT%TZ 2>/dev/null) || die "cannot parse END: $2"
 [[ "$START" < "$END" ]] || die "START must precede END ($START >= $END)"
 
-[ -r "$CONF/github-owners" ] || die "missing $CONF/github-owners -- is ~/.hov-dotfiles-private installed?"
+[ -r "$CONF/github-owners" ] || die "missing $CONF/github-owners -- is ~/.hov-bq-dotfiles installed?"
 [ -r "$CONF/git-author-pattern" ] || die "missing $CONF/git-author-pattern"
 PATTERN=$(grep -v -E '^[[:space:]]*(#|$)' "$CONF/git-author-pattern" | head -1)
 OWNERS=$(grep -v -E '^[[:space:]]*(#|$)' "$CONF/github-owners")

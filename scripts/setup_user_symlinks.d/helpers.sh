@@ -59,3 +59,17 @@ link_file() {
     return 1
   fi
 }
+
+# Delete this after 2027-01-31, every machine has run it by then.
+old_work_repo=~/.hov-dotfiles-private
+if [ -d "$old_work_repo" ]; then
+  if [ -e ~/.hov-bq-dotfiles ]; then
+    warn "both $old_work_repo and $HOME/.hov-bq-dotfiles exist; push what the old one holds, delete it and re-run"
+  elif mv "$old_work_repo" ~/.hov-bq-dotfiles \
+    && old_url=$(git -C ~/.hov-bq-dotfiles remote get-url origin) \
+    && git -C ~/.hov-bq-dotfiles remote set-url origin "${old_url/hov-dotfiles-private/hov-bq-dotfiles}"; then
+    echo "$old_work_repo is now ~/.hov-bq-dotfiles"
+  else
+    warn "could not move $old_work_repo to $HOME/.hov-bq-dotfiles with its origin (message above)"
+  fi
+fi

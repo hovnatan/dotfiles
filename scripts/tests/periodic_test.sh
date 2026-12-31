@@ -32,7 +32,7 @@ SCRIPT="$REPO/scripts/periodic.sh"
 WORK=$(mktemp -d)
 H="$WORK/home"
 PUB="$H/.dotfiles/scripts/periodic"
-PRIV="$H/.hov-dotfiles-private/scripts/periodic"
+PRIV="$H/.hov-bq-dotfiles/scripts/periodic"
 STATE="$H/.local/state/periodic"
 NOTES="$WORK/notifications"
 mkdir -p "$PUB" "$PRIV" "$WORK/bin"

@@ -13,7 +13,7 @@ trap drop_work EXIT
 H=$WORK/home
 PUBLIC=$H/.dotfiles/home/.agents/skills
 PERSONAL=$H/.dotfiles-private
-WORK_REPO=$H/.hov-dotfiles-private
+WORK_REPO=$H/.hov-bq-dotfiles
 PRIVATE=$PERSONAL/home/.agents/skills
 mkdir -p "$WORK/bin"
 cat >"$WORK/bin/agentsview" <<'STUB'
@@ -123,6 +123,23 @@ install_part private
 check "private: a path two repos hold: a warning" [ $? -eq 1 ]
 check "private: and the first repo keeps the directory" links_to "$H/.config/pushover" "$PERSONAL/home/.config/pushover"
 check "private: and the file" links_to "$H/.hunspell_en_US" "$PERSONAL/home/.hunspell_en_US"
+
+fresh
+OLD=$H/.hov-dotfiles-private
+file "$OLD/home/.config/worklog/doc-id"
+mkdir -p "$H/.config"
+ln -s "$OLD/home/.config/worklog" "$H/.config/worklog"
+git -C "$OLD" init -q
+git -C "$OLD" remote add origin https://github.com/org/hov-dotfiles-private.git
+install_part private
+check "rename: it succeeds" [ $? -eq 0 ]
+check "rename: the old clone is moved" [ ! -e "$OLD" ]
+check "rename: its links follow" links_to "$H/.config/worklog" "$WORK_REPO/home/.config/worklog"
+check "rename: and its origin" [ "$(git -C "$WORK_REPO" remote get-url origin)" = https://github.com/org/hov-bq-dotfiles.git ]
+file "$OLD/kept"
+install_part private
+check "rename: two clones: a warning" [ $? -eq 1 ]
+check "rename: and both stay" [ -f "$OLD/kept" ]
 
 fresh
 rm -rf "$PERSONAL"

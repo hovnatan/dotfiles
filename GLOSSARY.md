@@ -65,7 +65,7 @@ _Avoid_: Machine-local (that one is in no repo)
 One of two optional companion clones for anything that should not be public, updated
 alongside this repo when present: `~/.dotfiles-private` (personal: the hunspell word
 list, Pushover credentials in `~/.config/pushover/`, the NAS) and
-`~/.hov-dotfiles-private` (work, readable by colleagues: the work log config, internal
+`~/.hov-bq-dotfiles` (work, readable by colleagues: the work log config, internal
 documents, hosts). Each can hold skills and a machine's own files.
 
 ## Desktop UI
