@@ -48,18 +48,18 @@ reap() { HOME="$H" "$REPO/home/.config/tmux/reap-panes.sh" "$@"; }
 # orphan_in <session> [<window to split>] [<tmux command>]: a new pane whose
 # program leaves a job behind (setsid, as a tool's background job is) and then
 # idles; prints "<orphan pid> <pane id>".
-ORPHAN=$((300000 + $$ % 100000)) # a sleep length nothing else on the box runs
+ORPHAN="bash -c read -r -t 100000 <>$WORK/idle/never" # its command line, this run's alone by $WORK
 orphan_in() {
   # Earlier orphans run the same command: wait for one that was not there.
-  local before p pane tm=${3:-t} cmd="sh -c 'setsid sleep $ORPHAN </dev/null >/dev/null 2>&1 & exec sleep 100000'"
-  before=" $(pgrep -f -x "sleep $ORPHAN" | tr '\n' ' ')"
+  local before p pane tm=${3:-t} cmd="sh -c 'setsid bash -c \"read -r -t 100000 <>$WORK/idle/never\" </dev/null >/dev/null 2>&1 & exec sleep 100000'"
+  before=" $(pgrep -f -x -- "$ORPHAN" | tr '\n' ' ')"
   if [ -n "${2:-}" ]; then
     pane=$($tm split-window -d -P -F '#{pane_id}' -t "$2" "$cmd")
   else
     pane=$($tm new-window -d -P -F '#{pane_id}' -t "=$1:" "$cmd")
   fi
   for _ in $(seq 20); do
-    for p in $(pgrep -f -x "sleep $ORPHAN"); do
+    for p in $(pgrep -f -x -- "$ORPHAN"); do
       case $before in *" $p "*) ;; *) echo "$p $pane" && return ;; esac
     done
     sleep 0.1
@@ -99,7 +99,7 @@ cleanup() {
   for name in default other hand nested; do
     tmux -L "$name" kill-server 2>/dev/null
   done
-  pkill -f -x "sleep $ORPHAN"
+  pkill -f -x -- "$ORPHAN"
   # A hook still running writes under $H; the servers' sockets are here.
   for _ in $(seq 50); do
     pgrep -f "$WORK" >/dev/null || break
