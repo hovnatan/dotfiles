@@ -4,6 +4,7 @@
 //   const icons = create({ px, log, report, onReady });
 //   icons.icon('dark', bundle)  -> a data URL; null until rendered, the bundle then queued
 //   icons.fallback(bundle)      -> the app's plain icon, at once
+//   icons.warm(bundles)         -> queues bundles not yet rendered
 //   icons.flush()               -> renders the queue, one run at a time, and hands what is
 //                                  ready to onReady as { [key(variant, bundle)]: url }
 //
@@ -11,6 +12,7 @@
 const { script } = require('./repo.js');
 const { must } = require('./run.js');
 
+const PROGRAM = `${hs.fs.homeDirectory()}/.local/share/hammerspoon2/app_icons`;
 const VARIANTS = ['light', 'dark'];
 const TIMEOUT = 20;
 
@@ -36,9 +38,12 @@ function create({ px, log, report, onReady }) {
   }
 
   async function render(bundles) {
+    if (!hs.fs.exists(PROGRAM)) {
+      throw new Error(`app_icons is not built; run ${script('macos/build_app_icons.sh')}`);
+    }
     const startedAt = Date.now();
-    const out = await must(script('macos/app_icons.swift'), [String(px), ...bundles], {
-      label: 'app_icons.swift',
+    const out = await must(PROGRAM, [String(px), ...bundles], {
+      label: 'app_icons',
       timeout: TIMEOUT,
     });
     const urls = JSON.parse(out);
@@ -63,13 +68,19 @@ function create({ px, log, report, onReady }) {
     await flush();
   }
 
+  function queue(bundle) {
+    if (bundle && !rendered.has(key(VARIANTS[0], bundle)) && !running?.has(bundle)) queued.add(bundle);
+  }
+
   return {
     fallback,
     flush,
+    warm(bundles) {
+      for (const bundle of bundles) queue(bundle);
+    },
     icon(variant, bundle) {
-      const url = rendered.get(key(variant, bundle));
-      if (url === undefined && !running?.has(bundle)) queued.add(bundle);
-      return url ?? null;
+      queue(bundle);
+      return rendered.get(key(variant, bundle)) ?? null;
     },
   };
 }

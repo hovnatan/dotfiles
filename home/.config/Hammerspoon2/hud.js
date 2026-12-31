@@ -11,6 +11,7 @@ const clearNotifications = require('./clear_notifications.js');
 const eyeBreaks = require('./eye_breaks.js');
 const hudIcons = require('./hud_icons.js');
 const hudPayload = require('./hud_payload.js');
+const { notificationsBadge } = require('./hud_rail.js');
 const micMute = require('./mic_mute.js');
 const nightShift = require('./night_shift.js');
 const panel = require('./panel.js');
@@ -38,12 +39,20 @@ let onClosed = () => {};
 const view = panel.create({
   name: 'hud',
   page: 'hud.html',
-  radius: SIZES['shell-radius'],
+  size: { w: WIDTH, h: HEIGHT },
   log,
   failure,
+  onLoad() {
+    icons.warm([...PINNED.map(({ bundle }) => bundle), ...windows.all().map((win) => win.appBundleId)]);
+    icons.flush();
+    clearNotifications.refresh();
+  },
   onSeen() {
     icons.flush();
     sessions.flush();
+    if (clearNotifications.refresh()) {
+      view.call('setTileBadge', 'clear_notifications', notificationsBadge(clearNotifications.count()));
+    }
   },
   onClose: () => onClosed(),
   handlers: {
@@ -62,13 +71,12 @@ const icons = hudIcons.create({
   log,
   report,
   onReady(urls) {
-    if (!view.isOpen()) return;
     view.call('setIcons', urls);
-    content.sent(urls);
+    content.sentIcons(urls);
   },
 });
 const sessions = rexSessions.create({ log, report });
-const content = hudPayload.create({ log, icons, sessions });
+const content = hudPayload.create({ icons, sessions });
 
 // Not picks, a break included: its screen takes no keyboard.
 const ACTIONS = {
@@ -115,7 +123,7 @@ function showPayload(payload, app, point) {
     if (result?.rail !== payload.rail.length || result.pane !== payload.activePane) {
       fail(`unexpected render result: ${JSON.stringify(result)}`);
     }
-    content.sent(payload.icons);
+    content.sentPayload(payload);
     return `pane ${payload.activePane}, over ${app?.bundle ?? 'no app'}`;
   });
 }

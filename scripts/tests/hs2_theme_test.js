@@ -1,5 +1,5 @@
-// Hammerspoon 2's ui_theme.js against what hud.css and picker.html ask of it: every color
-// they read is there, and what has to stand out does.
+// Hammerspoon 2's ui_theme.js against what the panels' styles ask of it: every color they
+// read is there, and what has to stand out does.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,6 +28,8 @@ function reads(name, text, fill, atLeast) {
 
 test('every variable the pages read is a size, a color of each palette, or their own', () => {
   for (const [file, sizes, known] of [
+    ['panel.css', theme.hud.sizes, 'shell-bg'],
+    ['panel.css', theme.picker.sizes, 'shell-bg'],
     ['hud.css', theme.hud.sizes, 'red-bg'],
     ['picker.html', theme.picker.sizes, 'selected-fg'],
   ]) {

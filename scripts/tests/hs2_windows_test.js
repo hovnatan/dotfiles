@@ -132,6 +132,28 @@ async function main() {
     assert.deepEqual(ids(windows), [101, 102, 103, 104]);
   });
 
+  await test('tracked background windows cache title and minimized state from filter events', () => {
+    const windows = d.load('windows.js');
+    const bg = world.windows[1];
+    let reads = 0;
+    const title = 'Renamed';
+    Object.defineProperty(bg, 'title', {
+      get() {
+        reads += 1;
+        return title;
+      },
+    });
+    assert.equal(windows.all().find((w) => w.id === bg.id).title, 'Window 102');
+    assert.equal(reads, 0);
+    world.onWindow.windowTitleChanged(bg);
+    world.onWindow.windowMinimized(bg);
+    let listed = windows.all().find((w) => w.id === bg.id);
+    assert.deepEqual([listed.title, listed.isMinimized, reads], ['Renamed', true, 1]);
+    world.onWindow.windowUnminimized(bg);
+    listed = windows.all().find((w) => w.id === bg.id);
+    assert.deepEqual([listed.isMinimized, reads], [false, 1]);
+  });
+
   await test('no WindowServer in what ps lists is alerted', async () => {
     d.load('windows.js', { ps: 'STARTED COMM\n' });
     await settled();

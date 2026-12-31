@@ -21,16 +21,21 @@ if [ "$(uname)" = "Darwin" ]; then
   # Hammerspoon 2. Its Chrome profiles and machine colors stay out of this repo:
   # ~/.dotfiles-private/machines/<name>/ links them in (private.sh).
   link_dir ~/.dotfiles/home/.config/Hammerspoon2 ~/.config/Hammerspoon2 "move it aside and re-run"
-  ~/.dotfiles/scripts/macos/build_glass_backdrop.sh >/dev/null \
-    || warn "the glass behind Hammerspoon 2's panels did not build (scripts/macos/build_glass_backdrop.sh)"
+  ~/.dotfiles/scripts/macos/build_app_icons.sh >/dev/null \
+    || warn "Hammerspoon 2's app icons helper did not build (scripts/macos/build_app_icons.sh)"
+  # App Nap slows the timers and pages of an app with no window in use, and Hammerspoon 2
+  # does not turn it off itself.
+  defaults write net.tenshu.Hammerspoon-2 NSAppSleepDisabled -bool YES
 
   # Hammerspoon 1's config used to live in this repo, and windowd listed the
-  # windows for it (both removed 2026-12-25, Hammerspoon 2 took their place). Delete this
-  # after 2027-01-31, every Mac has run it by then.
+  # windows for it (both removed 2026-12-25, Hammerspoon 2 took their place); a glass
+  # helper drew behind Hammerspoon 2's panels until 2026-12-31. Delete this after
+  # 2027-01-31, every Mac has run it by then.
   if [ -L ~/.hammerspoon ] && [ ! -e ~/.hammerspoon ]; then
     rm ~/.hammerspoon
   fi
-  rm -f ~/.local/share/hammerspoon/site/lib/{panel_glass,sf_symbols}.so
+  rm -f ~/.local/share/hammerspoon/site/lib/{panel_glass,sf_symbols}.so \
+    ~/.local/share/hammerspoon2/glass_backdrop
   if [ -f ~/Library/LaunchAgents/com.hovnatan.windowd.plist ]; then
     if launchctl print "gui/$(id -u)/com.hovnatan.windowd" >/dev/null 2>&1; then
       launchctl bootout "gui/$(id -u)/com.hovnatan.windowd"

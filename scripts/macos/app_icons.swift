@@ -1,4 +1,3 @@
-#!/usr/bin/swift
 // macOS has no public API to render an app icon for a chosen appearance
 // (NSWorkspace.icon(forFile:) follows AppKit's cached process appearance, which
 // lags behind a Light/Dark switch when Hammerspoon has no visible window). This
@@ -6,9 +5,9 @@
 // a macOS release can break it: every class and selector it relies on is
 // checked and a missing one exits 1 naming it. Checked on macOS 27.2.
 //
-// Usage: app_icons.swift <px> <bundleId>...
+// Usage: app_icons <px> <bundleId>...
 // Prints a JSON object mapping "<variant>:<bundleId>" (variants: light, dark)
-// to a Retina (2x) PNG data URL.
+// to a Retina (2x) PNG data URL. Built by build_app_icons.sh.
 
 import AppKit
 import Foundation
@@ -22,7 +21,7 @@ guard CommandLine.arguments.count >= 3,
   let sizePx = Int(CommandLine.arguments[1]),
   sizePx > 0
 else {
-  fail("usage: app_icons.swift <px> <bundleId>...")
+  fail("usage: app_icons <px> <bundleId>...")
 }
 
 let iconServicesPath = "/System/Library/PrivateFrameworks/IconServices.framework"

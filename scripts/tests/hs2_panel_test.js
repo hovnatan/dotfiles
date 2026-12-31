@@ -1,5 +1,5 @@
-// Hammerspoon 2's panel.js and glass.js, through picker.js: a panel's life from its
-// opening to the keyboard given back.
+// Hammerspoon 2's panel.js, through picker.js: a panel's life from its opening to the
+// keyboard given back.
 const assert = require('node:assert/strict');
 const { test, finish } = require('./node_runner.js');
 const d = require('./hs2_doubles.js');
@@ -32,25 +32,36 @@ function setUp({ open = true, onPick = (id) => picked.push(id), ...world } = {})
   return ask;
 }
 const send = (message) => world.page.messages.picker(message);
-const lastGlass = () => world.glass.at(-1)?.cmd;
 
-test('it opens in place, the glass seen with its page, and takes the keyboard a frame later', () => {
+test('it opens in place and takes the keyboard once drawn', () => {
   setUp();
   assert(!parked());
   assert.deepEqual(page.data().rows, ROWS);
-  const { x, y, w, h } = world.page.frame;
+  const { w, h } = world.page.frame;
   assert(world.page.evals.at(-1).body.includes(`drawPanel(1, ${w}, ${h}, `));
   page.answer(2);
-  assert.deepEqual(world.glass, [{ cmd: 'place', x, y, w, h, radius: world.glass[0].radius }]);
-  page.painted();
-  assert.equal(lastGlass(), 'show');
   assert.deepEqual(world.activated, []);
-  world.page.messages.panel({ action: 'drawn', opening: 1 });
+  page.drawn();
   assert.deepEqual(world.activated, ['self']);
   assert(!world.timers.some(({ seconds }) => seconds === DRAW_SECONDS));
 });
 
-test('it is in the middle of the screen of the focused window', () => {
+test('it is in the middle of the screen of the focused window, skipping AX on a single screen', () => {
+  setUp({ open: false });
+  const panel = require(`${d.config}/panel.js`);
+  const second = { frame: { x: 1920, y: 0, w: 1200, h: 900 }, fullFrame: { x: 1920, y: 0, w: 1200, h: 900 } };
+  let askedFocus = 0;
+  hs.window.focusedWindow = () => {
+    askedFocus += 1;
+    return { screen: second };
+  };
+  assert.equal(panel.focusedScreen(), ui.SCREEN);
+  assert.equal(askedFocus, 0);
+
+  world.screens = [ui.SCREEN, second];
+  assert.equal(panel.focusedScreen(), second);
+  assert.equal(askedFocus, 1);
+
   setUp();
   const { x, y, w, h } = world.page.frame;
   const { frame } = ui.SCREEN;
@@ -119,32 +130,14 @@ test('a change of screens leaves one that is up where it is', () => {
   assert(!parked());
 });
 
-test('the glass goes with the page, not before it', () => {
-  setUp();
-  page.drawn();
-  send({ action: 'cancel' });
-  assert.equal(lastGlass(), 'show');
-  page.blank();
-  assert.equal(lastGlass(), 'hide');
-
-  setUp();
-  page.drawn();
-  send({ action: 'cancel' });
-  d.runTimers(BLANK_SECONDS);
-  assert.equal(lastGlass(), 'hide');
-});
-
 test('opened again while going, it stays', () => {
   const ask = setUp();
   page.drawn();
   send({ action: 'cancel' });
   ask.show(ROWS);
-  page.blank(1);
   page.blanked(1);
   d.runTimers(BLANK_SECONDS);
-  assert.equal(lastGlass(), 'place');
   page.drawn();
-  assert.equal(lastGlass(), 'show');
   assert(!parked());
 });
 
@@ -163,7 +156,7 @@ test('another app coming forward, or the page losing the keyboard, closes it for
   }
 });
 
-test('another panel takes its place: glass, page, and the app the keyboard goes back to', () => {
+test('another panel takes its place: page and the app the keyboard goes back to', () => {
   setUp();
   page.drawn();
   const under = world.page;
@@ -173,9 +166,8 @@ test('another panel takes its place: glass, page, and the app the keyboard goes 
   over.show(ROWS);
   assert.equal(cancels, 1);
   page.drawn();
-  under.messages.panel({ action: 'blank', opening: 1 });
   d.runTimers(BLANK_SECONDS);
-  assert.deepEqual([parked(under), parked(), lastGlass()], [true, false, 'show']);
+  assert.deepEqual([parked(under), parked()], [true, false]);
   send({ action: 'cancel' });
   assert.deepEqual(world.activated, ['self', 'self', d.chrome.bundleID]);
   assert.equal(cancels, 1);
@@ -195,13 +187,14 @@ test('a page that never draws is closed, alerted, and the keyboard given back', 
   assert.match(world.alerts[0], /did not draw/);
 });
 
-test("an earlier opening's painted shows no glass for this one, nor one after closing", () => {
+test("an earlier opening's drawn does not activate this one, nor one after closing", () => {
   const ask = setUp();
   ask.show(ROWS);
-  page.painted(1);
+  page.drawn(1);
+  assert.deepEqual(world.activated, []);
   send({ action: 'cancel' });
-  page.painted(2);
-  assert(!world.glass.some(({ cmd }) => cmd === 'show'));
+  page.drawn(2);
+  assert.deepEqual(world.activated, [d.chrome.bundleID]);
 });
 
 test('a click as it closes is dropped, a message not known alerted', () => {
@@ -211,6 +204,14 @@ test('a click as it closes is dropped, a message not known alerted', () => {
   assert.deepEqual(picked, []);
   send({ action: 'explode' });
   assert.match(world.alerts[0], /not known here/);
+});
+
+test('closing before evalJSResult settles drops the stale render callback', () => {
+  setUp();
+  send({ action: 'cancel' });
+  page.answer(1);
+  assert.deepEqual(world.alerts, []);
+  assert(!world.logged.some((line) => line.includes('in front before: none')));
 });
 
 test('rows the page did not draw are alerted', () => {
@@ -231,33 +232,19 @@ test('a reload with it up gives the keyboard back', () => {
   assert.deepEqual(world.activated, ['self', d.chrome.bundleID]);
 });
 
-test('the glass helper is started again by the next opening after it ended', () => {
-  const ask = setUp();
-  send({ action: 'cancel' });
-  world.helpers[0].ended(1);
-  assert.match(world.alerts[0], /glass helper ended \(1\)/);
-  ask.show(ROWS);
-  page.drawn();
-  assert.equal(world.helpers.length, 2);
-  assert.equal(lastGlass(), 'show');
-});
-
 test('a page has its styles and scripts put in place of their tags, and no others', () => {
   setUp({ open: false });
   const panel = require(`${d.config}/panel.js`);
   const log = () => {};
   const failure = require(`${d.config}/failure.js`).create('test', log);
-  panel.create({ name: 'hud', page: 'hud.html', radius: 1, log, failure, handlers: {} });
+  panel.create({ name: 'hud', page: 'hud.html', log, failure, handlers: {} });
   assert(!/<link|<script src/.test(world.page.html));
   assert.match(world.page.html, /contextmenu/);
   assert.match(world.page.html, /function clockParts\(/);
   assert.equal(world.page.html.match(/-->/g).length, 1);
   const { read } = hs.fs;
   hs.fs.read = (file) => read(file).replace('<script src="hud_page.js">', '<script defer src="hud_page.js">');
-  assert.throws(
-    () => panel.create({ name: 'hud', page: 'hud.html', radius: 1, log, failure, handlers: {} }),
-    /cannot load/,
-  );
+  assert.throws(() => panel.create({ name: 'hud', page: 'hud.html', log, failure, handlers: {} }), /cannot load/);
 });
 
 finish();

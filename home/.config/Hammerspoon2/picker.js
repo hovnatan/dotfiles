@@ -19,7 +19,6 @@ function create({ onPick, onCancel }) {
   const view = panel.create({
     name: 'picker',
     page: 'picker.html',
-    radius: sizes['shell-radius'],
     log,
     failure,
     handlers: {
@@ -38,7 +37,7 @@ function create({ onPick, onCancel }) {
   return {
     show(rows) {
       const bounds = panel.focusedScreen().frame;
-      const height = 2 * sizes.pad + rows.length * sizes.row;
+      const height = 2 * (sizes.pad + sizes['shell-border']) + rows.length * sizes.row;
       const frame = panel.centered(bounds, Math.floor(bounds.w * WIDTH_SHARE), height);
       view.show({ rows, colors: theme.palette(theme.appearance()), sizes }, frame, (drawn) => {
         if (drawn !== rows.length) fail(`the page rendered ${drawn} rows of ${rows.length}`);

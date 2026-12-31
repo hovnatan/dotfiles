@@ -1,0 +1,21 @@
+/* The styles every panel's page (panel.js) shares: link it before the page's own, and
+   give the outermost element class="shell". */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  color-scheme: light dark;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.shell {
+  box-sizing: border-box;
+  height: 100%;
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg);
+  border: var(--shell-border) solid var(--shell-edge);
+}

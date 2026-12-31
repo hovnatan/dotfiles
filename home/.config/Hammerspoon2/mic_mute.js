@@ -25,12 +25,13 @@ const toast = require('./toast.js');
 let mutedAtRest = false; // with no press held; the release of one goes back to it
 let press = null; // { talking, at, timer } while Option-M, pressed when muted, is held
 let watched = null;
+let watchedName = 'none';
 let sound = null;
 let shownToast = null;
 
 const { menu, show } = pill.create('mic_mute');
 const isLive = () => press !== null || !mutedAtRest;
-const deviceName = () => hs.audiodevice.defaultInputDevice()?.name ?? 'none';
+const deviceName = () => watchedName;
 
 const FACES = {
   muted: { says: 'Muted', title: 'MUTE', fill: theme.pillFill('muted') },
@@ -150,6 +151,7 @@ const inputChanged = () => guarded(onInputChange);
 
 function watchDefault() {
   const device = hs.audiodevice.defaultInputDevice();
+  watchedName = device?.name ?? 'none';
   if (device?.uid === watched?.uid) return;
   for (const event of ['min', 'vmin']) {
     watched?.off(event, inputChanged);

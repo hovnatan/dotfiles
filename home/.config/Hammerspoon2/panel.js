@@ -1,16 +1,16 @@
 // A panel of our own page that holds the keyboard while up: what the picker and the HUD
 // have in common. The caller brings the page, what its messages mean and where the panel
-// goes:
+// goes; panel.css has the pages' common styles:
 //
-//   const view = panel.create({ name: 'picker', page: 'picker.html', radius: 14, log, failure,
+//   const view = panel.create({ name: 'picker', page: 'picker.html', log, failure,
 //                               handlers: { pick: (message) => ... },
-//                               onSeen, onDismiss, onClose });
+//                               size, onLoad, onSeen, onDismiss, onClose });
 //   view.show(data, frame, check);      check(what render() returned) -> a detail for the log
+//   `size` is the window's until its first opening
 //
 //   show --the window in its place, still blank; render(data)--> page --result--> check()
-//   page --rendered, in its next animation frame: "painted"--> the glass seen with it
-//        --a frame later: "drawn"--> Hammerspoon activated, for the keyboard; onSeen(), for
-//             what would hold up the opening
+//   page --rendered and painted: "drawn"--> Hammerspoon activated, for the keyboard;
+//        onSeen(), for what would hold up the opening
 //        none within DRAW_SECONDS --> closed, the keyboard given back, alerted
 //   page --any other action--> handlers[action](message)
 //   the keyboard lost (a click elsewhere, Cmd-Tab) --> closed, onDismiss(); nothing
@@ -18,8 +18,7 @@
 //   another panel opened --> closed, onDismiss(); that one gives the keyboard back to the
 //        app this one was over
 //   a reload with it up --> the keyboard given back
-//   closed, by any of these or by the caller --> onClose(); the page blank, the glass goes
-//        with it, not before: giving the keyboard back holds the page up for some frames
+//   closed, by any of these or by the caller --> onClose(); the page blanked, its window parked
 //
 // Hammerspoon is the active app once a panel is seen. A pick does not activate the app
 // before (pick(), below): what was picked comes forward, and an activation first would
@@ -31,17 +30,8 @@
 // the screen: with none it counts as hidden. A blank window still takes the clicks on it, so
 // that pixel is in a corner where there is nothing to click.
 //
-// The window moves before the page draws, as WebKit draws only what is on the screen: moved
-// after, the glass was up empty. Activating Hammerspoon blocks, and the page's frames with
-// it, so that comes last.
-//
-// Page and glass are two processes, a frame apart at times, and rows with no glass behind
-// them are what the eye catches. The glass answers a message a frame sooner than WebKit
-// shows a change made with it, so "painted" goes with the change and "blank" a frame after
-// it: the glass is never the later to come or the first to go.
-//
-// One panel is up at a time: there is one glass, and one keyboard to give back.
-const glass = require('./glass.js');
+// The window moves before the page draws, as WebKit draws only what is on the screen.
+// Activating Hammerspoon blocks, and the page's frames with it, so that comes last.
 
 // How long the page has to say it has drawn, and that it is blank.
 const DRAW_SECONDS = 1;
@@ -56,29 +46,20 @@ document.addEventListener('contextmenu', (e) => e.preventDefault(), true);
 const tellPanel = (message) => window.webkit.messageHandlers.panel.postMessage(message);
 window.addEventListener('blur', () => tellPanel({ action: 'blur' }));
 window.addEventListener('load', () => tellPanel({ action: 'loaded' }));
-let closing = false;
+// The second frame begins once WebKit has painted the first.
+const tellPainted = (action, opening) =>
+  requestAnimationFrame(() => requestAnimationFrame(() => tellPanel({ action, opening })));
 function drawPanel(opening, w, h, data) {
-  closing = false;
   // The page hears of its window's new size only later, and render() scrolls by it.
   Object.assign(document.documentElement.style, { width: w + 'px', height: h + 'px' });
   const result = render(data);
   document.body.style.opacity = 1;
-  requestAnimationFrame(() => {
-    tellPanel({ action: 'painted', opening });
-    requestAnimationFrame(() => tellPanel({ action: 'drawn', opening }));
-  });
+  tellPainted('drawn', opening);
   return result;
 }
 function blankPanel(opening) {
-  closing = true;
-  requestAnimationFrame(() => {
-    if (!closing) return;
-    document.body.style.opacity = 0;
-    requestAnimationFrame(() => {
-      tellPanel({ action: 'blank', opening });
-      requestAnimationFrame(() => tellPanel({ action: 'blanked', opening }));
-    });
-  });
+  document.body.style.opacity = 0;
+  tellPainted('blanked', opening);
 }`;
 
 let dismissOpen = null; // dismiss() of the panel that is up
@@ -98,7 +79,10 @@ const contains = ({ x, y, w, h }, point) => point.x >= x && point.x < x + w && p
 const screenAt = (point) => hs.screen.all().find((screen) => contains(screen.fullFrame, point)) ?? null;
 
 function focusedScreen() {
-  const screen = hs.window.focusedWindow()?.screen ?? screenAt(hs.mouse.absolutePosition()) ?? hs.screen.primary();
+  const screens = hs.screen.all();
+  // focusedWindow() is a question to the front app, which one display does not need.
+  if (screens.length === 1) return screens[0];
+  const screen = hs.window.focusedWindow()?.screen ?? screenAt(hs.mouse.absolutePosition()) ?? screens[0];
   if (!screen) throw new Error('no screen to show a panel on');
   return screen;
 }
@@ -137,16 +121,18 @@ function pageOf(name) {
 function create({
   name,
   page,
-  radius,
+  size = { w: 1, h: 1 },
   log,
   failure,
   handlers,
+  onLoad = () => {},
   onSeen = () => {},
   onDismiss = () => {},
   onClose = () => {},
 }) {
   const { fail, guarded } = failure;
   let loaded = false;
+  let shownOnce = false;
   let openingId = 0;
   let askedAt = 0;
   let drawDeadline = null;
@@ -159,7 +145,7 @@ function create({
     .onMessage('panel', (message) => guarded(lifecycle, message));
   view.loadHTML(pageOf(page));
   const window = hs.ui
-    .window({ x: 0, y: 0, w: 1, h: 1 })
+    .window({ x: 0, y: 0, w: size.w, h: size.h })
     .titled(false)
     .backgroundColor('clear')
     .level('popUpMenu')
@@ -180,15 +166,15 @@ function create({
     const corner = outerCorner();
     // No display: the next one parks it.
     if (!corner) return;
-    window
-      .allowKeyboardFocus(false)
-      .setFrame({ x: corner.x - 1, y: corner.y - 1 })
-      .show();
+    window.allowKeyboardFocus(false).setFrame({ x: corner.x - 1, y: corner.y - 1 });
+    if (!shownOnce) {
+      window.show();
+      shownOnce = true;
+    }
   }
 
   function afterBlank() {
     stopDeadlines();
-    if (!dismissOpen) glass.hide();
     park();
   }
 
@@ -215,20 +201,17 @@ function create({
     if (action === 'loaded') {
       loaded = true;
       log('page loaded');
+      onLoad();
     } else if (action === 'blur') {
       if (isOpen()) dismiss('lost the keyboard');
     } else if (which !== openingId) {
       log(`${action} opening ${which}, now at ${openingId}: dropped`);
-    } else if (action === 'painted' && isOpen()) {
-      glass.show();
-      log(`painted: opening ${openingId}, in ${Date.now() - askedAt} ms`);
     } else if (action === 'drawn' && isOpen()) {
       stopDeadlines();
       window.show();
-      self.activate(true);
+      self.activate(false);
+      log(`drawn: opening ${openingId}, in ${Date.now() - askedAt} ms`);
       onSeen();
-    } else if (action === 'blank' && !dismissOpen) {
-      glass.hide();
     } else if (action === 'blanked' && !isOpen()) {
       afterBlank();
     }
@@ -270,10 +253,9 @@ function create({
       if (dismissOpen && !isOpen()) dismissOpen(`the ${name} panel opens`);
       previous = before;
       dismissOpen = dismiss;
-      glass.place(at, radius);
       window.allowKeyboardFocus(true).setFrame(at);
       evaluate(`return drawPanel(${current}, ${at.w}, ${at.h}, ${JSON.stringify(data)})`, (result) => {
-        if (current !== openingId) return;
+        if (current !== openingId || !isOpen()) return;
         const place = `${at.w}x${at.h} at (${at.x}, ${at.y})`;
         log(`shown: ${check(result)}, ${place}; in front before: ${previous?.bundleID ?? 'none'}`);
       });

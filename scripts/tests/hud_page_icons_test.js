@@ -71,4 +71,44 @@ test('a Row draws its trailing status symbol as a mask, and omits it when absent
   assert.deepEqual(statuses, [[['row-status symbol', 'url(bell-png)']], [], [], []]);
 });
 
+test('setIcons before the first render warms the icon cache without throwing', () => {
+  const { hud, ids } = makeEnv();
+  hud.setIcons({ 'dark:gh': 'native-dark' });
+  const payload = samplePayload({ icons: {} });
+  Object.assign(payload.panes.all_windows.rows[0], { icon: 'dark:gh', fallbackIcon: 'fallback:gh' });
+  hud.render(payload);
+  const img = ids['pane-body'].querySelectorAll('.row')[0].querySelectorAll('.row-icon')[0];
+  assert.equal(img.src, 'native-dark');
+});
+
+test('setTileBadge updates and clears a rail tile badge while keeping the active tile lit', () => {
+  const { hud, ids } = makeEnv();
+  const payload = samplePayload();
+  payload.rail.push({ id: 'clear_notifications', actionId: 'clear_notifications', key: 'n', title: 'Clear' });
+  hud.render(payload);
+  const litBefore = lit(ids);
+  hud.setTileBadge('clear_notifications', { badge: 3, badgeTone: 'red' });
+  const clearTile = () => ids.rail.children.at(-1);
+  assert.deepEqual(
+    clearTile()
+      .querySelectorAll('.badge')
+      .map((el) => [el.textContent, el.classList.contains('red')]),
+    [['3', true]],
+  );
+  assert.deepEqual(lit(ids), litBefore);
+  hud.setTileBadge('clear_notifications', {});
+  assert.deepEqual(clearTile().querySelectorAll('.badge'), []);
+});
+
+test('render keeps cached shortcuts when omitted from subsequent payloads', () => {
+  const { hud, ids } = makeEnv();
+  hud.render(samplePayload());
+  const second = samplePayload({ activePane: 'shortcuts' });
+  delete second.panes.shortcuts;
+  delete second.colors;
+  delete second.sizes;
+  hud.render(second);
+  assert.equal(ids['pane-body'].querySelectorAll('.sc-row').length, 3);
+});
+
 finish();

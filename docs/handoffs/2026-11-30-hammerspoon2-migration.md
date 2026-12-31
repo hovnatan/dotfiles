@@ -21,12 +21,12 @@ lacks or does unasked, and what stands in for it here: check it again at an upgr
 
 ## Panels
 
-- **No glass, and no native modules.** A process of our own draws it behind the panel:
-  `scripts/macos/glass_backdrop.swift`, driven by `glass.js`.
+- **No Liquid Glass background** (tracked in
+  [Hammerspoon/Hammerspoon2#695](https://github.com/Hammerspoon/Hammerspoon2/issues/695)).
+  Panels draw a solid `--shell-bg` / `--shell-edge` shell in CSS until `hs.ui.window`
+  supports native glass directly.
 - **A hidden page does not paint**, so the next opening would flash the last one's rows.
-  `panel.js` blanks the page before it hides the window.
-- **Windows have no transparency**, and the glass, another process, can be a frame off the
-  page. `panel.js` has it come first and go last, so no rows show without it.
+  `panel.js` blanks the page before parking the window.
 - **The page's `blur` does not always come** when another app is clicked; `panel.js`
   also watches which app comes forward.
 

@@ -67,4 +67,4 @@ const tiles = ({ eye, mic, notifications, lists, appearance }) => [
   { id: 'shortcuts', pane: 'shortcuts', key: '/', title: 'Shortcuts', symbol: SYMBOL.keyboard },
 ];
 
-module.exports = { tiles };
+module.exports = { tiles, notificationsBadge };

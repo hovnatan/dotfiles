@@ -9,8 +9,9 @@
 // it is still there. One on another Space since before Hammerspoon 2 started is missing
 // until that Space is next shown.
 //
-// Finding them took 20 to 47 ms of an opening of the HUD, reading the ones known 3 to 8, so
-// all() only reads: they are found anew by a scan, after what can change which there are.
+// Finding them took 20 to 47 ms of an opening of the HUD, and asking each its title and
+// whether it is minimized 7 to 8 more, so all() answers from what events and scans last
+// told, and asks only the current window and the untracked ones.
 const { run } = require('./run.js');
 
 const DWELL = 2;
@@ -25,8 +26,8 @@ const order = require('./window_order.js').create();
 const filter = hs.windowfilter.create({}).rejectApp('MenuBarAgent');
 
 // Each window found, by id, until it says it has closed: { win, appName, appBundleId,
-// tracked }. Hammerspoon 2 has the tracked ones now, and so tells of their closing; the
-// others are asked.
+// title, isMinimized, tracked }. Hammerspoon 2 has the tracked ones now, and so tells of
+// their closing, title and minimized changes; the others are asked.
 const kept = new Map();
 let scanTimer = null;
 
@@ -62,9 +63,17 @@ const hasClosed = (win) => !hs.power.isScreenLocked && win.role !== 'AXWindow';
 // Also one its app keeps out of sight. The Spaces take 1 ms a window: not for listed().
 const isGone = (win) => hasClosed(win) || (!hs.power.isScreenLocked && win.spaces.length === 0);
 
+const liveState = (win) => ({ title: win.title ?? '', isMinimized: win.isMinimized });
+
 function keep(win) {
   const { name, bundleID } = win.application ?? {};
-  kept.set(win.id, { win, appName: name ?? '', appBundleId: bundleID ?? '', tracked: true });
+  kept.set(win.id, {
+    win,
+    appName: name ?? '',
+    appBundleId: bundleID ?? '',
+    ...liveState(win),
+    tracked: true,
+  });
 }
 
 function scan() {
@@ -80,6 +89,19 @@ function scanSoon() {
 }
 
 filter.on('windowCreated', (win) => guarded(keep, win));
+for (const [event, changed] of [
+  ['windowTitleChanged', (win) => ({ title: win.title ?? '' })],
+  ['windowMinimized', () => ({ isMinimized: true })],
+  ['windowUnminimized', () => ({ isMinimized: false })],
+]) {
+  filter.on(event, (win) =>
+    guarded(() => {
+      const one = kept.get(win.id);
+      if (one) Object.assign(one, changed(win));
+      else keep(win);
+    }),
+  );
+}
 // Closed, or forgotten under the lock screen.
 filter.on('windowRejected', ({ id }) =>
   guarded(() => {
@@ -132,20 +154,18 @@ async function restore() {
 
 guarded(restore);
 
-// Asked of the wanted alone: a title is a question to the window's app.
 function listed(wanted) {
-  return order
-    .sort([...kept.keys()])
-    .map((id) => kept.get(id))
-    .filter((one) => wanted(one) && (one.tracked || !hasClosed(one.win)))
-    .map(({ win, appName, appBundleId }) => ({
-      id: win.id,
-      title: win.title ?? '',
-      appName,
-      appBundleId,
-      isMinimized: win.isMinimized,
-      isCurrent: order.isCurrent(win.id),
-    }));
+  const out = [];
+  for (const id of order.sort([...kept.keys()])) {
+    const one = kept.get(id);
+    if (!wanted(one)) continue;
+    if (!one.tracked && hasClosed(one.win)) continue;
+    const { win, appName, appBundleId } = one;
+    const isCurrent = order.isCurrent(win.id);
+    if (!one.tracked || isCurrent) Object.assign(one, liveState(win));
+    out.push({ id: win.id, title: one.title, appName, appBundleId, isMinimized: one.isMinimized, isCurrent });
+  }
+  return out;
 }
 
 // Every window, e.g. { id: 19321, title: '[vm/api]', appName: 'Ghostty',

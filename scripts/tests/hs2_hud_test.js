@@ -28,15 +28,21 @@ const eye = (extra = {}) => ({
   ...extra,
 });
 
-function setUp({ eyeStatus = eye(), banners = () => [], ...setup } = {}) {
+function setUp({ eyeStatus = eye(), bannerCount = () => 0, ...setup } = {}) {
   ran = [];
+  let count = 0;
+  const refresh = () => {
+    const before = count;
+    count = bannerCount();
+    return count !== before;
+  };
   const hud = ui.load('hud.js', {
     front: CHROME,
     apps: { 21: REX, 22: FINDER, 23: CHROME },
     stubs: {
       'eye_breaks.js': { status: () => eyeStatus, dueBreakNow: () => ran.push('due'), choose: (id) => ran.push(id) },
       'mic_mute.js': { status: () => ({ muted: true, device: 'Desk mic' }), toggle: () => ran.push('mic') },
-      'clear_notifications.js': { bannersIfRunning: () => banners(), clearAll: () => ran.push('clear') },
+      'clear_notifications.js': { count: () => count, refresh, clearAll: () => ran.push('clear') },
       'night_shift.js': { toggle: () => ran.push('night') },
     },
     ...setup,
@@ -161,7 +167,7 @@ test('the pinned apps have a Tile each, the one in front first and once', () => 
 });
 
 test('the rail says how the eye breaks, the microphone and the banners stand', () => {
-  setUp({ banners: () => [1, 2] }).toggle();
+  setUp({ bannerCount: () => 2 }).toggle();
   assert.deepEqual([tile('eye_breaks').badge, tile('eye_breaks').badgeTone], ['12m', undefined]);
   assert.deepEqual([tile('mic_mute').badge, tile('mic_mute').sub], ['muted', 'Desk mic']);
   assert.deepEqual([tile('clear_notifications').badge, tile('clear_notifications').badgeTone], [2, 'red']);
@@ -184,11 +190,7 @@ test('E and T run actions; E does nothing once the eye breaks have stopped', () 
 });
 
 test('banners that cannot be read are marked so, and the HUD still opens', () => {
-  setUp({
-    banners() {
-      throw new Error('no answer');
-    },
-  }).toggle();
+  setUp({ bannerCount: () => null }).toggle();
   assert.equal(tile('clear_notifications').badge, '?');
   assert(!page.parked());
 });
@@ -247,22 +249,83 @@ test("the Shortcuts pane lists the HUD's own keys under HUD", () => {
   for (const keys of ['R', 'C', 'S', 'Q']) assert(own.includes(keys), keys);
 });
 
-test('icons go to the page once; a plain one until the rendered is ready', async () => {
+test('icons pre-warm on page load, and a new app renders on drawn then goes to the page once', async () => {
   const hud = setUp({ windows: wins([101, CHROME], [2, CHROME]) });
-  hud.toggle();
-  answer();
-  assert.match(page.data().icons['fallback:com.google.Chrome'], IMAGE_URL);
-  assert(Object.keys(page.data().icons).some((name) => name.startsWith('symbol:')));
-  assert.equal(world.tasks.length, 0);
-  page.drawn();
-  const task = world.tasks.find(({ path }) => path.endsWith('app_icons.swift'));
-  assert(task.args.includes(CHROME.bundleID));
-  task.finish(0, JSON.stringify({ 'light:com.google.Chrome': 'L', 'dark:com.google.Chrome': 'D' }));
+  const warmTask = world.tasks.find(({ path }) => path.endsWith('/app_icons'));
+  assert(warmTask);
+  assert(warmTask.args.includes(CHROME.bundleID));
+  warmTask.finish(0, JSON.stringify({ 'light:com.google.Chrome': 'L', 'dark:com.google.Chrome': 'D' }));
   await d.settled();
   assert.match(page.calls().at(-1), /^setIcons\(.*"light:com.google.Chrome":"L"/);
+
+  hud.toggle();
+  answer();
+  assert.equal(page.data().icons['fallback:com.google.Chrome'], undefined);
+  assert(Object.keys(page.data().icons).some((name) => name.startsWith('symbol:')));
+  hud.close('test');
+
+  world.windows.push(d.window(301, { application: FINDER }));
+  world.onWindow.windowCreated(world.windows.at(-1));
+  hud.toggle();
+  answer();
+  assert.match(page.data().icons['fallback:com.apple.finder'], IMAGE_URL);
+  assert.equal(world.tasks.length, 1);
+  page.drawn();
+  const nextTask = world.tasks[1];
+  assert(nextTask.path.endsWith('/app_icons'));
+  assert(nextTask.args.includes(FINDER.bundleID));
+  nextTask.finish(0, JSON.stringify({ 'light:com.apple.finder': 'FL', 'dark:com.apple.finder': 'FD' }));
+  await d.settled();
+  assert.match(page.calls().at(-1), /^setIcons\(.*"light:com.apple.finder":"FL"/);
   hud.close('test');
   hud.toggle();
   assert.deepEqual(page.data().icons, {});
+});
+
+test('notification banners refresh off the opening path and push badge updates when changed', () => {
+  let current = 0;
+  let reads = 0;
+  const hud = setUp({
+    bannerCount() {
+      reads += 1;
+      return current;
+    },
+  });
+  const afterLoad = reads;
+  current = 2;
+  hud.toggle();
+  answer();
+  assert.equal(reads, afterLoad, 'opening does not read banners synchronously');
+  assert.equal(tile('clear_notifications').badge, undefined);
+  page.drawn();
+  assert.equal(reads, afterLoad + 1);
+  assert.match(page.calls().at(-1), /^setTileBadge\(...\["clear_notifications",\{"badge":2,"badgeTone":"red"\}\]\)$/);
+  hud.close('test');
+  hud.toggle();
+  assert.deepEqual([tile('clear_notifications').badge, tile('clear_notifications').badgeTone], [2, 'red']);
+});
+
+test('sizes, unchanged colors and static shortcuts are sent once per appearance', () => {
+  const hud = setUp();
+  hud.toggle();
+  answer();
+  assert(page.data().sizes);
+  assert(page.data().colors);
+  assert(page.data().panes.shortcuts);
+  hud.close('test');
+
+  hud.toggle();
+  answer();
+  assert.equal(page.data().sizes, undefined);
+  assert.equal(page.data().colors, undefined);
+  assert.equal(page.data().panes.shortcuts, undefined);
+  hud.close('test');
+
+  world.style = 'dark';
+  hud.toggle();
+  answer();
+  assert.equal(page.data().sizes, undefined);
+  assert(page.data().colors);
 });
 
 finish();

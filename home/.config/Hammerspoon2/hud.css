@@ -1,37 +1,17 @@
 /* Colors and sizes (--mark, --font-title, --row, --rail-w, ...): set by
    render() from ui_theme.js via hud.js. Text is in the system's label
-   colors, which are translucent, so it holds against whatever tints the
-   glass, and follow Light, Dark and Increase Contrast by themselves. */
+   colors, which follow Light, Dark and Increase Contrast by themselves. */
 * {
   box-sizing: border-box;
 }
 :root {
   --hairline: 0.5px solid color-mix(in srgb, var(--border) 60%, transparent);
 }
-html,
-body {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  background: transparent;
-  color-scheme: light dark;
-  overflow: hidden;
-  cursor: default;
-  user-select: none;
-  -webkit-user-select: none;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-}
 #shell {
   display: flex;
   align-items: flex-start;
   gap: var(--gap);
-  height: 100%;
   padding: var(--shell-pad);
-  border-radius: var(--shell-radius);
-  /* The glass behind the panel (glass.js) supplies the shell's frosted
-     fill and specular rim; the transparent border preserves layout inset and
-     lights up in .switching. */
-  border: var(--shell-border) solid transparent;
   transition: border-color 80ms ease;
 }
 #shell.switching {

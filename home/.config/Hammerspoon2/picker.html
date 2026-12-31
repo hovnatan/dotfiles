@@ -14,28 +14,14 @@
 <html>
   <head>
     <meta charset="utf-8" />
+    <link rel="stylesheet" href="panel.css" />
     <style>
       /* Colors and sizes (--selected-fg, --row, --title, ...): set by
          render() from ui_theme.js via picker.js. Text is in the system's
          label colors, as the HUD's is (hud.css). */
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: transparent;
-        color-scheme: light dark;
-        overflow: hidden;
-        cursor: default;
-        user-select: none;
-        -webkit-user-select: none;
-      }
       #list {
-        box-sizing: border-box;
-        height: 100%;
         padding: var(--pad);
-        border-radius: var(--shell-radius);
         overflow-y: auto;
-        font-family: -apple-system, sans-serif;
       }
       .row {
         box-sizing: border-box;
@@ -72,7 +58,7 @@
     </style>
   </head>
   <body>
-    <div id="list"></div>
+    <div id="list" class="shell"></div>
     <script>
       const list = document.getElementById("list");
       let rows = [];

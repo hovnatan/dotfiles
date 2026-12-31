@@ -88,6 +88,19 @@ test('banners: those that stay are named, and no Notification Center is alerted'
   assert.match(world.alerts[0], /not running/);
 });
 
+test('banners: the count is of the last reading, none once cleared, null when unreadable', () => {
+  const module = loadBanners([banner(ALERT, 'mail'), banner(STACK, 'chat')]);
+  assert.equal(module.count(), 0);
+  assert.deepEqual([module.refresh(), module.count(), module.refresh()], [true, 2, false]);
+  world.hotkeys['alt+0'].pressed();
+  assert.equal(module.count(), 0);
+  hs.application.matchingBundleID = () => {
+    throw new Error('no answer');
+  };
+  assert.deepEqual([module.refresh(), module.count()], [true, null]);
+  assert(d.logged('could not be read: no answer'));
+});
+
 test('toasts: each goes under those still up, takes no click, and goes in its time', () => {
   const toast = ui.load('toast.js');
   const first = toast.show('one', { seconds: 5 });

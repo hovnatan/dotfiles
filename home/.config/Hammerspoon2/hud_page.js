@@ -445,17 +445,18 @@ function initHud(doc, win) {
   }
 
   function render(data) {
-    for (const [name, val] of Object.entries(data.colors)) {
+    // Colors, sizes and the shortcuts pane come only when they have changed.
+    for (const [name, val] of Object.entries(data.colors ?? {})) {
       doc.documentElement.style.setProperty(`--${name}`, val);
     }
-    for (const [name, px] of Object.entries(data.sizes)) {
+    for (const [name, px] of Object.entries(data.sizes ?? {})) {
       doc.documentElement.style.setProperty(`--${name}`, `${px}px`);
     }
     if (data.icons) {
       Object.assign(iconCache, data.icons);
     }
     state.rail = data.rail || [];
-    state.panes = data.panes || {};
+    state.panes = { shortcuts: state.panes.shortcuts, ...data.panes };
     state.keys = data.keys || {};
     state.switchMode = data.switchMode || null;
     hoverArmed = false;
@@ -468,12 +469,23 @@ function initHud(doc, win) {
     return { rail: state.rail.length, pane: activePane() };
   }
 
-  function setIcons(icons) {
-    Object.assign(iconCache, icons);
+  function redrawRail() {
     renderRail();
     tileEls[state.tile]?.classList.add('active');
+  }
+
+  function setIcons(icons) {
+    Object.assign(iconCache, icons);
+    redrawRail();
     const pane = state.panes[activePane()];
     if (pane?.kind === 'list') renderBodyAt(state.selected, paneBodyEl.scrollTop);
+  }
+
+  function setTileBadge(id, { badge, badgeTone }) {
+    const tile = state.rail.find((t) => t.id === id);
+    if (!tile) return;
+    Object.assign(tile, { badge, badgeTone });
+    redrawRail();
   }
 
   function cycleTile(delta) {
@@ -548,7 +560,7 @@ function initHud(doc, win) {
     e.preventDefault();
   });
 
-  return { render, setIcons, moveSelection, commit, startSearch };
+  return { render, setIcons, setTileBadge, moveSelection, commit, startSearch };
 }
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {

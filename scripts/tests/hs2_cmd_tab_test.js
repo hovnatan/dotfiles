@@ -25,7 +25,7 @@ function setUp(setup = {}) {
         dueBreakNow() {},
       },
       'mic_mute.js': { status: () => ({ muted: false, device: 'mic' }), toggle() {} },
-      'clear_notifications.js': { bannersIfRunning: () => null, clearAll() {} },
+      'clear_notifications.js': { count: () => 0, refresh: () => false, clearAll() {} },
     },
     ...setup,
   });

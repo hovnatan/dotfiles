@@ -2,7 +2,8 @@
 // keys that run an action whatever Tile is active, and the icons it does not hold yet.
 //
 //   const { payload, frontPane } = build({ app: { bundle, name }, windows: windows.all() })
-//   sent(payload.icons)     once the page has them
+//   sentPayload(payload)    once the page has it: what it keeps is left out of the next
+//   sentIcons(urls)         once the page has icons that came apart from a payload
 const chrome = require('./chrome.js');
 const clearNotifications = require('./clear_notifications.js');
 const eyeBreaks = require('./eye_breaks.js');
@@ -27,15 +28,21 @@ const WINDOW_PANES = new Set(['app_windows', 'all_windows', ...PINNED.map(({ pan
 
 const previousRow = (list) => (windows.leadsWithCurrent(list) && list.length >= 2 ? 1 : 0);
 
-function create({ log, icons, sessions }) {
+function create({ icons, sessions }) {
   const pageIcons = new Map();
+  const pageParts = new Map();
 
-  function notificationCount() {
-    try {
-      return clearNotifications.bannersIfRunning()?.length ?? 0;
-    } catch (err) {
-      log(`the notification banners could not be read: ${err.message}`);
-      return null;
+  const unsent = (parts) =>
+    Object.fromEntries(Object.entries(parts).filter(([name, part]) => pageParts.get(name) !== JSON.stringify(part)));
+
+  function sentIcons(urls) {
+    for (const [key, url] of Object.entries(urls)) pageIcons.set(key, url);
+  }
+
+  function sentPayload({ icons: urls, colors, sizes, panes: { shortcuts: keys } }) {
+    sentIcons(urls);
+    for (const [name, part] of Object.entries({ colors, sizes, shortcuts: keys })) {
+      if (part) pageParts.set(name, JSON.stringify(part));
     }
   }
 
@@ -83,35 +90,37 @@ function create({ log, icons, sessions }) {
         selected: 0,
         rows: eye.rows,
       },
-      shortcuts: {
-        kind: 'shortcuts',
-        searchTitle: 'Shortcuts',
-        opensInSearch: true,
-        rows: shortcuts.list().map((shortcut) => ({ ...shortcut, disabled: true })),
-      },
+      ...unsent({
+        shortcuts: {
+          kind: 'shortcuts',
+          searchTitle: 'Shortcuts',
+          opensInSearch: true,
+          rows: shortcuts.list().map((shortcut) => ({ ...shortcut, disabled: true })),
+        },
+      }),
     };
     for (const list of lists) {
       panes[list.pane] = pane(`${list.name} Windows`, `No ${list.name} windows`, list.windows);
     }
     const bundles = new Set([...lists.map(({ bundle }) => bundle), ...all.map((win) => win.appBundleId)]);
     const payload = {
-      rail: rail.tiles({ eye, mic: micMute.status(), notifications: notificationCount(), lists, appearance }),
+      rail: rail.tiles({
+        eye,
+        mic: micMute.status(),
+        notifications: clearNotifications.count(),
+        lists,
+        appearance,
+      }),
       panes,
       keys: actionKeys(eye),
       activePane: front.windows.length >= 2 ? front.pane : 'all_windows',
       icons: newIcons([...bundles].filter(Boolean), appearance),
-      colors: theme.palette(appearance),
-      sizes: theme.hud.sizes,
+      ...unsent({ colors: theme.palette(appearance), sizes: theme.hud.sizes }),
     };
     return { payload, frontPane: front.pane };
   }
 
-  return {
-    build,
-    sent(urls) {
-      for (const [key, url] of Object.entries(urls)) pageIcons.set(key, url);
-    },
-  };
+  return { build, sentIcons, sentPayload };
 }
 
 module.exports = { create, PINNED, WINDOW_PANES };

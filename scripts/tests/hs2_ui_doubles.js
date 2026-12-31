@@ -4,7 +4,6 @@
 //
 //   ui.load('hud.js', { ... })
 //   world.page     { html, messages, scripts, evals, frame, shown }   the last webview
-//   world.glass    what the glass helper was told
 //   world.hotkeys  { 'alt+m': { pressed, released } }
 const d = require('./hs2_doubles.js');
 const { world } = d;
@@ -115,17 +114,10 @@ function extend(hs) {
   Object.assign(hs.screen, {
     all: () => world.screens,
     main: () => world.screens[0] ?? null,
-    primary: () => world.screens[0] ?? null,
   });
   hs.ui.webview = webview;
   hs.ui.window = window;
   hs.canvas = { create: canvas };
-  hs.task.create = (path, _args, ended) => {
-    const task = { path, ended, pid: 500, start: () => task };
-    task.sendInput = (text) => world.glass.push(JSON.parse(text));
-    world.helpers.push(task);
-    return task;
-  };
   hs.timer.doEvery = (seconds, fn) => {
     const timer = hs.timer.doAfter(seconds, fn);
     timer.repeats = true;
@@ -200,7 +192,7 @@ function extend(hs) {
   };
   const { exists, read } = hs.fs;
   const real = (file) => file.startsWith(d.config);
-  hs.fs.exists = (file) => real(file) || file.endsWith('/glass_backdrop') || exists(file);
+  hs.fs.exists = (file) => real(file) || file.includes('/.local/share/hammerspoon2/') || exists(file);
   hs.fs.read = (file) => (real(file) ? require('node:fs').readFileSync(file, 'utf8') : read(file));
 }
 
@@ -209,8 +201,6 @@ const load = (module, setup = {}) =>
     extend,
     apps: {},
     screens: [SCREEN],
-    glass: [],
-    helpers: [],
     canvases: [],
     hotkeys: {},
     takenKeys: [],
@@ -243,12 +233,7 @@ const page = {
     const { body } = world.page.evals.findLast((one) => one.body.includes('drawPanel'));
     return JSON.parse(body.slice(body.indexOf('{'), -1));
   },
-  painted: (opening = page.opening()) => world.page.messages.panel({ action: 'painted', opening }),
-  drawn(opening = page.opening()) {
-    page.painted(opening);
-    world.page.messages.panel({ action: 'drawn', opening });
-  },
-  blank: (opening = page.opening()) => world.page.messages.panel({ action: 'blank', opening }),
+  drawn: (opening = page.opening()) => world.page.messages.panel({ action: 'drawn', opening }),
   blanked: (opening = page.opening()) => world.page.messages.panel({ action: 'blanked', opening }),
   parked(one = world.page) {
     const { x, y } = one.frame;

@@ -21,6 +21,7 @@ const { fail, guarded } = require('./failure.js').create('clear_notifications', 
 const shortcuts = require('./shortcuts.js');
 
 let timer = null;
+let count = 0; // null when the banners could not be read
 
 // A stack counts as one banner; its children are its texts, not further banners.
 const bannersIn = (element) =>
@@ -32,6 +33,17 @@ function bannersIfRunning() {
   const app = hs.application.matchingBundleID(BUNDLE_ID)?.axElement();
   if (!app) return null;
   return (app.attributeValue('AXWindows') ?? []).flatMap((window) => bannersIn(window));
+}
+
+function refresh() {
+  const before = count;
+  try {
+    count = bannersIfRunning()?.length ?? 0;
+  } catch (err) {
+    log(`the notification banners could not be read: ${err.message}`);
+    count = null;
+  }
+  return count !== before;
 }
 
 function press(banner) {
@@ -55,6 +67,7 @@ function pass(n) {
     fail(`${banners.length} banner(s) left after ${MAX_PASSES} passes: ${left}`);
   }
   for (const banner of banners) press(banner);
+  count = 0;
   timer = hs.timer.doAfter(PASS_DELAY, () => guarded(pass, n + 1));
 }
 
@@ -65,4 +78,4 @@ function clearAll() {
 
 shortcuts.bind(['alt'], '0', { group: 'Global', desc: 'Clear all notifications' }, () => guarded(clearAll));
 
-module.exports = { clearAll, bannersIfRunning };
+module.exports = { clearAll, bannersIfRunning, refresh, count: () => count };

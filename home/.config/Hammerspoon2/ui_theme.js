@@ -1,6 +1,9 @@
 // Sizes and colors of what Hammerspoon draws: the HUD, the picker, toasts, menu-bar pills
 // and the eye breaks. No hs calls but in appearance().
 
+const SHELL_BORDER = 0.5;
+const shellRadius = (inner, pad) => inner + pad + SHELL_BORDER;
+
 // The HUD's CSS variables, in px: 17 pt row titles over 15 pt details, as Spotlight's
 // results have, and HUD_ROWS whole rows.
 const HUD_ROWS = 8;
@@ -14,7 +17,7 @@ const hudSizes = {
   'font-tag': 13.5,
   'font-sub': 13,
   'font-micro': 12.5,
-  'shell-border': 0.5,
+  'shell-border': SHELL_BORDER,
   'shell-pad': 10,
   'tile-radius': 10,
   'rail-w': 298,
@@ -38,7 +41,7 @@ const hudSizes = {
 hudSizes['icon-inset'] = (hudSizes.icon * 100) / 1024;
 hudSizes['icon-corner'] = (hudSizes.icon * 185) / 1024;
 hudSizes['pane-h'] = hudSizes.header + 2 * hudSizes['body-pad'] + HUD_ROWS * hudSizes.row;
-hudSizes['shell-radius'] = hudSizes['tile-radius'] + hudSizes['shell-pad'] + hudSizes['shell-border'];
+hudSizes['shell-radius'] = shellRadius(hudSizes['tile-radius'], hudSizes['shell-pad']);
 
 const hud = {
   paneW: 540,
@@ -48,17 +51,17 @@ const hud = {
   sizes: hudSizes,
 };
 
-const pickerSizes = { pad: 6, row: 56, 'row-radius': 8, title: 15.5, detail: 13 };
-pickerSizes['shell-radius'] = pickerSizes['row-radius'] + pickerSizes.pad;
+const pickerSizes = { pad: 6, 'shell-border': SHELL_BORDER, row: 56, 'row-radius': 8, title: 15.5, detail: 13 };
+pickerSizes['shell-radius'] = shellRadius(pickerSizes['row-radius'], pickerSizes.pad);
 const picker = { sizes: pickerSizes };
 
 const toast = { textSize: 16, padding: 14, radius: 12, strokeWidth: 2 };
 
 const edgeTab = { w: 76, h: 30, pad: 6, radius: 8, text: 14.5, idleText: 12, idleH: 15 };
 
-// The CSS custom properties of hud.css and picker.html, whose text is in the system's
-// label colors and not from here, and the toasts' tones. surface, sub and meta are the
-// break screen's, which is dark in either appearance.
+// The CSS custom properties of panel.css, hud.css and picker.html, whose text is in the
+// system's label colors and not from here, and the toasts' tones. surface, sub and meta
+// are the break screen's, which is dark in either appearance.
 const PALETTES = {
   dark: {
     'shell-bg': '#222224',
