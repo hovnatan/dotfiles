@@ -1,79 +1,59 @@
 # shellcheck shell=bash
 #
-# private.sh -- setup_user_symlinks.sh's part for the private companion
-# repos: what each one links in when it is cloned.
-
-# Private companion repos, both OPTIONAL: a machine without a clone still
-# installs cleanly, it just goes without what that clone carries.
+# private.sh -- setup_user_symlinks.sh's part for the private companion repos
+# (scripts/lib/private_repos.sh lists them): what each one links in when it is
+# cloned. A machine without a clone goes without what that one carries.
 #
-#   ~/.dotfiles-private      personal: the hunspell word list, Pushover credentials
-#                            (home/.config/pushover/), and
-#                            machines/<name>/home/, files for one machine only
-#   ~/.hov-dotfiles-private  work: claude-worklog (the work log routine),
-#                            anything naming an internal document or host
+#   <repo>/home/.config/<dir>/      -> ~/.config/<dir>, whole
+#   <repo>/home/<path>              -> ~/<path>, file by file
+#   <repo>/home/.agents/skills/     linked by skills.sh
+#   <repo>/machines/<name>/home/    the same two, for one machine only; its
+#                                   ~/.config/<dir> replaces the repo's shared one
 #
-# Each mirrors $HOME under home/, like this repo; every home/.config/<dir>
-# in either is linked whole into ~/.config, and in the work repo every other
-# file is linked to its own path (link_private_files).
+# Two repos that hold the same path are a mistake: the first keeps it.
 link_private_config() {
-  local repo=$1 d
-  for d in "$repo"/home/.config/*/; do
+  local repo=$1 home=$2 d name holder
+  for d in "$home"/.config/*/; do
     [ -d "$d" ] || continue
-    link_dir "${d%/}" ~/.config/"$(basename "$d")" "move its contents into $repo and re-run"
+    name=$(basename "$d")
+    if holder=$(earlier_repo_with "$repo" ".config/$name"); then
+      warn "${d%/} is not linked, as $holder has that directory too; keep one and re-run"
+      continue
+    fi
+    link_dir "${d%/}" ~/.config/"$name" "move its contents into $repo and re-run"
   done
 }
 
-# Files elsewhere under home/ are linked one by one to the same path under
-# $HOME, creating parent directories, e.g. a project's .claude settings:
-#   <repo>/home/<dir>/.claude/settings.local.json -> ~/<dir>/.claude/settings.local.json
 link_private_files() {
-  local repo=$1 f
+  local repo=$1 home=$2 f holder
   while IFS= read -r -d '' f; do
-    link_file "$f" ~/"${f#"$repo"/home/}" "merge it into $f, delete it and re-run"
-  done < <(find "$repo"/home -path "$repo/home/.config" -prune -o -type f -print0)
+    if holder=$(earlier_repo_with "$repo" "${f#"$home"/}"); then
+      warn "$f is not linked, as $holder has that file too; keep one and re-run"
+      continue
+    fi
+    link_file "$f" ~/"${f#"$home"/}" "merge it into $f, delete it and re-run"
+  done < <(find "$home" \( -path "$home/.config" -o -path "$home/.agents/skills" -o -name .DS_Store \) -prune -o -type f -print0)
 }
 
-if [ -d ~/.dotfiles-private/home ]; then
-  # Hunspell personal word list (technical terms). The name matches the en_US
-  # dictionary so hunspell finds it by default; WORDLIST in .profile.shared
-  # points here too, covering other locales. Interactive saves write through
-  # the link.
-  link_file ~/.dotfiles-private/home/.hunspell_en_US ~/.hunspell_en_US \
-    "append its words to ~/.dotfiles-private/home/.hunspell_en_US, delete it and re-run"
+machine_found=
+for repo in "${PRIVATE_REPOS[@]}"; do
+  if [ ! -d "$repo" ]; then
+    echo "$repo not cloned (optional)"
+    continue
+  fi
+  # shellcheck disable=SC2154 # helpers.sh sets machine
+  for private_home in "$repo/home" "$repo/machines/$machine/home"; do
+    [ -d "$private_home" ] || continue
+    [ "$private_home" = "$repo/home" ] || machine_found=1
+    link_private_config "$repo" "$private_home"
+    link_private_files "$repo" "$private_home"
+  done
+done
+[ -n "$machine_found" ] || echo "no private repo has files for this machine (machines/$machine/home)"
 
-  # The same list is nvim's spellfile (core/options.lua), so zg and a
-  # hunspell save add to one list. nvim wants the name to end in
-  # .utf-8.add, hence a second link rather than ~/.hunspell_en_US itself;
-  # its compiled .spl lands next to this link, outside every repo. A real
-  # file here holds words zg added before the link - merge them first.
+# nvim wants the name to end in .utf-8.add; its compiled .spl lands next to this
+# link, outside every repo.
+if [ -f ~/.dotfiles-private/home/.hunspell_en_US ]; then
   link_file ~/.dotfiles-private/home/.hunspell_en_US ~/.local/share/nvim/spell/en.utf-8.add \
     "append its words to ~/.dotfiles-private/home/.hunspell_en_US, delete it and re-run"
-
-  link_private_config ~/.dotfiles-private
-
-  # Per-machine files: machines/<name>/home/ mirrors $HOME for one machine
-  # only (its ssh hosts in ~/.ssh/local_config, Hammerspoon's Chrome
-  # profiles), linked one by one; and its home/.config/<dir> whole, like the
-  # shared ones above, which a machine's own replaces. <name> is the Mac's
-  # LocalHostName (Sharing
-  # settings; `hostname` there can be a generic "Mac") or `hostname -s`
-  # elsewhere. A machine without a directory has none. Until 2026-11-16
-  # these were links into Dropbox, which a launchd job cannot read: macOS
-  # holds its open() forever.
-  machine=$(private_machine_dir)
-  if [ -d ~/.dotfiles-private/machines/"$machine"/home ]; then
-    link_private_config ~/.dotfiles-private/machines/"$machine"
-    link_private_files ~/.dotfiles-private/machines/"$machine"
-  else
-    echo "no per-machine files for $machine (~/.dotfiles-private/machines/$machine/home)"
-  fi
-else
-  echo "$HOME/.dotfiles-private not cloned - hunspell and nvim have no personal word list"
-fi
-
-if [ -d ~/.hov-dotfiles-private/home ]; then
-  link_private_config ~/.hov-dotfiles-private
-  link_private_files ~/.hov-dotfiles-private
-else
-  echo "$HOME/.hov-dotfiles-private not cloned - no work log routine"
 fi

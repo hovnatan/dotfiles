@@ -6,8 +6,8 @@
 # home/.zshrc.shared.
 #
 #   origin/main --fetch, ff-only--> ~/.dotfiles -------------------.
-#   origin/main --fetch, ff-only--> ~/.dotfiles-private (opt) ------+
-#   origin/main --fetch, ff-only--> ~/.hov-dotfiles-private (opt) --+
+#   origin/main --fetch, ff-only--> each private repo cloned here --+
+#                                   (scripts/lib/private_repos.sh)  |
 #                                                                  v
 #                                       scripts/setup_user_symlinks.sh
 #                                                                  v
@@ -34,6 +34,8 @@ set -euo pipefail
 
 # shellcheck source=scripts/lib/os_release.sh
 . "$(dirname "$0")/lib/os_release.sh"
+# shellcheck source=scripts/lib/private_repos.sh
+. "$(dirname "$0")/lib/private_repos.sh"
 
 update_repo() {
   local dir=$1
@@ -176,10 +178,8 @@ nvim_plugins_apply() {
 main() {
   update_repo ~/.dotfiles
 
-  # Optional private companion repos, personal and work; either may be
-  # absent by design.
   local repo
-  for repo in ~/.dotfiles-private ~/.hov-dotfiles-private; do
+  for repo in "${PRIVATE_REPOS[@]}"; do
     if [ -d "$repo/.git" ]; then
       update_repo "$repo"
     fi

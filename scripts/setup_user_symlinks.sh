@@ -10,8 +10,6 @@
 # non-zero at the end, rather than leaving the rest of the machine
 # half-installed over one unrelated file.
 
-# The rest is in parts by topic (setup_user_symlinks.d/), sourced below in
-# this order so they share warn(), private_machine_dir(), link_dir() and link_file().
 parts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/setup_user_symlinks.d
 part() {
   [ -f "$parts/$1.sh" ] || {
@@ -23,45 +21,7 @@ part() {
 }
 
 failed=0
-warn() {
-  echo -e "\033[33mwarning: $*\033[0m" >&2
-  failed=1
-}
-
-private_machine_dir() {
-  if [ "$(uname)" = Darwin ]; then
-    scutil --get LocalHostName
-  else
-    hostname -s
-  fi
-}
-
-# -n, as without it a re-run would follow the link and drop a second one
-# inside the repo. Even so ln would drop the link inside a real directory of
-# that name.
-link_dir() {
-  local source=$1 link=$2 advice=$3
-  if [ -d "$link" ] && [ ! -L "$link" ] && ! rmdir "$link" 2>/dev/null; then
-    warn "$link is a real directory, not a symlink; $advice"
-    return 1
-  fi
-  if ! mkdir -p "$(dirname "$link")" || ! ln -sfn "$source" "$link"; then
-    warn "could not link $link (message above)"
-    return 1
-  fi
-}
-
-link_file() {
-  local source=$1 link=$2 advice=$3
-  if [ -e "$link" ] && [ ! -L "$link" ]; then
-    warn "$link is a real file, not a symlink; $advice"
-    return 1
-  fi
-  if ! mkdir -p "$(dirname "$link")" || ! ln -sfn "$source" "$link"; then
-    warn "could not link $link (message above)"
-    return 1
-  fi
-}
+part helpers
 
 cd ~ || exit 1
 
@@ -146,6 +106,7 @@ mkdir -p ~/opt
 mkdir -p ~/.local/bin
 
 part agents
+part skills
 part private
 part configs
 part macos

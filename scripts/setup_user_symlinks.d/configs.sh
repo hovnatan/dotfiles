@@ -85,13 +85,12 @@ fi
 # AgentsView config: ~/.agentsview/config.toml stays a machine-local file
 # because AgentsView writes generated auth_token / cursor_secret and UI
 # settings there.
-machine=$(private_machine_dir)
 agentsview_sources=()
-for agentsview_src in \
-  ~/.dotfiles-private/agentsview/remote_hosts.toml \
-  ~/.dotfiles-private/machines/"$machine"/agentsview/remote_hosts.toml \
-  ~/.hov-dotfiles-private/agentsview/remote_hosts.toml; do
-  [ -f "$agentsview_src" ] && agentsview_sources+=("$agentsview_src")
+for repo in "${PRIVATE_REPOS[@]}"; do
+  # shellcheck disable=SC2154 # helpers.sh sets machine
+  for agentsview_src in "$repo"/agentsview/remote_hosts.toml "$repo/machines/$machine"/agentsview/remote_hosts.toml; do
+    [ -f "$agentsview_src" ] && agentsview_sources+=("$agentsview_src")
+  done
 done
 if command -v agentsview >/dev/null || [ -d /Applications/AgentsView.app ] || [ -f ~/.agentsview/config.toml ]; then
   if agentsview_out=$(python3 ~/.dotfiles/scripts/agentsview_config_merge.py \

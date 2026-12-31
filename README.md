@@ -14,8 +14,9 @@ environment every login shell reads, bash or zsh).
 installed under whatever name each tool reads; `scripts/setup_user_symlinks.sh`
 lists the links and why each name. Edit that file; every tool sees the change.
 Situational policy (remote runs, pushover) lives in skills under
-`home/.agents/skills/`, linked into Claude Code (`~/.claude/skills`), and into
-`~/.agents/skills`, which Codex and Antigravity read.
+`home/.agents/skills/`, here and in the private repos. The installer links each
+one into `~/.claude/skills` for Claude Code and `~/.agents/skills` for Codex and
+Antigravity, so a new skill needs a `dotup`.
 
 Everything outside `home/` is repo tooling that never lands in `$HOME`:
 `scripts/` (the executables, invoked by absolute path; a script only one skill
@@ -46,18 +47,17 @@ dotup            # alias for ~/.dotfiles/scripts/update.sh
 ```
 
 It fast-forwards `~/.dotfiles` (and the private repos `~/.dotfiles-private` and
-`~/.hov-dotfiles-private` when cloned) from origin, prints the pulled commit
-range, re-runs `setup_user_symlinks.sh` so new files get linked (and a missing
-agent CLI installed; see "Nix packages"), reports
-Brewfile drift (macOS) or Aptfile drift (Ubuntu; see "Apt packages"), applies
-the pinned Nix package set (where Nix is installed; see "Nix packages"), puts
-nvim's plugins at the commits in `nvim-pack-lock.json` (where nvim is installed),
-and lists what to reload (tmux, Hammerspoon, open shells). Dirty tracked files are
-stashed around the pull and popped after; a pop conflict stops the run with the
-paths listed and the stash kept. Local commits not on origin make it refuse:
-push or rebase them first. The installer is safe to re-run; anything that needs
-a decision (a real directory where a skill link belongs) is reported as a
-warning and makes the run exit non-zero once the rest is done.
+`~/.hov-dotfiles-private` when cloned) from origin, prints the pulled commit range,
+re-runs `setup_user_symlinks.sh` so new files get linked (and a missing agent CLI
+installed; see "Nix packages"), reports Brewfile drift (macOS) or Aptfile drift (Ubuntu;
+see "Apt packages"), applies the pinned Nix package set (where Nix is installed; see
+"Nix packages"), puts nvim's plugins at the commits in `nvim-pack-lock.json` (where nvim
+is installed), and lists what to reload (tmux, Hammerspoon, open shells). Dirty tracked
+files are stashed around the pull and popped after; a pop conflict stops the run with
+the paths listed and the stash kept. Local commits not on origin make it refuse: push or
+rebase them first. The installer is safe to re-run; anything that needs a decision (a
+real directory where a skill link belongs) is reported as a warning and makes the run
+exit non-zero once the rest is done.
 
 ## Colour theme
 

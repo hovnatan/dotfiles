@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 #
 # agents.sh -- setup_user_symlinks.sh's part for the coding agents: their
-# global instructions, Claude Code's settings and themes, the skills folder
-# every agent reads, and claude, codex, agy and pi (installed; codex, agy and
-# pi also configured).
+# global instructions, Claude Code's settings and themes, and claude, codex,
+# agy and pi (installed; codex, agy and pi also configured). Their skills are
+# in skills.sh.
 
 # Global agent instructions: one canonical file,
 # home/AGENTS_global_instructions.md, installed under whatever name each tool
@@ -45,77 +45,6 @@ link_dir ~/.dotfiles/home/.claude/themes ~/.claude/themes \
 case "$(readlink ~/.claude/themes/gruvbox.json || true)" in
   gruvbox-light.json | gruvbox-dark.json) rm ~/.claude/themes/gruvbox.json ;;
 esac
-
-# Skills, for every agent. The real folder is home/.agents/skills/ in this repo:
-#   ~/.agents/skills   Codex, Antigravity (agy since 1.5.16, and the app), and
-#                      any tool that follows that convention
-#   ~/.claude/skills   Claude Code: a real directory with one link per skill, so
-#                      its own synced/ account-skill cache stays out of this
-#                      checkout and out of Codex's recursive ~/.agents/skills
-#                      scan
-#
-# Where each skill comes from (keep this the only place that says so):
-#   own       home/.agents/skills/<name>/, written here. A manager's own
-#             skill is in its folder instead, not linked:
-#             claude_{rex,tmux}_session/.claude/skills/.
-#   rex       home/.agents/skills/rex/, written by `rex skill setup`, which
-#             also updates it: never edit it by hand.
-#   agentsview  agentsview-finding-history, written below by `agentsview
-#             skills install` where AgentsView is installed. Claude Code gets
-#             its own variant, a real directory in ~/.claude/skills; the other
-#             agents' lands in home/.agents/skills/ and git ignores it.
-#   plugin    Matt Pocock's (mattpocock/skills), as a plugin in each agent, so
-#             they have a namespace (mattpocock-skills:tdd) and leave Claude
-#             Code its own /code-review: declared for Claude Code in
-#             home/.claude/settings.json, installed for codex and agy below.
-#             Not @claude-plugins-official: that catalog's pin lagged upstream
-#             by weeks. Never copy them into the skills folder: a copy stops
-#             updating.
-skills=~/.dotfiles/home/.agents/skills
-link_dir "$skills" ~/.agents/skills "move its skills into $skills or delete them, remove it and re-run"
-
-# Until 2026-12-23 Antigravity had a link of its own, and skills.json pointed it
-# at Claude Code's checkout of Matt Pocock's skills. Delete this after
-# 2027-01-31, every machine has run it by then.
-if [ "$(readlink ~/.gemini/config/skills)" = "$skills" ]; then
-  rm ~/.gemini/config/skills
-fi
-if grep -qs 'plugins/marketplaces/mattpocock/' ~/.gemini/config/skills.json; then
-  rm ~/.gemini/config/skills.json
-fi
-
-if [ -L ~/.claude/skills ]; then
-  if [ "$(readlink ~/.claude/skills)" = "$skills" ]; then
-    rm ~/.claude/skills
-  else
-    warn "$HOME/.claude/skills is a symlink, not a real directory; remove it and re-run"
-  fi
-fi
-if [ ! -L ~/.claude/skills ]; then
-  mkdir -p ~/.claude/skills
-  for skill in "$skills"/*/; do
-    [ -f "${skill}SKILL.md" ] || continue
-    [ "$(basename "$skill")" != agentsview-finding-history ] || continue
-    link_dir "${skill%/}" ~/.claude/skills/"$(basename "$skill")" "remove or move it, then re-run"
-  done
-  for old in ~/.claude/skills/*; do
-    [ -L "$old" ] && [ ! -e "$old" ] || continue
-    case $(readlink "$old") in
-      "$HOME"/.dotfiles/home/.agents/skills/*)
-        rm "$old" && echo "removed $old (its skill left the repo)"
-        ;;
-    esac
-  done
-  if command -v agentsview >/dev/null; then
-    if agentsview_skills=$(agentsview skills install 2>&1); then
-      # Only what changed: not the "up to date" lines, nor the setup tips.
-      sed -n -e '/^up to date /d' -e "\\|$HOME/|p" <<<"$agentsview_skills"
-    else
-      echo "$agentsview_skills" >&2
-      warn "agentsview skills install failed (message above)"
-    fi
-  fi
-fi
 
 # claude, codex, agy and pi -- each from its vendor's installer rather than
 # nix/flake.nix: the binary it puts in ~/.local/bin updates itself, which a

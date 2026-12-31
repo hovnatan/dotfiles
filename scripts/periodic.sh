@@ -5,7 +5,7 @@
 #
 #   launchd, hourly --> periodic.sh
 #     for each task in <repo>/scripts/periodic/*.sh of
-#         ~/.dotfiles, ~/.dotfiles-private, ~/.hov-dotfiles-private
+#         ~/.dotfiles and the private repos (scripts/lib/private_repos.sh)
 #       due?  now - last success >= its `# period:`     (never run: due)
 #         no  -> skip, silently
 #         yes -> run it under its `# timeout:` (default 1h)
@@ -45,6 +45,8 @@ set -uo pipefail
 . "$(dirname "$0")/lib/event_log.sh"
 # shellcheck source=scripts/lib/notify.sh
 . "$(dirname "$0")/lib/notify.sh"
+# shellcheck source=scripts/lib/private_repos.sh
+. "$(dirname "$0")/lib/private_repos.sh"
 event_log_daily periodic || exit 1
 LOG_DIR=$(dirname "$EVENT_LOG_FILE")
 
@@ -52,8 +54,7 @@ STATE=${XDG_STATE_HOME:-$HOME/.local/state}/periodic
 mkdir -p "$STATE"
 TASK_DIRS=(
   "$HOME/.dotfiles/scripts/periodic"
-  "$HOME/.dotfiles-private/scripts/periodic"
-  "$HOME/.hov-dotfiles-private/scripts/periodic"
+  "${PRIVATE_REPOS[@]/%//scripts/periodic}"
 )
 DEFAULT_TIMEOUT=3600
 

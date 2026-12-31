@@ -40,13 +40,12 @@ It is kept short on purpose - every line here is paid on every session.
   A shell test sources `scripts/tests/lib.sh`
   (its header lists what it gives; a tmux client is `pty_client.py`). Tests
   are safe beside live sessions.
-- This repo is public, commit messages included. Host names, IPs, tailnet
-  names and internal documents go in the private repos (`~/.dotfiles-private`
-  personal, with each machine's own files such as `~/.ssh/local_config`;
-  `~/.hov-dotfiles-private` work; see GLOSSARY.md) or in machine-local state
-  (fish universal variables);
-  tracked files and commits use placeholders (`<host>`, `vm`). Removing one
-  after a push means rewriting history and force-pushing.
+- This repo is public, commit messages included. Host names, IPs, tailnet names and
+  internal documents go in the private repos (`~/.dotfiles-private` personal,
+  `~/.hov-dotfiles-private` work, which colleagues can read; each with its machines'
+  own files such as `~/.ssh/local_config*`; see GLOSSARY.md) or in machine-local state
+  (fish universal variables); tracked files and commits use placeholders (`<host>`,
+  `vm`). Removing one after a push means rewriting history and force-pushing.
 - `scripts/check.sh` runs every check CI runs. The `pre-push` hook runs its lint
   alone (`check.sh lint`, seconds; `scripts/git-hooks/`, wired by the installer): when
   it stops a push, fix what it names and push again. The `pre-commit` hook runs
