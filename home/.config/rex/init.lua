@@ -186,17 +186,8 @@ rex.action({
 local extrakto_picker = [[PATH="$HOME/.nix-profile/bin:${REX_BIN_DIR:+$REX_BIN_DIR:}$PATH"
 exec python3 -S "$HOME/.dotfiles/home/.config/rex/extrakto_rex.py" "$1"]]
 
-local function is_extrakto(block_id)
-  for _, window in ipairs(assert(rex.session.view({})).windows) do
-    for _, layer in ipairs(window.layers) do
-      for _, block in ipairs(layer.blocks) do
-        if block.block_id == block_id then
-          return block.label == "extrakto"
-        end
-      end
-    end
-  end
-  return false
+local function describe(block_id)
+  return assert(rex.session.describe_block({ block_id = block_id })).block
 end
 
 rex.action({
@@ -204,7 +195,7 @@ rex.action({
   title = "Extract Terminal Text",
   description = "Search the words, paths, URLs and lines on screen: Enter inserts, Tab copies.",
   run = function(ctx)
-    if is_extrakto(ctx.block_id) then
+    if describe(ctx.block_id).label == "extrakto" then
       assert(rex.call("block.close", { session_id = ctx.session_id, block_id = ctx.block_id }))
       return
     end
@@ -226,6 +217,156 @@ rex.action({
   end,
 })
 rex.bind("shift+cmd+f", "extrakto")
+
+-- The IDs of the tab after the one that holds block_id, nil when that one is the
+-- last, and of the last tab.
+local function tab_after(block_id)
+  local here, windows = describe(block_id).window_id, assert(rex.session.view({})).windows
+  for tab, window in ipairs(windows) do
+    if window.window_id == here then
+      return windows[tab + 1] and windows[tab + 1].window_id, windows[#windows].window_id
+    end
+  end
+  error("no tab of this session holds " .. block_id)
+end
+
+-- Has the app do `action`, which makes a tab and shows it, and puts that tab
+-- after the one that holds block_id. The app has to make it: it (1.0.2) keeps
+-- showing its own tab when an action run by its key makes another active on the
+-- server. It makes it only between actions, so what moves the tab is one of its
+-- own that never waits: with no tab yet it queues itself again.
+local function queue_tab(action, block_id)
+  local before, last = tab_after(block_id)
+  rex.client.queue(action)
+  if before then
+    rex.client.queue("place_new_tab", { last = last, before = before, tries = 100 })
+  end
+end
+
+rex.action({
+  name = "new_tab",
+  title = "New Tab After This One",
+  run = function(ctx)
+    if ctx.block_id then
+      queue_tab("client.tab.new", ctx.block_id)
+    else
+      rex.client.queue("client.tab.new")
+    end
+  end,
+})
+rex.bind("cmd+t", "new_tab")
+
+rex.action({
+  name = "place_new_tab",
+  title = "Place New Tab (a step of other actions)",
+  args = { last = "string", before = "string", tries = "integer" },
+  run = function(_, args)
+    local windows = assert(rex.session.view({})).windows
+    local newest = windows[#windows].window_id
+    if newest ~= args.last then
+      assert(rex.session.move_window({ window_id = newest, before_window_id = args.before }))
+    elseif args.tries > 1 then
+      args.tries = args.tries - 1
+      rex.client.queue("place_new_tab", args)
+    else
+      error("the app opened no tab in this session")
+    end
+  end,
+})
+
+-- Panes to and from other tabs, picked from a list. The keys of Rex's own
+-- pane.move_to_tab and pane.move_to_new_tab move the focused pane alone.
+local function pane_title(block)
+  if block.creator_name ~= "com.superlogical.terminal" then
+    return block.label
+  end
+  local title = terminal("title", { block_id = block.block_id }).title
+  if title ~= "" then
+    return title
+  end
+  local foreground = terminal("process", { block_id = block.block_id }).foreground
+  return foreground and foreground.name or block.label
+end
+
+-- The picker's rows: the panes of here_id's tab, or those of the other tabs. The
+-- pane here_id is last, as Enter takes the first.
+local function pane_rows(here_id, in_here)
+  local here, rows = describe(here_id), {}
+  for tab, window in ipairs(assert(rex.session.view({})).windows) do
+    local wanted = (window.window_id == here.window_id) == in_here
+    for _, layer in ipairs(wanted and window.layers or {}) do
+      for _, block in ipairs(layer.blocks) do
+        if block.block_id ~= here_id then
+          table.insert(rows, { id = block.block_id, title = pane_title(block), detail = "Tab " .. tab })
+        end
+      end
+    end
+  end
+  if in_here then
+    table.insert(rows, { id = here_id, title = pane_title(here), detail = "This pane" })
+  end
+  return rows
+end
+
+-- nil when the picker was closed without a choice.
+local function pick_pane(title, rows)
+  local picked, why, detail = rex.ui.pick({ title = title, items = rows })
+  assert(picked or why == "cancelled" or why == "timeout", detail or why)
+  return picked
+end
+
+rex.action({
+  name = "move_here",
+  title = "Move a Tab Here…",
+  description = "Pick a pane of another tab: it moves to the right of this one, which keeps the focus.",
+  run = function(ctx)
+    local others = pane_rows(ctx.block_id, false)
+    assert(#others > 0, "this session has no other tab to move here")
+    local picked = pick_pane("Move a tab here", others)
+    if not picked then
+      return
+    end
+    assert(rex.session.move_block({ block_id = picked, anchor_block_id = ctx.block_id }))
+    -- The focus went with the pane.
+    assert(rex.session.focus_block({ block_id = ctx.block_id }))
+  end,
+})
+
+rex.action({
+  name = "move_out",
+  title = "Move a Pane to a New Tab…",
+  description = "Pick a pane of this tab: it gets a tab of its own, right after this one.",
+  run = function(ctx)
+    local here = pane_rows(ctx.block_id, true)
+    assert(#here > 1, "this tab has no other pane")
+    local picked = pick_pane("Move a pane to a new tab", here)
+    if not picked then
+      return
+    end
+    if picked == ctx.block_id then
+      queue_tab("pane.move_to_new_tab", picked)
+      return
+    end
+    -- The app's action moves the focused pane alone. On the server a tab cannot
+    -- be made around a pane that exists: it starts with another, closed once the
+    -- picked one is beside it.
+    local before = tab_after(ctx.block_id)
+    local made = assert(rex.session.new_window({
+      focus = false,
+      layout = {
+        block = {
+          flavor = "com.superlogical.terminal.shell",
+          options = { shell = "none", command = { "/bin/cat" } },
+        },
+      },
+    }))
+    assert(rex.session.move_window({ window_id = made.window_id, before_window_id = before }))
+    local placeholder = made.block_ids[1]
+    local moved, err = rex.session.move_block({ block_id = picked, anchor_block_id = placeholder })
+    assert(rex.call("block.close", { session_id = ctx.session_id, block_id = placeholder }))
+    assert(moved, err)
+  end,
+})
 
 rex.action({
   name = "search_history",
@@ -250,7 +391,7 @@ local prefix = "ctrl+a>"
 
 rex.bind(prefix .. "ctrl+a", "pane.send_key", { key = "ctrl+a" })
 
-rex.bind(prefix .. "c", "client.tab.new")
+rex.bind(prefix .. "c", "new_tab")
 rex.bind(prefix .. "n", "client.tab.next")
 rex.bind(prefix .. "p", "client.tab.previous")
 for i = 1, 9 do
@@ -271,6 +412,9 @@ rex.bind(prefix .. "l", "client.navigate.back")
 rex.bind(prefix .. "z", "pane.zoom")
 rex.bind(prefix .. "x", "client.close")
 rex.bind(prefix .. "shift+x", "pane.close_others")
+rex.bind(prefix .. "m", "move_here")
+rex.bind(prefix .. "shift+m", "move_out")
+rex.bind(prefix .. "shift+1", "pane.move_to_new_tab") -- !
 
 rex.bind(prefix .. "s", "session.switch")
 rex.bind(prefix .. "ctrl+s", "client.sidebar.activity.toggle")

@@ -97,11 +97,8 @@ gets "another full-screen program: Ctrl-U is itself" editor u '^U'
 gets "and Ctrl-D" editor d '^D'
 
 pane prompt fish normal
-out=$(press prompt u 2>&1)
-case $out in
-  *"2 client actions were not delivered: no client"*) pass "at a prompt: Ctrl-U asks the app for copy mode" ;;
-  *) fail "Ctrl-U at a prompt: '$out'" ;;
-esac
+says "at a prompt: Ctrl-U asks the app for copy mode" \
+  "2 client actions were not delivered: no client" "$(press prompt u 2>&1)"
 # Against 'ready' and not the screen, where a late ^U would count as before.
 press prompt d >/dev/null 2>&1
 until_ok 5 shows prompt 'ready^D' && pass "and is not passed on, where Ctrl-D is" \

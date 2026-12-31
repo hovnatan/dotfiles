@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 #
-# rex_prefix_keys_test.sh -- the Ctrl-A keys of home/.config/rex/init.lua, and
-# copy mode's Y, on a real Rex server with no app attached: that the config has
-# no error, that the pane movement keys and those whose spelling is not plain
-# are bound, and that Ctrl-A / and Y each ask the app for their two steps, which
-# fails with no app to do them. Needs rex; ~1 s.
+# rex_prefix_keys_test.sh -- the keys of home/.config/rex/init.lua on a real Rex
+# server with no app attached: that the config has no error, that a sample of
+# them is bound, and that Ctrl-A / and copy mode's Y each ask the app for their
+# two steps, which fails with no app to do them. Needs rex; ~1 s.
 #
 # Not checked: a misspelled action of the app's, which a server takes as it is.
 #
@@ -33,10 +32,15 @@ bound o pane.focus_previous
 bound j pane.focus.left
 bound k pane.focus.right
 bound shift+k com.superlogical.terminal.clear
+bound shift+x pane.close_others
+bound c new_tab
+bound m move_here
+bound shift+m move_out
+bound shift+1 pane.move_to_new_tab
 
 grep -qF "copy/shift+y yank_and_paste " "$WORK/keymap" && pass "copy mode's Y is yank_and_paste" \
   || fail "copy mode's Y is not yank_and_paste: $(grep -F copy/ "$WORK/keymap")"
-for pair in "cmd+up client.prompt.previous" "cmd+down client.prompt.next" \
+for pair in "cmd+t new_tab" "cmd+up client.prompt.previous" "cmd+down client.prompt.next" \
   "copy/[ client.prompt.previous" "copy/] client.prompt.next"; do
   grep -qF "$pair " "$WORK/keymap" && pass "$pair" \
     || fail "$pair not bound: $(grep -F "${pair%% *} " "$WORK/keymap" || echo unbound)"
@@ -44,12 +48,7 @@ done
 
 rx new prompt --shell none -- cat >/dev/null
 asks_twice() {
-  local out
-  out=$(rx "do" -s prompt "$1" 2>&1)
-  case $out in
-    *"2 client actions were not delivered: no client"*) pass "$2" ;;
-    *) fail "$1: '$out'" ;;
-  esac
+  says "$2" "2 client actions were not delivered: no client" "$(rx "do" -s prompt "$1" 2>&1)"
 }
 asks_twice search_history "Ctrl-A / asks the app for copy mode and the search"
 asks_twice yank_and_paste "Y asks the app to copy and to paste"

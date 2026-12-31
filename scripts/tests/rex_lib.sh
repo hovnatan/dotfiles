@@ -21,6 +21,7 @@
 #   serve <start arguments...> start the server and wait for it
 #   await_server               wait for one started another way; a server that
 #                              does not answer ends the run
+#   says <what> <part> <text>  pass when the text holds the part
 
 # shellcheck source=scripts/tests/lib.sh
 . "${BASH_SOURCE[0]%/*}/lib.sh"
@@ -63,6 +64,12 @@ await_server() {
   until_ok 10 rx server status >/dev/null 2>&1 && return
   fail "no Rex server came up at $EP: $(cat "$WORK/serve.out" 2>/dev/null)"
   exit 1
+}
+says() {
+  case $3 in
+    *"$2"*) pass "$1" ;;
+    *) fail "$1: '$3'" ;;
+  esac
 }
 serve() {
   rx server start --state-dir "$WORK/state" "$@" >"$WORK/serve.out" 2>&1
