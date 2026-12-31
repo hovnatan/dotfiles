@@ -50,7 +50,6 @@ expect() { # expect ask|allow <command> [PATH]
   fi
 }
 
-# --- destructive pushes: every spelling must ask ---------------------------
 expect ask 'git push --force'
 expect ask 'git push -f origin main'
 expect ask 'git push -fu origin main'
@@ -65,7 +64,6 @@ expect ask 'git -C ../repo push -f'
 expect ask 'git -c push.default=current push --force'
 expect ask 'cd repo && git push -f'
 expect ask 'git status; git push --force'
-# The spellings the first version let through:
 expect ask 'echo "$(git push --force origin main)"'
 expect ask 'echo `git push --force origin main`'
 expect ask 'bash -c "git push --force origin main"'
@@ -77,7 +75,6 @@ expect ask '\git push -f'
 expect ask 'sudo git push -f'
 expect ask 'env GIT_TRACE=1 git push --force'
 expect ask '(cd repo && git push -f)'
-# A value of git's own options that is quoted, substituted or escaped:
 expect ask 'git -C "/tmp/my repo" push --force origin main'
 expect ask "git -C '/tmp/my repo' push --force"
 expect ask 'git -C /tmp/my\ repo push --force'
@@ -99,7 +96,6 @@ expect ask 'git push --mir backup'
 expect ask 'git push --del origin old'
 expect ask 'git push --prune origin'
 
-# --- everything else runs unprompted ---------------------------------------
 expect allow 'git push'
 expect allow 'git push origin main'
 expect allow 'git push -u origin feature'
@@ -116,8 +112,6 @@ expect allow 'git push --follow-tags --progress origin main'
 expect allow $'git push \\\n  origin main'
 expect allow 'ls -la'
 
-# --- fail closed: no jq on PATH -------------------------------------------
-# A PATH with bash and the coreutils but no jq.
 nojq=$(mktemp -d)
 for c in bash env cat; do ln -s "$(command -v "$c")" "$nojq/$c"; done
 n=$((n + 1))

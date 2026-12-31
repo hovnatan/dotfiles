@@ -2,15 +2,6 @@
 -- or .stylua.toml (this repo's is at its root). A Lua file anywhere else is
 -- left alone: stylua's defaults (tabs) would restyle a project that never
 -- asked for it.
---
---   BufWritePre *.lua --> project root with a stylua config? --no--> write as is
---                                     | yes
---                         stylua - (buffer on stdin, cwd = root)
---                           |                       |
---                        formatted              parse error
---                           |                       |
---             apply only the changed hunks     notify, write as is
---             (cursor, marks, folds stay put)
 
 local config_names = { "stylua.toml", ".stylua.toml" }
 

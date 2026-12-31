@@ -48,8 +48,6 @@
 
 set -euo pipefail
 
-# say is a plain line for check and a logged, timestamped one once install
-# has started its log.
 say() { echo "$*"; }
 
 # set -e stops the script with the failed command's own status, which can be
@@ -78,8 +76,6 @@ die() {
   finish 2
 }
 
-# --- arguments ----------------------------------------------------------------
-
 usage="usage: apt_bundle.sh check | install [--yes], either with [--only <package>...]"
 apt_yes=()
 only=()
@@ -102,11 +98,8 @@ fi
 aptfile=$(cd "$(dirname "$0")/.." && pwd)/apt/Aptfile
 keys_dir=${aptfile%/*}/keys
 
-# --- the box ------------------------------------------------------------------
-
 # The repositories are Ubuntu's (a Debian box would get packages built for
 # another distribution), so anything else is refused rather than guessed at.
-# scripts/update.sh asks the same question the same way (is_ubuntu).
 [ -r /etc/os-release ] || die "no /etc/os-release: apt_bundle.sh is for Ubuntu boxes"
 # shellcheck disable=SC1091  # the box's own file, not part of the repo
 os_id=$(. /etc/os-release && echo "${ID:-}")
@@ -120,18 +113,6 @@ sources_dir=/etc/apt/sources.list.d
 keyrings_dir=/etc/apt/keyrings
 preferences_dir=/etc/apt/preferences.d
 
-# --- the Aptfile --------------------------------------------------------------
-
-# Read the Aptfile into these, in file order. Every line has to be an entry
-# this script knows: one it skipped would be a package silently not installed.
-#
-#   repo docker https://download.docker.com/linux/ubuntu {codename} stable
-#     -> repos=(docker)  repo_uri[docker]=https://...  repo_suite[docker]={codename}
-#        repo_components[docker]=stable
-#   pin rex rex
-#     -> pins=(rex)  pin_repo[rex]=rex
-#   apt docker-ce
-#     -> packages=(docker-ce)
 repos=()
 declare -A repo_uri=() repo_suite=() repo_components=()
 pins=()
@@ -174,7 +155,6 @@ parse_aptfile() {
         [ "${#words[@]}" -eq 2 ] || die "$aptfile:$n: apt takes one package name, got: $line"
         name=${words[1]}
         [[ $name =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || die "$aptfile:$n: '$name' is not an apt package name"
-        # a name holds no space (the check above), so this finds whole names
         [[ " ${packages[*]} " != *" $name "* ]] || die "$aptfile:$n: package '$name' is listed twice"
         packages+=("$name")
         ;;
@@ -183,12 +163,6 @@ parse_aptfile() {
   done <"$aptfile"
 }
 
-# keep_only: what was parsed becomes the packages of --only, the pins of
-# those and the repositories the pins name.
-#
-#   --only rex         -> packages=(rex) pins=(rex) repos=(rex)
-#   --only docker-ce   -> packages=(docker-ce) pins=() repos=()
-#
 # A package tied to its repository by no pin, as docker-ce is, brings none:
 # apt then finds it only on a box that has the repository already.
 keep_only() {
@@ -205,10 +179,7 @@ keep_only() {
   repos=("${kept_repos[@]}")
 }
 
-# --- comparing the box with it ------------------------------------------------
-
-# The .sources file of a repo, as install writes it (deb822, apt's current
-# format). Architectures keeps apt from asking the repository for a foreign
+# Architectures keeps apt from asking the repository for a foreign
 # architecture the box has enabled (i386 on amd64), which it would not have.
 render_sources() {
   local name=$1
@@ -224,8 +195,6 @@ Signed-By: $keyrings_dir/$name.asc
 EOF
 }
 
-# One line for each way the box's copy of a repo differs from the Aptfile's;
-# nothing when it is in step.
 repo_drift() {
   local name=$1
   local sources=$sources_dir/$name.sources key=$keyrings_dir/$name.asc
@@ -241,12 +210,11 @@ repo_drift() {
   fi
 }
 
-# The preferences file of a pin, as install writes it: the package comes from
-# its repo's host and from nowhere else. 1001, above 1000, also lets apt
-# replace a higher version of the name that is already installed; the second
-# record keeps every other source's version from ever being a candidate
-# (unattended-upgrades would take it otherwise). apt uses the first record
-# that matches a version, so their order matters.
+# The package comes from its repo's host and from nowhere else. 1001, above
+# 1000, also lets apt replace a higher version of the name that is already
+# installed; the second record keeps every other source's version from ever
+# being a candidate (unattended-upgrades would take it otherwise). apt uses
+# the first record that matches a version, so their order matters.
 render_pin() {
   local package=$1 host
   host=${repo_uri[${pin_repo[$package]}]#https://}
@@ -264,8 +232,6 @@ Pin-Priority: -1
 EOF
 }
 
-# One line when the box's pin of a package differs from the Aptfile's;
-# nothing when it is in step.
 pin_drift() {
   local package=$1
   local file=$preferences_dir/$package
@@ -276,15 +242,11 @@ pin_drift() {
   fi
 }
 
-# One line for each other apt source file that lists a repo's uri on a line
-# that is not a comment: an entry somebody made by hand or an installer
-# script left (docker.list from the retired scripts/install_docker.sh). With
-# one repository in two files under two keys, every `apt-get update` fails.
+# With one repository in two files under two keys, every `apt-get update` fails.
 rival_report() {
   local name file
   for name in "${repos[@]}"; do
     for file in /etc/apt/sources.list "$sources_dir"/*.list "$sources_dir"/*.sources; do
-      # also drops a glob that matched nothing
       if [ ! -f "$file" ] || [ "$file" = "$sources_dir/$name.sources" ]; then continue; fi
       if awk -v uri="${repo_uri[$name]}" \
         '!/^[[:space:]]*#/ && index($0, uri) { found = 1 } END { exit !found }' "$file"; then
@@ -294,7 +256,6 @@ rival_report() {
   done
 }
 
-# The Aptfile's packages that are not installed, one name per line.
 missing_packages() {
   local package status
   for package in "${packages[@]}"; do
@@ -304,7 +265,6 @@ missing_packages() {
   done
 }
 
-# Every way the box is out of step with the Aptfile, one line each.
 drift_report() {
   local name missing
   for name in "${repos[@]}"; do
@@ -322,8 +282,6 @@ in_step_line() {
   echo "in step with $aptfile${only[*]:+, for ${only[*]} alone} (packages: ${#packages[@]}, repositories: ${#repos[@]}, pins: ${#pins[@]})"
 }
 
-# --- check --------------------------------------------------------------------
-
 check() {
   local drift
   drift=$(drift_report)
@@ -336,10 +294,8 @@ check() {
   finish 1
 }
 
-# --- install ------------------------------------------------------------------
-
-# Put a repo's key and .sources file in place. The file is rendered as the
-# user and handed to root on stdin, so nothing but install(1) runs with sudo.
+# The file is rendered as the user and handed to root on stdin, so nothing
+# but install(1) runs with sudo.
 write_repo() {
   local name=$1
   "${as_root[@]}" install -d -m 0755 "$keyrings_dir"
@@ -400,8 +356,6 @@ install_all() {
       || die "apt-get install did not go through (declined at its prompt, or its error above); rerun when ready"
   fi
 
-  # Look again rather than take apt-get's exit status for it: this is what
-  # the run was for.
   local drift
   drift=$(drift_report)
   [ -z "$drift" ] || die "still out of step after the install: ${drift//$'\n'/; }"

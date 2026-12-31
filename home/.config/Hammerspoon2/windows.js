@@ -5,13 +5,12 @@
 // So are the windows found: under the lock screen apps show accessibility no windows, and
 // 2.0.0 forgets those it had. After the unlock it finds the ones on the Space in front
 // only, for it looks for others among an app's first 2,000 accessibility elements, and
-// Chrome's were at 14,935 and up (2026-12-25). A window kept here is asked itself whether
+// Chrome's were at 14,935 and up. A window kept here is asked itself whether
 // it is still there. One on another Space since before Hammerspoon 2 started is missing
 // until that Space is next shown.
 //
-// Finding them took 20 to 47 ms of an opening of the HUD, reading the ones known 3 to 8
-// (2026-12-25), so all() only reads: they are found anew by a scan, after what can change
-// which there are.
+// Finding them took 20 to 47 ms of an opening of the HUD, reading the ones known 3 to 8, so
+// all() only reads: they are found anew by a scan, after what can change which there are.
 const { run } = require('./run.js');
 
 const DWELL = 2;
@@ -68,7 +67,6 @@ function keep(win) {
   kept.set(win.id, { win, appName: name ?? '', appBundleId: bundleID ?? '', tracked: true });
 }
 
-// Takes in what Hammerspoon 2 lists now, and drops the windows that have closed.
 function scan() {
   scanTimer?.stop();
   scanTimer = null;
@@ -155,7 +153,6 @@ function listed(wanted) {
 // isCurrent is the window with the focus; no window has it with the focus on the desktop.
 const all = () => listed(() => true);
 
-// Those of the app `bundle`: out of `list` (all's) where the caller has it.
 function ofApp(bundle, list) {
   const isOf = (one) => one.appBundleId === bundle;
   return list ? list.filter(isOf) : listed(isOf);
@@ -165,7 +162,6 @@ function ofApp(bundle, list) {
 // no window has the focus: a step from "the current one" then starts before the first.
 const leadsWithCurrent = (list) => list[0]?.isCurrent === true;
 
-// Brings the window `id` to front, switching to its Space.
 function focus(id) {
   const win = kept.get(id)?.win;
   if (!win || isGone(win)) fail(`window ${id} has closed`);

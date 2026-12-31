@@ -5,23 +5,15 @@
 //   const hosts = require('./appearance_hosts.js').create(failure, log);
 //   hosts.push('dark')
 //
-//   push --> rex hosts --json --> ssh <host> appearance.sh <mode>, each at once
-//              ^    |                |
-//              |    no Rex server    no connection (255), or past TIMEOUT
-//              |    (4)              |
-//              +---- RETRY seconds --+      hosts that have the mode are left out
-//
-// One round at a time: a push during one is taken up when it ends, so an old mode never
-// lands after a new one. A host that is off is not alerted, and asked until it answers;
-// the log has when it went, each new error, and when it has the mode. One whose script
-// fails is alerted and left until the next switch. A host that is itself a Mac follows its
-// own appearance and is left alone.
+// A host that is off is not alerted, and asked until it answers. One whose script fails is
+// alerted and left until the next switch. A host that is itself a Mac follows its own
+// appearance and is left alone.
 const latest = require('./latest.js');
 const rex = require('./rex.js');
 const { run } = require('./run.js');
 
 const RETRY = 60; // seconds
-const TIMEOUT = 30; // seconds; a host takes about 1
+const TIMEOUT = 30; // seconds
 const NO_CONNECTION = 255; // ssh's
 
 // ControlPath: a shared connection that went stale while the Mac slept hangs, as
@@ -44,7 +36,6 @@ function create({ report }, log) {
     log(`${what} not reached, asked every ${RETRY} s: ${said}`);
   }
 
-  // Runs a command; null, once that is reported, where it did not end.
   async function attempt(...command) {
     try {
       return await run(...command);
@@ -54,7 +45,6 @@ function create({ report }, log) {
     }
   }
 
-  // Whether the host is to be asked again.
   async function tell(endpoint, mode) {
     const label = `appearance.sh ${mode} on ${endpoint}`;
     settled.delete(endpoint);
@@ -71,7 +61,6 @@ function create({ report }, log) {
     return false;
   }
 
-  // Tells every host that lacks `mode`; whether one is to be asked again.
   async function round(mode) {
     const list = await attempt(...rex.command('hosts', '--json'), { label: 'rex hosts', timeout: TIMEOUT });
     if (!list) return true;

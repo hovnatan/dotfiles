@@ -38,15 +38,10 @@ trap cleanup EXIT
 
 find_copy_bash "$SOCKDIR"
 
-# The throwaway HOME holds the repo at ~/.dotfiles, where the hook lines
-# expect their scripts; the logs land in its .logs, not the checkout's.
-#
 # The server's PATH is tmux's own directory, then the system's: the hook
 # scripts run `tmux`, and it has to be the server's own. A distro tmux found
 # first cannot talk to it (Ubuntu's /usr/bin/tmux 3.4 against a 3.7c server:
-# "server exited unexpectedly" on every command), which failed every hook
-# that calls tmux on the Ubuntu runner while macOS, with no /usr/bin/tmux,
-# passed.
+# "server exited unexpectedly" on every command).
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/home" "$H/.dotfiles/home"
 ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
@@ -58,11 +53,8 @@ log_has() { hooks_log | grep -q -E -- "$1"; }
 wait_for() { until_ok 5 log_has "$1"; }
 # attached <t|tw> <session>: a client is on the session
 attached() { [ -n "$("$1" list-clients -t "=$2" -F x)" ]; }
-# gone <pid>: no such process
 gone() { ! kill -0 "$1" 2>/dev/null; }
 
-# log_stamped: every line of the hooks' log is UTC-stamped (one file for all
-# the hooks).
 log_stamped() {
   local odd
   odd=$(hooks_log | grep -c -v -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z ')
@@ -70,13 +62,6 @@ log_stamped() {
     || fail "$odd line(s) without a UTC stamp"
 }
 
-# --- the window server ------------------------------------------------------------
-
-# A server of its own, started from the whole home/.config/tmux/tmux.conf (the window
-# rules are spread over it), with a client in a pty that types what it is
-# told: each line written to $WORK/keys is sent as the bytes it spells
-# (Python escapes, "\x01S" = prefix S). Panes run sleep: the config's
-# default-command is fish, and nothing here needs a shell.
 WSOCK="$SOCKDIR/win"
 # The server's PATH: this tmux, and fzf for prefix s (session-pick.sh).
 SERVER_PATH="$(dirname "$TMUX_BIN"):$(dirname "$(command -v fzf)"):/usr/bin:/bin"

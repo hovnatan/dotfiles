@@ -1,5 +1,5 @@
 # zathura: PDF / EPUB / DjVu / PostScript / comic-book viewer, installed from
-# nix/flake.nix on macOS. Recolouring is on at startup (2026-09-24).
+# nix/flake.nix on macOS.
 
 set font 'monospace normal 14'
 set adjust-open best-fit
@@ -46,6 +46,3 @@ map r exec "sh -c 'exec ~/.dotfiles/scripts/zathura_recolor.sh $DBUS'"
 # and so on, by ~/.dotfiles/theme and the system appearance.
 # scripts/appearance.sh points it, and recolours the zathura windows that are open.
 include theme
-
-# Keep the hue of coloured content while recolouring (off: pages all in the theme)
-#set recolor-keephue true

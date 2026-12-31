@@ -1,9 +1,7 @@
 # Homebrew bundle for macOS machines: the curated list of casks, Mac App
 # Store apps and VS Code extensions this machine should have. Command-line
 # tools come from Nix instead (nix/flake.nix, the `common` list shared with
-# the Linux boxes, since 2026-09-23), the Mac-only ones too: mas, which
-# `brew bundle` drives for the App Store entries, and duti came over on
-# 2026-12-08, so no formulae remain here.
+# the Linux boxes), the Mac-only ones too.
 #
 # Restore:  brew bundle --file=~/.dotfiles/Brewfile
 # Drift:    brew bundle check --file=~/.dotfiles/Brewfile --verbose   (in file, not installed)
@@ -17,29 +15,26 @@
 #
 # Adding a package: give it a comment saying why it is here, e.g.
 #   # transmit -- Panic's SFTP/S3/WebDAV file transfer client (2026-10-19)
-# A future "do I still need X?" is then a read, not an archaeology dig
-# through shell history and old agent sessions.
 #
 # Maintenance gotchas:
 # - Agent shells have no tty, so a cask that needs sudo (pkg installers,
 #   /usr/local/bin symlinks: docker-desktop, zoom,
 #   ...) fails there - and a failed `--adopt` rolls back by deleting the
-#   adopted app (Docker.app was lost this way on 2026-09-22). Adopting a
+#   adopted app. Adopting a
 #   hand-installed app whose group is staff, not admin, also needs sudo:
-#   brew runs `sudo chgrp -hR admin` on it (Transmit.app, 2026-10-19). Adopt one cask
+#   brew runs `sudo chgrp -hR admin` on it. Adopt one cask
 #   first; hand anything needing sudo (casks, `mas uninstall`) to the user
 #   (see "Password prompts" in the global CLAUDE.md).
-# - `brew uninstall` autoremoves orphaned dependencies (removing one CLI took
-#   50 formulae with it). Preview with `brew autoremove --dry-run`.
-# - `brew uninstall X` removes one installed version; older kegs stay (gcc,
-#   libomp, libpq all left one). Use `--force` to take every version, then
+# - `brew uninstall` autoremoves orphaned dependencies.
+#   Preview with `brew autoremove --dry-run`.
+# - `brew uninstall X` removes one installed version; older kegs stay.
+#   Use `--force` to take every version, then
 #   run `brew missing`: older kegs of autoremoved deps can be left with broken
 #   links - remove them with `brew uninstall --force --ignore-dependencies`.
 # - Casks marked auto_updates update themselves, so their recorded version
 #   lagging is not drift. brew reads the app bundle's own version instead,
 #   and does flag the cask when the app itself is older than the tap (its
-#   updater never ran: ChatGPT.app sat at 26.901 while an adopt recorded
-#   26.917, 2026-09-23). Open the app to let it update, or
+#   updater never ran). Open the app to let it update, or
 #   `brew upgrade --cask <name>`.
 
 # Apps. Contexts is left out: its download CDN serves an expired TLS cert,

@@ -2,8 +2,7 @@ vim.g.loaded_gzip = 1
 vim.g.loaded_netrwPlugin = 1
 vim.g.loaded_spellfile_plugin = 1
 vim.g.loaded_tarPlugin = 1
--- No remote plugins here, so no provider hosts to look for. nixpkgs' nvim
--- wrapper passed these on the command line; nix/neovim.nix has no wrapper.
+-- No remote plugins here, so no provider hosts to look for.
 vim.g.loaded_node_provider = 0
 vim.g.loaded_perl_provider = 0
 vim.g.loaded_python3_provider = 0
@@ -12,7 +11,6 @@ vim.g.loaded_ruby_provider = 0
 vim.opt.compatible = false
 vim.opt.hidden = true
 vim.opt.backspace = "indent,eol,start"
--- vim.opt.t_Co = 256
 vim.opt.tabstop = 2
 vim.opt.shiftwidth = 2
 vim.opt.softtabstop = 2
@@ -25,36 +23,20 @@ vim.opt.showmatch = true
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.wildignorecase = true
--- No showbreak (it was "↪ " until 2026-11-13): with breakindent below, a
--- wrapped line already starts at its parent's indent, so the arrow said
--- nothing that space did not.
--- Past the end of the buffer, blank lines instead of a column of "~": empty
--- space says "no more lines" as well.
 vim.opt.fillchars:append({ eob = " ", fold = " " })
 -- A closed fold is drawn as its first line, highlighted, with no dots after it:
 -- core/fold_marks.lua says that it is one.
 vim.opt.foldtext = ""
 vim.opt.ls = 2
 vim.opt.title = true
--- "nvim: <file name>", and " +" while it has unsaved changes, e.g.
--- "nvim: options.lua +"; an unnamed buffer reads "nvim: [No Name]" (%t does
--- both). Not %M: it also marks a buffer that cannot be edited with "-", so
--- Neogit's status read "nvim: NeogitStatus -" in the tmux bar (until
--- 2026-11-13), a flag about nothing you can act on.
+-- Not %M: it also marks a buffer that cannot be edited with "-".
 vim.opt.titlestring = "nvim: %t%{&modified ? ' +' : ''}"
 vim.opt.ruler = true
--- The default statusline renders this, so the total line count needs no
--- custom statusline: "123/4567,12" (line/total,column). No %P: the total
--- already says how far through the file you are. The one %-20( group does
--- two jobs: in the statusline it pads, so the left edge holds still as the
--- numbers change length; where there is no statusline (a focused float
--- draws the ruler in the command line) it sets the ruler's width. Keep it
--- as a leading %-NN( with no dot: "%-18.(" is not read as a width, and the
--- 17-column default cut the line number off, "<8/236,1".
---
--- After them, in a file with folds: "▾3", the cursor is three folds deep, and "≤2",
--- folds are open down to level 2 ('foldlevel': zr, zm, zM and zR change it). Not shown
--- at the level a file opens with, 'foldlevelstart' (or at 99, e.g. tc/jc).
+-- The one %-20( group does two jobs: in the statusline it pads, so the left
+-- edge holds still as the numbers change length; where there is no statusline
+-- (a focused float draws the ruler in the command line) it sets the ruler's
+-- width. Keep it as a leading %-NN( with no dot: "%-18.(" is not read as a
+-- width, and the 17-column default cut the line number off, "<8/236,1".
 vim.opt.rulerformat = "%-20(%l/%L,%c%V"
   .. "%( %{foldlevel('.') > 0 ? '▾' .. foldlevel('.') : ''}%)"
   .. "%( %{&foldlevel != &foldlevelstart && &foldlevel < 99 ? '≤' .. &foldlevel : ''}%)%)"
@@ -66,9 +48,6 @@ vim.opt.shortmess = "atIF"
 vim.opt.modeline = true
 vim.opt.modelines = 3
 vim.opt.whichwrap = "b,s,<,>,[,],h,l"
--- Soft wrap on: long lines break at a word boundary (linebreak), not
--- mid-word, and continuation rows keep the line's indent (breakindent).
--- ,uw turns it off for the current window (core/plugins.lua).
 vim.opt.wrap = true
 vim.opt.linebreak = true
 vim.opt.breakindent = true
@@ -95,10 +74,7 @@ vim.opt.undofile = true
 vim.opt.undolevels = 1000
 vim.opt.undoreload = 10000
 -- The guide one column past the buffer's own wrap width ('textwidth'), and
--- none where it has none (0): Neogit, help, terminals. A fixed "88" until
--- 2026-11-13 drew a full-height stripe through every buffer. The widths are
--- set per filetype in core/autocmd.lua: prose 90, commit messages 72,
--- Python 88 (ruff's line length).
+-- none where it has none (0): Neogit, help, terminals.
 vim.opt.colorcolumn = "+1"
 vim.opt.backup = false
 vim.opt.writebackup = false
@@ -120,8 +96,7 @@ vim.o.spellfile = vim.fn.stdpath("data") .. "/spell/en.utf-8.add"
 
 -- nvim reads only the compiled .spl and rebuilds it on zg alone, so words
 -- arriving any other way (a dotup pull, a hunspell save, a fresh machine)
--- would stay flagged. Rebuild at startup when the list is newer: two stats,
--- and a few ms of mkspell for ~100 words.
+-- would stay flagged.
 local add_stat = vim.uv.fs_stat(vim.o.spellfile)
 if add_stat then
   local spl_stat = vim.uv.fs_stat(vim.o.spellfile .. ".spl")
@@ -167,8 +142,6 @@ vim.opt.exrc = true
 
 -- Command-line completion in a popup menu, matched fuzzily. The first <Tab>
 -- already inserts the top match (:neo<Tab> -> :Neogit) and further <Tab>s
--- cycle; lastused lists the most recent buffer first for :b. (Moved here
--- from the plugin-free core/picker.lua when snacks' picker took over
--- <space>f / <space>b.)
+-- cycle; lastused lists the most recent buffer first for :b.
 vim.o.wildmode = "full:lastused"
 vim.o.wildoptions = "pum,fuzzy"

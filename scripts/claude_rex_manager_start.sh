@@ -38,9 +38,7 @@ session=Manager
 dir="$HOME/.dotfiles/claude_rex_session"
 settle=${CLAUDE_REX_SETTLE:-30}
 # A per-machine file (GLOSSARY.md), one line, an absolute path: the folder this
-# machine's Remote Control server runs from. No file, no window; a file naming
-# no folder stops the start below, before anything opens, so fixing it and
-# starting again works.
+# machine's Remote Control server runs from. No file, no window.
 rc_file="$HOME/.config/claude-rex/remote-control-dir"
 
 # shellcheck source=scripts/lib/event_log.sh
@@ -69,8 +67,6 @@ if [ -e "$rc_file" ]; then
     || die "$rc_file holds '$rc_dir', not the absolute path of a folder; fix or remove it, then start again"
 fi
 
-# The first half of each claude's name here ("mbp/manager"). Asked before
-# anything opens, like the folder above; machine_name.sh has said why on stderr.
 machine=$("${0%/*}/machine_name.sh") \
   || die "scripts/machine_name.sh could not name this machine; see its message, then start again"
 
@@ -80,8 +76,6 @@ machine=$("${0%/*}/machine_name.sh") \
 has_session=$("${rex[@]}" ls --json \
   | jq -r --arg label "${session,,}" 'first(.sessions[].label | select(ascii_downcase == $label)) // empty')
 
-# block_of <label>: the terminal of the manager's window of that label; empty
-# when the session has no such window.
 block_of() {
   "${rex[@]}" window ls -s "$session" --json \
     | jq -r --arg label "$1" 'first(.windows[] | select(.label == $label) | .focused_block_id) // empty'
@@ -98,7 +92,6 @@ wait_settled() {
   sleep $((settle - age))
 }
 
-# see_to <label> <folder> <command>: the table above, for one window
 see_to() {
   local label=$1 folder=$2 command=$3 block="" process
   [ -z "$has_session" ] || block=$(block_of "$label")

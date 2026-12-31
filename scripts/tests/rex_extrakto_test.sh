@@ -79,8 +79,6 @@ rx window new -s a two --shell none -- sh -c 'printf "window_two_marker.py\n"; e
 rx new b --shell none -- sh -c 'printf "session_two_marker.py\n"; exec sleep 300' >/dev/null
 rx zoom -s a -b "$B" --on
 
-# --- insert, and what the picker leaves as it was ---------------------------------
-
 if open "$B" && pick reconc enter; then
   until_ok 5 b_is reconcile_ledger.py \
     && pass "Enter pastes a word of the other pane into the pane the key was pressed in" \
@@ -92,8 +90,6 @@ fi
   || fail "focused: $(view .focused_block_id), not $B"
 [ "$(view .zoomed_block_id)" = "$B" ] && pass "and its zoom" \
   || fail "zoomed: $(view .zoomed_block_id), not $B"
-
-# --- copy -------------------------------------------------------------------------
 
 env -i HOME="$H" PATH="$P" rex -S "$EP" --autostart=false events -s a --json >"$WORK/events" 2>&1 &
 events=$!
@@ -122,8 +118,6 @@ open "$B" && pick no_such_word tab && [ "$(writes)" = "$seen" ] \
   || fail "after Tab on no match: $(screen "$K" | tail -5)"
 b_is "$before" && pass "and leaves the pane alone" || fail "B reads '$(pane_b)'"
 
-# --- what is listed, switched in the open picker ----------------------------------
-
 open "$B"
 after ctrl+g 'grab [ses' && shows window_two_marker.py && ! shows session_two_marker.py \
   && pass "Ctrl-g: the session, with a word of its other tab" \
@@ -141,16 +135,12 @@ rx send-key -s a -b "$K" enter
 until_ok 5 b_is "$before"'alpha reconcile_ledger.py beta' && pass "a whole line is inserted" \
   || fail "B reads '$(pane_b)'"
 
-# --- edit -------------------------------------------------------------------------
-
 open "$B" && pick alpha ctrl+e
 # Twice: as typed, and from cat once Enter ended the line.
 edited() { [ "$(pane_b | grep -c '$EDITOR -- alpha$')" = 2 ]; }
 until_ok 5 edited && pass "Ctrl-e types the editor's command line there, and Enter" \
   || fail "after Ctrl-e, B reads '$(pane_b)'"
 before=$(pane_b)
-
-# --- closing ----------------------------------------------------------------------
 
 open "$B" && rx "do" -s a -b "$K" extrakto
 until_ok 5 no_picker && pass "the action run from the picker closes it" \

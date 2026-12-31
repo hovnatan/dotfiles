@@ -4,7 +4,6 @@
 # configs under ~/.config and beside it.
 
 link_dir ~/.dotfiles/home/.config/ghostty ~/.config/ghostty "move it aside and re-run"
-# Rex (key bindings; `rex config reload` applies a change)
 link_dir ~/.dotfiles/home/.config/rex ~/.config/rex "move it aside and re-run"
 # What a closed Rex block left running ends with it (reap-listen.sh, beside
 # that config). A Mac's launch agent for it is in macos.sh. On Linux it is a
@@ -37,8 +36,6 @@ link_dir ~/.dotfiles/home/.config/fish ~/.config/fish \
 # config dir, which through this link lands in the repo, as intended.
 link_dir ~/.dotfiles/home/.config/nvim ~/.config/nvim "move it aside and re-run"
 
-# zathura (macOS, from nix/flake.nix). An older install left a real
-# ~/.config/zathura holding a link to the since-renamed zathura_light/zathurarc.
 link_dir ~/.dotfiles/home/.config/zathura ~/.config/zathura "move it aside and re-run"
 # The line between zathura's pages is GTK CSS (the file says why). The file is
 # linked, not the directory: GTK and desktop themes keep their own files there.
@@ -57,14 +54,12 @@ fi
 mkdir -p "$glow_dir"
 ln -sf ~/.dotfiles/home/.config/glow/glow.yml "$glow_dir"/glow.yml
 
-# fd's global ignore file; fish's fzf_find_file (ctrl-o) also passes it explicitly
 link_dir ~/.dotfiles/home/.config/fd ~/.config/fd "move it aside and re-run"
 # ripgrep's defaults; RIPGREP_CONFIG_PATH in home/.profile.shared points here
 link_dir ~/.dotfiles/home/.config/ripgrep ~/.config/ripgrep "move it aside and re-run"
-# yazi: light or dark by the terminal's background, and image previews
 link_dir ~/.dotfiles/home/.config/yazi ~/.config/yazi "move it aside and re-run"
 # ruff's user config, used only where a project has no ruff settings of its
-# own; ~/.config/ruff on macOS too (checked with ruff 0.15.7 and 0.16.8)
+# own; ~/.config/ruff on macOS too
 link_dir ~/.dotfiles/home/.config/ruff ~/.config/ruff "move it aside and re-run"
 # markdownlint-cli2's user config, used only where a project has none of its
 # own; the tool reads no user-level file by itself, so the global agent
@@ -76,9 +71,7 @@ link_dir ~/.dotfiles/home/.config/uv ~/.config/uv "move it aside and re-run"
 
 # docker's zsh completion, where home/.zshrc.shared's fpath looks for it.
 # Regenerated on every run, so it follows the docker installed (apt/Aptfile
-# on Ubuntu, Docker Desktop on macOS); written beside and renamed in, so a
-# docker that fails leaves the old file. No docker on this machine: nothing
-# to do.
+# on Ubuntu, Docker Desktop on macOS).
 if command -v docker >/dev/null; then
   mkdir -p ~/.docker/completions
   if docker completion zsh >~/.docker/completions/_docker.new; then
@@ -91,9 +84,7 @@ fi
 
 # AgentsView config: ~/.agentsview/config.toml stays a machine-local file
 # because AgentsView writes generated auth_token / cursor_secret and UI
-# settings there. Merge the public defaults (agentsview/config.toml) and any
-# private agentsview/remote_hosts.toml files when AgentsView is installed or
-# configured on this machine.
+# settings there.
 machine=$(machine_name)
 agentsview_sources=()
 for agentsview_src in \

@@ -39,7 +39,6 @@ dofile("$INIT")
 LUA
   rx "do" -s work -b here "$WORK/run.lua" --action "$action" "$@" 2>&1
 }
-# The labels of each tab's panes, left to right, a tab a line.
 tabs() {
   rx api call -s work session.view | jq -r '.windows[] | [.layers[].blocks[].label] | join(" ")'
 }
@@ -84,7 +83,6 @@ is "this pane is the app's to move, its tab then put in place" \
 is "move_this_out does that without a picker" $'pane.move_to_new_tab\nplace_new_tab' \
   "$(act move_this_out '' | cut -f1)"
 
-# The test opens the tab itself, after the first try to place it.
 queued=$(act new_tab '')
 is "new_tab has the app open a tab, then place it" $'client.tab.new\nplace_new_tab' \
   "$(cut -f1 <<<"$queued")"

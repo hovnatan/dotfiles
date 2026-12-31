@@ -35,8 +35,7 @@
 #
 # The links are machine-local (.gitignore): which appearance a machine is
 # in is its own state. The tracked configs name the link, never a mode, so
-# nothing tracked changes at sunset; settings.json used to, with
-# "theme": "custom:gruvbox-dark".
+# nothing tracked changes at sunset.
 #
 # zathura is reached over the session bus that
 # scripts/macos/dbus_session.sh keeps at ~/.cache/bus, where it registers as
@@ -57,8 +56,6 @@ event_log_start appearance_sh
 # shellcheck source=scripts/lib/zathura_window.sh
 . "$(dirname "$0")/lib/zathura_window.sh"
 
-# --- which theme, which appearance --------------------------------------------
-
 if [ "${1:-}" = --check ]; then
   [ $# -eq 2 ] || die "--check takes a theme: appearance.sh --check <theme>"
   theme=$2
@@ -69,7 +66,7 @@ fi
 
 case "${1:-}" in
   light | dark) mode=$1 ;;
-  --check) ;; # both, below
+  --check) ;;
   "")
     if [ "$(uname)" = "Darwin" ]; then
       # AppleInterfaceStyle is "Dark" in dark mode and not there at all in light.
@@ -86,16 +83,12 @@ case "${1:-}" in
   *) die "unknown appearance '$1': appearance.sh [light|dark]" ;;
 esac
 
-# --- the links ----------------------------------------------------------------
-
 # The variants are a directory down, where /theme does not list them: picking one
 # in Claude Code would put its name in the tracked settings.json, and in agy the
 # variants share the names "dotfiles light" and "dotfiles dark" with the links.
 CLAUDE_THEME="$HOME/.claude/themes/current.json"
 AGY_THEMES="$HOME/.gemini/antigravity-cli/themes"
 
-# each_link <command>: run it with each link and its target, a file next to it
-# or below.
 each_link() {
   "$1" "$CLAUDE_THEME" "variants/$theme-$mode.json"
   "$1" "$HOME/.config/ghostty/theme" "theme-$theme"
@@ -105,7 +98,6 @@ each_link() {
   "$1" "$ZATHURA_THEME" "$theme-$mode"
 }
 
-# Whether link $1 can be pointed at $2.
 check() {
   local link=$1 file=${1%/*}/$2
   [ -d "${file%/*}" ] || die "${file%/*} missing: is ${link%/*} linked to ~/.dotfiles? Run ~/.dotfiles/scripts/setup_user_symlinks.sh"
@@ -115,8 +107,8 @@ check() {
   fi
 }
 
-# Point link $1 at $2. Renamed into place, so a reader never finds the link
-# missing; from a dotfile, as agy loads any other file in the directory.
+# Renamed into place, so a reader never finds the link missing; from a
+# dotfile, as agy loads any other file in the directory.
 point() {
   local link=$1 target=$2 dir=${1%/*}
   if [ -L "$link" ] && [ "$link" -ef "$dir/$target" ]; then
@@ -125,7 +117,7 @@ point() {
   fi
   # Claude Code reloads a theme when the modification time it reads through
   # the link changes. A pull that writes both theme files leaves them with one
-  # time, and a flip between them went unseen (2026-11-24). Before the link
+  # time, and a flip between them went unseen. Before the link
   # moves, as that is the change it is sure to see: the file is a directory down.
   if [ "$link" = "$CLAUDE_THEME" ]; then touch "$dir/$target"; fi
   local tmp="$dir/.${link##*/}.new.$$"
@@ -143,16 +135,14 @@ fi
 each_link check
 each_link point
 
-# --- the zathura windows that are open ----------------------------------------
-
 if ! command -v zathura >/dev/null; then
   log "no zathura on this machine"
   exit 0
 fi
 command -v dbus-send >/dev/null || die "dbus-send missing: apply the Nix package set (dotup)"
 # At a login launchd starts the bus beside whatever runs this (Hammerspoon,
-# a tmux server), and this got there first by 0.04 s (2026-11-10).
-BUS_WAIT=5 # seconds
+# a tmux server).
+BUS_WAIT=5
 for ((i = 0; i < BUS_WAIT * 10; i++)); do
   [ -S "$ZATHURA_BUS" ] && break
   sleep 0.1

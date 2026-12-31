@@ -38,8 +38,6 @@ service" is ticked under Control Panel > File Services > FTP.
 The URL is an argument, not written here: this repo is public.
 """
 
-# ruff: noqa: CPY001
-
 import argparse
 import os
 import re
@@ -212,7 +210,6 @@ class Run:
                 file.save()
 
     def _verify(self, file: Download) -> None:
-        # Here on the main thread, a 900 MB file takes 10 s; the others still come.
         try:
             md5 = shell(*self.server, MD5SUM.format(quote(file.remote))).split()[0]
             file.finish(md5)
@@ -331,7 +328,6 @@ def main() -> int:
     parser.add_argument("url", nargs="+", help="sftp://user@host[:port]/share/path")
     urls = parser.parse_args().url
     dest = Path(urls.pop() if len(urls) > 1 and "://" not in urls[-1] else ".")
-    # A plain kill stops it as ctrl-C does, the state recorded.
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     log = EventLog.start("nas_pget")
     try:

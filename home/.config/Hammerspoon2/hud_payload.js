@@ -16,8 +16,6 @@ const theme = require('./ui_theme.js');
 const windows = require('./windows.js');
 const { key: iconKey } = require('./hud_icons.js');
 
-// Apps whose windows have a Tile and Pane of their own whatever app is in front. Any other
-// app in front gets "app_windows", keyed w.
 const PINNED = [
   { pane: 'rex_windows', bundle: rex.BUNDLE_ID, key: 'r', name: 'Rex' },
   { pane: 'chrome_windows', bundle: chrome.BUNDLE_ID, key: 'c', name: 'Chrome' },
@@ -25,15 +23,12 @@ const PINNED = [
 
 const actionKeys = (eye) => ({ ...(eye.stopped ? {} : { e: 'eye_break_due' }), t: 'night_shift' });
 
-// Panes whose rows bring a window forward, by the row's id.
 const WINDOW_PANES = new Set(['app_windows', 'all_windows', ...PINNED.map(({ pane }) => pane)]);
 
-// The row a list opens on: the one before the current window, which a pick most often
-// wants; the first where there is no other, or no current window to be before.
 const previousRow = (list) => (windows.leadsWithCurrent(list) && list.length >= 2 ? 1 : 0);
 
 function create({ log, icons, sessions }) {
-  const held = new Map(); // the icons the page has
+  const held = new Map();
 
   function notificationCount() {
     try {
@@ -44,7 +39,6 @@ function create({ log, icons, sessions }) {
     }
   }
 
-  // The windows of the app in front first, then those of each pinned app.
   function listsFor(app, all) {
     const pinned = PINNED.map((pin) => ({ ...pin, windows: windows.ofApp(pin.bundle, all) }));
     const front = pinned.find(({ bundle }) => bundle === app?.bundle) ?? {

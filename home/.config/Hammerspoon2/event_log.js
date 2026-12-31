@@ -8,7 +8,6 @@
 // One directory per module per load, named by its UTC load time.
 const repo = require('./repo.js');
 
-// The UTC time now, as files are named by it: 20261226_091502.
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
 
 function create(name) {
@@ -22,7 +21,6 @@ function create(name) {
   };
 }
 
-// Removes old logs; the script does so once a day, however often it is asked.
 function prune() {
   hs.task
     .create(repo.script('prune_logs.sh'), [], (code) => {

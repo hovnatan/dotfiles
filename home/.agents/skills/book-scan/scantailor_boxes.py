@@ -67,9 +67,6 @@ About $0.033 a page at list price (Sonnet 5.5, medium effort; 275 pages
 took 2.5 minutes at 8 calls at a time). Needs claude and uv on PATH.
 """
 
-# A script invoked by path, no license header.
-# ruff: noqa: CPY001
-
 import argparse
 import csv
 import json
@@ -94,10 +91,8 @@ from scantailor_project import (
 )
 from scantailor_run import BoxError, Log, read_jsonl
 
-# A box edge has to move by more than this for the page to be rewritten:
 # ScanTailor finds its box on a 150 dpi grid, this script on a 100 dpi one.
 TOLERANCE_MM = 1.0
-# junk/ shows a junk region only when it is this far from every scan edge.
 EDGE_MM = 5
 
 

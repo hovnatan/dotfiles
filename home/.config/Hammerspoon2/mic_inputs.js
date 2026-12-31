@@ -2,7 +2,7 @@
 // not macOS's default. An input with no mute of its own goes to volume 0, and back to the
 // volume it had. Skipped, and logged once: an input with neither, and a virtual one that
 // refuses, whose sound is no microphone's or that of one muted here. Microsoft Teams Audio
-// (2026-12-25) shows a mute and a volume and keeps neither.
+// shows a mute and a volume and keeps neither.
 //
 //   const inputs = require('./mic_inputs.js').create(fail, log);
 //   inputs.setMuted(true)        -> null, or why there was nothing to mute
@@ -30,7 +30,6 @@ function create(fail, log) {
     return null;
   }
 
-  // true once applied, false where the device refused, null where it is skipped.
   function apply(device, muted) {
     const done = change(device, muted);
     return done === false && device.transportType === 'virtual' ? skip(device, 'virtual, and refuses') : done;
@@ -54,7 +53,6 @@ function create(fail, log) {
     return setVolume(device, before);
   }
 
-  // Alerts and throws where an input refuses: a mute that did not take must not pass for one.
   function setMuted(muted) {
     const devices = hs.audiodevice.allInputDevices();
     if (devices.length === 0) return 'no input devices';
@@ -73,7 +71,6 @@ function create(fail, log) {
   return {
     setMuted,
     isMuted,
-    // Whether a change under way is setMuted's own.
     isApplying: () => applying,
   };
 }

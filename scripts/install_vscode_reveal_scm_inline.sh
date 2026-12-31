@@ -10,7 +10,7 @@ command -v npx >/dev/null || {
 }
 
 dotfiles_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ext_dir="$dotfiles_dir/.config/vscode/reveal-scm-inline"
+ext_dir="$dotfiles_dir/home/.config/vscode/reveal-scm-inline"
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT

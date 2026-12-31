@@ -33,9 +33,6 @@ read by eye, and the exit status is 1: no line here is a guess.
 Needs vobsub2srt and tesseract 5 on PATH: nix/flake.nix, the Mac's list.
 """
 
-# A script invoked by path, no license header, as in scripts/.
-# ruff: noqa: CPY001
-
 import argparse
 import os
 import re

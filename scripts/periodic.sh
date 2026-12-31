@@ -58,16 +58,12 @@ TASK_DIRS=(
 DEFAULT_TIMEOUT=3600
 
 status=0
-# problem <message>: a task that cannot be run as written; always notified,
-# since nothing else would ever show it.
 problem() {
   log "ERROR $1"
   notify "periodic: task problem" "$1"
   status=1
 }
 
-# seconds <duration>: 30s -> 30, 90m -> 5400, 7d -> 604800; empty for
-# anything else.
 seconds() {
   [[ $1 =~ ^([0-9]+)([smhdw])$ ]] || return 0
   local n=${BASH_REMATCH[1]}
@@ -80,8 +76,6 @@ seconds() {
   esac
 }
 
-# when <epoch>: 1794000000 -> "2026-11-06 16:20", 0 -> "never". BSD date
-# reads an epoch with -r, GNU date with -d @.
 when() {
   if [ "$1" -eq 0 ]; then
     echo never
@@ -92,7 +86,6 @@ when() {
   fi
 }
 
-# header <file> <key>: the value of a `# key: value` line in the first 20.
 header() {
   head -n 20 "$1" | sed -n "s/^# $2: *\([^ ]*\) *\$/\1/p" | head -n 1
 }
@@ -102,8 +95,6 @@ command -v gtimeout >/dev/null || {
   exit 1
 }
 
-# One runner at a time: an hourly start while a long task still runs (or a
-# hand run) leaves. A lock whose owner died is taken over.
 lock="$STATE/.lock"
 if ! mkdir "$lock" 2>/dev/null; then
   owner=$(cat "$lock/pid" 2>/dev/null)
@@ -117,9 +108,8 @@ echo $$ >"$lock/pid"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp" "$lock"' EXIT
 
-# Collect the tasks: name -> file. A missing directory is a repo this
-# machine does not have (the private ones are optional); a name in two
-# repos is ambiguous state, refused.
+# A missing directory is a repo this machine does not have (the private
+# ones are optional).
 declare -A tasks=()
 for dir in "${TASK_DIRS[@]}"; do
   [ -d "$dir" ] || continue
@@ -161,7 +151,6 @@ for name in $(printf '%s\n' "${!tasks[@]}" | sort); do
   [ -f "$STATE/$name.last_ok" ] && last=$(cat "$STATE/$name.last_ok")
   [ $((now - last)) -ge "$period" ] || continue
 
-  # Due: run it, its output to a file that only a failure keeps.
   log "run $name (every $(header "$f" period), last ok: $(when "$last"))"
   out="$tmp/$name.log"
   start=$(date +%s)

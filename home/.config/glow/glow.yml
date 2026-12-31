@@ -15,8 +15,6 @@ style: "auto"
 # leftover. In a terminal under 90 columns it wraps mid-word instead.
 width: 90
 
-# Print straight to the terminal; `glow -p FILE.md` pages through $PAGER or
-# `less -r` when a file is too long to scroll back through.
 pager: false
 
 # TUI-mode only (`glow` with no file): no mouse capture, so terminal

@@ -39,7 +39,6 @@ git config --global init.defaultBranch main
 LOCK="$XDG_CONFIG_HOME/nvim/nvim-pack-lock.json"
 INSTALLED="$XDG_DATA_HOME/nvim/site/pack/core/opt"
 
-# release <plugin> <lua>: a commit of it whose plugin/ file is that; its hash.
 release() {
   local dir="$WORK/src/$1"
   [ -d "$dir" ] || git init -q "$dir"
@@ -48,7 +47,6 @@ release() {
   git -C "$dir" add . && git -C "$dir" commit -qm "$2" && git -C "$dir" rev-parse HEAD
 }
 
-# pin <plugin>=<hash>...: the lockfile with these, and a config that loads them.
 pin() {
   local p json='{"plugins":{}}'
   echo 'vim.pack.add({' >"$XDG_CONFIG_HOME/nvim/init.lua"
@@ -66,7 +64,6 @@ apply() {
   nvim -l "$REPO/scripts/nvim_plugins.lua" >"$WORK/out" 2>&1 </dev/null
   status=$?
 }
-# check <what> <status> <text in the output>
 check() {
   if [ "$status" -eq "$2" ] && grep -qF -- "$3" "$WORK/out"; then pass "$1"; else
     fail "$1: exit $status, wanted $2 and '$3' in: $(cat "$WORK/out")"

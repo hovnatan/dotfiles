@@ -5,57 +5,37 @@
 import type { TestBody } from 'claude-code/testing';
 import { mock } from 'claude-code/testing';
 
-// exited(1, 'no client attached'): what $.process.run answers for a program
-// that printed that and left with that status.
 const exited = (exitCode: number, stdout = '') => ({
   value: { exitCode, stdout: `${stdout}\n`, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
 });
 
-// The session the tests play: its folder and id, "bench 4f1c9a2e" in the log.
 export const SESSION = { cwd: '/home/u/work/bench', session_id: '4f1c9a2e-0000-4000-8000-000000000000' };
 export const WHO = 'bench 4f1c9a2e';
 const TRANSCRIPT = '/home/u/.claude/projects/bench/4f1c9a2e.jsonl';
 
-// tmux_watched.sh pane's answers: exit status and what it prints.
 type Look = [number, string];
 export const WATCHED: Look = [0, 'pts/1 focused, input 3s ago'];
 export const NOBODY: Look = [1, 'no client attached'];
 export const AWAY: Look = [1, 'pts/1 not focused, input 41s ago'];
 export const GONE: Look = [2, ''];
 export const BROKEN: Look = [3, 'tmux: protocol version mismatch (client 8, server 9)'];
-// No answer in the time it is given: the call rejects.
 export const HUNG: Look = [-1, ''];
 
 type Focus = 'focused' | 'blurred' | 'unknown';
 
 type Engine = {
-  // The answers of `pane`, in the order asked; the last one repeats.
   looks?: Look[];
   env?: Record<string, string>;
-  // false: no pushover config; 'no-user' / 'no-token': half-configured.
   config?: false | 'no-user' | 'no-token';
-  // The POST's answer: a status, a raw 200 body, or no answer at all (Pushover unreachable).
   post?: 'unreachable' | number | { status: number; text: string };
-  // The session's name, as session-rename keeps it: null for none; 'unheard' for
-  // no such mod running.
   name?: null | 'unheard';
-  // The transcript's ai-title rows, as grep prints them (none unless given);
-  // 'unreadable' for a grep that fails.
   titles?: string[] | 'unreadable';
-  // The tmux or Rex session is gone when the push asks for it.
   sessionGone?: true;
 };
 
-// A claude outside tmux and Rex: the rule alone, and no push to wait for.
 export const BARE: Engine = { env: { TMUX: '' } };
-// A claude in a Rex pane.
 export const REX: Engine = { env: { TMUX: '', REX_BLOCK: 'block:01a2' } };
 
-// engine(on, {...}) -> { log, toasts, posts, ran, clock }: the events handed
-// to the event log (less the log's name and "bench 4f1c9a2e", which every
-// line must carry), the toasts shown, the POSTs made ("<method> <url> <title> |
-// <message>"), every program run (by its last path part and arguments), and
-// the clock to move.
 export const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const log: string[] = [];
   const toasts: string[] = [];
@@ -174,24 +154,17 @@ type Engine$ = Parameters<TestBody>[0];
 type Task = { id: string; type: string; status: string; description: string };
 type Cron = { id: string; schedule: string; recurring: boolean; prompt: string };
 
-// stop($): the Stop of a turn of the main loop, with these background tasks
-// and scheduled wakeups left (none unless given). Not yet the turn's end.
 export const stop = ($: Engine$, tasks: Task[] = [], crons: Cron[] = []) =>
   $.classic.Stop({ ...SESSION, stop_hook_active: false, background_tasks: tasks, session_crons: crons });
 
-// over($): the end of a turn, the main loop's unless an agent is named.
 export const over = ($: Engine$, reason: 'answer' | 'aborted' | 'error' = 'answer', agentId?: string) =>
   $.turn.complete({ answer: 'ok', durationMs: 900, isAborted: reason === 'aborted', turnId: 't1', reason, agentId });
 
-// ends($): a turn of the main loop as the engine plays it: its Stop, then
-// its end.
 export const ends = async ($: Engine$, tasks: Task[] = [], crons: Cron[] = []) => {
   await stop($, tasks, crons);
   await over($);
 };
 
-// prompts($): a prompt submitted while the session is idle, the person's
-// unless another origin is named, and the turn it starts.
 export const prompts = async (
   $: Engine$,
   kind: 'composer' | 'bridge' | 'task-notification' | 'scheduled-trigger' = 'composer',
@@ -208,10 +181,7 @@ export const DONE = 'stop: done';
 export const armed = (said: string) => `push: unwatched, waiter armed (debounce 600s; ${said})`;
 export const ARMED = armed('no client attached');
 export const OUTSIDE = 'push: none, not in tmux or Rex';
-// notDone('monitor'): the line of a turn's end that those tasks hold back.
 export const notDone = (tasks: string) => `stop: not done, background tasks running (${tasks}), no push`;
-// held(): the line of an end that shells alone hold, and quiet(): the line
-// of the wait that then passed with no turn.
 export const held = (tasks = 'shell', wait = 600) => `${notDone(tasks)}; waiting if no turn starts in ${wait}s`;
 export const quiet = (tasks = 'shell', wait = 600) =>
   `quiet: no turn for ${wait}s with background tasks running (${tasks}), taken for waiting`;
@@ -219,8 +189,6 @@ export const HELD = held();
 export const QUIET = quiet();
 export const WAKING = 'stop: not done, 1 wakeup(s) scheduled, no push';
 export const SERVED = 'stop: done beside 1 shell(s) from before the last prompt';
-// pushed('done 600s ago ...'): the POST of a push with that body, under the session's name, from that terminal.
 export const pushed = (body: string, name = 'mbp/backend', terminal = 'tmux: web') =>
   `POST http://pushover.test/1/messages.json CC: ${name} | ${body} (${terminal})`;
-// asked(ran): what the mod asked tmux_watched.sh, of all it ran.
 export const asked = (ran: string[]) => ran.filter((r) => r.startsWith('tmux_watched.sh'));

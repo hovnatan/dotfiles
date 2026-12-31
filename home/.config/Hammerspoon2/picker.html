@@ -90,10 +90,6 @@
         list.children[selected].scrollIntoView({ block: "nearest" });
       }
 
-      // Called at each opening, e.g.
-      //   render({rows: [{id: "w1", title: "~/.dotfiles", detail: "3 tabs"}],
-      //           colors: {"selected-fg": "#ffffff", ...},
-      //           sizes: {row: 48, pad: 6, title: 15.5, ...}})
       function render(data) {
         for (const [name, val] of Object.entries(data.colors)) {
           document.documentElement.style.setProperty("--" + name, val);
@@ -124,7 +120,6 @@
         return rows.length;
       }
 
-      // Ctrl-P/N as in a shell's history; Tab as in a dialog.
       const moves = {
         ArrowUp: -1,
         ArrowDown: 1,
@@ -135,8 +130,6 @@
       };
 
       document.addEventListener("keydown", (e) => {
-        // With its modifiers first ("shift+Tab"), then bare (Shift-Down moves
-        // as Down does).
         const key = (e.ctrlKey ? "ctrl+" : "") + (e.shiftKey ? "shift+" : "") + e.key;
         const move = moves[key] ?? moves[e.key];
         if (move !== undefined) {

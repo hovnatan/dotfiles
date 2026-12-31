@@ -17,7 +17,7 @@ until the whole file is found equal to the NAS's:
   {"size": 929371979, "mtime": 1700000000, "have": [[0, 325058560], ...]}
 """
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import fcntl
 import hashlib

@@ -20,7 +20,6 @@ function ask --description 'One-shot question to Claude Sonnet (medium effort)'
         return 2
     end
 
-    # Dim the progress lines only when they land on a terminal.
     set -l dim ''
     set -l reset ''
     if isatty stderr
@@ -28,10 +27,6 @@ function ask --description 'One-shot question to Claude Sonnet (medium effort)'
         set reset (set_color normal)
     end
 
-    # A tool call is labeled by its most telling input: the Bash description,
-    # else the command, path, pattern, url or query, cut to one short line.
-    # A failed run (max turns, API error) prints its result to stderr and
-    # makes jq exit 1.
     claude -p --model sonnet --effort medium --permission-mode auto \
         --output-format stream-json --verbose -- "$argv" |
         jq -nj --unbuffered --arg dim "$dim" --arg reset "$reset" '
@@ -58,7 +53,6 @@ function ask --description 'One-shot question to Claude Sonnet (medium effort)'
                 empty
               end'
 
-    # Report the first failing stage: claude's own exit status, else jq's.
     set -l st $pipestatus
     test $st[1] -ne 0; and return $st[1]
     return $st[2]

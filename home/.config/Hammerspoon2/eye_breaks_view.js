@@ -1,19 +1,12 @@
 // What the eye-break state (eye_breaks_core.js) shows at a moment. The menu bar and the
 // edge tab show one number: the time until the next break is due, then how long it has
 // been.
-//
-//   since a rest   since a 10 min rest   shown
-//   17m            17m                   "3m"    plain: a short break in 3 min
-//   49m            1h05m                 "+29m"  red: it is 29 min overdue
-//   8m             1h17m                 "+2m"   purple: the long one is, 2 min
 const core = require('./eye_breaks_core.js');
 
 // Ahead it is rounded up, so that the last minute reads "1m", not "0m"; behind, down.
-//   241 -> "5m", 0 -> "+0m", -1740 -> "+29m"
 const countdown = (seconds) => (seconds > 0 ? core.fmt(seconds + 59) : `+${core.fmt(-seconds)}`);
 const when = (seconds) => (seconds > 0 ? `due in ${core.fmt(seconds + 59)}` : `${core.fmt(-seconds)} overdue`);
 
-// 30 -> "30s", 600 -> "10m"
 const span = (seconds) => (seconds < 60 ? `${seconds}s` : core.fmt(seconds));
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -23,7 +16,6 @@ const timeText = (seconds) => {
   return [t.getHours(), t.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':');
 };
 
-// "Thu 10 Dec · 18:26", as the HUD writes them.
 function clockText(now) {
   const t = new Date(now * 1000);
   return `${DAYS[t.getDay()]} ${t.getDate()} ${MONTHS[t.getMonth()]} · ${timeText(now)}`;

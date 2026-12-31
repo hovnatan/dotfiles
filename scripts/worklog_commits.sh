@@ -90,8 +90,6 @@ START=$(gdate -u -d "$1" +%FT%TZ 2>/dev/null) || die "cannot parse START: $1"
 END=$(gdate -u -d "$2" +%FT%TZ 2>/dev/null) || die "cannot parse END: $2"
 [[ "$START" < "$END" ]] || die "START must precede END ($START >= $END)"
 
-# The identifying half -- who the user is, which owners -- lives in the
-# private dotfiles, never in this public script.
 [ -r "$CONF/github-owners" ] || die "missing $CONF/github-owners -- is ~/.hov-dotfiles-private installed?"
 [ -r "$CONF/git-author-pattern" ] || die "missing $CONF/git-author-pattern"
 PATTERN=$(grep -v -E '^[[:space:]]*(#|$)' "$CONF/git-author-pattern" | head -1)
@@ -110,11 +108,8 @@ RAW=$(mktemp)
 OUT=$(mktemp)
 trap 'rm -f "$RAW" "$OUT"' EXIT
 
-# The name test: join author name and email into one string and regex-search
-# it, ignoring case, so a match in either field keeps the commit. Repo and
-# branch reach jq through $ENV rather than string interpolation, since a
-# branch name may carry quotes. The subject is the message's first line with
-# tabs flattened, so the TSV keeps its column count.
+# Repo and branch reach jq through $ENV rather than string interpolation,
+# since a branch name may carry quotes.
 FILTER='.[]
   | select((.commit.author.name + " " + .commit.author.email) | test($ENV.PATTERN; "i"))
   | [.commit.committer.date, .commit.author.date, .commit.committer.name,
@@ -125,7 +120,7 @@ FILTER='.[]
 while IFS= read -r owner; do
   # A commit authored inside the window reached GitHub only through a push at
   # or after the window opened, so pushedAt prunes the owner's repo list
-  # (35 -> 9 on a typical day) before any per-branch call is made.
+  # before any per-branch call is made.
   repos=$(gh repo list "$owner" --limit 1000 --json nameWithOwner,pushedAt \
     --jq '.[] | select(.pushedAt >= $ENV.START) | .nameWithOwner' | sort) \
     || die "gh repo list $owner failed"
@@ -138,9 +133,6 @@ while IFS= read -r owner; do
       continue
     fi
 
-    # One commits query per branch: since/until bound it to the window, the
-    # filter above keeps the user's. A commit on several branches comes back
-    # once per branch and is folded below.
     n=0
     while IFS= read -r branch; do
       [ -n "$branch" ] || continue
@@ -154,15 +146,11 @@ while IFS= read -r owner; do
   done <<<"$repos"
 done <<<"$OWNERS"
 
-# Second source: local clones from extra-repos, for repos GitHub does not
-# host or work never pushed. Each line is "<path> [<link>]"; the link fills
-# the url column for every commit, since such hosts rarely have a page per
-# commit. A configured path that is missing is a finding, not a skip. Fetch
-# first: a clone is only as fresh as its last fetch, and a stale one reports
-# old state that looks like today's. Remote URLs are never printed -- the
-# Overleaf one embeds a write token.
+# Fetch first: a clone is only as fresh as its last fetch, and a stale one
+# reports old state that looks like today's. Remote URLs are never printed --
+# the Overleaf one embeds a write token.
 US=$(printf '\x1f') # field separator for git's output: a subject may hold tabs, never this
-LOCAL_PATHS=""      # "<name>\t<path>" per line, so the post-processor knows where to run git
+LOCAL_PATHS=""
 while IFS= read -r line; do
   [ -n "$line" ] || continue
   path=${line%%[[:space:]]*}
@@ -177,9 +165,7 @@ while IFS= read -r line; do
   LOCAL_PATHS+="$name	$path
 "
 
-  # Same shape as the GitHub rows: one `git log` per branch, bounded by the
-  # window on committer date and filtered by the name test (`-i --author`
-  # matches "Name <email>"), dates rendered in UTC to match the API. Local
+  # `-i --author` matches "Name <email>"; dates rendered in UTC to match the API. Local
   # and remote-tracking branches both walk, so unpushed work shows; the
   # remote prefix is dropped from the name so `main` and `origin/main` fold.
   n=0
@@ -195,8 +181,6 @@ while IFS= read -r line; do
   log "$name (local): $n branches walked, $(wc -l <"$RAW") matches so far (with branch duplicates)"
 done <<<"$EXTRA"
 
-# Post-process: fold duplicates, split work from relandings, fetch line
-# counts for the work commits, print both sections.
 LOCAL_PATHS="$LOCAL_PATHS" python3 - "$RAW" "$START" >"$OUT" <<'PY'
 import os, subprocess, sys
 from datetime import datetime, timedelta

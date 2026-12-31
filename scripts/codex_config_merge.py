@@ -12,9 +12,6 @@ quoted key) is refused, not guessed at. So is a CONFIG that is a symlink: the
 file it points at is somebody else's.
 """
 
-# A script invoked by path, no license header, as in scripts/.
-# ruff: noqa: CPY001
-
 import argparse
 import json
 import re

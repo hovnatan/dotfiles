@@ -1,6 +1,5 @@
 // The toolbar button: its window's name, as the four letters a badge has room
-// for and whole in the tooltip, or a "!" while an error waits to be read. It
-// shows what session.mjs keeps; the service worker alone paints it.
+// for and whole in the tooltip, or a "!" while an error waits to be read.
 //
 // Chrome keeps a badge per tab, not per window, and drops it as the tab
 // navigates, so each tab is painted with its window's, again at each load.
@@ -19,7 +18,6 @@ export function createButton({ action, tabs }, session) {
         action.setTitle({ tabId, title: name || DEFAULT_TITLE }),
       ]);
     } catch (err) {
-      // Closed since.
       if (!NO_TAB_RE.test(String(err))) {
         throw err;
       }
@@ -30,7 +28,6 @@ export function createButton({ action, tabs }, session) {
     await paint(tab, await session.read());
   }
 
-  // A tab just created or loading has nothing painted on it yet.
   async function paintNewTab(tab) {
     const shown = await session.read();
     if (shown.setError || shown.windowNames[tab.windowId]) {
@@ -43,7 +40,6 @@ export function createButton({ action, tabs }, session) {
     await action.setBadgeBackgroundColor({ color: setError ? ERROR_COLOR : NAME_COLOR });
   }
 
-  // For session.onChange: paints the tabs it makes a difference to.
   async function update({ errorChanged, changedWindows }) {
     const differs = ({ windowId }) => errorChanged || changedWindows.has(windowId);
     const [all, shown] = await Promise.all([tabs.query({}), session.read()]);

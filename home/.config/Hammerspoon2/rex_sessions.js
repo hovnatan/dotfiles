@@ -31,8 +31,8 @@ function create({ log, report }) {
   let startedAt = 0;
   let running = false;
 
-  // The labels of the sessions on a host, or with none on this Mac. A host that does not
-  // answer has none, and that is only logged: a VM that is off is no error.
+  // A host that does not answer has none, and that is only logged: a VM that is off is no
+  // error.
   async function labelsOn(host) {
     const label = host ? `rex -S ${host} ls` : 'rex ls';
     let out;

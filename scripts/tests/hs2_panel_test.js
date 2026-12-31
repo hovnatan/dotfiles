@@ -17,7 +17,6 @@ const BLANK = 0.3;
 let picked;
 let cancels;
 
-// A picker with its page loaded, up unless `open` is false.
 function setUp({ open = true, onPick = (id) => picked.push(id), ...world } = {}) {
   picked = [];
   cancels = 0;

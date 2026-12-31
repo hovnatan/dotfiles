@@ -37,7 +37,6 @@ end
 local pins = vim.json.decode(lock_file:read("*a")).plugins
 lock_file:close()
 
--- The commit a plugin is at, or nil where it is not installed.
 local function commit(name)
   local path = vim.fs.joinpath(plugin_dir, name)
   if not vim.uv.fs_stat(path) then

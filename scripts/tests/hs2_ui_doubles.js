@@ -13,7 +13,6 @@ const KEYS = { cmd: 55, escape: 53, tab: 48, '`': 50, v: 9, s: 1, down: 125, up:
 const SELF_PID = 1;
 const SCREEN = { frame: { x: 0, y: 25, w: 1920, h: 1000 }, fullFrame: { x: 0, y: 0, w: 1920, h: 1080 } };
 
-// An object whose every other method notes its last arguments in `set` and returns it.
 const chain = (own, set = {}) =>
   new Proxy(Object.assign(own, { set }), {
     get(target, name, self) {
@@ -103,7 +102,6 @@ function canvas(frame) {
   return one;
 }
 
-// An image as far as the modules look at one.
 const image = (name) => ({ name, size: { w: 13, h: 13 }, toDataURL: () => `url:${name}` });
 
 function extend(hs) {
@@ -200,7 +198,6 @@ function extend(hs) {
     fromSymbol: image,
     fromAppBundle: (bundle) => (world.noIcon === bundle ? null : image(`plain ${bundle}`)),
   };
-  // A page of the config is a file there; the rest of the files are a test's own.
   const { exists, read } = hs.fs;
   const real = (file) => file.startsWith(d.config);
   hs.fs.exists = (file) => real(file) || file.endsWith('/glass_backdrop') || exists(file);
@@ -234,10 +231,8 @@ const load = (module, setup = {}) =>
     ...setup,
   });
 
-// A panel's page, as the module sees it.
 const page = {
   loaded: () => world.page.messages.panel({ action: 'loaded' }),
-  // The page has drawn the last opening, render() having returned `result`.
   answer: (result) =>
     world.page.evals
       .filter(({ body }) => body.includes('drawPanel'))
@@ -249,14 +244,12 @@ const page = {
     return JSON.parse(body.slice(body.indexOf('{'), -1));
   },
   painted: (opening = page.opening()) => world.page.messages.panel({ action: 'painted', opening }),
-  // Painted, and a frame later.
   drawn(opening = page.opening()) {
     page.painted(opening);
     world.page.messages.panel({ action: 'drawn', opening });
   },
   blank: (opening = page.opening()) => world.page.messages.panel({ action: 'blank', opening }),
   blanked: (opening = page.opening()) => world.page.messages.panel({ action: 'blanked', opening }),
-  // Out of the way with one pixel on the screen, which keeps the page awake.
   parked(one = world.page) {
     const { x, y } = one.frame;
     return one.shown && x === SCREEN.fullFrame.w - 1 && y === SCREEN.fullFrame.h - 1;
@@ -266,7 +259,6 @@ const page = {
 
 const key = (name, flags = [], type = 'keyDown') => d.event(type, { keyCode: KEYS[name], flags }).swallowed;
 
-// The texts of the toasts up.
 const toasts = () => world.canvases.filter((one) => one.shown && !one.destroyed).map((one) => one.elements[1].text);
 
 module.exports = { load, page, key, toasts, SCREEN, KEYS };

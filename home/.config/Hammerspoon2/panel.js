@@ -27,19 +27,18 @@
 //
 // The page is loaded once and kept: a first load starts a WebKit process. Nor is its window
 // ever hidden, for WebKit puts the page of a hidden one to sleep, and waking it was most of
-// what an opening took (first frame 21 to 63 ms after the call, 4 to 8 in a window that was
-// up; 2026-12-25). Closed, the page is blanked and the window parked with one pixel on the
-// screen: with none it counts as hidden. A blank window still takes the clicks on it, so
+// what an opening took. Closed, the page is blanked and the window parked with one pixel on
+// the screen: with none it counts as hidden. A blank window still takes the clicks on it, so
 // that pixel is in a corner where there is nothing to click.
 //
 // The window moves before the page draws, as WebKit draws only what is on the screen: moved
-// after, the glass was up empty for 33 to 67 ms. Activating Hammerspoon blocks for 10 to
-// 50 ms, and the page's frames with it, so that comes last (2026-12-25).
+// after, the glass was up empty. Activating Hammerspoon blocks, and the page's frames with
+// it, so that comes last.
 //
 // Page and glass are two processes, a frame apart at times, and rows with no glass behind
 // them are what the eye catches. The glass answers a message a frame sooner than WebKit
-// shows a change made with it (recorded 2026-12-25), so "painted" goes with the change and
-// "blank" a frame after it: the glass is never the later to come or the first to go.
+// shows a change made with it, so "painted" goes with the change and "blank" a frame after
+// it: the glass is never the later to come or the first to go.
 //
 // One panel is up at a time: there is one glass, and one keyboard to give back.
 const glass = require('./glass.js');
@@ -51,7 +50,6 @@ const DIR = hs.appinfo.configDir;
 const self = hs.application.fromPID(hs.appinfo.pid);
 if (!self) throw new Error('macOS does not list Hammerspoon 2 among the running apps');
 
-// Run in every page, before its own scripts.
 const PAGE_SCRIPT = `
 document.addEventListener('contextmenu', (e) => e.preventDefault(), true);
 const tellPanel = (message) => window.webkit.messageHandlers.panel.postMessage(message);
@@ -82,8 +80,8 @@ function blankPanel(opening) {
   });
 }`;
 
-let up = null; // the panel that is up, by its dismiss(why)
-let previous = null; // the app in front before it
+let up = null;
+let previous = null;
 
 // The app the user has in front: with a panel up that is Hammerspoon to macOS, and the app
 // the panel is over to the user.
@@ -98,7 +96,6 @@ require('./shutdown.js').add(() => previous?.activate(false));
 const contains = ({ x, y, w, h }, point) => point.x >= x && point.x < x + w && point.y >= y && point.y < y + h;
 const screenAt = (point) => hs.screen.all().find((screen) => contains(screen.fullFrame, point)) ?? null;
 
-// The screen a panel opened by key goes on: the focused window's, else the pointer's.
 function focusedScreen() {
   const screen = hs.window.focusedWindow()?.screen ?? screenAt(hs.mouse.absolutePosition()) ?? hs.screen.primary();
   if (!screen) throw new Error('no screen to show a panel on');
@@ -149,9 +146,9 @@ function create({
 }) {
   const { fail, guarded } = failure;
   let loaded = false;
-  let opening = 0; // which one this is: a message from an earlier one is told apart by it
+  let opening = 0;
   let askedAt = 0;
-  let timer = null; // for the page to say it has drawn, or once closed that it is blank
+  let timer = null;
 
   const view = hs.ui
     .webview()
@@ -191,8 +188,6 @@ function create({
     park();
   }
 
-  // With `giveBack` the app before is activated again, so its window has the keyboard;
-  // without, something else has to take it. Returns that app.
   function hide(why, giveBack) {
     const before = previous;
     up = null;
@@ -243,7 +238,6 @@ function create({
     else log(`${message.action} after closing: dropped`);
   }
 
-  // Runs `body` in the page; `then` gets what it returns.
   function evaluate(body, then = () => {}) {
     view.evalJSResult(body, (result, error) =>
       guarded(() => {
@@ -288,7 +282,6 @@ function create({
       }
     },
 
-    // Closes and gives the keyboard back to the app before: Esc leaves things as they were.
     close(why) {
       if (isOpen()) hide(why, true);
     },

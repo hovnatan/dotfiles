@@ -14,7 +14,6 @@ function command(...args) {
   return [path, ['--autostart=false', '--timeout', '5s', ...args]];
 }
 
-// The list under `key` in what `label`, a command with --json, wrote.
 function listIn(label, out, key) {
   let list;
   try {
@@ -26,7 +25,6 @@ function listIn(label, out, key) {
   return list;
 }
 
-// The hosts in what `rex hosts --json` wrote, each { label, endpoints }.
 function hostsIn(out) {
   return listIn('rex hosts', out, 'hosts').map((entry) => {
     const host = entry?.host;

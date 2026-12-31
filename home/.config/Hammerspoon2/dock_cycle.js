@@ -2,20 +2,6 @@
 // recently used first (windows.js). macOS's own click walks them in the order of their
 // Spaces, which "Automatically rearrange Spaces" keeps shuffling.
 //
-// The Dock says which icon the pointer is on, and the tap on the left button runs only
-// while it is the front app's:
-//
-//   Dock --AXSelectedChildrenChanged--> update() <--didActivate-- app switches
-//          the icon selected is the front app's, and the pointer has not left the Dock?
-//            yes: tap started          no: tap stopped
-//
-//   left button, no modifiers held, the tap running
-//     down: pointer off the icon?  yes --> tap stopped, click unchanged
-//           a walk under way, or two windows or more of the app?
-//             no  --> unchanged: the Dock's own click
-//             yes --> swallowed, as its up will be
-//     up:   the walk's next window comes forward
-//
 // A walk is the order as it was at its first click, so that each click goes one window
 // further back, where asking again would flip between two. It ends when the pointer
 // leaves the icon, or after WALK_IDLE seconds without a click.
@@ -38,10 +24,10 @@ const { create: createTap, modsOf } = require('./tap.js');
 const windows = require('./windows.js');
 
 let dockPid = null;
-let list = null; // the Dock's list of icons
-let armedIcon = null; // the icon the tap is armed on; none while it is stopped
+let list = null;
+let armedIcon = null;
 let walk = null; // { bundle, ids, index, at, frame }
-let pressed = false; // whether the button's down was swallowed, so its up is
+let pressed = false;
 
 // The frames assume a Dock at the bottom; update() says so of one on a side. A click is
 // the icon's down to the screen's edge. Never on a hidden Dock's, whose top is below it.
@@ -95,7 +81,6 @@ function isIconOf(icon, app) {
   return Boolean(title) && (title === plainName(app.name) || title === plainName(hs.fs.displayName(app.bundlePath)));
 }
 
-// Starts the tap if the pointer is on the front app's icon, else stops it.
 function update(frontApp) {
   const icon = selectedIcon();
   const front = frontApp ?? hs.application.frontmost();
@@ -123,7 +108,6 @@ function update(frontApp) {
   armedIcon = icon;
 }
 
-// Whether to swallow the down: true once a walk is under way or begun.
 function onDown(event) {
   if (modsOf(event)) return false;
 
@@ -146,13 +130,11 @@ function onDown(event) {
 
   if (!walk) {
     const all = windows.ofApp(bundle);
-    // Not the minimized: a walk shows windows, it does not restore them.
     const ids = all.filter((win) => !win.isMinimized).map((win) => win.id);
     if (ids.length < 2) {
       log(`${ids.length} of ${bundle}'s windows to walk, two needed: click left to the Dock`);
       return false;
     }
-    // The first click goes past the window in front; with none in front, to the first.
     walk = { bundle, ids, index: windows.leadsWithCurrent(all) ? 0 : -1 };
     log(`walk: ${ids.length} windows of ${bundle}`);
   }
@@ -161,7 +143,6 @@ function onDown(event) {
   return true;
 }
 
-// The up of a swallowed down: one window further, the last going round to the first.
 function onUp() {
   if (!walk) {
     log('click: its walk ended while the window before came forward; nothing to step');
@@ -189,8 +170,8 @@ const tap = createTap([TYPES.leftMouseDown, TYPES.leftMouseUp], onButton, failur
 
 const onHover = () => guarded(update);
 
-// Watches the Dock running now. A Dock restarted is another process, looked for at each
-// app switch; the watcher of the old one goes with it.
+// A Dock restarted is another process, looked for at each app switch; the watcher of the
+// old one goes with it.
 function followDock() {
   const dock = hs.application.matchingBundleID(DOCK);
   if (!dock) {
@@ -219,7 +200,6 @@ hs.application.on('didActivate', (app) =>
   }),
 );
 
-// The pointer may be on the icon already.
 update();
 
 shortcuts.register({ group: 'Dock', keys: 'Click active icon', desc: 'Cycle app windows (MRU)' });

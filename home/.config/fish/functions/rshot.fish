@@ -25,8 +25,6 @@ function rshot --description 'Copy the clipboard image to a remote host; clipboa
         return 1
     end
 
-    # Clipboard -> local PNG. Fails when the clipboard holds no image, e.g.
-    # after copying text: say so rather than sending an empty file.
     set -l tmp (mktemp -t rshot).png
     if not osascript -e 'on run argv' \
             -e 'set f to open for access (POSIX file (item 1 of argv)) with write permission' \
@@ -43,8 +41,6 @@ function rshot --description 'Copy the clipboard image to a remote host; clipboa
         return 1
     end
 
-    # One ssh round trip: store the file, prune old ones, print the absolute
-    # path (the remote $HOME is not the Mac's).
     set -l name (date -u +%Y%m%d_%H%M%S).png
     set -l remote_path (ssh $host "mkdir -p ~/screenshots && f=\$HOME/screenshots/$name && cat > \"\$f\" && find ~/screenshots -name '*.png' -mtime +7 -delete && echo \"\$f\"" <$tmp)
     set -l ssh_status $status

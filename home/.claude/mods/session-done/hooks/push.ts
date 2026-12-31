@@ -38,13 +38,8 @@ import { type Answer, isWatched, type Place, place, sessionName } from './watche
 
 const POLL_MS = 5000;
 
-// Where this claude runs and where its pushes go, read each time the session
-// is waiting.
 type Here = { at: Place; user: string; token: string; debounce: number; url: string };
 
-// The pending push: where from and to, how the session came to wait in
-// register.ts's words ("done", "went quiet with ..."), when (ms), and
-// whether the terminal is being asked now.
 type Wait = { here: Here; how: string; since: number; isAsking: boolean; timer: { cancel: () => void } };
 
 let wait: Wait | null = null;
@@ -65,18 +60,12 @@ async function readSecret($: EngineInterface, path: string): Promise<string | nu
   return value;
 }
 
-// where($) -> where from and to; or, where there is nowhere to push from or
-// to by design, the words for that: 'not in tmux or Rex', 'no pushover
-// config'. A setup that is neither (e.g. one key without the other) is thrown,
-// in words for the log.
 async function where($: EngineInterface): Promise<Here | string> {
   const at = await place($);
   if (typeof at === 'string') return at;
 
   const home = await $.env.get('HOME');
   if (home === undefined) throw new Error('HOME is not set, so ~/.config/pushover cannot be found');
-  // Neither file is a choice (a machine that pushes nowhere); a half-configured
-  // directory or an empty/unreadable file is a finding, and throws.
   const dir = `${home}/.config/pushover`;
   const userPath = `${dir}/user`;
   const tokenPath = `${dir}/token`;
@@ -92,9 +81,6 @@ async function where($: EngineInterface): Promise<Here | string> {
   return { at, user, token, debounce, url };
 }
 
-// The line a wait ends on when there is no pane left to judge, or the terminal
-// cannot say; null for any other answer. A failure is never read as "gone": that
-// would drop the push without a word.
 const lost = (here: Here, answer: Answer): string | null => {
   if (answer.is === 'gone') return `wait: session or claude's pane ${here.at.pane} gone, no push`;
   if (answer.is === 'failed') return `wait: FAILED, ${answer.said}; no push`;
@@ -123,8 +109,7 @@ async function autoTitle($: EngineInterface): Promise<string | null> {
 
 // What the push calls this session: its Claude Code name, as Remote Control
 // shows it ("mbp/backend"). `$` has no read of it; the session-rename mod keeps
-// it. A session with no name goes by its machine and automatic title, or its
-// folder while it has none.
+// it.
 async function called($: EngineInterface): Promise<string> {
   const { value: name } = await $.state.get({ plugin: 'session-rename', key: 'name' });
   if (name === undefined) throw new Error('the session-rename mod, which keeps the session name, is not running');
@@ -136,9 +121,6 @@ async function called($: EngineInterface): Promise<string> {
   return `${machine.stdout.trim()}/${(await autoTitle($)) ?? (await folder($))}`;
 }
 
-// The window passed unwatched: post. The message names the tmux or Rex session
-// to open, since after a /rename the title may not.
-//   "CC: mbp/backend/fix-login" / "done 600s ago and is still unwatched (Rex: Backend)"
 async function push($: EngineInterface, it: Wait, waited: number, evidence: string): Promise<void> {
   const { here } = it;
   const session = await sessionName($, here.at);
@@ -179,7 +161,7 @@ async function push($: EngineInterface, it: Wait, waited: number, evidence: stri
     : note($, `push: FAILED, ${failed} (${here.url}; ${evidence})`);
 }
 
-// One tick of a wait. A turn may start while the terminal is asked, and a slow
+// A turn may start while the terminal is asked, and a slow
 // one may outlast the tick, so each await is followed by "is this wait still the
 // one". Nothing may escape: the timer's callback has no caller to tell, and
 // under a wait there is nobody to show a toast to, so the log is where a
@@ -193,8 +175,6 @@ async function poll($: EngineInterface, it: Wait): Promise<void> {
     if (wait !== it) return;
     const waited = Math.round(((await $.clock.now()) - it.since) / 1000);
 
-    // The wait is over when the turn was seen, when there is no pane left
-    // to judge, or when the debounce has passed with nobody there.
     const over = seen.is === 'yes' ? `wait: seen after ${waited}s, no push` : lost(it.here, seen);
     if (over === null && waited < it.here.debounce) return;
     end(it);
@@ -207,20 +187,12 @@ async function poll($: EngineInterface, it: Wait): Promise<void> {
   }
 }
 
-// The pending push advertises a turn that is no longer the last: one
-// started, or another ended. Nothing but a comparison when none is pending,
-// which is every prompt but a few.
-//   cancelPush($, 'prompt: user replied') -> "prompt: user replied, pending push cancelled"
 export async function cancelPush($: EngineInterface, why: string): Promise<void> {
   if (wait === null) return;
   end(wait);
   await note($, `${why}, pending push cancelled`);
 }
 
-// The session is waiting for the person: start the wait, unless claude's
-// pane is being looked at already. `how` is how it came to wait, the push's
-// opening words: "done", "went quiet with background tasks running (shell)".
-// What cannot be judged here is said on screen too, for whoever is there.
 export async function armPush($: EngineInterface, how: string): Promise<void> {
   if (wait !== null) throw new Error('armPush: a push is pending already; cancelPush comes first');
 

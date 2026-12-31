@@ -10,9 +10,6 @@
 { pkgs, slack-cli, vobsub2srt, fish, neovim, tmux }:
 
 {
-  # Every machine: Linux boxes and Macs get the same tools at the
-  # same versions (2026-09-23). The macOS entries came from the
-  # Brewfile's formulae, their comments carried over.
   common = [
     # actionlint -- GitHub Actions workflow linter (expressions, job
     # references, shellcheck on `run:` blocks); CI checks
@@ -32,10 +29,9 @@
     # Microsoft Azure CLI, with its extensions declared here: Nix's az
     # runs a Python without pip, so `az extension add` fails, and
     # extensions pip-installed under another Python break on its
-    # native modules (the Mac's brew-era ssh one, 2026-09-23).
+    # native modules (2026-09-23).
     #   ssh             -- `az ssh vm` with AAD OpenSSH certificates
-    #   costmanagement, quota -- in use on vm since 2026-07 (pip-
-    #                      installed under apt's az, broken by Nix's)
+    #   costmanagement, quota -- in use on vm since 2026-07
     (pkgs.azure-cli.withExtensions (with pkgs.azure-cli-extensions; [
       ssh
       costmanagement
@@ -84,9 +80,7 @@
     pkgs.gh
     # GitLab CLI (glab): issues on GitLab-hosted projects
     pkgs.glab
-    # git and git-lfs, the same version everywhere; the rest of the
-    # former apt_base list of app_backend's setup_workspace.sh
-    # follows under its own name (2026-09-23)
+    # git and git-lfs, the same version everywhere (2026-09-23)
     pkgs.git
     pkgs.git-lfs
     # glow -- renders Markdown in the terminal: `glow FILE.md`, or
@@ -95,8 +89,7 @@
     pkgs.glow
     # GNU make 4.x; macOS ships 3.81
     pkgs.gnumake
-    # Google Cloud SDK (gcloud, gsutil, bq); no extra components in use.
-    # Was apt's google-cloud-cli via app_backend's setup_workspace.sh
+    # Google Cloud SDK (gcloud, gsutil, bq); no extra components in use
     # (2026-09-23)
     pkgs.google-cloud-sdk
     # Google Workspace CLI (gws), driven by the work-log skill
@@ -142,8 +135,7 @@
     # PDF utilities (pdftotext, pdfinfo, ...) from poppler
     pkgs.poppler-utils
     # python3 -- stdlib-only scripts and tests (tmux_hooks_test.sh,
-    # tmux_watched_test.sh); the Mac's replaces the python.org 3.12 in
-    # /usr/local/bin, and on Linux it wins over /usr/bin/python3.
+    # tmux_watched_test.sh).
     # Packages go in uv projects or `uv run` scripts, not a global pip
     # (2026-09-23)
     pkgs.python3
@@ -154,18 +146,15 @@
     # rsync 3.x; Apple's /usr/bin/rsync is openrsync
     pkgs.rsync
     # ruff -- Python linter and formatter; the user config outside
-    # projects is home/.config/ruff (every rule on). Replaces a stray
-    # binary in /opt/homebrew/bin that no package manager owned
-    # (2026-09-27)
+    # projects is home/.config/ruff (every rule on) (2026-09-27)
     pkgs.ruff
     # rustup -- the Rust toolchain manager, with its proxies (cargo,
     # rustc, rustfmt, clippy, rust-analyzer). Pinned here, so its
     # `self update` is off; toolchains still live in ~/.rustup, fetched
     # by `rustup default stable`. The default profile leaves out
     # rust-analyzer, whose proxy then falls back to itself and fails with
-    # "infinite recursion": `rustup component add rust-analyzer`.
-    # Replaces the curl-installed rustup in ~/.cargo/bin, on the Linux
-    # boxes and the Mac; README.md, "Nix packages", retires it (2026-12-08)
+    # "infinite recursion": `rustup component add rust-analyzer`
+    # (2026-12-08)
     pkgs.rustup
     # Static analysis and lint tool, for (ba)sh scripts
     pkgs.shellcheck
@@ -248,7 +237,6 @@
     pkgs.zoxide
   ];
 
-  # Linux only.
   linux = [
     # zsh -- the same zsh on every Linux box; it wins on PATH over the
     # distro's, and the login shell stays the account's. macOS ships
@@ -262,11 +250,11 @@
 
   darwin = [
     # duti -- default apps by UTI from the command line: VS Code opens
-    # .qasm files (2026-08-05). From the Brewfile (2026-12-08)
+    # .qasm files (2026-08-05)
     pkgs.duti
     # mas -- Mac App Store CLI, which `brew bundle` drives for the
-    # Brewfile's `mas` entries; it finds this one on PATH. From the
-    # Brewfile (2026-12-08)
+    # Brewfile's `mas` entries; it finds this one on PATH
+    # (2026-12-08)
     pkgs.mas
     # flock -- flock(1), which a work repo's setup script needs to
     # serialise its ~/.gitconfig writes. Mac only: Linux has

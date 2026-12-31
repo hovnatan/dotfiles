@@ -47,8 +47,7 @@ kill -0 "$stay_job" 2>/dev/null && [ "$(tw display -p -t "$stay_pane" '#{pane_id
 hooks_log | grep -q "reaped pid $gone_job (pane %" && pass "the stop is logged with the pane" \
   || fail "no reap line for $gone_job: $(hooks_log | tail -n2)"
 
-# A failed list-panes is not "no live panes": the server answers, the list
-# does not, the live pane's job stays and the failure is said. $WORK/fails
+# $WORK/fails
 # holds how many list-panes calls fail.
 mkdir "$WORK/flaky"
 cat >"$WORK/flaky/tmux" <<STUB
@@ -71,8 +70,6 @@ sleep 1.5
 hooks_log | grep -q 'FAILED to list the panes' && pass "and the failure is logged" \
   || fail "no FAILED line for list-panes: $(hooks_log | tail -n2)"
 
-# A socket file lost, and a new server on its path: the old server runs on,
-# so its pane's job is not a dead server's, however the new one's sweep reads it.
 mv "$WSOCK" "$WSOCK.away"
 tw -f "$H/.dotfiles/home/.config/tmux/tmux.conf" new-session -d -s w3 -x 120 -y 30 'sleep 300'
 sleep 1.5

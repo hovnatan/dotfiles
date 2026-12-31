@@ -3,8 +3,6 @@ import { createSession } from './session.mjs';
 import { createWindowNames } from './window_names.mjs';
 import { createWindowSets } from './window_sets.mjs';
 
-// Runs the popup on its page (popup.html). `makeNames` and `close` are
-// window_names.mjs's and the window's, but for a test.
 export async function initPopup(doc, chromeApi, { makeNames = createWindowNames, close = () => window.close() } = {}) {
   const [query, list, empty, form, nameInput, submit, hint, error] = [
     'query',
@@ -22,7 +20,6 @@ export async function initPopup(doc, chromeApi, { makeNames = createWindowNames,
   const state = { sets: [], ownName: null, openNames: null };
   let rows = [];
   let selected = 0;
-  // The set the user moved to; until they do, the first row is the one selected.
   let movedTo = null;
 
   function showError(message) {
@@ -36,7 +33,6 @@ export async function initPopup(doc, chromeApi, { makeNames = createWindowNames,
     });
     const row = list.children[selected];
     row?.scrollIntoView({ block: 'nearest' });
-    // The focus stays in the field: this is what a screen reader is told of the row.
     if (row) {
       query.setAttribute('aria-activedescendant', row.id);
     } else {
@@ -105,7 +101,6 @@ export async function initPopup(doc, chromeApi, { makeNames = createWindowNames,
     }
   }
 
-  // With ⌘ a set gets a window of its own.
   const openSet = ({ setId }, { metaKey }) => run({ type: metaKey ? 'open' : 'load', setId });
 
   query.addEventListener('input', () => {

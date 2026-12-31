@@ -127,7 +127,6 @@ body {
 .badge {
   flex: 0 0 auto;
   font-size: var(--font-sub);
-  /* A countdown keeps its width as its digits change. */
   font-variant-numeric: tabular-nums;
   padding: 1px 6px;
   border-radius: 5px;
@@ -243,15 +242,12 @@ body {
   height: 100%;
   display: block;
 }
-/* The icon's shape, which cuts the band's ends to its sides. */
 .row-emblem-clip {
   position: absolute;
   inset: var(--icon-inset);
   border-radius: var(--icon-corner);
   overflow: hidden;
 }
-/* A band across the icon, a little above its foot, in the colors hud_rows.js
-   gives it. */
 .row-emblem {
   position: absolute;
   left: 0;

@@ -21,7 +21,6 @@ const GCLOUD_HOSTS = ['console.cloud.google.com', 'console.developers.google.com
 //   aws             AWS's own top-level domain: us-east-1.signin.aws
 const WORK_HOSTS = ['slack.com', 'aws.amazon.com', 'amazonaws.com', 'awsapps.com', 'aws'];
 
-// Apps whose links are work links regardless of the URL.
 const WORK_APPS = ['com.tinyspeck.slackmacgap'];
 
 const workPrefixes = (config.work_url_prefixes ?? []).map((prefix) => prefix.toLowerCase());

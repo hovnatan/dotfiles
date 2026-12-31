@@ -50,11 +50,11 @@ const defaults = {
   breakLength: 30,
   longBreakLength: 10 * MIN,
   longBreakAfter: 75 * MIN,
-  // Reading a page is no input either, so this is long (60 s reset the clock).
+  // Reading a page is no input either, so this is long.
   awayAfter: 5 * MIN,
   // Several of eye_breaks.js's 30 s ticks, so that a late one is not taken for sleep.
   asleepAfter: 2 * MIN,
-  returnSoundAfter: 5 * MIN, // back from this long away: a sound says the clock restarted
+  returnSoundAfter: 5 * MIN,
   breakAfter: 20 * MIN,
   glimpseEvery: 15 * MIN,
   glimpseLength: 5,
@@ -62,16 +62,13 @@ const defaults = {
   longSnoozeFor: 30 * MIN,
 };
 
-// Every number shown counts whole minutes, rounded down.
 const wholeMinutes = (seconds) => Math.floor(seconds / MIN);
 
-// 1380 -> "23m", 3900 -> "1h05m"
 function fmt(seconds) {
   const minutes = wholeMinutes(seconds);
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}m`;
 }
 
-// The seconds until each break is owed, 0 or less once it is; no snooze is in it.
 function owedIn(s, now) {
   const from = Math.max(s.lastRestAt, s.cancelledAt ?? 0);
   const longFrom = Math.max(s.lastLongRestAt, s.longCancelledAt ?? 0);
@@ -96,8 +93,6 @@ function dueAt(s, now) {
   return { due, shortIn, longIn, snoozedFor };
 }
 
-// The eyes rested for `lasted` seconds, until `now`; returns whether it was a long rest.
-// The edge tab has not been up since: what it showed was the break before.
 function rest(s, now, lasted) {
   const long = lasted >= s.cfg.longBreakLength;
   s.lastRestAt = now;
@@ -114,7 +109,6 @@ const startBreak = (s, now, long) => {
   s.onBreak = { from: now, long, length: long ? s.cfg.longBreakLength : s.cfg.breakLength };
 };
 
-// A state from what the last load saved (null on a first run), and a note on it for the log.
 function create(cfg, saved, now) {
   const s = { cfg, edgeTab: true, lastTickAt: now, idleFor: 0, onBreak: null };
   rest(s, now, Number.POSITIVE_INFINITY);
@@ -131,7 +125,6 @@ function create(cfg, saved, now) {
   return { state: s, note: `saved state restored; ${fmt(now - s.lastRestAt)} since the last rest` };
 }
 
-// Whether the edge tab hides over what an app shows, and its glimpses.
 function tickEdgeTab(s, now, wanted, holder, events) {
   const hiding = wanted ? holder : null;
   if (hiding !== (s.hiding ?? null)) {
@@ -146,8 +139,8 @@ function tickEdgeTab(s, now, wanted, holder, events) {
   }
 }
 
-// Idle for awayAfter while an app keeps the display awake. The stretch, s.watch, is kept
-// after it ends, for the menu: opening that is input, so "watching now" is over by then.
+// The stretch, s.watch, is kept after it ends, for the menu: opening that is input, so
+// "watching now" is over by then.
 function tickWatching(s, now, idle, watching, events) {
   if (watching !== (s.watching ?? null)) {
     events.push({ kind: watching ? 'watching' : 'watching_ended', app: watching ?? s.watching });
@@ -157,8 +150,6 @@ function tickWatching(s, now, idle, watching, events) {
   if (watching) Object.assign(s.watch, { app: watching, to: now });
 }
 
-// Away since when, and the rest that is. Credited once it has lasted a break's length, so
-// that a lock of 5 s is no break. `unseen` is how far back it began before this tick.
 function tickAway(s, now, isAway, unseen, events) {
   const { cfg } = s;
   if (isAway) {
@@ -200,13 +191,11 @@ function tick(s, { now, idle, locked, watching }) {
   // minutes makes it away 5 minutes later, not at once.
   const idleFor = s.watch ? Math.min(idle, now - s.watch.to) : idle;
   s.idleFor = idleFor;
-  // Kept as a stretch for the menu: the click that opens it ends the idle time.
   if (wholeMinutes(idleFor) >= 1) s.lastIdle = { from: now - idleFor, to: now };
 
   const isIdle = idleFor >= cfg.awayAfter;
   tickAway(s, now, locked || isIdle || asleep, Math.max(isIdle ? idleFor : 0, asleep ? gap : 0), events);
 
-  // The break on screen runs out whether anyone is at the screen or not.
   const up = s.onBreak;
   if (up && now >= up.from + up.length) {
     rest(s, now, up.length);
@@ -216,21 +205,16 @@ function tick(s, { now, idle, locked, watching }) {
   return events;
 }
 
-// The user's actions.
-
 const breakNow = (s, now) => startBreak(s, now, false);
 const longBreakNow = (s, now) => startBreak(s, now, true);
 
-// The due break; returns whether that is the long one. Not by dueAt: a snooze puts off the
-// reminder, not which break is owed.
+// Not by dueAt: a snooze puts off the reminder, not which break is owed.
 function dueBreakNow(s, now) {
   const long = owedIn(s, now).longIn <= 0;
   startBreak(s, now, long);
   return long;
 }
 
-// Takes the break screen down before its end. No rest, but for a long break that was up
-// for a short one's length: that is a short rest. Returns whether it was so.
 function closeBreak(s, now) {
   const lasted = s.onBreak ? now - s.onBreak.from : 0;
   const rested = s.onBreak !== null && lasted >= s.cfg.breakLength;
@@ -239,8 +223,8 @@ function closeBreak(s, now) {
   return rested;
 }
 
-// Returns whether a break was due; with none, nothing changes. The edge tab counts as not
-// shown since: what comes due at the end is to show at once, video or not.
+// The edge tab counts as not shown since: what comes due at the end is to show at once,
+// video or not.
 function snooze(s, now, long) {
   if (dueAt(s, now).due === null) return false;
   s.snoozedUntil = now + (long ? s.cfg.longSnoozeFor : s.cfg.snoozeFor);
@@ -248,9 +232,6 @@ function snooze(s, now, long) {
   return true;
 }
 
-// Gives the due break up, with a long one the short one too. A break screen goes first, as
-// closeBreak() takes it. Returns { due, rested }: which it was, null with none due, and
-// what closeBreak() said.
 function cancel(s, now) {
   const rested = closeBreak(s, now);
   const { due } = dueAt(s, now);

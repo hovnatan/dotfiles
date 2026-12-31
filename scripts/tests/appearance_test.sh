@@ -76,17 +76,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- the throwaway HOME -------------------------------------------------------
-
 mkdir -p "$H/.dotfiles" "$H/bin"
 theme_home "$H"
 echo gruvbox >"$H/.dotfiles/theme"
 
 dbus_send_stub "$H/bin"
 
-# Run the script in the throwaway HOME. PATH is the system's plus bin/, so
-# the machine's own zathura and dbus-send are out of reach; $1 says whether
-# bin/ is on it at all.
 run() {
   local with_zathura=$1
   shift
@@ -97,15 +92,12 @@ run() {
     "$SCRIPT" "$@" >"$WORK/out" 2>&1
 }
 points_at() { [ "$(readlink "$1")" = "$2" ]; }
-# all_point_at <mode> [theme]
 all_point_at() {
   local theme=${2:-gruvbox} agy=$H/.gemini/antigravity-cli/themes
   points_at "$H/.claude/themes/current.json" "variants/$theme-$1.json" && points_at "$H/.config/zathura/theme" "$theme-$1" \
     && points_at "$H/.config/ghostty/theme" "theme-$theme" && points_at "$H/.config/yazi/theme.toml" "theme-$theme.toml" \
     && points_at "$agy/light.json" "variants/$theme-light.json" && points_at "$agy/dark.json" "variants/$theme-dark.json"
 }
-
-# --- links --------------------------------------------------------------------
 
 want_already=0
 for mode in light dark light; do
@@ -122,7 +114,7 @@ else
   fail "links: a second run: $(cat "$WORK/out")"
 fi
 # One time on both theme files, as after a pull that wrote both: Claude Code
-# goes by the time it reads through the link, and saw no flip (2026-11-24).
+# goes by the time it reads through the link, and saw no flip.
 touch -t 202601010000 "$H"/.claude/themes/variants/gruvbox-{light,dark}.json
 if run no-zathura dark && [ "$H/.claude/themes/variants/gruvbox-dark.json" -nt "$H/.claude/themes/variants/gruvbox-light.json" ]; then
   pass "links: the theme file the link moves to gets a new modification time"
@@ -135,8 +127,6 @@ if grep -q 'no zathura on this machine' "$WORK/out"; then
 else
   fail "no zathura: $(cat "$WORK/out")"
 fi
-
-# --- the theme file -------------------------------------------------------------
 
 echo flexoki >"$H/.dotfiles/theme"
 if run no-zathura light && all_point_at light flexoki; then
@@ -168,8 +158,6 @@ else
 fi
 echo gruvbox >"$H/.dotfiles/theme"
 
-# --- arguments ----------------------------------------------------------------
-
 if run no-zathura blue; then
   fail "arguments: 'blue' was taken"
 elif grep -q "unknown appearance 'blue'" "$WORK/out" && all_point_at light; then
@@ -200,8 +188,6 @@ if [ "$(uname)" = "Linux" ]; then
   ln -sfn gruvbox-dark "$H/.config/zathura/theme"
 fi
 
-# --- a file in the way ----------------------------------------------------------
-
 rm "$H/.config/zathura/theme"
 echo "mine" >"$H/.config/zathura/theme"
 before=$(readlink "$H/.claude/themes/current.json")
@@ -217,8 +203,6 @@ fi
 echo gruvbox >"$H/.dotfiles/theme"
 rm "$H/.config/zathura/theme"
 
-# --- the windows ----------------------------------------------------------------
-
 touch "$H/bin/zathura" && chmod +x "$H/bin/zathura"
 if run zathura dark; then
   fail "windows: ran without a bus"
@@ -229,7 +213,7 @@ else
 fi
 
 # The bus comes up a second into the run, as at a login, where launchd
-# starts it beside whatever runs the script (2026-11-10: 0.04 s too late).
+# starts it beside whatever runs the script.
 (
   sleep 1
   exec python3 -c 'import socket, sys, time
@@ -239,7 +223,6 @@ listener=$!
 [ ! -S "$SOCKDIR/bus" ] || fail "late bus: the socket was there before the run"
 
 : >"$WORK/calls"
-# sets_for <pid> <file...>: the calls that send that window those files' set lines
 sets_for() {
   local pid=$1 f
   shift
@@ -258,8 +241,6 @@ else
   fail "windows: $(cat "$WORK/out" "$WORK/diff")"
 fi
 
-# The second window is this test's own process, noted as plain the way
-# zathura_recolor.sh notes one.
 (
   die() { exit 1; }
   HOME=$H
@@ -300,12 +281,7 @@ else
   fail "theme file: $(cat "$WORK/out")"
 fi
 
-# --- tmux ---------------------------------------------------------------------
-
-# The hooks as home/.config/tmux/{colors-gruvbox,theme,status}.conf have them, and nothing else. They name
-# ~/.dotfiles/scripts/appearance.sh, so the throwaway HOME gets that path.
-# The server's PATH is the system's: the machine's zathura stays out of reach.
-sed -i.bak '$d' "$H/.config/zathura/gruvbox-dark" # the map line from above
+sed -i.bak '$d' "$H/.config/zathura/gruvbox-dark"
 rm "$H/bin/zathura"
 ln -s "$REPO/scripts" "$H/.dotfiles/scripts"
 grep -hE "^(set-hook -g client-(dark|light)-theme(\[[0-9]+\])? |set-option -g @(dim|bar)_(dark|light) |set-option -gF status-style |set-option -s theme |if-shell -F '#\{==:#\{client_theme\})" \
@@ -317,7 +293,6 @@ else
 fi
 t() { env -i HOME="$H" PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$SOCKDIR" TERM=xterm-256color "$TMUX_BIN" -S "$SOCKDIR/tmux" "$@"; }
 t -f /dev/null new-session -d -s t
-# the reload as prefix r does it, from a client's keys (C-b R here)
 t bind-key R source-file "$WORK/hooks.conf"
 # RGB, so the bar's colours reach the pty as written, not as a 256-colour match
 t set-option -as terminal-features ',xterm*:RGB'
@@ -327,13 +302,6 @@ else
   fail "tmux: $("$TMUX_BIN" -V) refused the hooks: $(cat "$WORK/out")"
 fi
 
-# A client in a pty, reporting light, then dark, then light; after each it
-# waits for both links, both styles (window-style, status-style) and the bar
-# drawn in its new colour, as an option can change with nothing redrawn, and
-# prints "<mode> ok" or what it found instead. Then it clears the styles, as
-# a server reloaded after the attach's report had them, and reloads from its
-# keys: "reload ok" once the light ones are back. The reload runs the lines
-# in file order, so a reload line above the bar's default would lose to it.
 python3 - "$TMUX_BIN" "$SOCKDIR/tmux" "$H" >"$WORK/client.out" 2>&1 <<'PYEOF'
 import os, pty, select, subprocess, sys, time
 tmux, sock, home = sys.argv[1:]
@@ -393,12 +361,6 @@ else
   fail "tmux: $(cat "$WORK/client.out")"
 fi
 
-# --- a stale report that finishes last --------------------------------------------
-
-# Seen on a box with three clients: a switch to light ran the script nine
-# times in one second, three of them dark. tmux's own styles ended light; the
-# link ended dark, as the runs were in the background and a dark one finished
-# last. The stand-in below makes that dark run the slow one every time.
 rm "$H/.dotfiles/scripts"
 mkdir "$H/.dotfiles/scripts"
 cat >"$H/.dotfiles/scripts/appearance.sh" <<SH
@@ -407,13 +369,12 @@ if [ "\$1" = dark ]; then sleep 1; fi
 exec "$REPO/scripts/appearance.sh" "\$@"
 SH
 chmod +x "$H/.dotfiles/scripts/appearance.sh"
-# The client reports dark, light, light, at once.
 mkfifo "$WORK/stale_keys"
 python3 "$PTY_CLIENT" "$TMUX_BIN" "$SOCKDIR/tmux" "$H" t --keys "$WORK/stale_keys" &
 stale=$!
 sleep 1
 printf '%s\n' '\x1b[?997;1n\x1b[?997;2n\x1b[?997;2n' >"$WORK/stale_keys"
-sleep 3 # past the slow run, however the runs are ordered
+sleep 3
 kill "$stale"
 ended=$(readlink "$H/.claude/themes/current.json")
 if [ "$ended" = variants/gruvbox-light.json ]; then

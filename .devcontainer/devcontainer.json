@@ -4,7 +4,6 @@
         "dockerfile": "Dockerfile"
 
     },
-    // "postCreateCommand": "uv sync",
     "customizations": {
         "vscode": {
             "extensions": [

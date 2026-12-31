@@ -9,7 +9,7 @@
 # this file, so there is one copy of them.
 
 # 90 characters, the top of the 45-90 that Butterick's Practical Typography
-# gives for comfortable reading (100 until 2026-11-13); Claude Code folds its
+# gives for comfortable reading; Claude Code folds its
 # replies at the same width (maxProseWidth, home/.claude/settings.json).
 # Prose and lists wrap, so they are held to it. Table rows and
 # code blocks cannot wrap and are exempt. Front matter is skipped by the linter

@@ -4,8 +4,7 @@ The page deskewed as ScanTailor has it, its regions of ink, and the numbered
 previews the model judges.
 """
 
-# A module beside the script that imports it, no license header.
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import json
 import math
@@ -21,10 +20,9 @@ from scipy import ndimage
 Image.MAX_IMAGE_PIXELS = None
 
 
-# Ink darker than this counts. A JPEG's white is not clean, so its is higher.
 INK_BELOW = 128
+# A JPEG's white is not clean, so its is higher.
 INK_BELOW_JPEG = 160
-# Half-widths, in 100 dpi cells, of the box that joins ink into one region.
 JOIN = (10, 7)
 JOIN_FINE = (3, 2)
 SPECK_MAX_INK_PX = 60

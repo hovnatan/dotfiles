@@ -4,7 +4,6 @@ const REQUIRED = { lastRestAt: 'number', lastLongRestAt: 'number', lastTickAt: '
 const OPTIONAL = { cancelledAt: 'number', longCancelledAt: 'number', snoozedUntil: 'number' };
 const FIELDS = { ...REQUIRED, ...OPTIONAL };
 
-// Copies `saved` into the state `s`; one that does not fit throws.
 function restore(s, saved) {
   for (const key of Object.keys(saved)) {
     if (!Object.hasOwn(FIELDS, key)) throw new Error(`saved state has an unknown field: ${key}`);

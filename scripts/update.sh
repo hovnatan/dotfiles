@@ -32,14 +32,10 @@
 
 set -euo pipefail
 
-# Fetch and fast-forward one repo, stashing local edits around the pull.
-# Prints the pulled commit range, or one line when already current.
 update_repo() {
   local dir=$1
   cd "$dir"
 
-  # A conflicted pop from an earlier run leaves unmerged paths; git refuses
-  # every step below on them, so say what is going on instead.
   if [ -n "$(git ls-files --unmerged)" ]; then
     echo "error: $dir: unresolved conflicts from an earlier run, resolve them first:" >&2
     git diff --name-only --diff-filter=U | sed 's/^/       /' >&2
@@ -55,8 +51,6 @@ update_repo() {
     stashed=1
   fi
 
-  # On a refused pull put the edits back where they were before reporting,
-  # so a diverged branch or no network never leaves them hidden in a stash.
   if ! git pull --ff-only --quiet; then
     [ "$stashed" -eq 1 ] && git stash pop --quiet
     echo "error: $dir: pull failed; local commits not on origin (push or rebase them), or no network" >&2
@@ -102,11 +96,9 @@ brew_drift() {
   HOMEBREW_NO_AUTO_UPDATE=1 brew missing 2>&1 | sed 's/^/  missing dep: /' || true
 }
 
-# Report what apt/Aptfile lists and this Ubuntu box lacks: a repository not
-# configured, a package not installed (scripts/apt_bundle.sh check; one
-# direction only). Advisory like the Brewfile report, and never installed
-# from here: the Aptfile's header says why. check exits 1 on drift, which is
-# not a failed update; 2 is an error (a malformed Aptfile) and is one.
+# Advisory like the Brewfile report, and never installed from here: the
+# Aptfile's header says why. check exits 1 on drift, which is not a failed
+# update; 2 is an error (a malformed Aptfile) and is one.
 apt_drift() {
   echo "--- Aptfile drift (advisory)"
   local rc=0
@@ -114,22 +106,13 @@ apt_drift() {
   [ "$rc" -le 1 ]
 }
 
-# Whether this is an Ubuntu box, the only kind the Aptfile is for. Asked the
-# way scripts/apt_bundle.sh asks, so the two cannot disagree: that script
-# exits 2 on any other box, which would fail the update.
+# Asked the way scripts/apt_bundle.sh asks, so the two cannot disagree: that
+# script exits 2 on any other box, which would fail the update.
 is_ubuntu() {
   # shellcheck disable=SC1091  # the box's own file, not part of the repo
   [ -r /etc/os-release ] && (. /etc/os-release && [ "${ID:-}" = ubuntu ])
 }
 
-# Apply nix/flake.nix + flake.lock to this machine's Nix profile, so a pulled
-# change to the package list or the nixpkgs pin lands on every machine that
-# runs dotup, not only the one where it was made (README.md, "Nix packages"):
-#   Nix not installed           skip: Nix is opt-in per machine
-#   installed but not on PATH   error: the shell hooks are broken
-#   set not in the profile      note how to opt in; not an error
-#   set in the profile, current one line; nothing is evaluated or built
-#   set in the profile, stale   nix profile upgrade <its entry>
 # The entry is found by its original URL, not assumed to be named `nix`:
 # `nix profile upgrade` with a name that matches nothing only warns and
 # exits 0, which would make this step a silent no-op. The profile JSON is
@@ -186,8 +169,7 @@ nix_apply() {
   esac
 }
 
-# Put nvim's plugins at the commits nvim-pack-lock.json pins. After
-# nix_apply, which brings the nvim, git and tree-sitter this runs on. A
+# After nix_apply, which brings the nvim, git and tree-sitter this runs on. A
 # machine without nvim uses plain vim by design.
 nvim_plugins_apply() {
   command -v nvim >/dev/null || return 0
@@ -207,8 +189,6 @@ main() {
     fi
   done
 
-  # Re-install so new files under home/ get their links. Its warnings are
-  # non-fatal for the install itself but make this run exit non-zero too.
   echo "--- setup_user_symlinks.sh"
   local status=0
   bash ~/.dotfiles/scripts/setup_user_symlinks.sh || status=$?
@@ -237,7 +217,6 @@ main() {
   nix_apply || status=1
   nvim_plugins_apply || status=1
 
-  # Nothing running re-reads its config on its own; say what to poke.
   echo "--- reload as needed"
   echo "  tmux:        tmux source-file ~/.config/tmux/tmux.conf"
   [ "$(uname)" = "Darwin" ] && echo "  hammerspoon: hs.reload() in Hammerspoon 2's console"

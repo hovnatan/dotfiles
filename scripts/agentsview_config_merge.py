@@ -16,9 +16,6 @@ write is kept only if tomllib reads the result as the old data with the merged
 changes, and a CONFIG that is a symlink is refused.
 """
 
-# A script invoked by path, no license header, as in scripts/.
-# ruff: noqa: CPY001
-
 import argparse
 import fcntl
 import json

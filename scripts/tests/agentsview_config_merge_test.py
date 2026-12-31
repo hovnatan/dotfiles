@@ -4,9 +4,7 @@
 python3 agentsview_config_merge_test.py <repo> <event log>
 """
 
-# A test script, not a package: asserts are its checks.
-# Each check is named for what it shows, so its name is its docstring.
-# ruff: noqa: S101, CPY001, D103, S603
+# ruff: noqa: S101, D103, S603
 
 import os
 import subprocess
@@ -31,7 +29,6 @@ def merge(
     *sources: Path,
     skip_hosts: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
-    """Run the script on `cfg`, its event log under a throwaway HOME."""
     skips = [arg for host in skip_hosts for arg in ("--skip-host", host)]
     script = REPO / "scripts/agentsview_config_merge.py"
     return subprocess.run(

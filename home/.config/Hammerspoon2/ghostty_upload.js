@@ -1,14 +1,5 @@
 // Ctrl-V in Ghostty with an image on the clipboard, in an ssh session: asks, uploads the
 // image to the host (as home/.config/fish/functions/rshot.fish does) and types its path.
-//
-//   Ctrl-V in Ghostty
-//     no image on the clipboard  --> unchanged
-//     an image                   --> swallowed, the focused terminal looked at:
-//       a local session          --> Ctrl-V sent to that terminal
-//       an ssh session, direct   --> the picker:
-//       or in a local tmux             Upload      --> <host>:~/screenshots/<UTC>.png, its path typed
-//                                      Send Ctrl-V --> sent to that terminal
-//                                      Esc, or the focus lost --> nothing
 const ghostty = require('./ghostty.js');
 const picker = require('./picker.js');
 const { must, run } = require('./run.js');
@@ -108,7 +99,6 @@ function dimensions(bytes) {
   return `${at(16)}x${at(20)} `;
 }
 
-// The clipboard's image as a PNG file, { path, detail }; null once it is gone.
 function savePng() {
   const image = hs.pasteboard.readImage();
   if (!image) return null;
@@ -194,8 +184,8 @@ async function onCtrlV() {
   }
 }
 
-// Whether to swallow the key. Held down it repeats, which v2's events do not say: one
-// that has not come up since the last is a repeat.
+// Held down it repeats, which v2's events do not say: one that has not come up since the
+// last is a repeat.
 function onKey(event) {
   if (event.keyCode !== V) return false;
   if (event.code === TYPES.keyUp) {
@@ -210,7 +200,6 @@ function onKey(event) {
   return true;
 }
 
-// Runs only with Ghostty in front.
 const tap = createTap([TYPES.keyDown, TYPES.keyUp], onKey, failure);
 function follow(app) {
   vDown = false;

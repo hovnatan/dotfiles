@@ -6,8 +6,7 @@
 # it as Claude Code does, the hook's input on stdin and the mod's mark in
 # the environment or not, in throwaway homes, each with its own event log.
 # That the mod's mark reaches the hook, and that
-# Claude Code shows the warning, was seen live (2.1.329, 2026-11-20:
-# "SessionStart:startup says: ..."); hooks/register.test.ts has the mod's
+# Claude Code shows the warning, was seen live; hooks/register.test.ts has the mod's
 # half. Needs jq; under a second.
 #
 #   $SESSION_DONE_MOD_SESSION, for session 4f1c9a2e-...
@@ -46,7 +45,6 @@ home() {
   mkdir -p "$WORK/$1/.dotfiles/.logs"
   echo "$WORK/$1"
 }
-# logged <home>: every line of that home's logs, less the time stamps.
 logged() { cat "$1"/.dotfiles/.logs/*_claude_session_done/events.log 2>/dev/null | cut -d' ' -f2-; }
 
 # is <label> <home> <the mark, "" for none> <want status>
@@ -72,19 +70,13 @@ warns() {
     "$WHO check: FAILED, the mod is not running: no push"
 }
 
-# --- the mod is running ------------------------------------------------------
-
 unset SESSION_DONE_MOD_SESSION # this test may itself run under a claude's start
 is "the mod's mark names this session" "$(home running)" "$ID" 0 '^$' "$WHO check: mod running"
-
-# --- the mod is not ----------------------------------------------------------
 
 warns "no mark" "$(home unmarked)" ''
 # An environment is inherited: the mark of the claude this one was started
 # from is not this session's.
 warns "the mark names another session" "$(home inherited)" 00000000-0000-4000-8000-000000000000
-
-# --- what it cannot judge ----------------------------------------------------
 
 h=$(home noid)
 is "an input with no session_id" "$h" '' 1 '^loaded-check.sh: no session_id or cwd in the SessionStart input: \{"cwd":"/x"\}$' '' '{"cwd":"/x"}'

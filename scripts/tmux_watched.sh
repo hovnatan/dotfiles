@@ -56,7 +56,7 @@
 #     within the first 30 minutes of a lock still reads as watched.
 #     "not focused, input 2s ago" in the evidence is the other way round:
 #     somebody is at that terminal and its focus reports are not arriving
-#     (a terminal that reset its modes after the attach; 2026-09-30).
+#     (a terminal that reset its modes after the attach).
 #   - It is in scope:
 #       session   attached to that session
 #       pane      showing the pane's window, which is not zoomed onto
@@ -132,9 +132,6 @@ evidence=''
   while IFS='|' read -r csid cwin cidx activity client flags; do
     [ -n "$client" ] || continue
 
-    # In scope for the evidence: the clients of the target's session, and
-    # for a pane any other that shows its window (one linked into two
-    # sessions).
     if [ "$csid" != "$sid" ]; then
       [ "$what" = pane ] && [ "$cwin" = "$win" ] || continue
     fi
@@ -145,7 +142,6 @@ evidence=''
       *) state="not focused" ;;
     esac
 
-    # A pane is seen by a client that shows it; a session by any of its own.
     unseen=''
     if [ "$what" = pane ]; then
       if [ "$cwin" != "$win" ]; then

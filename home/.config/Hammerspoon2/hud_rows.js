@@ -40,13 +40,11 @@ const profileEmblems = new Map(
   }),
 );
 
-// Of a title's profile suffix; a profile given none (Incognito, a guest) has its name, gray.
 function profileEmblem(profile) {
   const name = chrome.profileShortName(profile);
   return profileEmblems.get(name) ?? emblem(name, theme.pill.fills.muted);
 }
 
-// The Emblem of the one machine; a tag for one with no color, or for several.
 function machineMark(machines) {
   const mark = machines.length === 1 ? machineEmblems.get(machines[0]) : null;
   if (mark) return { emblem: mark };
@@ -68,7 +66,6 @@ function rexRow(win, sessions) {
   return session ? { title: session, ...machineMark(sessions.machines(session)) } : {};
 }
 
-// The Rows of `windows`, by window id; `sessions` is rex_sessions.js's.
 function build(windows, appearance, sessions) {
   const described = chromeTitles.describe(windows);
   const parts = {

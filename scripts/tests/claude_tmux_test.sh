@@ -38,8 +38,6 @@ if c1=$(claude_of manager); then pass "claude (pid $c1) is the shell's child"; e
   exit 1
 fi
 args=$(cat "$WORK/args.$c1")
-# No file names this machine yet, so it goes by its host name
-# (scripts/machine_name.sh).
 host=$(hostname)
 [ "$args" = "-n ${host%%.*}/manager --dangerously-skip-permissions " ] \
   && pass "typed with its name, the host's, and permission mode" || fail "claude's args: $args"
@@ -53,8 +51,6 @@ cgroup=$(cat "/proc/$server/cgroup")
 [[ "$cgroup" == */run-*.scope ]] && pass "the server is in a scope of its own: ${cgroup##*/}" \
   || fail "the server's cgroup: $cgroup"
 
-# Stopping or starting the unit leaves what runs, and a claude that quit leaves
-# its shell, the session with it.
 systemctl --user stop "$UNIT" 2>/dev/null
 kill -0 "$c1" 2>/dev/null && pass "stopping the unit leaves the session" || fail "stopping the unit ended claude"
 start_unit
@@ -70,7 +66,6 @@ sleep 0.5
 pgrep -P "$shell_pid" -x claude >/dev/null && fail "a start typed into a session it should leave alone" \
   || pass "a start leaves a session whose claude quit"
 
-# An earlier conversation and a server gone: the next start is cold, and new.
 mkdir -p "$TRANSCRIPTS"
 echo '{}' >"$TRANSCRIPTS/some-id.jsonl"
 stop_server
@@ -83,9 +78,6 @@ else
   exit 1
 fi
 
-# The Remote Control window, on a machine that names a folder. Its file stays
-# for the rest of the run: the checks below see a session of two windows. A file
-# naming no folder stops the start, before anything opens.
 RC_FILE="$H/.config/claude-tmux/remote-control-dir"
 mkdir -p "${RC_FILE%/*}" "$WORK/rc"
 stop_server
@@ -99,9 +91,6 @@ for bad in "$WORK/no-such-folder" "relative/folder"; do
 done
 echo "$WORK/rc" >"$RC_FILE"
 
-# The machine named by its file, for the rest of the run: both claudes of the
-# next start go by it. A file that is not one word stops the start, like a
-# folder that is none.
 NAME_FILE="$H/.config/dotfiles/machine-name"
 mkdir -p "${NAME_FILE%/*}"
 echo "two words" >"$NAME_FILE"
@@ -133,8 +122,6 @@ rc_path=$(t display -p -t =manager:remote-control '#{pane_current_path}')
 [ "$(t display -p -t =manager: '#{window_index}')" = 0 ] && pass "and the session stays on window 0" \
   || fail "the session's current window is $(t display -p -t =manager: '#{window_name}')"
 claude_of manager >/dev/null && pass "window 0 has its claude beside it" || fail "no claude in window 0 beside remote-control"
-
-# --- the record -------------------------------------------------------------
 
 ls "$H"/.dotfiles/.logs/*_claude_manager_start/events.log >/dev/null 2>&1 \
   && pass "the start keeps its event log" || fail "no claude_manager_start event log"

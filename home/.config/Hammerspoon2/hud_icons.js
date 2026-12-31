@@ -17,7 +17,6 @@ const TIMEOUT = 20;
 // app_icons.swift writes the same form.
 const key = (variant, bundle) => `${variant}:${bundle}`;
 
-// What a Row or Tile of the app `bundle` names its icon by.
 const refs = (appearance, bundle) =>
   bundle ? { icon: key(appearance, bundle), fallbackIcon: key('fallback', bundle) } : {};
 

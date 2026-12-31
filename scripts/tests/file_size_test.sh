@@ -39,8 +39,6 @@ R="$WORK/repo"
 LIST="$R/scripts/file_size_limits.txt"
 mkdir -p "$H" "$R/scripts/lib" "$R/scripts/git-hooks"
 
-# env -i keeps the caller's git environment and HOME out: the hook's event
-# log goes to $H/.dotfiles/.logs.
 g() { env -i HOME="$H" PATH="$PATH" GIT_CONFIG_NOSYSTEM=1 git -C "$R" "$@"; }
 
 cp "$REPO/scripts/check.sh" "$REPO/scripts/check_file_size.sh" \
@@ -49,7 +47,6 @@ cp "$REPO/scripts/lib/event_log.sh" "$R/scripts/lib/"
 cp "$REPO/scripts/git-hooks/pre-commit" "$R/scripts/git-hooks/"
 : >"$LIST"
 
-# bytes <n> <file>: a file of n bytes.
 bytes() { head -c "$1" /dev/zero | tr '\0' a >"$R/$2"; }
 
 g init -q -b main
@@ -59,10 +56,6 @@ g config core.hooksPath scripts/git-hooks
 g add -A
 g commit -q --no-verify -m base
 
-# --- rules --------------------------------------------------------------------
-
-# check <pass|fail> <what> [text the output must hold]: the check on the
-# repo's index, staging everything first unless NOSTAGE is set.
 check() {
   local want=$1 what=$2 text=${3:-} got=pass
   [ -n "${NOSTAGE:-}" ] || g add -A
@@ -120,8 +113,6 @@ NOSTAGE=1 check pass "index: the list as staged, its pin unstaged-deleted"
 bytes 100 small.txt
 g add -A
 g commit -q --no-verify -m small
-
-# --- hook ---------------------------------------------------------------------
 
 head=$(g rev-parse HEAD)
 bytes 21000 huge.txt

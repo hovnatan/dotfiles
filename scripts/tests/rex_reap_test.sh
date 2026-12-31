@@ -87,8 +87,6 @@ else
   serve --restore=false --config "$WORK/init.lua"
 fi
 
-# --- with the listener: each way a block closes ---------------------------------
-
 listen
 session_with_job stay 1
 session_with_job killed 2
@@ -108,8 +106,6 @@ alive "$stay" && pass "a live block's job stayed (pid $stay)" \
 reap_log | grep -q -E "reaped .*\b$killed\b" && pass "the stop is logged with the job" \
   || fail "no reap line for $killed: $(reap_log | tail -n3)"
 
-# A tmux server started in a block has sessions of its own to lose, and a job
-# in one of its panes is tmux's to end: both outlive the block.
 rx new nest --shell none -- sh -c \
   "tmux -S $TMUX_SOCK -f /dev/null new-session -d -s n \"($JOB 'read -r -t $((BASE + 5)) <>$WORK/never' </dev/null >/dev/null 2>&1 &); exec sleep 300\"; exec sleep 300" >/dev/null
 in_tmux=$(job_of 5)
@@ -124,8 +120,6 @@ alive "$in_tmux" && pass "and so does a job in its pane (pid $in_tmux)" \
 clean tmux -S "$TMUX_SOCK" kill-server
 kill "$in_tmux" 2>/dev/null
 
-# --- without it: what closes meanwhile, and the sweep at its start --------------
-
 stop_listening
 session_with_job late 6
 late=$(job_of 6)
@@ -134,8 +128,6 @@ sleep 4
 alive "$late" && pass "with no listener, a closed block's job runs on (pid $late)" \
   || fail "job ${late:-none} ended with nothing listening: Rex ends these itself now?"
 
-# A list of blocks that fails is not "no live blocks": nothing is stopped,
-# and it is said.
 mkdir "$WORK/flaky"
 cat >"$WORK/flaky/rex" <<STUB
 #!/bin/sh
@@ -152,7 +144,6 @@ sleep 1.5
 reap_log | grep -q 'FAILED .*does not list its blocks' && pass "and the failure is logged" \
   || fail "no FAILED line for the list: $(reap_log | tail -n2)"
 
-# A server that does not answer is not a server gone.
 out=$(reap "unix://$SOCKDIR/none.sock")
 rc=$?
 [ "$rc" -eq 0 ] && [ -z "$out" ] && alive "$late" \
@@ -160,7 +151,6 @@ rc=$?
   || fail "a reap of a server that does not answer: exit $rc, output: $out"
 
 if [ "$OS" = Darwin ]; then
-  # Another server's block, by its REX_SERVER: not this one's to judge.
   (env -i HOME="$H" PATH="$P" REX_SERVER="$EP2" REX_BLOCK=block:01a20000-0000-7000-8000-000000000000 \
     sh -c "$JOB 'read -r -t $((BASE + 7)) <>$WORK/never' </dev/null >/dev/null 2>&1 &")
   other=$(job_of 7)
@@ -175,8 +165,6 @@ if [ "$OS" = Darwin ]; then
     || fail "job ${other:-none} of another server's block was ended"
   kill "$other" 2>/dev/null
 fi
-
-# --- a server whose blocks' jobs cannot be told apart is refused ---------------
 
 if [ "$OS" = Linux ]; then
   # Started by a rex command: no unit, so no cgroup for each terminal.

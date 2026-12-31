@@ -44,10 +44,6 @@ command -v jq >/dev/null || {
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# --- settings.json and the mods folder name the same mods --------------------
-# "~/.dotfiles/home/.claude/mods/session-rename:~/.dotfiles/home/.claude/mods/session-done"
-# -> each folder, as a path in this checkout, holds a manifest; and each
-# folder of home/.claude/mods/ is in the list.
 dirs=$(jq -r '.env.CLAUDE_CODE_PLUGIN_DIRS // ""' "$REPO/home/.claude/settings.json")
 IFS=: read -ra named <<<"$dirs"
 for d in "${named[@]}"; do
@@ -64,7 +60,6 @@ for m in "$REPO"/home/.claude/mods/*/; do
 done
 [ "${#mods[@]}" -gt 0 ] || fail "no mod under $REPO/home/.claude/mods"
 
-# --- claude's own checks of each mod, and the types --------------------------
 if ! command -v claude >/dev/null; then
   log "skip claude plugin validate, claude plugin test and tsc (claude is not installed)"
 else
@@ -79,9 +74,6 @@ else
     # The types are the installed claude's, written where it loads the mod
     # from (the path settings.json names), not into this checkout: a
     # worktree or a second clone has none.
-    # So this checkout's sources are checked against those types:
-    #   $WORK/<mod>.tsconfig.json: extends <where claude loads it>/.claude-plugin/types/tsconfig.json,
-    #                              include <this checkout's mod>/hooks and /types
     types="$HOME/.dotfiles/home/.claude/mods/$name/.claude-plugin/types/tsconfig.json"
     if [ ! -f "$types" ]; then
       fail "$name: no $types to type-check against; start claude once, which loads the mod and writes its types"

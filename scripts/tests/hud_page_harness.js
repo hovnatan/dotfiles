@@ -19,8 +19,6 @@ function makeEnv() {
     createElement: () => new FakeElement(),
   });
   const messages = [];
-  // The page's clock: `now` is the time it reads, `timers` what it has
-  // pending ({ fn, ms }, each its own id).
   const clock = { now: new Date(2026, 11, 10, 14, 32, 40, 250), timers: new Set() };
   const win = {
     webkit: { messageHandlers: { hud: { postMessage: (m) => messages.push(m) } } },
@@ -120,7 +118,6 @@ function samplePayload(extra = {}) {
   };
 }
 
-// Indexes of the highlighted rail tiles.
 function lit(ids) {
   return ids.rail.querySelectorAll('.tile').flatMap((t, i) => (t.classList.contains('active') ? [i] : []));
 }

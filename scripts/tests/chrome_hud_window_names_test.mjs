@@ -15,8 +15,6 @@ const { NAMES_PATH, NAMES_RESULT_PATH, NAMES_VERSION, createWindowNames } = awai
 const PENDING = { ended: false };
 const DONE = { ended: true, windows: [{ id: 1, name: 'gsuite' }] };
 
-// Window names over a Hammerspoon that gives a ticket, then each of `results`
-// in turn, the last one ever after. `status` is that of every answer.
 function setUp(results, { status = 200 } = {}) {
   const sent = [];
   const kept = [];
@@ -63,12 +61,10 @@ await test('one that never ends is asked after less and less often, then given u
   assert.ok(read.waits.length <= 11, `${read.waits.length} times`);
   assert.deepEqual(read.kept, []);
 
-  // set() polls past Hammerspoon's 8 s CHANGE_TIMEOUT so a hung rename is
-  // cancelled server-side before load() rolls back.
   const rename = setUp([PENDING]);
   await assert.rejects(rename.names.set(7, 'gsuite'), /Is macOS asking/);
   const totalWait = rename.waits.reduce((a, b) => a + b, 0);
-  assert.ok(totalWait >= 10000, `set waited ${totalWait}ms`);
+  assert.ok(totalWait > contract.CHANGE_TIMEOUT * 1000, `set waited ${totalWait}ms`);
 });
 
 await test('a naming that fails, is refused or reaches no one is an error saying so', async () => {

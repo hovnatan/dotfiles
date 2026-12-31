@@ -33,7 +33,7 @@ python3 tmux_server_arrangement_test.py <repo> <event log>
 
 # A test script, not a package: asserts are its checks.
 # Each check is named for what it shows, so its name is its docstring.
-# ruff: noqa: S101, INP001, CPY001, D103, S603
+# ruff: noqa: S101, INP001, D103, S603
 
 import importlib.util
 import os
@@ -67,9 +67,6 @@ def raised(fn: Callable[[], object]) -> str:
         return str(e)
     msg = "no ArrangementError"
     raise AssertionError(msg)
-
-
-# --- the pure part -------------------------------------------------------------
 
 
 def test_render_and_parse_round_trip_keeping_a_directorys_spaces() -> None:
@@ -129,11 +126,8 @@ def test_idle_is_a_bare_shell_or_nothing() -> None:
         assert not ta.idle(command), command
 
 
-# --- end to end ------------------------------------------------------------------
-
 # Resolved, as tmux reports a pane's directory: on macOS the temp folder is
-# under /var, a link to /private/var, and the restored windows' paths came
-# back as /private/var/... against an expected /var/...
+# under /var, a link to /private/var.
 WORK = Path(tempfile.mkdtemp(prefix="tmux_server_arrangement_test.")).resolve()
 HOME = WORK / "home"
 D = WORK / "dirs"
@@ -274,7 +268,6 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
     setup()
     a, f, bc, e, main = (str(D / x) for x in ("a", "f", "b  c ", "e", "main"))
 
-    # server 1, and its run's snapshots
     t("-f", str(CONF), "new-session", "-d", "-s", "api", "-c", a)
     t("new-window", "-d", "-t", "=api:", "-c", a)
     t("split-window", "-t", "=api:1", "-c", f)  # the split is active: f
@@ -313,7 +306,6 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
     assert re.search(r"stopped: (SIGTERM|the server is gone)", logged()), logged()
     passed("the run stops with its server")
 
-    # server 2: restore server 1's last snapshot, beside main
     last = snapshots()[-1]
     t("-f", str(CONF), "new-session", "-d", "-s", "main", "-c", main)
     until("server 2's own snapshot", lambda: snapshots()[-1] != last)
@@ -328,7 +320,6 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
     assert windows() == {"api": [a, f, bc], "main": [main], "solo": [e]}, windows()
     passed("restore again: nothing changes, each session logged as already open")
 
-    # replace: refused while main is busy, or from inside solo; then done
     (STATE / "only-api.txt").write_text(f"session api\n  window {a}\n")
     t("send-keys", "-t", "=main:0", "exec sleep 300", "Enter")
     until(
@@ -380,7 +371,6 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
     assert sorted(windows()) == ["api"], windows()
     passed("replace closes main and solo, keeps api")
 
-    # a directory gone
     (STATE / "gone.txt").write_text(f"session new\n  window {D / 'missing'}\n")
     r = cli("restore", "gone")
     assert r.returncode == 1, r.stdout + r.stderr
@@ -388,8 +378,6 @@ def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
     assert "new" not in windows(), windows()
     passed("restore with a directory gone: refused, naming it, nothing created")
 
-
-# --- runner ----------------------------------------------------------------------
 
 passes = failures = 0
 

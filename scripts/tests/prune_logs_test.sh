@@ -72,7 +72,6 @@ event_log() {
   echo "2025-01-01T00:00:00Z something" >"$L/$1/events.log"
   age "$2" "$L/$1/events.log"
 }
-# What .logs holds, one name a line, without the prune's own stamp and log.
 left() {
   local d
   for d in "$L"/*; do
@@ -80,10 +79,7 @@ left() {
   done | sort
 }
 own_logs() { ls -d "$L"/*_prune_logs 2>/dev/null; }
-# For a failure: what the run printed and what it left.
 state() { printf '%s; left: %s' "$(cat "$WORK/out")" "$(left | tr '\n' ' ')"; }
-
-# --- no .logs at all ----------------------------------------------------------
 
 mkdir -p "$H"
 if run; then
@@ -93,8 +89,6 @@ elif grep -q '.logs missing' "$WORK/out"; then
 else
   fail "no .logs: $(cat "$WORK/out")"
 fi
-
-# --- one directory per rule -----------------------------------------------------
 
 mkdir -p "$L"
 event_log 20250101_000000_old 40
@@ -133,8 +127,6 @@ fi
 [ -f "$WORK/elsewhere.log" ] && pass "a linked events.log and its target are left alone" \
   || fail "the target of a linked events.log is gone"
 
-# --- its own log ------------------------------------------------------------------
-
 own=$(own_logs | head -1)
 if [ -n "$own" ] && [ "$(grep -c -E ' removed (2025010[12]_000000_old|20250101_000000_unit_test)$' "$own/events.log")" -eq 3 ] \
   && grep -q 'removed 3 event log' "$own/events.log"; then
@@ -142,8 +134,6 @@ if [ -n "$own" ] && [ "$(grep -c -E ' removed (2025010[12]_000000_old|20250101_0
 else
   fail "own log: $(cat "$own/events.log" 2>&1)"
 fi
-
-# --- once a day -------------------------------------------------------------------
 
 rm -rf "$own"
 event_log 20250101_000000_old 40
@@ -166,8 +156,6 @@ else
   fail "a day after: $(state)"
 fi
 
-# --- nothing to do ------------------------------------------------------------------
-
 rm -rf "$L"/*_prune_logs
 if run --force && [ -z "$(own_logs)" ]; then
   pass "a run with nothing to remove leaves no log"
@@ -175,9 +163,6 @@ else
   fail "nothing to do: $(state)"
 fi
 
-# --- a script starting its log ------------------------------------------------------
-
-# What a logging script does, nothing more: start its log, write a line.
 start_log() {
   env -i HOME="$H" PATH=/usr/bin:/bin bash -c '. "$1"; shift; event_log_start "$@" && log "a line"' \
     _ "$REPO/scripts/lib/event_log.sh" "$@" >"$WORK/out" 2>&1
@@ -203,7 +188,7 @@ fi
 # A script that starts its log and has nothing to say, as periodic.sh does on
 # an hour with no task due. Its directory must hold an events.log: the prune
 # takes a directory by that file, so one without it stays for good (the
-# "empty" row above; periodic.sh left one a day until 2026-11-19).
+# "empty" row above).
 start_only() {
   env -i HOME="$H" PATH=/usr/bin:/bin bash -c '. "$1"; shift; event_log_start "$@"' \
     _ "$REPO/scripts/lib/event_log.sh" "$@" >"$WORK/out" 2>&1
@@ -214,7 +199,6 @@ if start_only silent --no-prune; then
 fi
 if [ -n "$silent" ] && [ -f "$silent/events.log" ] && [ ! -s "$silent/events.log" ]; then
   pass "log start: a log with no line yet has its (empty) events.log"
-  # Old, and not the newest of its name: it goes like any other.
   age 40 "$silent/events.log"
   event_log 20990101_000000_silent 0
   if run --force && [ ! -d "$silent" ]; then
@@ -226,10 +210,6 @@ else
   fail "log start, no line written: no events.log in '${silent:-no directory}': $(state)"
 fi
 
-# --- a line from what cannot source the library -------------------------------------
-
-# scripts/event_log_note.sh, as a claude mod runs it: a program and its
-# arguments, the name of the log first.
 note() {
   env -i HOME="${NOTE_HOME:-$H}" PATH=/usr/bin:/bin "$REPO/scripts/event_log_note.sh" "$@" >"$WORK/out" 2>&1
 }
@@ -285,8 +265,6 @@ else
   fail "note, unwritable: exit $rc: $(state)"
 fi
 
-# --- nothing of the form ------------------------------------------------------------
-
 rm -rf "$L"
 mkdir -p "$L/notes"
 if run --force; then
@@ -294,8 +272,6 @@ if run --force; then
 else
   fail "nothing of the form: exit $?: $(state)"
 fi
-
-# --- arguments --------------------------------------------------------------------
 
 if run --all; then
   fail "arguments: --all was taken"

@@ -9,12 +9,12 @@
 // asked, so what was read is never older than the last name set. Each is an osascript of
 // its own, which can be ended: hs.osascript takes no timeout.
 const chrome = require('./chrome.js');
+const { CHANGE_TIMEOUT } = require('./chrome_names_contract.js');
 const { run } = require('./run.js');
 
 // Reads wait long enough to answer macOS's Automation prompt. Renames expire sooner, so a
 // load() that rolled back never has a late rename land afterwards.
 const READ_TIMEOUT = 180;
-const CHANGE_TIMEOUT = 8;
 const MAX_NAME_BYTES = 200;
 const MAX_KEPT_TICKETS = 256;
 const ASKING = 'Is macOS asking whether Hammerspoon 2 may control Chrome?';
@@ -63,7 +63,6 @@ function create({ guarded, report }, log) {
 
   const secondsLeft = (entry) => (entry.deadline === null ? READ_TIMEOUT : entry.deadline - Date.now() / 1000);
 
-  // Ends what waited too long to run; whether it had.
   function expired(entry) {
     if (secondsLeft(entry) > 0) return false;
     queue = queue.filter((other) => other !== entry);

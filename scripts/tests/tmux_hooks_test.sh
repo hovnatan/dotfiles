@@ -3,8 +3,7 @@
 # tmux_hooks_test.sh -- end-to-end checks for the tmux hooks' log: the hook
 # lines of home/.config/tmux/hooks.conf and the scripts they run, in a throwaway tmux
 # server and HOME, with a client in a pty that reports focus as a terminal
-# does. Needs tmux (3.6 or later, for the focus hooks), python3 and fzf;
-# does. Needs tmux (3.6 or later, for the focus hooks) and python3. The
+# does. Needs tmux (3.6 or later, for the focus hooks), python3 and fzf. The
 # window rules are tmux_bar_test.sh's, tmux_keys_test.sh's and
 # tmux_bells_test.sh's, the Mac's reap tmux_reap_macos_test.sh's; the setup
 # all share is tmux_hooks_lib.sh.
@@ -19,14 +18,10 @@
 #   a bystander client attaches to b, and reports nothing
 #   reports focus in, out, in             -> focus-in, focus-out, focus-in,
 #                                            each naming this client's tty,
-#                                            not the bystander's (the format
-#                                            client_tty named whichever
-#                                            client tmux had last, so every
-#                                            line of two tabs read the same)
+#                                            not the bystander's
 #   switch-client to b                    -> session-changed ... session=b
 #   client dies                           -> detached ... session=b
 #                                            synthetic focus-out to %N (b)
-#
 #
 # Exit 0 = all passed; on failure the work dir is kept and printed.
 
@@ -44,7 +39,6 @@ grep -E '^set-option -g @claude_pane ' "$REPO/home/.config/tmux/keys.conf" >"$WO
 t -f /dev/null new-session -d -s a 'sleep 300'
 t new-session -d -s b "$WORK/claude -c 'read -r -t 300 <>$WORK/never'"
 t source-file "$WORK/claude_pane.conf"
-# c: a claude suspended under its shell, which a focus-out must not reach.
 t new-session -d -s c "$COPY_BASH --norc --noprofile -i"
 pane_runs() { [ "$(t display-message -p -t "=$1:" '#{E:@claude_pane}')" = "$2" ]; }
 t send-keys -t =c: "$WORK/claude -c 'read -r -t 300 <>$WORK/never'" Enter
@@ -58,10 +52,6 @@ else
   fail "hook lines refused: $(cat "$WORK/out")"
 fi
 
-# --- the clients ------------------------------------------------------------------
-
-# The client under test, on a: a terminal (pty_client.py) that is sent each
-# line written to its fifo as the bytes the line spells.
 mkfifo "$WORK/akeys"
 python3 "$PTY_CLIENT" "$TMUX_BIN" "$SOCK" "$H" a --keys "$WORK/akeys" &
 client=$!
@@ -78,8 +68,6 @@ bystander=$!
 until_ok 5 attached t b || fail "the bystander never attached to b"
 bystander_tty=$(t list-clients -t =b -F '#{client_tty}')
 
-# Focus in, out, in, a second apart, as a terminal with focus reporting on
-# sends them.
 for report in '\x1b[I' '\x1b[O' '\x1b[I'; do
   printf '%s\n' "$report" >"$WORK/akeys"
   sleep 1
@@ -93,8 +81,6 @@ wrong=$(hooks_log | grep -E 'Z focus-(in|out) ' | grep -c -v -F " $client_tty se
 [ "$wrong" = 0 ] && [ "$client_tty" != "$bystander_tty" ] \
   && pass "each names the client that reported it ($client_tty, not the bystander $bystander_tty)" \
   || fail "$wrong focus line(s) name another client than $client_tty: $(hooks_log | grep -E 'Z focus-(in|out) ')"
-
-# --- session switch, detach ---------------------------------------------------------
 
 t switch-client -c "$client_tty" -t b
 wait_for " session-changed $client_tty session=b\$" \

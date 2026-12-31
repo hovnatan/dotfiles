@@ -29,11 +29,8 @@ echo box >"$H/.config/dotfiles/machine-name"
 : >"$WORK/init.lua"
 mkfifo "$WORK/idle/never"
 
-# The stub: its arguments and folder go to a file named for its pid, then it
-# idles as a program named claude. As remote-control it idles with one word
-# more, which the resume rule below does not allow. Once $WORK/resume-fails is
-# there, a stub Rex resumes exits after a second, as a claude whose
-# conversation is gone does.
+# As remote-control it idles with one word
+# more, which the resume rule below does not allow.
 find_copy_bash "$SOCKDIR"
 cp "$COPY_BASH" "$WORK/idle/claude"
 cat >"$H/.local/bin/claude" <<STUB
@@ -54,7 +51,6 @@ start() { clean REX_SERVER="$EP" CLAUDE_REX_SETTLE=3 "${unit_exec//%h/$H}" >"$WO
 start_log() { cat "$H"/.dotfiles/.logs/*_claude_rex_manager_start/events.log 2>/dev/null; }
 logged() { start_log | grep -q -- "$1"; }
 
-# What a stub was started with: typed by the start, or run again by Rex.
 typed="-n box/manager --dangerously-skip-permissions"
 typed_rc="remote-control --spawn=same-dir --name box/remote-control"
 resumed="-c read -r -t 100000 <>'$WORK/idle/never'"
@@ -91,8 +87,6 @@ restart_server() {
 
 own_cleanup() { kill_stubs; } # a failure leaves them
 
-# --- before anything opens ------------------------------------------------------
-
 start
 rc=$?
 [ "$rc" -ne 0 ] && grep -q "no Rex server answers" "$WORK/start.out" \
@@ -121,8 +115,6 @@ rc=$?
   || fail "a bad remote-control file: exit $rc, sessions: $(rx ls -q | tr '\n' ' '), output: $(cat "$WORK/start.out")"
 rm "$RC_FILE"
 
-# --- a server with no session ---------------------------------------------------
-
 start
 rc=$?
 until_ok 10 have_starts_of "$typed" 1
@@ -143,8 +135,6 @@ until_ok 10 have_starts_of "$typed_rc" 1
 until_ok 5 is_front claude claude && until_ok 5 is_front remote-control claude \
   || fail "the stubs are not in front: $(front claude) / $(front remote-control)"
 
-# --- a session that is up -------------------------------------------------------
-
 start
 rc=$?
 [ "$rc" -eq 0 ] && logged "window claude runs claude; leaving it" && logged "window remote-control runs claude; leaving it" \
@@ -158,7 +148,6 @@ rc=$?
   && pass "the session named in another case is the manager's: no second one opened" \
   || fail "the session in another case: exit $rc, sessions: $(sessions), output: $(cat "$WORK/start.out")"
 
-# claude quits: its window is a shell at its prompt, and gets claude again.
 kill_stubs
 until_ok 5 not_front claude claude && until_ok 5 not_front remote-control claude \
   || fail "the stubs outlived their kill: $(front claude) / $(front remote-control)"
@@ -168,8 +157,6 @@ until_ok 10 have_starts_of "$typed" 2 && until_ok 10 have_starts_of "$typed_rc" 
   && pass "claude gone from both windows: typed again into each shell" \
   || fail "claude gone: $(starts_of "$typed") and $(starts_of "$typed_rc") starts, wanted 2 and 2; log: $(start_log | tail -n3)"
 
-# Another program in front is not typed into, a shell that runs a script
-# included: only the terminal's own shell is one at its prompt.
 kill_stubs
 until_ok 5 not_front claude claude && until_ok 5 not_front remote-control claude
 type_in -s Manager -w claude "bash -c 'sleep 300; :'"
@@ -180,8 +167,6 @@ start
   && pass "a window running something else, a script's shell too, is left alone" \
   || fail "a window running something else: $(starts_of "$typed") starts, wanted 2; log: $(start_log | tail -n3)"
 
-# --- the server restarts, as at a boot ------------------------------------------
-
 restart_server
 [ "$(windows)" = "claude remote-control" ] \
   && pass "a restarted server brings the session back, its windows by their labels" \
@@ -191,8 +176,6 @@ until_ok 10 have_starts_of "$typed" 3 && until_ok 10 have_starts_of "$typed_rc" 
 [ "$(starts_of "$typed")" = 3 ] && [ "$(starts_of "$typed_rc")" = 3 ] \
   && pass "and the start types claude into the windows Rex brought back as shells" \
   || fail "after a restart: $(starts_of "$typed") and $(starts_of "$typed_rc") starts, wanted 3 and 3; log: $(start_log | tail -n3)"
-
-# --- Rex resumes a claude itself ------------------------------------------------
 
 echo 'rex.set("resume.trust.stub", { command = { "claude", "-c", rex.match.any }, detect = true })' >"$WORK/init.lua"
 rx config reload >/dev/null

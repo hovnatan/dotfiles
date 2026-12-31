@@ -12,7 +12,7 @@
 #             home/.config/fish/vendor/ is parsed but exempt from the layout,
 #             as its files are kept as upstream wrote them
 #   2. json   every .json parses; .devcontainer/ is exempt, as the
-#             devcontainer format is JSONC and its comments are deliberate
+#             devcontainer format is JSONC
 #   3. nvim   home/.config/nvim starts clean from an empty data dir, as on a
 #             new machine: vim.pack installs the locked plugins,
 #             nvim-treesitter builds its parsers, no error
@@ -52,8 +52,6 @@ fail() {
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# --- 1. fish ------------------------------------------------------------------
-
 n=0
 while IFS= read -r -d '' f; do
   n=$((n + 1))
@@ -63,8 +61,6 @@ while IFS= read -r -d '' f; do
 done < <(lint_files '*.fish')
 log "fish: $n files parsed and formatted"
 
-# --- 2. json ------------------------------------------------------------------
-
 n=0
 while IFS= read -r -d '' f; do
   case "$f" in .devcontainer/*) continue ;; esac
@@ -72,8 +68,6 @@ while IFS= read -r -d '' f; do
   python3 -m json.tool "$f" >/dev/null 2>"$tmp/err" || fail "json: $f: $(tail -n 1 "$tmp/err")"
 done < <(lint_files '*.json')
 log "json: $n files parsed"
-
-# --- 3. nvim ------------------------------------------------------------------
 
 lock=home/.config/nvim/nvim-pack-lock.json
 data="$tmp/nvim"

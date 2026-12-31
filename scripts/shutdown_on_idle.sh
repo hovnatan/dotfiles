@@ -17,7 +17,6 @@ while true; do
 
   if ((count > 10)); then
     echo Shutting down
-    # wait a little bit more before actually pulling the plug
     sleep 300
     sudo shutdown now
   fi

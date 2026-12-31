@@ -23,12 +23,7 @@ function fish_prompt --description 'Write out the prompt'
     set -l left (string join '' $dim '┏━ ' $normal $cwd $prpwd $normal $__git_prompt_text $normal $prompt_status)
 
     # The right side ends one column short of the edge, under the tmux bar's
-    # clock (status-right ends in a space, tmux's status.conf):
-    #
-    #   bar      ...   19 Nov 12:01 EST |
-    #   prompt   user@mbp   ↑ 0.014s  19 Nov 11:59:20 |
-    #
-    # A line too narrow for both goes without it.
+    # clock (status-right ends in a space, tmux's status.conf).
     set -l right (prompt_right_side)
     set -l gap (math $COLUMNS - 1 - (string length --visible -- "$left$right"))
     if test -n "$right"; and test $gap -ge 3

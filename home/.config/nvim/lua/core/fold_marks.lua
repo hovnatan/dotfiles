@@ -19,8 +19,8 @@ local function has_marks(buf)
   return buftype == "" or buftype == "nowrite"
 end
 
--- The lines after `first`, joined, when `first` is only an opening bracket. Cut to the
--- window (4 bytes a character at most) before measuring: a log's line can be megabytes.
+-- Cut to the window (4 bytes a character at most) before measuring: a log's line can be
+-- megabytes.
 local function preview(first, last, room)
   if not vim.fn.getline(first):find("^%s*[%[{(]%s*$") then
     return ""
@@ -88,7 +88,6 @@ local function on_mark(pos)
     return pos.screenrow == vim.fn.screenpos(pos.winid, pos.line, 1).row
       and pos.wincol - vim.fn.getwininfo(pos.winid)[1].textoff > opts.virt_text_win_col
   end
-  -- The open mark's cells, and one more on its right as it is a small target.
   return pos.column > #vim.fn.getbufoneline(buf, pos.line) and pos.coladd >= 1 and pos.coladd <= 4
 end
 

@@ -14,8 +14,6 @@ setopt incappendhistorytime
 setopt histsavenodups
 setopt nocaseglob
 
-# Prevent terminal software flow control (Ctrl+S/Ctrl+Q), which can make the
-# terminal look "frozen" / like paste isn't working (common when tools inject keystrokes).
 setopt noflowcontrol
 [[ -t 0 ]] && stty -ixon -ixoff
 
@@ -25,7 +23,6 @@ path_abbrev() {
   local result=""
 
   if [[ ${#path_parts[@]} -eq 1 ]]; then
-    # If there's only one component (root or home), just return it
     echo $full_path
     return
   fi
@@ -36,9 +33,8 @@ path_abbrev() {
     result="/"
   fi
 
-  # Each parent keeps two letters, a hidden one its dot as well, the same as
-  # fish's window title (prompt_pwd --dir-length 2 in fish_title.fish):
-  # ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish
+  # The same as fish's window title (prompt_pwd --dir-length 2 in
+  # fish_title.fish): ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish
   for ((i=2; i<${#path_parts[@]}; i++)); do
     if [[ ${path_parts[i]} == .* ]]; then
       result+="${path_parts[i]:0:3}/"
@@ -49,26 +45,13 @@ path_abbrev() {
     fi
   done
 
-  # Add the last component without a trailing slash
   result+="${path_parts[-1]}"
   echo $result
 }
 
-# Git prompt: " (branch)", always green, with a trailing "*" when the tree is
-# dirty -- the same shape as the Claude Code statusline in
-# ~/.dotfiles/home/.claude/statusline-command.sh, so one repo does not read two ways on one
-# screen. Dirty was red, which this prompt already spends on the "[exit code]"
-# marker below, so red meant both "that command failed" and "you have edits".
-# Yellow did not fix it either: GitLab Light darkens yellow to #af551d to keep
-# it legible, only dE 23.6 from its red, so a dirty tree still read as a failed
-# command. The "*" is exact in any theme and costs one column.
-# One `git status` answers
-# both questions. The oh-my-zsh-derived pair this replaces cost 41ms per prompt
-# against ~11ms now: it also ran two `git config --get oh-my-zsh.*` lookups for
-# knobs that were never set (8ms each), a separate symbolic-ref, and a `tail`
-# that only tested whether the output was empty.
-# Submodules stay in scope, so a dirty pin still shows the "*".
-# --no-optional-locks keeps a prompt redraw from writing .git/index.
+# The same shape as the Claude Code statusline in
+# ~/.dotfiles/home/.claude/statusline-command.sh. --no-optional-locks keeps a
+# prompt redraw from writing .git/index.
 git_prompt() {
   local out branch mark
   out=$(command git --no-optional-locks status --porcelain=v2 --branch 2>/dev/null) || return 0
@@ -83,22 +66,19 @@ git_prompt() {
   echo "%{$fg[green]%} (${branch}${mark})"
 }
 
-# Function to load environment variables from a file, defaults to .env
 function loadenv() {
-  local env_file="${1:-.env}"  # Use first argument if provided, otherwise default to .env
+  local env_file="${1:-.env}"
 
   if [[ -f "$env_file" ]]; then
     echo "Loading environment variables from: $env_file"
 
-    # Store original environment
     local orig_env=$(env)
 
-    # Load the environment file; localoptions restores allexport state on return
+    # localoptions restores allexport state on return
     setopt localoptions allexport
     source "$env_file"
     unsetopt allexport
 
-    # Compare and show new/modified variables
     echo "\nNewly set/modified environment variables:"
     echo "======================================="
     local new_env=$(env)
@@ -118,10 +98,8 @@ function loadenv() {
   fi
 }
 
-# Set the prompt
 PS1='%B%{$fg[green]%}%5>.>%n%>>@%{$fg[green]%}%5>.>%m%>>%{$reset_color%}:%B%{$fg[blue]%}$(path_abbrev)%{$reset_color%}$(git_prompt)%{$reset_color%}%{$fg[red]%}%(?..%B[%?])%{$reset_color%} %% '
 
-# Function to set the terminal title
 set_terminal_title() {
     local title="$1"
     if (( ${#title} > 20 )); then
@@ -131,22 +109,15 @@ set_terminal_title() {
     print -Pn "\e]0;$title\a"
 }
 
-# Function to be executed before each prompt
 precmd_terminal_title() {
     set_terminal_title "$(path_abbrev)"
 }
 
-# Function to be executed just before a command is executed
 preexec_terminal_title() {
     local cmd="$1"
-    # Remove leading environment variables or sudo
-    # cmd="${cmd#*=}"
-    # cmd="${cmd#sudo }"
-    # Truncate the command if it's too long
     set_terminal_title "$cmd"
 }
 
-# Add our functions to the respective hook arrays
 precmd_functions+=(precmd_terminal_title)
 preexec_functions+=(preexec_terminal_title)
 
@@ -192,7 +163,6 @@ cursor_mode
 zmodload zsh/complist
 
 bindkey -M menuselect '^M' accept-line
-# bindkey -M menuselect '^O' history-incremental-search-forward
 bindkey -M menuselect '^O' vi-insert
 bindkey -M menuselect '^H' vi-backward-char
 bindkey -M menuselect '^K' vi-up-line-or-history
@@ -202,18 +172,15 @@ bindkey -M menuselect '^?' backward-delete-char
 bindkey -M menuselect '^[[Z' reverse-menu-complete
 bindkey -M menuselect '^[' undo
 
-# ~100 MB of history at roughly 70 bytes per extended-history entry
 HISTSIZE=1500000
 SAVEHIST=1500000
 HISTFILE=~/.zsh_history
-# Never write commands embedding secrets (or VSCode shell-integration noise) to the history file
 HISTORY_IGNORE='(*GH_TOKEN*|*GITHUB_TOKEN*|*shellIntegration-rc.zsh*)'
 
 fpath=(~/.docker/completions $fpath)
 autoload -Uz compinit && compinit
 autoload -Uz bashcompinit && bashcompinit
 
-# Better paste handling (esp. multiline / fast injected paste).
 autoload -Uz bracketed-paste-magic
 zle -N bracketed-paste bracketed-paste-magic
 
@@ -226,7 +193,6 @@ zstyle ':completion:*:warnings' format ' %F{red}-- no matches found --%f'
 zstyle ':completion:*' completer _expand_alias _expand _complete _correct _approximate
 zstyle ':completion:*' group-name ''
 zstyle ':completion:*' menu select
-# eval "$(dircolors -b)"
 zstyle ':completion:*:default' list-colors ${(s.:.)LS_COLORS}
 zstyle ':completion:*' list-colors ''
 zstyle ':completion:*' list-prompt ''
@@ -243,20 +209,16 @@ autoload -Uz edit-command-line
 zle -N edit-command-line
 bindkey -M vicmd v edit-command-line
 
-# Grep alias with improved options; skipped when real ripgrep is installed
 if ! command -v rg >/dev/null; then
   alias rg="grep -IiErn --color=auto --exclude='*~' --exclude='*.pyc' --exclude-dir='**/.*' --exclude-dir='__*' --exclude-dir='node_modules'"
 fi
 
-# Function to find files with a substring in their name
 find_files_with_substring() {
     find . -iname "*$1*" -not -path '*/\.*' -not -path '*/__*' -not -path '*/node_modules/*'
 }
 
-# Alias for the function
 alias fh='find_files_with_substring'
 
-# System update alias with error handling and colorful output (Linux only)
 if [[ "$OSTYPE" == linux* ]]; then
 alias update='sudo apt update && \
               sudo apt -y dist-upgrade && \
@@ -268,21 +230,17 @@ alias update='sudo apt update && \
               echo "\e[33mWarning: Some commands may have failed\e[0m"'
 fi
 
-# vim runs nvim where it is installed; machines without it keep plain vim
 if command -v nvim >/dev/null; then
   alias vim='nvim'
 fi
 
-# GNU ls (gls, from coreutils-prefixed in nix/packages.nix) so macOS and Linux
-# share --color=auto and LS_COLORS; fall back to system ls without Nix.
 if command -v gls >/dev/null; then
   alias ls='gls --color=auto'
 else
   alias ls='ls --color=auto'
 fi
-alias ll='ls -alh'    # List all files in long format, human-readable sizes
+alias ll='ls -alh'
 
-# Git aliases
 alias gd='git diff'
 alias gst='git status'
 alias gp='git push'
@@ -291,50 +249,37 @@ alias gau='git add -u'
 alias gcm='git commit -m'
 alias gb='git branch'
 alias gco='git checkout'
-alias glg='git log --oneline --graph --decorate --all'  # Pretty git log with all branches
+alias glg='git log --oneline --graph --decorate --all'
 
-# Pull this repo and re-run the installer; see scripts/update.sh
 alias dotup='~/.dotfiles/scripts/update.sh'
 
-# File and directory management
 alias rh='fc -RI'  # reload history from other shells
 alias df='df -h'
 alias du='du -h'
 
-# Navigation shortcuts
 alias ..='cd ..'
 alias ...='cd ../..'
 alias ....='cd ../../..'
 
-# Network related
 alias myip='curl http://ipecho.net/plain; echo'
 [[ "$OSTYPE" == linux* ]] && alias ports='netstat -tulanp'
 
-# Process management
 alias psa='ps auxf'
 alias psg='ps aux | grep -v grep | grep -i -e VSZ -e'
-
-# umask 0077
 
 # EDITOR, LANG, WORDLIST, COLORTERM, MAKEFLAGS and ~/.local/bin on PATH:
 # shared with bash and every login shell, so they live in one POSIX file.
 # Login shells already have them; this covers a zsh started without one.
 emulate sh -c '. "$HOME/.dotfiles/home/.profile.shared"'
 
-# Opt-in aggressive optimization flags; run before building performance-sensitive code
 native_flags() {
   export CFLAGS="-march=native -O3" # -march=apple-m3 sometimes needed for Macs
   export CXXFLAGS="-march=native -O3"
 }
 
 
-# When a command taking > 1s finishes, ring the terminal bell: tmux window
-# flag, Ghostty dock bounce + tab mark. tmux forwards the bell
-# natively (monitor-bell/bell-action, tmux.conf), so it needs no
-# passthrough wrapping. No desktop notification on purpose: it doubled
-# the dock count and tmux dropped it for hidden panes. Same behaviour
-# as the fish hook in config.fish.
-#   `sleep 2` -> bell; `true` -> nothing
+# No desktop notification on purpose: it doubled the dock count and tmux
+# dropped it for hidden panes. Same behaviour as the fish hook in config.fish.
 autoload -Uz add-zsh-hook
 zmodload zsh/datetime
 _bell_preexec() {
@@ -364,25 +309,20 @@ _osc133_preexec() {
 add-zsh-hook precmd _osc133_precmd
 add-zsh-hook preexec _osc133_preexec
 
-# atuin records every command into the history fish also writes, and owns
-# ctrl-r, replacing the incremental search bound above; ^P/^N and Up stay
-# zsh's. --disable-ai: atuin otherwise binds `?` to its hosted AI assistant.
-# Same as config.fish; config in home/.atuin/config.toml.
+# --disable-ai: atuin otherwise binds `?` to its hosted AI assistant.
 if command -v atuin >/dev/null; then
   eval "$(atuin init zsh --disable-up-arrow --disable-ai)"
 else
   print -u2 "zshrc.shared: atuin not found, so ctrl-r is zsh's and history is not recorded; it comes from nix/flake.nix: nix profile upgrade nix"
 fi
 
-# zoxide tracks visited directories by frecency (`z`, `zi` with fzf) and
-# backs yazi's Z jump. After compinit so completion registers cleanly.
+# After compinit so completion registers cleanly.
 if command -v zoxide >/dev/null; then
   eval "$(zoxide init zsh)"
 else
   print -u2 "zshrc.shared: zoxide not found, so z and zi are unavailable; it comes from nix/flake.nix: nix profile upgrade nix"
 fi
 
-# yazi wrapper: change to the last directory on exit (Q keeps cwd).
 y() {
   local tmp cwd rc
   tmp=$(mktemp -t "yazi-cwd.XXXXXX") || return

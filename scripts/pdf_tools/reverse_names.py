@@ -11,13 +11,11 @@ copied. Every check runs before the first move, so a refused run leaves
 both folders as they were.
 """
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import argparse
 from pathlib import Path
 
-# The new numbers are zero-padded to this many digits, so that name order
-# is number order; more pages than that would break it.
 DIGITS = 3
 
 
@@ -34,8 +32,8 @@ def reverse_names(path: Path, prefix: str, output_path: Path) -> None:
         msg = f"{len(pages)} pages, but numbers have {DIGITS} digits"
         raise SystemExit(msg)
 
-    # Last page first: a_003 -> a_000. A name already taken in the output
-    # folder is an error, since rename() would overwrite it.
+    # A name already taken in the output folder is an error, since rename()
+    # would overwrite it.
     moves = [
         (page, output_path / f"{prefix}_{len(pages) - i - 1:0{DIGITS}d}.jpeg")
         for i, page in enumerate(pages)

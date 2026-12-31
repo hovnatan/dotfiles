@@ -7,7 +7,7 @@
 //   {"cmd":"hide"}
 //
 // place puts it there transparent, so that show has only that to change and takes effect
-// in the frame the panel's page does: put up at show, it came two frames later.
+// in the frame the panel's page does.
 //
 // It ends when stdin closes, and so with Hammerspoon. A line it cannot read ends it with
 // a message. Built by build_glass_backdrop.sh.
@@ -45,7 +45,6 @@ func run(_ command: Command) {
     guard let x = command.x, let y = command.y, let w = command.w, let h = command.h, let radius = command.radius
     else { fail("place needs x, y, w, h and radius") }
     guard let primary = NSScreen.screens.first else { return }
-    // Under a panel already up it stays seen.
     if !panel.isVisible { panel.alphaValue = 0 }
     glass.cornerRadius = radius
     panel.setFrame(NSRect(x: x, y: primary.frame.height - y - h, width: w, height: h), display: true)

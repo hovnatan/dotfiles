@@ -9,7 +9,6 @@ REPO=$(cd "$(dirname "$0")/../.." && pwd)
 # shellcheck source=scripts/lib/event_log.sh
 . "$REPO/scripts/lib/event_log.sh"
 
-# Keep the log in the checkout; an installed ~/.dotfiles is not required.
 EVENT_LOG_ROOT="$REPO/.logs"
 event_log_start nas_pget_test --no-prune
 log "regression log: $EVENT_LOG_FILE"

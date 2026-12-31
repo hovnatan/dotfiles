@@ -5,8 +5,6 @@
 //   up.close();
 const theme = require('./ui_theme.js');
 
-// A tone colors the fill and the border, so that "Mic live" and "Mic muted" differ in the
-// corner of the eye; the text stays the palette's own.
 const TONES = {
   edge: ['shell-bg', 'shell-edge'],
   accent: ['mark-bg', 'mark'],

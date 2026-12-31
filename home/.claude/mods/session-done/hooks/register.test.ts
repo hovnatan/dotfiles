@@ -29,15 +29,12 @@ import {
   WHO,
 } from './test-engine';
 
-// --- the rule: when a session is waiting for the person -----------------------
-
 test('a turn that ended with nothing left is done', async ($, on) => {
   const { log, toasts, ran } = engine(on, BARE);
 
   await ends($);
 
   expect(toasts).toEqual([]);
-  // Outside tmux nothing but the log is run: tmux is asked nothing.
   expect(ran).toEqual([
     `event_log_note.sh claude_session_done ${WHO} ${DONE}`,
     `event_log_note.sh claude_session_done ${WHO} ${OUTSIDE}`,
@@ -45,8 +42,6 @@ test('a turn that ended with nothing left is done', async ($, on) => {
   expect(log).toEqual([DONE, OUTSIDE]);
 });
 
-// The monitor's next event starts a turn: the session is working, however
-// long it takes.
 test('a turn that ended with a monitor or a shell still running is not done', async ($, on) => {
   const { log, ran, clock } = engine(on);
 
@@ -54,7 +49,6 @@ test('a turn that ended with a monitor or a shell still running is not done', as
   await clock.advance(600_000);
 
   expect(log).toEqual([notDone('shell, monitor')]);
-  // Neither tmux nor Pushover is asked anything.
   expect(ran.length).toBe(1);
 });
 
@@ -78,9 +72,6 @@ test('the last event of a monitor is done: the turn after the task is gone', asy
   expect(log).toEqual([notDone('monitor'), DONE, OUTSIDE]);
 });
 
-// A session that kept a dev server running was never done (2026-11-20):
-// nothing tells a server from a build but whether the person has prompted
-// since it started.
 test('a shell holds until the person prompts again: from then on it is a server', async ($, on) => {
   const { log } = engine(on, BARE);
 
@@ -104,8 +95,6 @@ test('a prompt over Remote Control is the person too', async ($, on) => {
   expect(log).toEqual([HELD, SERVED, OUTSIDE]);
 });
 
-// Both are prompts to the engine (seen live, 2026-11-20), and neither is the
-// person: the build they report on is still the turn's own.
 test("a task's notification and a wakeup draw no line: the shell still holds", async ($, on) => {
   const { log } = engine(on, BARE);
 
@@ -126,15 +115,12 @@ test('a shell started since the prompt holds beside a server', async ($, on) => 
   await ends($, [SHELL, BUILD]);
   expect(log).toEqual([HELD, HELD]);
 
-  // The build's exit starts a turn, and the server alone is left.
   await prompts($, 'task-notification');
   await ends($, [SHELL]);
 
   expect(log).toEqual([HELD, HELD, SERVED, OUTSIDE]);
 });
 
-// Only a shell can be a server: a monitor or a wakeup taken for one would
-// be done at each of its events.
 test('a monitor and a wakeup from before the prompt still hold', async ($, on) => {
   const { log, clock } = engine(on, BARE);
 
@@ -148,8 +134,6 @@ test('a monitor and a wakeup from before the prompt still hold', async ($, on) =
   expect(log).toEqual([notDone('monitor, shell'), notDone('monitor'), WAKING]);
 });
 
-// The turn that started the server and then asked something: time is all
-// that tells it from a build.
 test('shells alone and ten quiet minutes: taken for waiting, and the push after ten more', async ($, on) => {
   const { log, posts, clock } = engine(on);
 
@@ -164,8 +148,6 @@ test('shells alone and ten quiet minutes: taken for waiting, and the push after 
   expect(posts).toEqual([pushed('went quiet with background tasks running (shell) 600s ago and is still unwatched')]);
 });
 
-// One of two shells exits after the quiet wait: its notification's turn ends
-// beside the other, which is a server by now, and not ten more minutes on.
 test('the shells of a quiet wait are servers after it: a later end beside one is done at once', async ($, on) => {
   const { log, clock } = engine(on, BARE);
 
@@ -217,8 +199,6 @@ test('a CLAUDE_SESSION_QUIET_SECONDS that is no number is a failure said aloud',
   expect(toasts).toEqual([`session-done: ${what}`]);
 });
 
-// A Stop hook that blocks (a /goal, a plugin's) sends the same turn on, with
-// no turn.start, and the Stop fires again when it is over.
 test('a Stop is not the end: a blocked one decides nothing, and the last one is what counts', async ($, on) => {
   const { log, ran } = engine(on);
 
@@ -270,8 +250,6 @@ test('an interrupted turn decides nothing', async ($, on) => {
 test('an end that cannot be judged is a failure said aloud: no push', async ($, on) => {
   const { log, toasts, posts, clock } = engine(on);
 
-  // No Stop before the end; a Stop without each list in turn; and a reason
-  // for the end that a later Claude Code might give.
   await over($);
   await $.classic.Stop({ ...SESSION, stop_hook_active: false, session_crons: [] });
   await over($);
@@ -292,8 +270,6 @@ test('an end that cannot be judged is a failure said aloud: no push', async ($, 
   expect(posts).toEqual([]);
 });
 
-// A turn interrupted after a blocked Stop never comes to its end, and what
-// that Stop left is not the next turn's.
 test('what a Stop said is for its own turn: the next end with no Stop is not judged by it', async ($, on) => {
   const { log } = engine(on, BARE);
 
@@ -304,8 +280,6 @@ test('what a Stop said is for its own turn: the next end with no Stop is not jud
   expect(log.length).toBe(1);
   expect(log[0]?.startsWith('stop: FAILED, the turn ended with no Stop before it')).toBe(true);
 });
-
-// --- the mark that the mod is running -----------------------------------------
 
 // loaded-check.sh, a SessionStart hook of settings.json, runs beneath the mod
 // and reads the mark from claude's environment

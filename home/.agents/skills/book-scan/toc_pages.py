@@ -36,9 +36,6 @@ of eyes. An entry that cannot be placed ("-", or a printed number no page
 shows) is named, nothing is written, and the exit status is 1.
 """
 
-# A script invoked by path, no license header.
-# ruff: noqa: CPY001
-
 import argparse
 import difflib
 import itertools
@@ -49,7 +46,6 @@ from pathlib import Path
 LINES_SEARCHED = 2
 NEIGHBOURS = 3
 FOUND = 0.8
-# What a contents entry has in front of the heading as the page prints it.
 LABEL = re.compile(r"^(\d+ |(Part|Chapter|Appendix) \w+: )")
 
 

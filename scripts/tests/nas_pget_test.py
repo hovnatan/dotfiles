@@ -12,9 +12,7 @@ and passes its answers on, or as FAULT says:
   noshell   the NAS has SFTP and refuses a shell
 """
 
-# A test script, not a package: asserts are its checks.
-# Each check is named for what it shows, so its name is its docstring.
-# ruff: noqa: S101, CPY001, D103, S603
+# ruff: noqa: S101, D103, S603
 
 import json
 import os
@@ -117,7 +115,6 @@ def start(
     dest: Path,
     fault: str = "",
 ) -> Callable[..., str]:
-    """Start a download; what is returned ends it, by a signal if given one."""
     urls = remote if isinstance(remote, list) else [url(remote)]
     connections(dest).unlink(missing_ok=True)
     # A file: nothing reads a pipe while the download runs, and macOS lets one
@@ -191,7 +188,6 @@ def folder_comes_whole_with_a_notice_for_each_film() -> None:
         ("all 30 MiB", EP_02.name),
         ("the first 200 MiB", EP_01.name),
     ], out
-    # Runs that start in the same second get a number after the name.
     logs = (WORK / ".dotfiles/.logs").glob("*_nas_pget*/events.log")
     assert out in [f.read_text(encoding="utf-8") for f in logs]
 
@@ -205,8 +201,6 @@ def several_come_in_the_order_given_small_ones_first() -> None:
     dest = new_dest()
     given = [FILM, EP_02, SHOW / "empty", TEXT]
     urls = [url(source) for source in given]
-    # In the order they are begun: with 16 connections a later one can be done
-    # first. What gets through here is less than the first film.
     end = start(urls, dest, "stuck:200000")
     text, state = dest / TEXT.name, dest / f"{FILM.name}.nas-pget-state"
     until(lambda: text.exists() and text.read_bytes() == TEXT.read_bytes())
@@ -275,21 +269,17 @@ def stopped_it_keeps_what_came_end_first_and_carries_on() -> None:
             have[:] = json.loads(state.read_text(encoding="utf-8"))["have"]
         return bool(have) and have[0][0] < size - TAIL
 
-    # 20 MiB in all: the tail and some of the start.
     end = start(EP_02, dest, "stuck:1310720")
     until(is_past_the_tail)
     out = end(130, signal.SIGINT)
     assert "run the same command again" in out, out
     assert is_past_the_tail(), out
-    # Its last 16 MiB, then the rest from the start: what is missing before the
-    # last to come is what the connections had in flight, 16 x 8 chunks.
     queued = [*range(size - TAIL, size, CHUNK), *range(0, size - TAIL, CHUNK)]
     came = [any(start <= at < end for start, end in have) for at in queued]
     last = max(i for i, is_here in enumerate(came) if is_here)
     assert came[:last].count(False) <= 16 * 8, have
     assert copy.stat().st_size == size
 
-    # What came is not fetched again: a mark put in it survives, and is found.
     at = have[0][0]
     with copy.open("r+b") as f:
         f.seek(at)

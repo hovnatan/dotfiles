@@ -24,7 +24,7 @@ const toast = require('./toast.js');
 
 let muted = false;
 let press = null; // { talking, at, timer } while Option-M, pressed when muted, is held
-let watched = null; // the default input
+let watched = null;
 let sound = null;
 let shownToast = null;
 
@@ -65,7 +65,6 @@ function endPress() {
   press = null;
 }
 
-// Mutes or unmutes; returns whether there was a microphone to.
 function set(wanted, source) {
   const why = inputs.setMuted(wanted);
   if (why) {
@@ -130,7 +129,6 @@ function onRelease() {
   log(`hotkey: unmuted (${deviceName()})`);
 }
 
-// The default input was muted or unmuted, or its volume moved, by something else.
 function onInputChange() {
   if (inputs.isApplying() || press || !watched) return;
   const actual = inputs.isMuted(watched);

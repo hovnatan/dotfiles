@@ -2,18 +2,14 @@
 -- bindings, actions and resume rules; the font, themes and shell are the
 -- app's own settings, which the actions below write.
 
--- Cmd-J / Cmd-K: previous / next tab, as they are the previous / next tmux
--- window in Ghostty (home/.config/ghostty/config). Cmd-K is Rex's session
--- picker by default, so that moves to Shift-Cmd-O.
+-- Cmd-K is Rex's session picker by default, so that moves to Shift-Cmd-O.
 rex.bind("cmd+j", "client.tab.previous")
 rex.bind("cmd+k", "client.tab.next")
 rex.bind("shift+cmd+o", "session.switch")
--- Alt-Shift-J / Alt-Shift-K: the tab itself moves. Not Shift-Cmd: Homerow
--- (3.0.0) has both of those and keeps them from an app it ignores too.
+-- Not Shift-Cmd: Homerow (3.0.0) has both of those and keeps them from an app
+-- it ignores too.
 rex.bind("alt+shift+j", "client.tab.move.backward")
 rex.bind("alt+shift+k", "client.tab.move.forward")
--- Ctrl-Cmd-J / Ctrl-Cmd-K: one level out, the previous / next session, as
--- they are Ghostty's own tabs there.
 rex.bind("ctrl+cmd+j", "session.previous")
 rex.bind("ctrl+cmd+k", "session.next")
 -- Ctrl-M is Enter, as on any terminal: zsh's prompt gets no byte for it
@@ -24,13 +20,10 @@ rex.bind("ctrl+m", "pane.send_key", { key = "enter" })
 -- copy-mode keys are in: "copy" was found by trying it (Rex for Mac 1.0.0).
 rex.bind("copy//", "pane.copy_mode.search", { direction = "backward" })
 rex.bind("copy/shift+/", "pane.copy_mode.search", { direction = "forward" })
--- Cmd-Up / Cmd-Down (and [ / ] in copy mode): previous / next shell prompt
--- (OSC 133), matching Ghostty/tmux (home/.config/tmux/keys.conf).
 rex.bind("cmd+up", "client.prompt.previous")
 rex.bind("cmd+down", "client.prompt.next")
 rex.bind("copy/[", "client.prompt.previous")
 rex.bind("copy/]", "client.prompt.next")
--- And its Y: the selection, pasted at the cursor.
 rex.action({
   name = "yank_and_paste",
   title = "Copy the Selection and Paste It",
@@ -41,12 +34,9 @@ rex.action({
 })
 rex.bind("copy/shift+y", "yank_and_paste")
 
--- Ctrl-U / Ctrl-D, as in tmux (home/.config/tmux/keys.conf). A full-screen
--- coding agent (claude, agy, codex) scrolls its conversation by them: it gets
--- PgUp and PgDn. One drawing on the normal screen gets Delete for Ctrl-D so a
--- stray press does not quit it. At a prompt Ctrl-U opens copy mode half a page
--- up, where both keys move by that step already. Any other program gets the
--- key itself.
+-- A full-screen coding agent (claude, agy, codex) scrolls its conversation by
+-- them: it gets PgUp and PgDn. One drawing on the normal screen gets Delete
+-- for Ctrl-D so a stray press does not quit it.
 local function terminal(method, args)
   return assert(rex.block.call("com.superlogical.terminal", method, args))
 end
@@ -107,19 +97,16 @@ rex.action({
     rex.client.queue("client.setting.terminal.typography.size", { value = 15 })
     -- Per cent added to the font's own line height: adjust-cell-height.
     rex.client.queue("client.setting.terminal.typography.line_height", { value = 12 })
-    -- font-thicken
     rex.client.queue("client.setting.terminal.advanced_fonts.smoothing", { value = true })
     -- Ghostty draws the theme's colours as they are: sRGB, no contrast correction.
     rex.client.queue("client.setting.terminal.colors.contrast", { value = false })
     rex.client.queue("client.setting.terminal.colors.display_p3", { value = false })
-    -- window-padding-x and -y, in points. window-padding-color stays Rex's
-    -- own: Ghostty's is there for the tmux bar, and Rex has none.
+    -- In points.
     rex.client.queue("client.setting.interface.pane_padding.horizontal", { value = 12 })
     rex.client.queue("client.setting.interface.pane_padding.vertical", { value = 6 })
-    -- copy-on-select
     rex.client.queue("client.setting.terminal.selection.copy_on_select", { value = true })
     -- Glass draws each pane as a translucent material, which dulled the
-    -- theme's background (#fbf1c7 came out #f2eaca).
+    -- theme's background.
     rex.client.queue("client.setting.interface.appearance.style", { value = "classic" })
     -- The rest of the look was chosen in the app's Settings and read back
     -- from its preferences, the actions being write-only:
@@ -177,12 +164,10 @@ rex.action({
   end,
 })
 
--- extrakto, as prefix Tab is in tmux (home/.config/tmux/keys.conf): fzf in a
--- floating pane over the words, paths and URLs on the tab's panes, with the
--- tmux one's keys (extrakto_help.md). The picker runs where the session is,
--- so sh finds it and its tools (nix/packages.nix) under that machine's HOME,
--- which this file, read on the Mac, does not know. login = false: a login
--- start takes HOME from the user database, not from the server.
+-- The picker runs where the session is, so sh finds it and its tools
+-- (nix/packages.nix) under that machine's HOME, which this file, read on the
+-- Mac, does not know. login = false: a login start takes HOME from the user
+-- database, not from the server.
 local extrakto_picker = [[PATH="$HOME/.nix-profile/bin:${REX_BIN_DIR:+$REX_BIN_DIR:}$PATH"
 exec python3 -S "$HOME/.dotfiles/home/.config/rex/extrakto_rex.py" "$1"]]
 
@@ -218,8 +203,6 @@ rex.action({
 })
 rex.bind("shift+cmd+f", "extrakto")
 
--- The IDs of the tab after the one that holds block_id, nil when that one is the
--- last, and of the last tab.
 local function tab_after(block_id)
   local here, windows = describe(block_id).window_id, assert(rex.session.view({})).windows
   for tab, window in ipairs(windows) do
@@ -274,8 +257,8 @@ rex.action({
   end,
 })
 
--- Panes to and from other tabs, picked from a list. The keys of Rex's own
--- pane.move_to_tab and pane.move_to_new_tab move the focused pane alone.
+-- The keys of Rex's own pane.move_to_tab and pane.move_to_new_tab move the
+-- focused pane alone.
 local function pane_title(block)
   if block.creator_name ~= "com.superlogical.terminal" then
     return block.label
@@ -288,8 +271,7 @@ local function pane_title(block)
   return foreground and foreground.name or block.label
 end
 
--- The picker's rows: the panes of here_id's tab, or those of the other tabs. The
--- pane here_id is last, as Enter takes the first.
+-- The pane here_id is last, as Enter takes the first.
 local function pane_rows(here_id, in_here)
   local here, rows = describe(here_id), {}
   for tab, window in ipairs(assert(rex.session.view({})).windows) do
@@ -308,7 +290,6 @@ local function pane_rows(here_id, in_here)
   return rows
 end
 
--- nil when the picker was closed without a choice.
 local function pick_pane(title, rows)
   local picked, why, detail = rex.ui.pick({ title = title, items = rows })
   assert(picked or why == "cancelled" or why == "timeout", detail or why)
@@ -386,16 +367,13 @@ rex.action({
   end,
 })
 
--- The rest of tmux's prefix keys (home/.config/tmux/keys.conf), under the same
--- Ctrl-A. Not the same as there: tabs count from 1, x does not ask
--- (Shift-Cmd-T reopens the pane), l goes back through the panes last used
--- instead of between two tabs, w cycles the panes and o cycles them backwards
--- (the app, 1.0.2, refuses pane.go_to, its picker, as not available), S hides
--- the sidebar, and Ctrl-S has the sidebar list the tabs whose programs report
--- to Rex, where it went to the next bell (not pane.view_activity: the app,
--- 1.0.0, refuses it as not available).
--- A string and not a function that binds: `rex keymap` and Rex's warnings
--- name the line that calls rex.bind.
+-- The rest of tmux's prefix keys (home/.config/tmux/keys.conf), under the
+-- same Ctrl-A. w cycles the panes and o cycles them backwards (the app,
+-- 1.0.2, refuses pane.go_to, its picker, as not available), and Ctrl-S has
+-- the sidebar list the tabs whose programs report to Rex (not
+-- pane.view_activity: the app, 1.0.0, refuses it as not available). A string
+-- and not a function that binds: `rex keymap` and Rex's warnings name the
+-- line that calls rex.bind.
 local prefix = "ctrl+a>"
 
 rex.bind(prefix .. "ctrl+a", "pane.send_key", { key = "ctrl+a" })
@@ -407,7 +385,7 @@ for i = 1, 9 do
   rex.bind(prefix .. i, "client.tab.goto", { index = i })
 end
 
-rex.bind(prefix .. "shift+\\", "pane.split.right") -- |
+rex.bind(prefix .. "shift+\\", "pane.split.right")
 rex.bind(prefix .. "-", "pane.split.down")
 rex.bind(prefix .. "left", "pane.focus.left")
 rex.bind(prefix .. "right", "pane.focus.right")
@@ -423,7 +401,7 @@ rex.bind(prefix .. "x", "client.close")
 rex.bind(prefix .. "shift+x", "pane.close_others")
 rex.bind(prefix .. "m", "move_here")
 rex.bind(prefix .. "shift+m", "move_out")
-rex.bind(prefix .. "shift+1", "move_this_out") -- !
+rex.bind(prefix .. "shift+1", "move_this_out")
 
 rex.bind(prefix .. "s", "session.switch")
 rex.bind(prefix .. "ctrl+s", "client.sidebar.activity.toggle")
@@ -436,6 +414,6 @@ rex.bind(prefix .. "shift+k", "com.superlogical.terminal.clear")
 rex.bind(prefix .. "tab", "extrakto")
 
 rex.bind(prefix .. "shift+s", "client.sidebar.toggle")
-rex.bind(prefix .. "shift+;", "client.palette.toggle") -- :
+rex.bind(prefix .. "shift+;", "client.palette.toggle")
 rex.bind(prefix .. "r", "client.config.reload")
-rex.bind(prefix .. "shift+/", "client.key_hints.show") -- ?
+rex.bind(prefix .. "shift+/", "client.key_hints.show")

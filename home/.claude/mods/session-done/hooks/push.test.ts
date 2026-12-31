@@ -28,8 +28,6 @@ import {
   WHO,
 } from './test-engine';
 
-// --- the push ------------------------------------------------------------------
-
 test('a session that is done and nobody comes to look at is pushed once the debounce has passed', async ($, on) => {
   const { log, toasts, posts, clock } = engine(on, { looks: [NOBODY, AWAY] });
 
@@ -46,13 +44,10 @@ test('a session that is done and nobody comes to look at is pushed once the debo
   ]);
   expect(toasts).toEqual([]);
 
-  // The wait is over: nothing more is asked or sent.
   await clock.advance(600_000);
   expect(posts.length).toBe(1);
 });
 
-// No socket is passed: tmux_watched.sh's tmux finds the server by $TMUX, which
-// it inherits, so $TMUX's layout is read by tmux alone.
 test('tmux is asked about the pane claude runs in, and is not told which server', async ($, on) => {
   const { ran, clock } = engine(on);
 
@@ -67,8 +62,6 @@ test('tmux is asked about the pane claude runs in, and is not told which server'
   ]);
 });
 
-// Such a turn has no Stop (seen live, 2026-11-20), so nothing says what is
-// left; whatever is, claude is stuck until the person looks.
 test('a turn an API error ended is waiting with no Stop before it, and is pushed as such', async ($, on) => {
   const { log, posts, clock } = engine(on, { env: { CLAUDE_PUSH_DEBOUNCE_SECONDS: '10' } });
 
@@ -103,8 +96,6 @@ test("a turn that starts by itself cancels it too, a subagent's does not", async
   expect(log).toEqual([DONE, ARMED, 'turn: started with no prompt, pending push cancelled']);
 });
 
-// A server's exit is a prompt too, a task's notification, and the log does
-// not put it down to the person.
 test("a task's notification cancels it, and is named as what started the turn", async ($, on) => {
   const { log, posts, clock } = engine(on);
 
@@ -116,8 +107,6 @@ test("a task's notification cancels it, and is named as what started the turn", 
   expect(posts).toEqual([]);
 });
 
-// Typed over a running turn, a prompt starts none then: the origin kept is
-// that of the prompt that does.
 test('a prompt typed over a running turn draws the line, and names no turn', async ($, on) => {
   const { log } = engine(on);
 
@@ -241,8 +230,6 @@ test('tmux failing is said, at the end on screen too, and never read as gone', a
   expect(posts).toEqual([]);
 });
 
-// The stand-in refuses a question to tmux that carries no 3 s limit, so
-// every test of the push holds the mod to it.
 test('a tmux that does not answer in its 3 s fails the same way, and holds nothing up', async ($, on) => {
   const { log, toasts, posts, clock } = engine(on, { looks: [HUNG, NOBODY, HUNG] });
 
@@ -270,7 +257,6 @@ test('an end takes the push still pending from an earlier one, and decides afres
 
   expect(log).toEqual([DONE, ARMED, taken, notDone('monitor'), DONE, ARMED, taken, DONE, ARMED]);
 
-  // One wait is left of the three, and it pushes once.
   await clock.advance(600_000);
   expect(posts.length).toBe(1);
 });

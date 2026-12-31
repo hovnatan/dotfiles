@@ -1,24 +1,19 @@
 if status --is-interactive
 
-    # atuin records every command (with cwd, exit code, duration) and owns
-    # ctrl-r. Up and ctrl-p stay fish's prefix search (conf.d/0_user.fish).
     # --disable-ai: atuin otherwise binds `?` on an empty line to its hosted
-    # AI assistant. Config: home/.atuin/config.toml.
+    # AI assistant.
     if type -q atuin
         atuin init fish --disable-up-arrow --disable-ai | source
     else
         echo "config.fish: atuin not found, so ctrl-r is fish's own search and history is not recorded; it comes from nix/flake.nix: nix profile upgrade nix" >&2
     end
 
-    # zoxide tracks visited directories by frecency (`z`, `zi` with fzf) and
-    # backs yazi's Z jump. Plain `cd` stays untouched and feeds it via PWD.
     if type -q zoxide
         zoxide init fish | source
     else
         echo "config.fish: zoxide not found, so z and zi are unavailable; it comes from nix/flake.nix: nix profile upgrade nix" >&2
     end
 
-    # nvim where installed, else vim; same rule as home/.profile.shared
     if type -q nvim
         set -gx EDITOR nvim
     else
@@ -34,25 +29,12 @@ if status --is-interactive
     set -g fish_color_command normal
     set -g fish_color_error normal
     set -g fish_color_param normal
-    # The default theme's brblack is palette 8, which Ghostty's GitLab Light sets
-    # to the foreground (#303030), so suggestions looked like typed text. The normal
-    # colour dimmed (SGR 2, as the Claude Code statusline does) reads as a hint on
-    # both the light and the dark background.
     set -g fish_color_autosuggestion normal --dim
-    # The part of a history-search result (ctrl-p/Up) that matched what was typed.
-    # The theme's white on brblack showed as a grey block over the prefix; bold in
-    # the normal colour still marks it and reads on light and dark backgrounds.
-    # The completion pager's selected row does not fall back to this: the theme
-    # sets fish_pager_color_selected_background (reverse video) itself.
     set -g fish_color_search_match normal --bold
 
-    # When a command taking > 1s finishes, ring the terminal bell: tmux window
-    # flag, Ghostty dock bounce + tab mark. tmux forwards the bell
-    # natively (monitor-bell/bell-action, tmux's hooks.conf), so it needs no
-    # passthrough wrapping. No desktop notification on purpose: it doubled
-    # the dock count and tmux dropped it for hidden panes. Same behaviour
-    # as the zsh hook in .zshrc.shared; fish hands postexec $CMD_DURATION (ms).
-    #   `sleep 2` -> bell; `true` -> nothing
+    # No desktop notification on purpose: it doubled the dock count and tmux
+    # dropped it for hidden panes. Same behaviour as the zsh hook in
+    # .zshrc.shared.
     function __bell_on_long_command --on-event fish_postexec
         test "$CMD_DURATION" -gt 1000; or return
         printf '\a'
@@ -66,7 +48,6 @@ if status --is-interactive
     # erase to the end of the screen after any `claude` command. After a
     # clean exit the cursor already sits on an empty line, so this is a no-op.
     # Drop once https://github.com/anthropics/claude-code/issues/99718 is fixed.
-    #   `claude --resume`, Esc -> prompt right under the search box, no list
     function __clear_after_claude --on-event fish_postexec
         string match -rq '^\s*claude(\s|$)' -- $argv[1]; or return
         printf '\r\e[J'
@@ -79,14 +60,11 @@ if status --is-interactive
     abbr rsync "rsync -a --info=progress2"
     abbr ll "ls -aslh"
     abbr n nvim
-    # vim runs nvim where it is installed; machines without it keep plain vim
     if type -q nvim
         function vim --wraps nvim
             nvim $argv
         end
     end
-    # GNU ls (gls, from coreutils-prefixed in nix/packages.nix) with --color=auto
-    # so macOS and Linux share colors; machines without it keep fish's built-in ls.
     if type -q gls
         function ls --wraps gls --description 'List contents of directory using GNU ls'
             set -l opts --color=auto
@@ -116,19 +94,8 @@ if status --is-interactive
 
     set -gx VIRTUAL_ENV_DISABLE_PROMPT 1
 
-    # The prompt's timer (prompt_right_side): after every command, how
-    # long it took, to the millisecond, and when it finished, its date in the
-    # tmux bar's order ("13 Nov", status-right in tmux's status.conf):
-    #
-    #   true            -> "0.002s  13 Nov 00:18:05"
-    #   sleep 2         -> "2.004s  13 Nov 00:18:05"
-    #   a long build    -> "3m 14.341s  13 Nov 00:18:05", "11h 0m 18.296s  14 Nov 09:12:40"
-    #
-    # Every unit from the largest down, seconds always. Set here, at the
-    # command's end, not in prompt_right_side: a prompt is redrawn (resize,
-    # repaint), and the time must stay the finish time. Replaced the
-    # fish-command-timer plugin (2026-11-13), whose "[ 3m 14s341 | Nov 13
-    # 00:18:05 ]" had brackets and a pipe built in.
+    # Set here, at the command's end, not in prompt_right_side: a prompt is
+    # redrawn (resize, repaint), and the time must stay the finish time.
     function __command_timer --on-event fish_postexec
         set -l ms $CMD_DURATION
         set -l total (math "floor($ms / 1000)")

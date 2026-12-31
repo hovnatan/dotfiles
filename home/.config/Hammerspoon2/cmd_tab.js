@@ -7,19 +7,6 @@
 //                         each a process of its own, are one app here: windows go by
 //                         bundle id
 //
-// A switch runs from its first key to ⌘ coming up:
-//
-//   ⌘⇥ --> the windows are listed, off the tap; the row after the window in front is
-//          stepped to
-//     ⌘ up within SHOW_DELAY --> that window comes forward, with no HUD
-//     else, or at once if the HUD is up already --> the HUD, on that row. Its page owns
-//              the selection from here: repeating the key or ↓ steps forward, ⇧ ↑ step
-//              back, and ⌘ up commits it
-//   a different switch key --> its own list, with no delay if the HUD is up
-//   s --> the switch ends and the HUD opens (or stays open) in Search, so ⌘ can be
-//         released to type
-//   Esc, a pick by mouse, the HUD closed any other way --> the switch is over
-//
 // The keys are swallowed in a tap, so macOS's own switcher stays closed. No hotkey: ⌘
 // tapped alone and ⌘ coming up are seen by a tap only.
 const hud = require('./hud.js');
@@ -36,8 +23,6 @@ const LEFT_CMD = keycode('cmd');
 const ESC = keycode('escape');
 const SEARCH = keycode('s');
 
-// The windows each switch key steps through (all, or those of the app in front), and what
-// the HUD shows as held.
 const SWITCH_KEYS = new Map([
   [keycode('tab'), { scope: 'all', held: '⌘⇥' }],
   [keycode('`'), { scope: 'app', held: '⌘`' }],
@@ -49,12 +34,9 @@ const STEP_KEYS = new Map([
 const MAX_TAP = 300; // ms
 
 // How long ⌘ stays down, from the switch key, before the HUD shows. Most switches are
-// let go of sooner and need none: of 106 on 2026-12-01, with no delay, 33 ended before the
-// HUD had rendered and 40 within 100 ms of it showing.
+// let go of sooner and need none.
 const SHOW_DELAY = 0.1; // seconds
 
-// When Left ⌘ went down with nothing else held; null once a key, a click or another
-// modifier has made it a chord.
 let cmdDownAt = null;
 
 // The switch under way, else null:
@@ -83,7 +65,6 @@ function switchStep(fn, ...args) {
   if (!guarded(fn, ...args)) endSwitch();
 }
 
-// ⌘ is up: what the switch `sw` came to goes forward.
 function commit(sw) {
   if (sw.shown && hud.isOpen()) {
     hud.commitSwitch();
@@ -106,7 +87,6 @@ function showHud(sw) {
   hud.openSwitch({ app: sw.app, list: sw.allWindows, scope: sw.key.scope, index: sw.index, held: sw.key.held });
 }
 
-// s was pressed: the switch `sw`, over, leaves the HUD in Search, shown now if it was not.
 function search(sw) {
   log(`${sw.key.held}: search`);
   if (!sw.shown) showHud(sw);
@@ -152,8 +132,6 @@ function cancel() {
   if (sw.shown) hud.close('switch cancelled');
 }
 
-// The switch ends in `ending` (commit or search): now, or when the list comes. The first
-// one asked for is the one it gets.
 function finish(ending) {
   const sw = current;
   if (sw.list) {
@@ -170,7 +148,6 @@ function startSwitch(key, shiftDown) {
   defer(switchStep, list, current);
 }
 
-// Each of the handlers returns whether to swallow the event.
 function onSwitchKey(keyCode, mods) {
   if (keyCode === ESC) {
     switchStep(cancel);
@@ -233,7 +210,6 @@ function onFlagsChanged(event) {
   return false;
 }
 
-// A click with ⌘ held makes it a chord, not a tap.
 function onClick() {
   cmdDownAt = null;
   return false;

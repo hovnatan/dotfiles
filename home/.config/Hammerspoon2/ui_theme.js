@@ -38,7 +38,6 @@ const hudSizes = {
 hudSizes['icon-inset'] = (hudSizes.icon * 100) / 1024;
 hudSizes['icon-corner'] = (hudSizes.icon * 185) / 1024;
 hudSizes['pane-h'] = hudSizes.header + 2 * hudSizes['body-pad'] + HUD_ROWS * hudSizes.row;
-// Concentric with the Tile in its corner: the Tile's radius plus its inset.
 hudSizes['shell-radius'] = hudSizes['tile-radius'] + hudSizes['shell-pad'] + hudSizes['shell-border'];
 
 const hud = {
@@ -117,7 +116,6 @@ const pillFill = (tone) => ({ hex: known(pill.fills, tone, 'pill tone'), alpha: 
 const palette = (appearance) => known(PALETTES, appearance, 'appearance');
 const appearance = () => hs.hostinfo.interfaceStyle();
 
-// Black or white, whichever stands out more on the color `hex` ("#rrggbb").
 function inkOn(hex) {
   if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) {
     throw new Error(`ui_theme: not a color written #rrggbb: ${hex}`);

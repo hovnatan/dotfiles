@@ -7,7 +7,7 @@ The text goes to a file beside `path` that is then renamed over it, so a
 reader, or a kill mid-write, finds the old file or the new one, never half.
 """
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import os
 from pathlib import Path

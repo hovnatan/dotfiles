@@ -103,8 +103,7 @@ unit_value() {
 # runs copies of bash under other names, since tmux reports a pane's command
 # by its file name. macOS kills a copy of a platform binary ("Killed: 9" for
 # /bin/bash), which is what `command -v bash` finds when /bin comes before
-# the Nix profile on PATH, as in an agent's shell: those panes then died at
-# once, and later steps failed or hung on a session that was gone. So the
+# the Nix profile on PATH, as in an agent's shell. So the
 # first bash on PATH whose copy runs, resolved past links (a copied link
 # target, not a copied wrapper).
 # A new file per try: macOS remembers the kill for a file overwritten in

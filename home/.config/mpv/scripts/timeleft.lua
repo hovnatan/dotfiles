@@ -15,7 +15,7 @@
 --
 -- No keys here: input.conf binds both by name.
 
-local osd_duration = 3 -- seconds the message stays up
+local osd_duration = 3
 
 -- Drawn as an ASS overlay pinned top-right ({\an9}) rather than through
 -- mp.osd_message: that one lands at mpv's OSD position, top-left, and the
@@ -31,7 +31,6 @@ local function hide()
   overlay:remove()
 end
 
--- Switching files or stopping should not leave the previous file's message up.
 mp.register_event("end-file", hide)
 
 local function flash(text)
@@ -44,16 +43,12 @@ local function flash(text)
   overlay.data = "{\\an9}" .. text
   overlay:update()
 
-  -- A second press restarts the countdown instead of leaving the first
-  -- timer to hide a message that was just refreshed.
   if hide_timer then
     hide_timer:kill()
   end
   hide_timer = mp.add_timeout(osd_duration, hide)
 end
 
--- 5025s -> "1:23:45"; 2477s -> "41:17". Hours are dropped when zero so the
--- common under-an-hour case reads at a glance.
 local function fmt_hms(secs)
   secs = math.floor(secs + 0.5)
   local h = math.floor(secs / 3600)
@@ -70,8 +65,7 @@ local function show_time_left()
   -- speed, so at 1.5x it is the wall-clock answer.
   local remaining = mp.get_property_number("playtime-remaining")
 
-  -- Live streams and not-yet-loaded files have no duration; say so rather
-  -- than flashing nothing.
+  -- Live streams and not-yet-loaded files have no duration.
   if remaining == nil then
     flash("Time left unknown: no duration")
     return
@@ -86,8 +80,6 @@ mp.add_key_binding(nil, "show-time-left", show_time_left)
 
 mp.add_key_binding(nil, "pause-with-time-left", function()
   mp.commandv("cycle", "pause")
-  -- Only on the way into pause: resuming is a decision already made, and
-  -- a message over the first seconds of playback is just noise.
   if mp.get_property_bool("pause") then
     show_time_left()
   else

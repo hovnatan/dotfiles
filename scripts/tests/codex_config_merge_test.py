@@ -6,7 +6,7 @@ python3 codex_config_merge_test.py <repo> <event log>
 
 # A test script, not a package: asserts are its checks.
 # Each check is named for what it shows, so its name is its docstring.
-# ruff: noqa: S101, CPY001, D103, S603
+# ruff: noqa: S101, D103, S603
 
 import os
 import subprocess

@@ -3,8 +3,7 @@
 And BoxError, the state the script stops on.
 """
 
-# A module beside the script that imports it, no license header.
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import json
 import sys

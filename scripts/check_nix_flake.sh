@@ -31,8 +31,8 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # zathura and its plugins plus a makeWrapper script). One real build, accepted on
 # purpose: azure-cli.withExtensions re-runs the azure-cli Python package build
 # and its `az self-test`, ~80s on an M-series Mac, no C compiles
-# (2026-09-23, nix/packages.nix). And terraform, unfree so never in the cache: a
-# Go build of ~4.5 min on an 8-CPU VM, after each lock bump (2026-09-23).
+# (nix/packages.nix). And terraform, unfree so never in the cache: a
+# Go build of ~4.5 min on an 8-CPU VM, after each lock bump.
 # Hydra skips everything only an unfree package needs, so terraform's two
 # fixed-output fetches come along: its `source` (the GitHub tarball; that
 # generic name is what fetchFromGitHub gives any source) and its vendored
@@ -40,23 +40,22 @@ SYSTEMS=(x86_64-linux aarch64-linux aarch64-darwin)
 # And vagrant (Mac only), unfree for the same reason: with it comes its whole
 # gem closure, ~50 derivations - `.gem` and vagrant-spec-<rev> downloads, the
 # Gemfile/Gemfile.lock text, a `ruby3.x-<gem>` build per gem (a few compile
-# small C extensions) - 59 s in all on an M-series Mac (2026-10-05). They
+# small C extensions) - 59 s in all on an M-series Mac. They
 # match by shape, not name, so a lock bump that changes the gem set passes;
 # the cost is that a ruby3.x- package added later would slip past this check.
 # And slack-cli, Slack's release binary (not in nixpkgs, nix/slack-cli.nix): the
-# hash-pinned tarball download and an install that copies one file
-# (2026-10-25).
+# hash-pinned tarball download and an install that copies one file.
 # And mpv (Mac only): mpv-with-scripts, a makeWrapper script over the
 # substituted mpv (allowSubstitutes = false in nixpkgs), and lua-5.2.4-env,
 # the symlink farm of the Lua its wrapper points at; 7 s for the whole set
-# on an M-series Mac (2026-11-23).
+# on an M-series Mac.
 # And vobsub2srt-with-tessdata (Mac only): a symlink farm and a makeWrapper
-# script over the substituted vobsub2srt (nix/vobsub2srt.nix), 1 s (2026-11-25).
+# script over the substituted vobsub2srt (nix/vobsub2srt.nix), 1 s.
 # And neovim-bin, Neovim's release binary (nix/neovim.nix): the hash-pinned
 # tarball download and an install that copies it, patching the ELF headers on
-# Linux (2026-12-14).
+# Linux.
 # And tmux (nix/tmux.nix), nixpkgs' package compiled from a newer release's
-# source: 21 s on an M-series Mac (2026-12-14).
+# source: 21 s on an M-series Mac.
 # Extend only with a derivation you have checked is trivial, or say here what
 # it costs.
 LOCAL_OK='^(dotfiles-packages|neovim-bin-[0-9.]+|nvim-(linux|macos)-[a-z0-9_]+\.tar\.gz|tmux-[0-9.]+[a-z]?|slack-cli-[0-9.]+|slack_cli_[0-9.]+_(linux|macOS)_[a-z0-9]+\.tar\.gz|builder\.pl|hunspell-with-dicts-[0-9.]+|nodejs-[0-9.]+|azure-cli-extensions|zathura-with-plugins-[0-9.]+|mpv-with-scripts-[0-9.]+|vobsub2srt-with-tessdata|lua-[0-9.]+-env|python3\.[0-9]+-azure-cli-[0-9.]+|terraform-[0-9.]+(-go-modules)?|source|vagrant-[0-9.]+|vagrant-spec-[0-9a-f]+|ruby3\.[0-9]+-.+|.+\.gem|Gemfile(\.lock)?|gemfile-and-lockfile|latexindent-[0-9.]+)$'
@@ -89,8 +88,6 @@ err=$(mktemp)
 store=$(cd "$(mktemp -d)" && pwd -P)/store
 trap 'rm -f "$err"; chmod -R u+w "${store%/store}" 2>/dev/null; rm -rf "${store%/store}"' EXIT
 
-# --- 1. evaluate --------------------------------------------------------------
-
 log "evaluate: nix flake check --all-systems --no-build"
 if ! nix flake check --all-systems --no-build "$FLAKE" 2>"$err"; then
   cat "$err" >&2
@@ -100,8 +97,6 @@ elif grep -i 'warning' "$err"; then
 else
   log "PASS evaluate: ${SYSTEMS[*]}"
 fi
-
-# --- 2. substitute ------------------------------------------------------------
 
 for system in "${SYSTEMS[@]}"; do
   if ! nix build --dry-run --no-link --store "$store" "$FLAKE#packages.$system.default" 2>"$err"; then
@@ -125,8 +120,6 @@ for system in "${SYSTEMS[@]}"; do
     log "PASS substitute $system: ${fetched:-nothing to fetch}; local: $(tr '\n' ' ' <<<"$local_builds")"
   fi
 done
-
-# --- 3. build -----------------------------------------------------------------
 
 if [ "$build" -eq 1 ]; then
   system=$(nix eval --impure --raw --expr builtins.currentSystem)

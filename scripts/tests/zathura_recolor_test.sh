@@ -46,13 +46,11 @@ sleep 60 &
 win=$!
 name="org.pwmt.zathura.PID-$win"
 
-# One r, with the arguments given.
 run() {
   : >"$WORK/calls"
   env -i HOME="$H" PATH="$H/bin:/usr/bin:/bin" CALLS="$WORK/calls" ANSWER="${ANSWER:-true}" \
     "$SCRIPT" "$@" >"$WORK/out" 2>&1
 }
-# sent <file> <command>: the window got that file's set lines, then the command
 sent() {
   {
     sed -n "s/^set /$name | string:set /p" "$Z/$1"

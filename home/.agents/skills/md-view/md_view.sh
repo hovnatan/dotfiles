@@ -50,8 +50,8 @@ for src in "$@"; do
   name=$(basename "$src")
   page=$out$dir/${name%.*}.html
   mkdir -p "$out$dir"
-  # smart: curly quotes. --wrap=none: a paragraph is one line of the page's
-  # source, as md_view_test.sh's searches take it to be.
+  # --wrap=none: a paragraph is one line of the page's source, as
+  # md_view_test.sh's searches take it to be.
   pandoc --from=gfm+smart+yaml_metadata_block --to=html5 --standalone --wrap=none \
     --math-method=mathml --syntax-highlighting=none --embed-resources --resource-path="$dir" \
     --template="$here/page.html" --variable=assets="$here" --lua-filter="$here/fold.lua" \

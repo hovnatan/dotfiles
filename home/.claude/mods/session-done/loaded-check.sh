@@ -7,8 +7,6 @@
 # Why. A claude in which the mod does not load -- the mods folder moved, a
 # Claude Code whose mod API moved on, mods turned off -- pushes nothing to
 # the phone, and nothing says so: the one sign is a line missing from a log.
-# A session started before this mod took the push over from the one that
-# had it (ntfy-stop) sat like that for hours (2026-11-20).
 #
 #   SessionStart (stdin: {"session_id": "4f1c9a2e-...", "cwd": "/home/u/work/bench", ...})
 #     |
@@ -46,8 +44,7 @@ die() {
   exit 1
 }
 
-# The session, as the mod names it in the log: its folder and the start of
-# its id, "bench 4f1c9a2e". read fails at the input's end, having read it.
+# read fails at the input's end, having read it.
 IFS= read -r -d '' input || true
 fields=$(jq -r '.session_id // "", .cwd // ""' <<<"$input") || die "the SessionStart input is not JSON: $input"
 {

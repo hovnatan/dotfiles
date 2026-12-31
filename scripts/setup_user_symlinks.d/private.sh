@@ -33,12 +33,7 @@ link_private_files() {
   done < <(find "$repo"/home -path "$repo/home/.config" -prune -o -type f -print0)
 }
 
-# Until 2026-09-28 the work repo was cloned at ~/.dotfiles-private. Left
-# there, its config would be linked as if personal and the personal repo
-# could not be cloned; moving it relinks everything on the re-run.
-if git -C ~/.dotfiles-private remote get-url origin 2>/dev/null | grep -q '/hov-dotfiles-private'; then
-  warn "$HOME/.dotfiles-private is the work repo; mv ~/.dotfiles-private ~/.hov-dotfiles-private, then re-run"
-elif [ -d ~/.dotfiles-private/home ]; then
+if [ -d ~/.dotfiles-private/home ]; then
   # Hunspell personal word list (technical terms). The name matches the en_US
   # dictionary so hunspell finds it by default; WORDLIST in .profile.shared
   # points here too, covering other locales. Interactive saves write through
@@ -64,7 +59,7 @@ elif [ -d ~/.dotfiles-private/home ]; then
   # settings; `hostname` there can be a generic "Mac") or `hostname -s`
   # elsewhere. A machine without a directory has none. Until 2026-11-16
   # these were links into Dropbox, which a launchd job cannot read: macOS
-  # holds its open() forever (scripts/periodic.sh's ssh hung on it).
+  # holds its open() forever.
   machine=$(machine_name)
   if [ -d ~/.dotfiles-private/machines/"$machine"/home ]; then
     link_private_config ~/.dotfiles-private/machines/"$machine"
@@ -73,11 +68,6 @@ elif [ -d ~/.dotfiles-private/home ]; then
     echo "no per-machine files for $machine (~/.dotfiles-private/machines/$machine/home)"
   fi
 else
-  # The word list used to live in this repo; drop the link left dangling by
-  # the move rather than let a hunspell save recreate it here untracked.
-  if [ -L ~/.hunspell_en_US ] && [ ! -e ~/.hunspell_en_US ]; then
-    rm ~/.hunspell_en_US
-  fi
   echo "$HOME/.dotfiles-private not cloned - hunspell and nvim have no personal word list"
 fi
 

@@ -11,8 +11,7 @@
 # v2.1.277 it reads AGENTS.md in projects, never at user level); Codex reads
 # ~/.codex/AGENTS.md; Antigravity (agy, the app, IDE) and Gemini CLI read
 # ~/.gemini/GEMINI.md (Antigravity also reads ~/.gemini/AGENTS.md); pi reads
-# ~/.pi/agent/AGENTS.md. Add
-# ~/.config/opencode/AGENTS.md if opencode is ever installed. The source is
+# ~/.pi/agent/AGENTS.md. The source is
 # not named AGENTS.md: in a project an agent loads every AGENTS.md above the
 # files it reads, so work under home/ got the same instructions a second time.
 link_file ~/.dotfiles/home/AGENTS_global_instructions.md ~/.codex/AGENTS.md \
@@ -40,9 +39,7 @@ link_file ~/.dotfiles/home/.pi/agent/models.json ~/.pi/agent/models.json \
 # to 2^31-1 ms: a key with no settings.json form, which outlives the mod.
 # Where that value is still there the key goes, and the engine rings a minute
 # after a turn's end again, its default; any other value is the person's own
-# and stays. The new copy is renamed into place, so a running claude never
-# reads half a file; what one writes between jq's read and the rename is
-# lost (a counter, a tip's history), once a machine. Delete this block after
+# and stays. Delete this block after
 # 2026-12-31: every machine has run it by then, and from then on that value
 # in the file would be somebody's own choice.
 claude_state="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
@@ -119,13 +116,8 @@ if [ ! -L ~/.claude/skills ]; then
   for skill in "$skills"/*/; do
     [ -f "${skill}SKILL.md" ] || continue
     [ "$(basename "$skill")" != agentsview-finding-history ] || continue
-    # A real directory here is e.g. a skill installed by `npx skills add`: the
-    # user decides which copy wins.
     link_dir "${skill%/}" ~/.claude/skills/"$(basename "$skill")" "remove or move it, then re-run"
   done
-  # A skill removed from (or moved within) the repo leaves its link dangling:
-  # drop only links into this repo's skills dirs; anything else is not ours
-  # to judge.
   for old in ~/.claude/skills/*; do
     [ -L "$old" ] && [ ! -e "$old" ] || continue
     case $(readlink "$old") in

@@ -27,29 +27,22 @@
 import type { EngineInterface, ProcessRunInit, PromptSubmitInput, Register } from 'claude-code';
 import { atom, read, update } from 'claude-code';
 
-// why: the reason in a few words, for the toast and the log; explain and
-// examples: the reason spelled out, for the file.
 type Slip = { wrong: string; fixed: string; why: string; explain: string; examples: string[] };
 
 type Outcome = { status: 'clean' } | { status: 'slips'; slips: Slip[] } | { status: 'failed'; why: string };
 
 const pane = atom({ plugin: 'prompt-grammar', key: 'pane' } as const, null);
 
-// Of the split, in percent.
 const PANE_WIDTH = 40;
 
-// rex's exit code for a block that is not there.
 const REX_NOT_FOUND = 3;
 
-// Of one answer, thinking included.
 const MAX_TOKENS = 4000;
 
-// Fewer words are taken as a terse command ("commit and push").
 const MIN_WORDS = 4;
 
 // A prompt arrives with its pastes expanded, and a pasted log is not my
-// writing: past twice this length only the two ends are sent, where the
-// typed words are.
+// writing.
 const END = 1000;
 
 const RULES = `You check the English grammar, punctuation and phrasing of one message. Its writer is a non-native speaker typing to a coding agent in a terminal, who wants to learn from every slip.
@@ -68,8 +61,6 @@ Answer with a JSON array and nothing else, no code fence. One object per slip, w
 "examples": an array of two short correct sentences that show the same point with other words
 A message with no slips is [].`;
 
-// The person's own words: typed here or sent over Remote Control. Not a slash
-// command, a notification, a schedule's prompt, another session's or an SDK's.
 const isMine = (e: PromptSubmitInput): boolean =>
   (e.origin.kind === 'composer' || e.origin.kind === 'bridge') &&
   e.command === undefined &&
@@ -79,12 +70,10 @@ const isMine = (e: PromptSubmitInput): boolean =>
 const ends = (text: string): string =>
   text.length <= 2 * END ? text : `${text.slice(0, END)}\n[...]\n${text.slice(-END)}`;
 
-// session: the one it was typed in; a /clear can come before its check ends.
 type Prompt = { session: string; at: number; text: string };
 
 const words = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-// Thrown at an answer of any other shape: shown as a failed check, not read as clean.
 const slipsOf = (answer: string): Slip[] => {
   let list: unknown;
   try {
@@ -161,8 +150,6 @@ const section = (slip: Slip): string =>
 const entry = (prompt: Prompt, slips: Slip[]): string =>
   [`# ${minute(prompt.at)} ${oneLine(prompt.text).slice(0, 200)}`, ...slips.map(section), ''].join('\n\n');
 
-// The mod is home/.claude/mods/prompt-grammar/ of the repo: its scripts are
-// four folders up.
 const script = ($: EngineInterface, name: string): string => `${$.plugin.root}/../../../../scripts/${name}`;
 
 const note = async ($: EngineInterface, session: string, event: string): Promise<void> => {
@@ -180,7 +167,6 @@ const share = async ($: EngineInterface): Promise<void> => {
 
   const machine = (await run($, [script($, 'machine_name.sh')])).trim();
   const to = `${home}/hov-shared/grammar/${machine}/`;
-  // --min-size: /grammar leaves an empty file in a session with no slips.
   const only = ['--include=*.md', '--exclude=*', '--min-size=1'];
   await run($, ['rsync', '-rt', '--mkpath', ...only, `${await dataFolder($)}/`, to]);
 };
@@ -255,7 +241,6 @@ const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   }
 };
 
-// Whether the pane was there: I may have quit nvim myself.
 const onPane = async ($: EngineInterface, action: 'inspect' | 'close'): Promise<boolean> => {
   const block = await read($, pane);
   if (block === null) return false;
@@ -285,10 +270,8 @@ const openPane = async ($: EngineInterface, beside: string, file: string, isFocu
   await update($, pane, () => block);
 };
 
-// Whether a pane shows them.
 const showSlips = async ($: EngineInterface, session: string): Promise<boolean> => {
   const beside = await $.env.get('REX_BLOCK');
-  // A /clear since the prompt closed that session's pane: it stays closed.
   if (!beside || session !== (await $.session.id())) return false;
   if (!(await onPane($, 'inspect'))) await openPane($, beside, await fileOf($, session), false);
 

@@ -55,8 +55,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- the lines under test -----------------------------------------------------
-
 grep -E '^set-option -g (@bell_held|@bell_marker|status-right|status-right-length|window-status-current-style) ' \
   "$CONF" >"$WORK/bar.conf"
 if [ "$(wc -l <"$WORK/bar.conf")" -eq 5 ]; then
@@ -70,8 +68,6 @@ fi
 mkdir -p "$WORK/.dotfiles/home/.config/tmux"
 printf '#!/bin/sh\necho "cpu  1%%  mem  2%%"\n' >"$WORK/.dotfiles/home/.config/tmux/status-stats.sh"
 chmod +x "$WORK/.dotfiles/home/.config/tmux/status-stats.sh"
-
-# --- the two servers ----------------------------------------------------------
 
 inner -f /dev/null new-session -d -s t -n tab -x 120 -y 6
 inner set-option -g @bar_title '(box) [t]'
@@ -115,8 +111,6 @@ expect() {
     fail "$what: the bar's row is '$row'"
   fi
 }
-
-# --- the bar, before, during and after the prefix --------------------------------
 
 expect "$PLAIN" "nothing pressed: no part of the bar is reversed"
 

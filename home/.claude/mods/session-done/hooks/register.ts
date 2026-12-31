@@ -4,9 +4,7 @@
 // tmux or Rex pane for ten minutes after (push.ts, watched.ts).
 //
 // The bell is not this mod's: Claude Code rings its own, a minute after
-// every turn end (its `idle_prompt` notification). For a day this mod rang
-// in its place, at once and by the rule below (2026-11-19 to 2026-11-20);
-// the person went back to the engine's.
+// every turn end (its `idle_prompt` notification).
 //
 //   prompt.submit, the person's --> the shells the last turn left are
 //                                   servers from here on (see the rule)
@@ -37,7 +35,7 @@
 //     the turn is waiting on. Its exit starts a turn.
 //   A shell that was running already when the person last prompted does NOT
 //   hold: it is taken for a server (a dev server, a log tail), which never
-//   exits, and a session that kept one was never pushed at all (2026-11-20).
+//   exits.
 //
 //     "start the dev server and fix the bug"  -> ends with the shell left,
 //        new since the prompt: not done. Ten quiet minutes later: waiting.
@@ -123,10 +121,7 @@ import { heardInput } from './watched';
 
 // The prompts that are the person's own, by where the engine says each came
 // from: typed at the terminal (or a follow-up to a click there), sent over
-// Remote Control, the host's in `claude -p`, a ping from Slack. Every other
-// origin is the engine's or another agent's: a task's notification, a
-// wakeup, a peer session. Every kind is listed, so that one a newer Claude
-// Code adds stops the type check until it is put on a side.
+// Remote Control, the host's in `claude -p`, a ping from Slack.
 const IS_PERSONS: Record<PromptOrigin['kind'], boolean> = {
   composer: true,
   'auto-continuation': true,
@@ -148,17 +143,8 @@ const IS_PERSONS: Record<PromptOrigin['kind'], boolean> = {
 
 type Task = { id: string; type: string };
 
-// What the turn's last Stop said is left to wake the session, each list as
-// the Stop gave it: undefined for one it did not send.
 type Left = { tasks: readonly Task[] | undefined; wakeups: readonly unknown[] | undefined };
 
-// What the end of a turn of the main loop comes to. null: nothing to decide.
-//   waiting   for the person; `how` the turn ended, in the log's and the
-//             push's words: "done", "refused", "ended on an API error";
-//             `beside` the servers left running, for the log: "" for none
-//   working   the session starts its next turn by itself; `on` what, and
-//             whether that is shells alone, which may never do so
-//   unknown   there is no telling which, and `why`
 type Verdict =
   | { is: 'waiting'; how: string; beside: string }
   | { is: 'working'; on: string; isShellsAlone: boolean }
@@ -166,46 +152,30 @@ type Verdict =
   | null;
 
 let left: Left | null = null;
-// The shells the last ended turn left, by id, and the servers: the shells
-// that were there at the person's last prompt, or sat out a quiet wait.
 let lastShells: ReadonlySet<string> = new Set();
 let servers: ReadonlySet<string> = new Set();
-// Where the prompt that starts the next turn came from; null for none seen.
 let startedBy: PromptOrigin['kind'] | null = null;
-// The quiet wait of a turn that ended with shells alone holding.
 let quiet: { cancel: () => void } | null = null;
 
 const isShell = (t: Task): boolean => t.type === 'shell';
 
 const notDone = (on: string): string => `stop: not done, ${on}, no push`;
 
-// A turn of the main loop started or ended: whatever wait an earlier end
-// left, the quiet one here or the push's, is over.
-//   settle($, 'prompt: user replied') -> "prompt: user replied, pending push
-//   cancelled" in the log if a push was pending; a quiet wait ends unsaid
 async function settle($: EngineInterface, why: string): Promise<void> {
   quiet?.cancel();
   quiet = null;
   await cancelPush($, why);
 }
 
-// The rule, and the whole of it (the header has why): `said` is what the
-// turn's last Stop left, `known` the shells taken for servers.
 const verdict = (reason: TurnCompleteReason, said: Left | null, known: ReadonlySet<string>): Verdict => {
   switch (reason) {
     case 'aborted':
       return null;
-    // Neither comes with anything to wait for: the model would not answer,
-    // or the API would not (retries spent, the context limit), and whatever
-    // is still running, claude is stuck until the person looks.
     case 'refusal':
       return { is: 'waiting', how: 'refused', beside: '' };
     case 'error':
       return { is: 'waiting', how: 'ended on an API error', beside: '' };
     case 'answer': {
-      // Without the lists there is no telling a session that is done from
-      // one that is waiting on its own work, and a guess tells wrongly or
-      // never.
       if (said === null) return { is: 'unknown', why: 'the turn ended with no Stop before it' };
       const { tasks, wakeups } = said;
       if (tasks === undefined || wakeups === undefined) {
@@ -214,9 +184,6 @@ const verdict = (reason: TurnCompleteReason, said: Left | null, known: ReadonlyS
         return { is: 'unknown', why: `the Stop input has no ${missing} (update Claude Code: 2.1.329 sends it)` };
       }
 
-      // A turn that leaves a Monitor or a build running ends too ("Monitor
-      // re-armed; three samples are left"), and so does one with a /loop's
-      // next iteration, a ScheduleWakeup or a cron ahead of it.
       const holding = tasks.filter((t) => !(isShell(t) && known.has(t.id)));
       if (holding.length > 0) {
         return {
@@ -228,20 +195,17 @@ const verdict = (reason: TurnCompleteReason, said: Left | null, known: ReadonlyS
       if (wakeups.length > 0)
         return { is: 'working', on: `${wakeups.length} wakeup(s) scheduled`, isShellsAlone: false };
 
-      // Whatever is left now is a server.
       const beside = tasks.length === 0 ? '' : ` beside ${tasks.length} shell(s) from before the last prompt`;
 
       return { is: 'waiting', how: 'done', beside };
     }
     default:
-      // A Claude Code newer than this mod knows.
       return { is: 'unknown', why: `the turn ended for a reason this mod does not know ("${reason satisfies never}")` };
   }
 };
 
-// The quiet wait passed: the shells that held are servers after all, and
-// the session is taken for waiting. Nothing may escape: a timer's callback
-// has no caller to tell, so the log is where a failure is said.
+// Nothing may escape: a timer's callback has no caller to tell, so the log is
+// where a failure is said.
 async function wentQuiet($: EngineInterface, on: string, waited: number): Promise<void> {
   servers = lastShells;
 
@@ -253,7 +217,6 @@ async function wentQuiet($: EngineInterface, on: string, waited: number): Promis
   }
 }
 
-// Shells alone hold the push back: start the quiet wait and say so.
 async function holdQuiet($: EngineInterface, on: string): Promise<void> {
   let wait: number;
   try {
@@ -274,7 +237,6 @@ async function holdQuiet($: EngineInterface, on: string): Promise<void> {
 }
 
 export const register: Register = (on) => {
-  // The person came to this terminal: how watched.ts knows it in Rex.
   on('state.set', { plugin: 'engine', key: 'focus' }, async ($, e, next) => {
     if (e.value === 'focused') await heardInput($);
 
@@ -283,13 +245,11 @@ export const register: Register = (on) => {
 
   // The mark that this mod is running, for loaded-check.sh beside this
   // folder: a SessionStart hook of settings.json, which Claude Code runs
-  // beneath this one, inside next(e). It warns the person where the mark is
-  // not this session's id: a claude without this mod pushes nothing, and
-  // nothing else says so. The mark is in claude's environment only while
-  // those hooks run, so no shell claude starts later carries it.
+  // beneath this one, inside next(e). The mark is in claude's environment only
+  // while those hooks run, so no shell claude starts later carries it.
   on('classic.SessionStart', async ($, e, next) => {
     // A write the engine holds (an organization's settings) resolves, with
-    // why: the check beneath will then say the mod is not running, wrongly.
+    // why.
     const { deny } = await $.env.set('SESSION_DONE_MOD_SESSION', e.session_id);
     if (deny !== undefined) {
       await fail(
@@ -306,12 +266,8 @@ export const register: Register = (on) => {
     }
   });
 
-  // The person's prompt draws the line between servers and work: the
-  // shells the last turn left were there before it. Nothing is waited for
-  // here, a prompt is not held up.
   on('prompt.submit', ($, e, next) => {
     if (IS_PERSONS[e.origin.kind]) servers = lastShells;
-    // One over Remote Control is the person too, but not at this terminal.
     if (e.origin.kind === 'composer') void heardInput($);
     // Submitted while the session was idle, it starts the next turn.
     if (e.turnId === undefined) startedBy = e.origin.kind;
@@ -319,15 +275,12 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  // Not the end yet (the header has why): only what is left is kept.
   on('classic.Stop', (_, e, next) => {
     left = { tasks: e.background_tasks, wakeups: e.session_crons };
 
     return next(e);
   });
 
-  // The end of a turn, and the one place where its verdict is acted on. A
-  // subagent's end is its spawner's business, and the main loop works on.
   on('turn.complete', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e);
 
@@ -336,8 +289,6 @@ export const register: Register = (on) => {
     left = null;
     if (is === null) return next(e);
 
-    // Each end decides afresh, so a wait still pending from an earlier one
-    // goes first (a turn's start has usually cancelled it already).
     await settle($, 'turn: another ended');
 
     switch (is.is) {
@@ -356,10 +307,6 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  // Any turn of the main loop: the person answered, from whatever channel,
-  // or a task's notification or a wakeup started one. That turn's end
-  // decides, by its own Stop: what an earlier one left (a turn interrupted
-  // after a blocked Stop never came to its end) is not this turn's.
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       left = null;

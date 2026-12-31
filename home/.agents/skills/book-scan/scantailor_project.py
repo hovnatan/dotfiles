@@ -4,8 +4,7 @@ Its pages, their deskew and outlines; and the boxes, the cuts undone and the
 last two steps set to change nothing but geometry.
 """
 
-# A module beside the script that imports it, no license header.
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import math
 import xml.etree.ElementTree as ET
@@ -14,14 +13,11 @@ from pathlib import Path
 
 from scantailor_run import BoxError
 
-# The page outline this script works out may differ from the one stored in
-# the project by this much; more means the coordinate mapping is wrong.
 OUTLINE_SLACK_PX = 1.5
 MIN_DPI = 100
 
 MM_PER_INCH = 25.4
 
-# The steps that keep an entry a page, beside Split Pages' one an image.
 STEPS = ("deskew", "select-content", "page-layout", "output")
 
 Polygon = list[tuple[float, float]]

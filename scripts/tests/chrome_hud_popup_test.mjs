@@ -11,9 +11,6 @@ const NAMES = ['G-Suite', 'Tech', 'Int', 'Harbor', 'Social'];
 const WINDOW = 5;
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-// The popup in window 5, named Tech, drawn once: Hammerspoon has yet to answer.
-//   stored    what the session has: { windowNames, setError }
-//   failWith  the error the service worker leaves for any request
 async function openPopup({ stored = {}, failWith = null } = {}) {
   const ids = Object.fromEntries(
     ['query', 'rows', 'empty', 'save', 'name', 'submit', 'hint', 'error'].map((id) => [id, new FakeElement()]),
@@ -58,7 +55,6 @@ async function openPopup({ stored = {}, failWith = null } = {}) {
     ids,
     sent,
     closed: () => closed,
-    // The rows, the one highlighted starred.
     shown: () =>
       ids.rows.children
         .map((row) => row.children[0].textContent + (row.getAttribute('aria-selected') === 'true' ? '*' : ''))

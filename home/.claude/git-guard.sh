@@ -71,16 +71,12 @@ if ! cmd=$(jq -er "$readings" <<<"$payload" 2>/dev/null); then
   emit 'git-guard hook cannot read this tool call (no tool_input.command in the payload). Approve only if it is not a force, delete, prune or mirror push.'
 fi
 
-# Quotes and backslashes go first (to spaces, so `"+main"` stays its own
-# token), then every command separator and substitution boundary splits.
 cmd=${cmd//[\"\'\\]/ }
 cmd=${cmd//[;&|()\`]/$'\n'}
 
 while IFS= read -r seg; do
   read -ra toks <<<"$seg"
 
-  # Find git, then its subcommand: the first token after it that is not one
-  # of git's own options. -C, -c and the like take the next token as value.
   sub=''
   for ((i = 0; i < ${#toks[@]}; i++)); do
     [[ ${toks[i]} == git || ${toks[i]} == */git ]] || continue
@@ -98,9 +94,6 @@ while IFS= read -r seg; do
   done
   [[ $sub == push ]] || continue
 
-  # Classify each token after the subcommand rather than grepping for flag
-  # spellings, so short-option clusters (-fu), +refspec forces, and
-  # :refspec deletes are caught alongside the long flags.
   for tok in "${toks[@]:j+1}"; do
     case "$tok" in
       # Prefixes, because git takes a long option cut to any unique one.

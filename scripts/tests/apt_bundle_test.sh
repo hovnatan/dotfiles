@@ -47,8 +47,6 @@ set -uo pipefail
 # shellcheck source=scripts/tests/lib.sh
 . "$(dirname "$0")/lib.sh"
 
-# --- host: hand over to the container -------------------------------------------
-
 if [ "${1:-}" != --in-container ]; then
   command -v docker >/dev/null || {
     echo "apt_bundle_test.sh: docker not on PATH" >&2
@@ -63,9 +61,6 @@ if [ "${1:-}" != --in-container ]; then
     bash /repo/scripts/tests/apt_bundle_test.sh --in-container
 fi
 
-# --- container ------------------------------------------------------------------
-
-# lib.sh's, and the output the check looked at
 fail() {
   log "FAIL $*"
   sed 's/^/    | /' "$OUT"
@@ -79,28 +74,22 @@ SOURCES=/etc/apt/sources.list.d/docker.sources
 KEY=/etc/apt/keyrings/docker.asc
 PIN=/etc/apt/preferences.d/rex
 
-# bundle <args>: apt_bundle.sh as the ubuntu user; output in $OUT, status in $rc
 bundle() {
   # shellcheck disable=SC2024  # $OUT is root's on purpose; only the script runs as ubuntu
   sudo -H -u ubuntu "$BUNDLE" "$@" >"$OUT" 2>&1
   rc=$?
 }
-# expect <status> <name>: the last bundle exited with it
 expect() {
   if [ "$rc" -eq "$1" ]; then pass "$2: status $1"; else fail "$2: status $rc, expected $1"; fi
 }
-# says <text> <name>: the last bundle's output has the text
 says() {
   if grep -qF -- "$1" "$OUT"; then pass "$2"; else fail "$2: output lacks '$1'"; fi
 }
 says_not() {
   if grep -qF -- "$1" "$OUT"; then fail "$2: output has '$1'"; else pass "$2"; fi
 }
-# aptfile <line>...: the copy's Aptfile becomes those lines
 aptfile() { printf '%s\n' "$@" >"$U/.dotfiles/apt/Aptfile"; }
 
-# The image's own user gets passwordless sudo and a copy of the repo's apt/
-# and scripts/ where a clone would be.
 log "setup: sudo, ca-certificates, the ubuntu user, ~/.dotfiles"
 {
   apt-get update -q && apt-get install -y -q sudo ca-certificates
@@ -114,8 +103,6 @@ cp -r /repo/apt /repo/scripts "$U/.dotfiles/"
 chown -R ubuntu:ubuntu "$U/.dotfiles"
 n_packages=$(grep -c '^apt ' "$U/.dotfiles/apt/Aptfile")
 
-# --- arguments ------------------------------------------------------------------
-
 bundle
 expect 2 "no command"
 bundle frobnicate
@@ -127,8 +114,6 @@ expect 2 "--only without a package"
 bundle check --only nosuch
 expect 2 "--only a package the Aptfile lacks"
 says "lists no such package" "--only a package the Aptfile lacks: said so"
-
-# --- bad Aptfile ----------------------------------------------------------------
 
 aptfile '# a comment' '' 'brew docker'
 bundle check
@@ -175,8 +160,6 @@ expect 2 "pin of a name apt would not read"
 
 cp /repo/apt/Aptfile "$U/.dotfiles/apt/Aptfile"
 
-# --- fresh box ------------------------------------------------------------------
-
 bundle check
 expect 1 "fresh box: check"
 says "repo docker: not configured" "fresh box: repo reported"
@@ -188,8 +171,6 @@ if [ "$n" -eq "$n_packages" ]; then
 else
   fail "fresh box: $n packages reported, the Aptfile lists $n_packages"
 fi
-
-# --- no CA certs ----------------------------------------------------------------
 
 CA=/etc/ssl/certs/ca-certificates.crt
 mv "$CA" "$CA.aside"
@@ -203,9 +184,6 @@ else
 fi
 mv "$CA.aside" "$CA"
 
-# --- rival entry ----------------------------------------------------------------
-
-# What the retired scripts/install_docker.sh left behind.
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu noble stable" \
   >/etc/apt/sources.list.d/docker.list
 bundle check
@@ -220,8 +198,6 @@ sed -i 's/^/# /' /etc/apt/sources.list.d/docker.list
 bundle check
 says_not "docker.list" "rival entry: a commented-out line is no rival"
 rm /etc/apt/sources.list.d/docker.list
-
-# --- --only ---------------------------------------------------------------------
 
 bundle check --only rex
 expect 1 "--only rex: check on a fresh box"
@@ -248,8 +224,6 @@ expect 0 "--only rex: check afterwards"
 says "for rex alone" "--only rex: says what it kept to"
 bundle check
 expect 1 "--only rex: the whole Aptfile is still out of step"
-
-# --- install --------------------------------------------------------------------
 
 log "install --yes (the slow step: apt downloads docker-ce)"
 bundle install --yes
@@ -280,14 +254,10 @@ says "repo docker: wrote $SOURCES" "install: event log has the repo"
 says "pin rex: wrote $PIN" "install: event log has the pin"
 says "apt-get install docker-ce" "install: event log has the install"
 
-# --- again ----------------------------------------------------------------------
-
 bundle install --yes
 expect 0 "again: install"
 says "nothing to do" "again: says nothing to do"
 says_not "apt-get update" "again: no apt-get run"
-
-# --- drift ----------------------------------------------------------------------
 
 echo '# edited by hand' >>"$SOURCES"
 echo 'not a key' >"$KEY"

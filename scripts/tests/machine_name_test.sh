@@ -29,7 +29,6 @@ H="$WORK/home"
 FILE="$H/.config/dotfiles/machine-name"
 mkdir -p "${FILE%/*}" "$WORK/bin"
 
-# hostname prints what $WORK/hostname holds.
 printf '#!/bin/sh\ncat "%s/hostname"\n' "$WORK" >"$WORK/bin/hostname"
 chmod +x "$WORK/bin/hostname"
 

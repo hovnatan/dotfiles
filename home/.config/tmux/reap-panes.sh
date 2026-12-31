@@ -24,25 +24,8 @@
 #
 # tmux 3.7 runs each pane in a scope of its own. A process a session detached
 # -- setsid, nohup, a tool's background job -- stays in its pane's scope when
-# the pane closes, so the scope stays active, seen 2026-10-22 held by a
-# cloud-sql-proxy:
+# the pane closes.
 #
-#   tmux-spawn-<uuid>.scope         active: its pane is gone, but
-#     `- cloud-sql-proxy ...        a session's background job is not
-#
-# So what a pane starts ends with it, when the pane closes, not when some
-# later session does:
-#
-#   pane-exited       its program exited    \
-#   after-kill-pane   kill-pane              |  (hooks.conf)
-#   window-unlinked   kill-window, and each  |-> reap-panes.sh <socket>
-#                     window of a session    |   every pane scope that holds
-#                     killed                 |   no live pane's own process
-#   session-closed    the backstop          /
-#
-#   server start      a server's last session  -> reap-panes.sh <socket>
-#                     takes the hook with it,
-#                     so the next one sweeps
 # Not the closed pane's own scope alone: by hook time its pid is gone, so
 # /proc can no longer say which scope it ran in. Looking at every scope finds
 # that one, plus anything an earlier reap missed.
@@ -70,21 +53,17 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 # shellcheck source=scripts/lib/event_log.sh
 . "${0%/*}/../../../scripts/lib/event_log.sh"
 
-# unit_up <unit>: true while the unit is loaded and not inactive or failed.
 unit_up() {
   [ "$(systemctl --user show -p LoadState --value "$1")" = loaded ] || return 1
   case $(systemctl --user show -p ActiveState --value "$1") in inactive | failed) return 1 ;; esac
 }
-# procs_of <unit>: the file listing the unit's processes, failing when the
-# unit has none to list (gone, or not up).
 procs_of() {
   local cg
   cg=$(systemctl --user show -p ControlGroup --value "$1")
   [ -n "$cg" ] && [ -r "/sys/fs/cgroup$cg/cgroup.procs" ] && echo "/sys/fs/cgroup$cg/cgroup.procs"
 }
-# no_procs <unit>: an unreadable process list of a unit that is up is an
-# error, not a skip -- on a cgroup v1 or hybrid host that is every scope,
-# and the leftovers this exists to stop would pile up unseen.
+# An unreadable process list of a unit that is up is an error, not a skip --
+# on a cgroup v1 or hybrid host that is every scope.
 no_procs() {
   event_log_note tmux_hooks "FAILED to read $1's processes"
   echo "reap-panes.sh: $1 is up but its processes cannot be read under /sys/fs/cgroup$(systemctl --user show -p ControlGroup --value "$1"); this needs the unified cgroup v2 hierarchy at /sys/fs/cgroup" >&2
@@ -93,10 +72,6 @@ no_procs() {
 # ours <unit> <file listing its processes>: true when the scope is this
 # socket's. A server gone leaves one record of its socket, the TMUX variable
 # its panes passed on; a job that cleared its environment has none, and stays.
-#
-#   process 4021 is the server at this socket   -> ours
-#   process 4021 is another live tmux server    -> not ours
-#   no such server: a process has TMUX=<this socket>,...   -> ours
 ours() {
   local desc owner pid vars
   desc=$(systemctl --user show -p Description --value "$1")
@@ -118,9 +93,6 @@ ours() {
   return 1
 }
 
-# holds_pane <file listing a scope's processes>: true when one of them is a
-# child of a tmux server, as a pane's own process and nothing else there is,
-# or a tmux server itself.
 # By status, not stat: "tmux: server" has a space, which shifts stat's fields.
 holds_pane() {
   local pid parent

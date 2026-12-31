@@ -24,7 +24,6 @@ function onChrome(setup) {
 const tapRuns = () => world.taps[0].running;
 const button = (type, flags = []) => d.event(type, { flags, location: world.pointer }).swallowed;
 
-// Whether the down and the up were swallowed.
 function click(flags) {
   assert(tapRuns(), 'a click with the tap stopped');
   const swallowed = ['leftMouseDown', 'leftMouseUp'].map((type) => button(type, flags));

@@ -7,8 +7,6 @@ config-file = theme
 # Draw the tab bar in the theme's background colour instead of macOS's grey
 # tab bar. Applies to new windows only.
 macos-titlebar-style = tabs
-# Stable release channel (the default). Sparkle never downgrades, so leaving
-# tip took `brew reinstall --cask ghostty` to get back to the release build.
 # Start new windows in (native macOS) fullscreen; non-native would break tabs
 fullscreen = true
 font-size = 15
@@ -16,19 +14,13 @@ font-family = SF Mono
 font-thicken = true
 # Line spacing for reading prose (long agent replies): Butterick's range is
 # 120-145% of the font size, and SF Mono's own line height is 118% (hhea:
-# (1980 + 432) / 2048 units). +12% makes it 132%, mid-range, at roughly six
-# fewer rows on a full-screen window (2026-11-13).
+# (1980 + 432) / 2048 units). +12% makes it 132%, mid-range.
 adjust-cell-height = 12%
-# Margins: the default 2 px put text flush against the screen's edges in
-# fullscreen (2026-11-13). Balance splits the pixels left over from the cell
-# grid evenly, instead of all on the right and bottom. Extend paints each
-# margin in the colour of the row or column beside it, so the tmux bar's fill
-# runs to the top edge rather than floating under a strip of background.
-# extend-always, not extend: extend leaves the top and bottom margins in the
-# background colour when the row beside them has any cell in it, and the
-# tmux bar's current-window tab is one (tmux.conf, bg=terminal), so the bar
-# kept a strip of cream above it. Each column now takes its own cell's
-# colour: tan above the bar, cream above that tab.
+# Balance splits the pixels left over from the cell grid evenly, instead of
+# all on the right and bottom. extend-always, not extend: extend leaves the
+# top and bottom margins in the background colour when the row beside them has
+# any cell in it, and the tmux bar's current-window tab is one (status.conf,
+# bg=terminal).
 window-padding-x = 12
 window-padding-y = 6
 window-padding-balance = true
@@ -51,24 +43,18 @@ shell-integration = fish
 # sshd does not AcceptEnv TERM_PROGRAM/COLORTERM.
 shell-integration-features = no-ssh-env,no-ssh-terminfo
 
-# Terminfo install, once per new Linux/BSD host, logging in interactively
-# (no remote command, which avoids the bug above):
+# Terminfo install, once per new Linux/BSD host, logging in interactively (no
+# remote command, which avoids the bug above):
 #
 #   ghostty +ssh <host>
-#
-# It runs `tic -x -` on the remote, writing ~/.terminfo/x/xterm-ghostty for
-# that user (no root; tic must be ncurses >= 6.1 for the extended caps), and
-# records the host in `ghostty +ssh-cache`. Builds up to 1.3.1 have no +ssh:
-#
-#   infocmp -x xterm-ghostty | ssh <host> -- tic -x -
 #
 # Windows hosts have no tic and ignore terminfo: nothing to install.
 # A host without the entry will complain about unknown terminal type;
 # use TERM=xterm-256color ssh <host> there until it is installed.
 
 # Cmd-J / Cmd-K: previous / next tmux window. macOS never passes Cmd to the
-# program, so they send the sequences ~/.config/tmux/tmux.conf reads as User0 / User1
-# (fish outside tmux ignores them); the tabs move to Ctrl-Cmd-J / Ctrl-Cmd-K.
+# program, so they send the sequences home/.config/tmux/keys.conf reads as
+# User0 / User1 (fish outside tmux ignores them).
 keybind = super+j=text:\x1b[5;30001~
 keybind = super+k=text:\x1b[5;30002~
 keybind = ctrl+super+j=previous_tab
@@ -89,15 +75,13 @@ keybind = ctrl+m=text:\r
 
 keybind = super+shift+c=copy_url_to_clipboard
 
-# Always ask before closing a surface. Ghostty has no quit-only setting: this
-# one option is also what makes cmd+q ask, so a stray cmd+q (next to cmd+w)
-# cannot take every window with it. The price is the same dialog on closing a
-# tab, split or window. `always` rather than `true`, because `true` asks only
-# while shell integration reports a running process, so a quit with every
-# shell idle at its prompt would still go through silently.
+# Ghostty has no quit-only setting: this one option is also what makes cmd+q
+# ask, so a stray cmd+q (next to cmd+w) cannot take every window with it.
+# `always` rather than `true`, because `true` asks only while shell
+# integration reports a running process, so a quit with every shell idle at
+# its prompt would still go through silently.
 confirm-close-surface = always
 
-# Selected text goes straight to the system clipboard
 copy-on-select = clipboard
 
 mouse-hide-while-typing = true

@@ -36,7 +36,6 @@ theme_home "$H"
 ln -s "$REPO/home" "$REPO/scripts" "$H/.dotfiles/"
 ln -s "$(command -v jq)" "$WORK/bin/jq"
 
-# stub <dir> <name> <body>
 stub() {
   printf '#!/bin/sh\n%s\n' "$3" >"$WORK/$1/$2"
   chmod +x "$WORK/$1/$2"
@@ -58,13 +57,11 @@ stub rex rex 'case "$*" in
   *) echo "rex $*" >>"$CALLS"; case $* in *apply_theme) exit "$REFUSES" ;; esac ;;
 esac'
 
-# The system's commands less rex: a Linux package puts it in /usr/bin, where a run
-# without the stub found it and applied a theme in the Rex that was open.
+# The system's commands less rex: a Linux package puts it in /usr/bin.
 mkdir "$WORK/system"
 ln -sf /bin/* /usr/bin/* "$WORK/system"
 rm -f "$WORK/system/rex"
 
-# run <Darwin|Linux> [theme.sh's arguments]; WITH_REX=, REFUSES=1
 run() {
   local os=$1 path="$WORK/bin:$WORK/system"
   shift
@@ -74,7 +71,6 @@ run() {
     "$REPO/scripts/theme.sh" "$@" >"$WORK/out" 2>&1
 }
 theme_is() { [ "$(cat "$FILE")" = "$1" ] && [ "$(readlink "$H/.config/ghostty/theme")" = "theme-$1" ]; }
-# refused <what> <text in the output>, after a run: it failed, gruvbox stays
 refused() {
   if [ "$status" -ne 0 ] && grep -qF -- "$2" "$WORK/out" && theme_is gruvbox; then pass "refused: $1"; else
     fail "refused: $1: exit $status, theme '$(cat "$FILE")', $(cat "$WORK/out")"

@@ -10,11 +10,10 @@ const DISPLAY = new Set(['PreventUserIdleDisplaySleep', 'NoDisplaySleepAssertion
 // Apps whose hold says nothing of anyone watching. One that holds for no reason shows in
 // the eye breaks' menu as never resting while idle, and belongs here.
 const IGNORED = new Set([
-  'net.whatsapp.WhatsApp', // for as long as it runs, video or not (18 h on 2026-11-17)
+  'net.whatsapp.WhatsApp', // for as long as it runs, video or not
 ]);
 
-// { app, kind, name }, or null. Of several the first by app and name, for the same holders
-// to give the same answer. A call to powerd of about 1 ms.
+// Of several the first by app and name, for the same holders to give the same answer.
 function watching() {
   const holders = hs.power
     .currentAssertions()

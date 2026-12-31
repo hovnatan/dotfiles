@@ -1,8 +1,7 @@
 # Rerun a macOS job that GitHub gave no machine. Such a job waits 15 minutes and
 # is cancelled without a step run ("The job was not acquired by Runner of type
-# hosted"), which turned 11 of 30 `tests` runs red (2026-12-25) and hid the
-# failures that were real. Once a run, and never a job that ran: a test that
-# fails has to stay red.
+# hosted"). Once a run, and never a job that ran: a test that fails has to
+# stay red.
 name: rerun unassigned
 on:
   workflow_run:

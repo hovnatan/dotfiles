@@ -4,7 +4,7 @@ const { script } = require('./repo.js');
 const { must } = require('./run.js');
 const toast = require('./toast.js');
 
-const TIMEOUT = 30; // seconds; the script takes about 0.4
+const TIMEOUT = 30; // seconds
 
 const log = require('./event_log.js').create('night_shift');
 

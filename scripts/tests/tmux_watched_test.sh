@@ -66,8 +66,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- throwaway tmux server ---------------------------------------------------
-
 t -f /dev/null new-session -d -s keepalive 'sleep 1000'
 t set -g focus-events on
 new_session() { # prints the session id without its "$"
@@ -107,22 +105,16 @@ focused_client() {
 }
 
 sid_nobody=$(new_session nobody)
-# watched: the pane's window 0 is the current one of two.
 sid_watched=$(new_session watched)
 t new-window -d -t "=watched:" 'sleep 1000'
 focused_client watched
-# elsewhere: the client is on window 1, a shell beside the pane's.
 sid_else=$(new_session elsewhere)
 t new-window -t "=elsewhere:" 'sleep 1000'
 focused_client elsewhere
-# zoomed: the pane's window is current, but zoomed onto its other pane.
 sid_zoom=$(new_session zoomed)
 t split-window -t "=zoomed:0" 'sleep 1000'
 t resize-pane -Z -t "=zoomed:0.1"
 focused_client zoomed
-# moved: the pane's window 0 moved into another session and made current
-# there, a focused client attached to that one; the session it came from
-# keeps a second window.
 sid_moved=$(new_session movedfrom)
 t new-window -d -t "=movedfrom:" 'sleep 1000'
 pane_moved=$(pane_of "$sid_moved")
@@ -156,8 +148,6 @@ TTY='(ttys[0-9]+|pts/[0-9]+)'
 SEEN="$TTY focused, input [0-9]+s ago"
 MISMATCH="^tmux -S $SOCK: protocol version mismatch \(client 8, server 9\)\$"
 
-# --- pane: is it on somebody's screen ----------------------------------------
-
 pane_is "nobody attached" 1 '^no client attached$' "$sid_nobody"
 pane_is "a focused client on its window" 0 "^$SEEN\$" "$sid_watched"
 # The freshness bound: focus alone is not believed. With a bound of 0 no
@@ -167,33 +157,23 @@ pane_is "a focused client on another window" 1 "^$SEEN, on window 1 \(the pane's
 pane_is "its window zoomed onto another pane" 1 "^$SEEN, the pane's window zoomed onto another pane\$" "$sid_zoom"
 is "pane, its window shown in another session by a focused client" 0 "^$SEEN\$" -S "$SOCK" pane "$pane_moved"
 
-# --- session: is anybody on it, at any window --------------------------------
-
 session_is "nobody attached" 1 '^no client attached$' "$sid_nobody"
 session_is "a focused client" 0 "^$SEEN\$" "$sid_watched"
 TMUX_WATCHED_STALE_SECONDS=0 session_is "focused, but its input is stale" 1 "^$SEEN\$" "$sid_watched"
-# The two widths: the client that has not seen the pane is on the session.
 session_is "a focused client on another window than the pane's" 0 "^$SEEN\$" "$sid_else"
 session_is "a focused client, the window zoomed" 0 "^$SEEN\$" "$sid_zoom"
 session_is "the one a window was moved out of" 1 '^no client attached$' "$sid_moved"
 
-# The same client loses focus.
 printf '%s\n' '\x1b[O' >"$WORK/keys.watched"
 wait_focus "\$$sid_watched" no
 pane_is "after focus-out" 1 "^$TTY not focused, input [0-9]+s ago\$" "$sid_watched"
 session_is "after focus-out" 1 "^$TTY not focused, input [0-9]+s ago\$" "$sid_watched"
 
-# --- session-name ------------------------------------------------------------
-
 is "session-name: where the pane is now" 0 '^movedto$' -S "$SOCK" session-name "$pane_moved"
-
-# --- no -S: the server is the caller's, by $TMUX ------------------------------
 
 # As the mod asks, from inside a pane: tmux reads $TMUX, and nothing else does.
 TMUX="$SOCK,$(t display -p '#{pid}'),0" is "pane, the server found by \$TMUX" 0 "^$SEEN\$" pane "$pane_moved"
 TMUX="$WORK/nosuch.sock,1,0" is "pane, \$TMUX naming a server that is gone" 2 '^$' pane %0
-
-# --- gone: the pane, the session, the server ---------------------------------
 
 t kill-pane -t "$pane_gone"
 is "pane killed, its session kept" 2 '^$' -S "$SOCK" pane "$pane_gone"
@@ -204,8 +184,6 @@ is "session killed" 2 '^$' -S "$SOCK" session "\$$sid_goes"
 for what in pane session session-name; do
   is "$what with no server on the socket" 2 '^$' -S "$WORK/nosuch.sock" "$what" %0
 done
-
-# --- tmux failing is not "gone" ----------------------------------------------
 
 mkdir -p "$WORK/failtmux"
 cat >"$WORK/failtmux/tmux" <<'EOF'
@@ -219,8 +197,6 @@ pane_nobody=$(pane_of "$sid_nobody")
 PATH="$WORK/failtmux:$PATH" is "pane, tmux failing" 3 "$MISMATCH" -S "$SOCK" pane "$pane_nobody"
 PATH="$WORK/failtmux:$PATH" is "session, tmux failing" 3 "$MISMATCH" -S "$SOCK" session "\$$sid_nobody"
 PATH="$WORK/failtmux:$PATH" is "session-name, tmux failing" 3 "$MISMATCH" -S "$SOCK" session-name "$pane_nobody"
-
-# --- asked wrongly -----------------------------------------------------------
 
 is "an unknown question" 64 '^tmux_watched.sh: usage: ' bogus
 is "pane with no pane" 64 '^tmux_watched.sh: usage: ' -S "$SOCK" pane

@@ -37,7 +37,6 @@ const cmdUp = () => {
   flags([]);
   d.runTimers(0);
 };
-// A switch key down, with the windows listed.
 const tab = (held = CMD, name = 'tab') => {
   const swallowed = key(name, held);
   d.runTimers(0);

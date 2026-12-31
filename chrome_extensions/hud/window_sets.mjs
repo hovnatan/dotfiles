@@ -19,7 +19,6 @@ function refuseNested(folder) {
   }
 }
 
-// `names` is window_names.mjs's.
 export function createWindowSets(chromeApi, names) {
   const { bookmarks, tabs, windows } = chromeApi;
 
@@ -38,8 +37,6 @@ export function createWindowSets(chromeApi, names) {
     return { root: roots[0], bar: bars.find((bar) => bar.syncing) ?? bars[0] };
   }
 
-  // The folders with their names alone, so that one that is no set does not
-  // keep the others from being listed.
   async function list() {
     const { root } = await findRoot();
     return (root?.children ?? []).filter(isFolder).map((folder) => ({
@@ -105,8 +102,7 @@ export function createWindowSets(chromeApi, names) {
     await names.set(win.id, set.name);
   }
 
-  // The window's tabs as the set `name`, in place of what the set had. The
-  // window is named before any bookmark changes, and the new bookmarks are all
+  // The window is named before any bookmark changes, and the new bookmarks are all
   // in before an old one goes.
   async function save(windowId, rawName) {
     const name = rawName.trim();

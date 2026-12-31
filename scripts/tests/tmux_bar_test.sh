@@ -70,8 +70,7 @@ start_windows
   && pass "a session of one window has the bar, on top" \
   || fail "one window: status w=$(status_of w) solo=$(status_of solo), position $(tw show -gv status-position), right '$(tw show -gv status-right)'"
 
-# What the client draws on the right: the stub's numbers labelled and
-# rounded, then the server's date, time and zone, groups three spaces apart. The numbers are a #() job, so the
+# The numbers are a #() job, so the
 # first draw has the date alone (the job still running): wait for a later one.
 # The minute by pattern: it may turn between this line and the draw.
 stats_clock="cpu  8%  mem 74%   $(tw display -p '%d %b') [0-9]{2}:[0-9]{2} $(tw display -p '%Z')"
@@ -83,10 +82,6 @@ title() { tw display -p -t =w: '#{T:set-titles-string}'; }
 [ "$(title)" = "[w]" ] && pass "the terminal's title is '$(title)'" || fail "the terminal's title is '$(title)', not '[w]'"
 bar_title() { tw display -p -t =w: '#{T:@bar_title}'; }
 
-# The config's naming line, run again as a reload runs it: a name the script
-# refuses stops the line with the script's reason, and on a server that has
-# no name yet (the option unset, as at its start) the bar has the session
-# alone. The name put right, the same line brings the lead back.
 grep -E "^run-shell -E 'name=.*machine_name\.sh" "$REPO/home/.config/tmux/status.conf" >"$WORK/name.conf"
 [ "$(wc -l <"$WORK/name.conf" | tr -d ' ')" = 1 ] || fail "status.conf has no one line that names the machine"
 tw set -gu @machine
@@ -129,14 +124,9 @@ tw kill-window -t =w:1
 sleep 0.3
 [ "$(status_of w)" = on ] && pass "back to one window, the bar stays" || fail "back to one: status $(status_of w)"
 
-# Window names: each window takes its pane's title as the program reports
-# it. Stand-ins: a pane setting a title as Claude Code does (glyph first),
-# one setting nvim's and then fish's (the change must rename the window),
-# and one that sets none (tmux's initial title, the host name, so the
-# window is named after the program). tmux re-checks a name only after the
+# tmux re-checks a name only after the
 # pane prints, so the titleless one is a copy of bash named "notitle" that
 # keeps printing with builtins: no child, the pane's command stays notitle.
-# A copy of the real file: macOS kills a copied wrapper or system binary.
 mkdir -p "$WORK/cc"
 cp "$COPY_BASH" "$WORK/cc/notitle"
 # title_then <title> <command...>: set the pane title, then run the command.
@@ -212,8 +202,6 @@ c=$(current w)
 pane_text=$(tw capture-pane -p -t =w:1)
 [ -z "$(tr -d ' \n' <<<"$pane_text")" ] && pass "and nothing leaks into the pane" || fail "pane shows: $pane_text"
 
-# prefix S hides the bar for its session only, and it stays hidden while
-# windows come and go; prefix S again brings it back.
 send_keys '\x01S'
 [ "$(status_of w)" = off ] && [ "$(status_of solo)" = on ] \
   && pass "prefix S hides the bar at once, in that session only" || fail "after prefix S: status w=$(status_of w) solo=$(status_of solo)"
@@ -225,7 +213,6 @@ sleep 0.3
 send_keys '\x01S'
 [ "$(status_of w)" = on ] && pass "prefix S again: the bar is back (2 windows)" || fail "after prefix S again: status $(status_of w)"
 
-# prefix L flips the client back to the session it showed before, and again.
 tw switch-client -c "$wname" -t =solo
 tw switch-client -c "$wname" -t =w
 send_keys '\x01L'
@@ -234,11 +221,6 @@ send_keys '\x01L'
 b=$(tw display -p -c "$wname" '#{client_session}')
 [ "$a $b" = "solo w" ] && pass "prefix L, L: sessions solo, w" || fail "prefix L, L: sessions $a $b, wanted solo w"
 
-# prefix s: the picker's first row is the client's own session, w, and it
-# opens on the second, the session used last, solo, so Enter alone goes
-# there. Typed letters narrow the rows: "solo" picks solo though pk, made a
-# second later, is now the second row. Up is w's own row: the client stays.
-# Esc picks nothing.
 solo_at="solo:$(current solo)"
 [[ "$(picker_rows | head -1)" == "$(sid w):"$'\t'"w "*" ago  (current)" ]] \
   && pass "the session picker's first row is the client's own session, marked (current)" \
@@ -259,8 +241,6 @@ pick '\x1b'
 picked "closed, nothing picked" "w:$(current w)" "prefix s, Esc: the client stays where it is"
 tw kill-session -t =pk
 
-# prefix c from window 0 of three: the new window takes number 1, the old 1 moves to
-# 2. The panes need no shell, so the new one runs sleep in place of the config's fish.
 tw set-option -g default-command 'sleep 300'
 tw select-window -t =w:0
 was_1=$(tw display -p -t =w:1 '#{window_id}')

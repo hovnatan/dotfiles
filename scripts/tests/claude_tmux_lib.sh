@@ -43,8 +43,6 @@ MANAGER_DIR="$H/.dotfiles/claude_tmux_session"
 # shellcheck disable=SC2034 # read by the tests that source this file
 TRANSCRIPTS="$H/.claude/projects/${MANAGER_DIR//[^a-zA-Z0-9]/-}"
 
-# The test's servers read the real config, with ~ the throwaway HOME: the
-# hooks are what is under test.
 t() { HOME="$H" tmux "$@"; }
 reap() { HOME="$H" "$REPO/home/.config/tmux/reap-panes.sh" "$@"; }
 
@@ -69,7 +67,6 @@ orphan_in() {
   done
 }
 alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; } # not `kill -0 0`: that succeeds
-# gone <pid>: true once it has exited, within 5 s.
 gone() {
   for _ in $(seq 50); do
     kill -0 "$1" 2>/dev/null || return 0
@@ -114,8 +111,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- throwaway HOME ---------------------------------------------------------
-
 # The stub must win over the real claude on every PATH a login shell builds, or
 # the manager below would resume a real conversation. Its idle process is a copy
 # of bash named claude, waiting on a FIFO nobody writes. Not a copy of sleep:
@@ -157,8 +152,6 @@ if [ "$resolved" != "$H/.local/bin/claude" ]; then
   exit 1
 fi
 log "work dir $WORK, tmux dir $TMUX_TMPDIR, login shell $LOGIN_SHELL"
-
-# --- the boot start, from the unit's own lines ------------------------------
 
 # The unit's ExecStart with systemd's %h filled in, and the keys that decide
 # how it runs: a transient unit of those is what systemd runs at boot.

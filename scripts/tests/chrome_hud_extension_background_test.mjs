@@ -16,7 +16,6 @@ globalThis.clearTimeout = (timer) => {
   }
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
-// Fires each timer in turn, those it sets off included, and gives their delays.
 async function runTimers() {
   const delays = [];
   while (timers.length > 0) {
@@ -34,7 +33,6 @@ process.on('unhandledRejection', (err) => unhandled.push(err));
 const warnings = [];
 console.warn = (...args) => warnings.push(args.join(' '));
 
-// Any chrome.<area>.on<Event> is an event the test can fire.
 function area(methods = {}) {
   const events = {};
   return new Proxy(methods, {

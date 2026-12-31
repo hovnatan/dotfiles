@@ -42,7 +42,6 @@ who="session-pick ${client#/dev/}"
 # shellcheck source=home/.config/tmux/bell-sessions.sh
 . "${0%/*}/bell-sessions.sh"
 
-# ago <seconds>: $since is 45s, 12m, 3h or 2d
 ago() {
   if [ "$1" -lt 60 ]; then
     since=${1}s

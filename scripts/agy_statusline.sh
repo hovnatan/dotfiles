@@ -67,8 +67,7 @@ eval "$vars"
 
 # Strip trailing effort suffix "(Low|Medium|High|XHigh|Max)" from the display
 # name so it is not repeated beside the effort ramp (preserving non-effort
-# parens such as "Orchestrator (Neon)"). If .model.effort was omitted, keep
-# the suffix's level.
+# parens such as "Orchestrator (Neon)").
 if [[ $model_name =~ ^(.*)\ \(([Ll]ow|[Mm]edium|[Hh]igh|[Xx][Hh]igh|[Mm]ax)\)$ ]]; then
   model_name=${BASH_REMATCH[1]}
   if [ -z "$effort" ]; then
@@ -80,7 +79,6 @@ fi
 #   "Claude Opus 5.5"  -> "Op5.5"
 #   "Gemini 4 Neon"    -> "Ge4 Neon"
 #   "Gemini 3.8 Flash" -> "Ge3.8 Flash"
-# Anything else ("Orchestrator (Neon)", "GPT-OSS 120B") stays whole.
 model=$model_name
 if [[ $model_name =~ ^Claude\ ([A-Za-z]{2})[^[:space:]]*\ ([0-9].*)$ ]]; then
   model="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
@@ -90,7 +88,6 @@ elif [[ $model_name =~ ^Gemini\ ([0-9].*)$ ]]; then
   model="Ge${BASH_REMATCH[1]}"
 fi
 
-# Effort climbs in weight rather than hue (same ramp as Claude Code).
 eff=""
 if [ -n "$effort" ]; then
   case "${effort,,}" in
@@ -122,8 +119,6 @@ if [ -n "$effort" ]; then
   eff=" ${ecolor}${elabel}${RST}"
 fi
 
-# Abbreviate cwd: $HOME -> ~, then shorten every parent component to two
-# characters (keeping a leading dot on hidden dirs) and leave the leaf full.
 path=""
 if [ -n "$cwd" ]; then
   case "$cwd" in
@@ -168,8 +163,6 @@ if [ -n "$cwd" ]; then
   fi
 fi
 
-# Git branch, always green, with "*" dirty or "?" if the 1 s status check times
-# out (--no-optional-locks never writes the index).
 timeout_bin=""
 if command -v timeout >/dev/null 2>&1; then
   timeout_bin=$(command -v timeout)
@@ -216,7 +209,6 @@ else
   ctx="Ctx--"
 fi
 
-# Assemble groups separated by three spaces.
 groups=()
 loc=""
 if [ -n "$path" ]; then

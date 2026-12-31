@@ -36,7 +36,6 @@ function create({ onPick, onCancel }) {
   });
 
   return {
-    // In the middle of the screen with the focused window, on the first row.
     show(rows) {
       const bounds = panel.focusedScreen().frame;
       const height = 2 * sizes.pad + rows.length * sizes.row;

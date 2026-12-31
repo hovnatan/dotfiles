@@ -32,7 +32,6 @@ const app = (bundleID, name) => ({
 const chrome = app(CHROME, 'Google Chrome');
 const slack = app(SLACK, 'Slack');
 
-// An icon of the Dock, on a 1920 x 1080 screen: up its top is at y 994, hidden at 1085.
 const icon = (title, x, y = 994, subrole = 'AXApplicationDockItem') => ({
   title,
   subrole,
@@ -56,14 +55,12 @@ const window = (id, extra = {}) => ({
   ...extra,
 });
 
-// The focus goes to the window `id`, or with none to the desktop.
 function focusEvents(id) {
   if (world.hasFocus) world.onWindow.windowUnfocused({ id: world.hasFocus });
   world.hasFocus = id;
   if (id) world.onWindow.windowFocused(find(id));
 }
 
-// Notes what each set...() was given, by the name after "set".
 function httpServer() {
   const server = {};
   const chain = new Proxy(server, {
@@ -78,8 +75,6 @@ function httpServer() {
 
 const find = (id) => world.windows.find((win) => win.id === id) ?? null;
 
-// A command run.js starts: world.tasks gets { path, args, timeout, environment, running },
-// its end told with finish(code, out, err) or timeOut(). ps, windows.js's, ends by itself.
 function runAsync(shell, [, , , out, err, command, ...args], { timeout, environment }) {
   assert.equal(shell, '/bin/sh');
   if (command === '/bin/ps' && args.includes('lstart=,comm=')) {
@@ -109,19 +104,16 @@ function runAsync(shell, [, , , out, err, command, ...args], { timeout, environm
   });
 }
 
-// The one command under way whose path and arguments include `what`.
 const running = (what) => {
   const task = world.tasks.find((one) => one.running && [one.path, ...one.args].join(' ').includes(what));
   assert(task, `no ${what} running`);
   return task;
 };
 
-// Lets what waits on promises run.
 const settled = async () => {
   for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
 };
 
-// What the module asked to be told of `name`, told.
 const tell = (name, ...args) => {
   for (const fn of world.listeners[name] ?? []) fn(...args);
 };
@@ -263,9 +255,6 @@ function stubHs() {
   };
 }
 
-// Loads `module` anew, with Chrome in front, four windows, the first of which has the
-// focus. In `setup`, `stubs` puts exports in place of modules, by file name, and
-// extend(hs) adds to the double of hs (hs2_ui_doubles.js).
 function load(module, setup = {}) {
   for (const key of Object.keys(world)) delete world[key];
   Object.assign(world, {
@@ -317,14 +306,12 @@ function load(module, setup = {}) {
   return require(path.join(config, module));
 }
 
-// Runs the timers of `seconds` waiting now.
 function runTimers(seconds) {
   const due = world.timers.filter((timer) => timer.seconds === seconds);
   world.timers = world.timers.filter((timer) => timer.seconds !== seconds || timer.repeats);
   for (const timer of due) timer.fn();
 }
 
-// An event to the taps that ask for its type; `swallowed` once one of them has.
 function event(type, fields = {}) {
   const one = { code: TYPES[type], flags: [], location: { x: 500, y: 400 }, ...fields };
   const taps = world.taps.filter((tap) => tap.running && tap.types.includes(one.code));

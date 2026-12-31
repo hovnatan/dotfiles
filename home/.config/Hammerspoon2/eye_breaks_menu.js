@@ -30,8 +30,6 @@ function choices(v, cfg, act) {
 
 const LENGTHS = { short: 'Short', long: 'Long' };
 
-// The choices as the HUD's rows: a due break first, by its keys `dueKeys`, and beside each
-// break when it is due.
 function hudRows(v, cfg, act, dueKeys) {
   const details = { short: `${v.shortLength} · ${v.shortWhen}`, long: `${v.longLength} · ${v.longWhen}` };
   const rows = choices(v, cfg, act).map((choice) =>
@@ -44,7 +42,6 @@ function hudRows(v, cfg, act, dueKeys) {
   return [{ id: 'due', title, detail: details[v.due], badge: dueKeys, fn: act.dueBreakNow }, ...rows];
 }
 
-// "Last idle: 7m (12:05-12:12)". The click or key that shows it ended the idle time.
 function lastIdleLine({ lastIdle }) {
   if (!lastIdle) return 'Last idle: none of a minute yet';
   const { from, to } = lastIdle;
@@ -62,7 +59,6 @@ function items(v, cfg, act, toggleEdgeTab) {
     const often = `up ${span(cfg.glimpseLength)} every ${span(cfg.glimpseEvery)}`;
     lines.push(line(`Edge tab hidden: ${hiddenBy} keeps the display awake (${often})`));
   }
-  // An app named here with no video on screen belongs in display_wake.js's IGNORED.
   if (watched) {
     const times = `${timeText(watched.from)}-${timeText(watched.to)}`;
     lines.push(line(`Idle ${times} was not rest: ${watched.app} kept the display awake`));

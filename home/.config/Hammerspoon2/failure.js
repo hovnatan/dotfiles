@@ -17,7 +17,6 @@ function create(name, log) {
     throw new Alerted(`${name}: ${message}`);
   }
 
-  // Alerts a caught error, unless a fail() has.
   function report(err) {
     if (err instanceof Alerted) return;
     if (err?.stack) log(err.stack);

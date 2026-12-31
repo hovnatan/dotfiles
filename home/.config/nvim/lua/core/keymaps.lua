@@ -42,8 +42,6 @@ end
 jump("<C-o>", -1, "No older jump")
 jump("<C-i>", 1, "No newer jump")
 vim.keymap.set("n", "<space><space>", "<C-^>", opts)
--- -: the current file's folder as a listing, cursor on the file; in a listing,
--- the folder above (nvim's built-in directory browser, :h dir-mappings).
 vim.keymap.set("n", "-", "<Plug>(nvim-dir-up)", { desc = "Parent directory" })
 vim.keymap.set("n", "<C-j>", "<C-d>", opts)
 vim.keymap.set("n", "<C-k>", "<C-u>", opts)

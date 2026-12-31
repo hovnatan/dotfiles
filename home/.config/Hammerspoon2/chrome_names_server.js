@@ -15,7 +15,6 @@ const log = require('./event_log.js').create('chrome_names');
 const failure = require('./failure.js').create('chrome_names', log);
 const names = require('./chrome_names.js').create(failure, log);
 
-// Throws where `data` is not of `fields`, naming the one that is off.
 function check(data, fields, label) {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new Error(`${label} must be an object`);
   for (const key of Object.keys(data)) {

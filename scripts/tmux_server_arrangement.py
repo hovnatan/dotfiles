@@ -80,9 +80,6 @@ Each run logs to ~/.dotfiles/.logs/<UTC>_tmux_server_arrangement/events.log,
 a line per snapshot (or "unchanged") and per session restored or closed.
 """
 
-# A script invoked by path, no license header, as in scripts/.
-# ruff: noqa: CPY001
-
 import argparse
 import fcntl
 import os
@@ -114,15 +111,11 @@ from tmux_arrangement import (
 )
 
 DEFAULT_SAVE = "all"
-# The shells idle() takes for one at its prompt.
 IDLE_SHELLS = frozenset({"bash", "fish", "sh", "zsh"})
 
 
 class Stop(Exception):  # noqa: N818 - a signal, not an error
     """A signal asked the run to stop."""
-
-
-# --- restore and replace -----------------------------------------------------------
 
 
 def load(server: Server, name: str | None) -> tuple[str, Arrangement]:
@@ -325,9 +318,6 @@ def list_saved(server: Server) -> None:
         print(f"nothing saved in {server.state}")  # noqa: T201
 
 
-# --- run: a snapshot every 10 minutes ----------------------------------------------
-
-
 def run(server: Server, every: float, log: EventLog) -> str:
     """Snapshot every `every` s until the server ends; return why it stopped.
 
@@ -389,9 +379,6 @@ def run_main(server: Server, every: float) -> int:
     return 0
 
 
-# --- main --------------------------------------------------------------------------
-
-
 def socket_dir() -> Path:
     """Return the directory of this user's tmux sockets, as tmux works it out."""
     tmp = os.environ.get("TMUX_TMPDIR") or "/tmp"  # noqa: S108 - tmux's own default
@@ -400,8 +387,6 @@ def socket_dir() -> Path:
 
 def main(argv: list[str]) -> int:
     """Run the verb argv names."""
-    # The server, given after the verb ("restore -L work"), as tmux.conf's
-    # "run -S <socket>" has it.
     server_opts = argparse.ArgumentParser(add_help=False)
     where = server_opts.add_mutually_exclusive_group()
     where.add_argument(

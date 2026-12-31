@@ -1,3 +1,4 @@
 [tool.ruff]
 lint.select = [ "ALL" ]
+lint.ignore = [ "CPY001" ]
 respect-gitignore = true

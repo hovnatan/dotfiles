@@ -12,7 +12,7 @@ usage: pty_client.py <tmux> <socket> <home> <session>
   --size    the terminal's rows and columns, as 40x120
 """
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import argparse
 import fcntl

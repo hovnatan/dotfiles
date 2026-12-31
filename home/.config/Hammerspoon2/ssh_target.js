@@ -24,7 +24,6 @@ const TMUX_WITH_VALUE = new Set('cfLST');
 const words = (text) => text.split(/\s+/).filter(Boolean);
 const basename = (path) => path?.split('/').at(-1) ?? '';
 
-// The options before a command's first argument, each { name, value }, and that argument.
 // null for an option not known: what follows it cannot be told apart.
 function parseOptions(argv, noValue, withValue) {
   const options = [];
@@ -52,8 +51,6 @@ function parseOptions(argv, noValue, withValue) {
   return { options };
 }
 
-// { destination, displayHost, sshArgs } of an ssh command line, null for one that is not
-// an interactive session.
 function parseSsh(argv) {
   if (basename(argv[0]) !== 'ssh') return null;
   const parsed = parseOptions(argv, NO_VALUE, WITH_VALUE);
@@ -89,7 +86,6 @@ function findSsh(processes) {
   return (found.find((one) => !pids.has(one.ppid)) ?? found[0])?.target ?? null;
 }
 
-// The arguments naming the server of the tmux client in the foreground; null without one.
 function findTmux(processes) {
   const client = processes.find((one) => basename(one.argv[0]) === 'tmux');
   if (!client) return null;
@@ -116,7 +112,6 @@ function uploadArgs({ sshArgs, destination }, name) {
   return ['-T', ...settings.flatMap((setting) => ['-o', setting]), ...sshArgs, '--', destination, command];
 }
 
-// The path an upload wrote, its last line; null where that is not one.
 function uploadedPath(out) {
   const last = out.trim().split('\n').at(-1).trim();
   return /^\/[\x20-\x7e]*\.png$/.test(last) ? last : null;

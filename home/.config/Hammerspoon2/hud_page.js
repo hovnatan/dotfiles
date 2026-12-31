@@ -61,7 +61,6 @@ function initHud(doc, win) {
   let tileEls = [];
 
   const iconSrc = (key) => key && iconCache[key];
-  // A Tile's or a Row's app icon: the native one once it is here.
   const appIconSrc = (item) => iconSrc(item.icon) || iconSrc(item.fallbackIcon);
   function iconImg(className, src) {
     const img = doc.createElement('img');
@@ -71,14 +70,12 @@ function initHud(doc, win) {
     img.draggable = false;
     return img;
   }
-  // A symbol: a mask that takes the colour of the text beside it.
   function symbolMask(className, key) {
     const el = doc.createElement('span');
     el.className = `${className} symbol`;
     el.style.webkitMaskImage = `url(${iconSrc(key)})`;
     return el;
   }
-  // An app's icon where the Tile has one; else its symbol.
   function tileIcon(tile) {
     const src = appIconSrc(tile);
     return src ? iconImg('tile-icon', src) : symbolMask('tile-icon', tile.symbol);
@@ -166,8 +163,6 @@ function initHud(doc, win) {
     }
   }
 
-  // ⌘ came up in a hold-to-switch: hud.js is told what is selected, if
-  // anything, and decides what that brings forward.
   function commit() {
     const row = paneRows()[state.selected];
     send({ action: 'commit', pane: activePane(), id: row && !row.disabled ? row.id : null });
@@ -175,7 +170,6 @@ function initHud(doc, win) {
 
   function moveSelection(delta) {
     const rows = paneRows();
-    // Nothing to select, as in the Shortcuts pane: it scrolls.
     if (rows.every((r) => r.disabled)) {
       paneBodyEl.scrollBy({ top: delta * 40 });
       return;
@@ -517,7 +511,6 @@ function initHud(doc, win) {
     const move = moves[key] ?? moves[e.key];
     const bare = !e.ctrlKey && !e.metaKey && !e.altKey;
     const lower = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    // Ctrl-M as in a terminal, where it is Return.
     const enter = e.key === 'Enter' || key === 'ctrl+m';
     // The Rail's order: ← goes down it.
     const sideways = { ArrowLeft: 1, ArrowRight: -1 }[e.key];

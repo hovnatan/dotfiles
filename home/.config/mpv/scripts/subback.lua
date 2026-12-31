@@ -17,8 +17,8 @@
 --
 -- No keys here: input.conf binds both by name.
 
-local seek_amount = -5 -- seconds back
-local margin = 1 -- seconds past the press position the subs stay up
+local seek_amount = -5
+local margin = 1
 
 local flash_until = nil
 
@@ -27,8 +27,6 @@ local function end_flash()
   mp.set_property("sub-visibility", "no")
 end
 
--- If the user toggles subtitles off mid-flash (e.g. pressing v once to hide,
--- or twice to keep them on), the flash is over and the subtitles are theirs.
 mp.observe_property("sub-visibility", "bool", function(_, visible)
   if visible == false then
     flash_until = nil
@@ -50,8 +48,6 @@ mp.observe_property("eof-reached", "bool", function(_, eof)
   end
 end)
 
--- Switching files mid-flash should not leak the temporary sub-visibility=yes
--- into the next playlist item.
 mp.register_event("end-file", function()
   if flash_until then
     end_flash()

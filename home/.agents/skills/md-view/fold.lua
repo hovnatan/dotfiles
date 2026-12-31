@@ -53,7 +53,6 @@ end
 function Table(tbl)
   local rows = #tbl.bodies == 1 and tbl.bodies[1].body
   if rows and #rows > 1 and #tbl.foot.rows == 0 then
-    -- "all-MiniLM" is a name, "all" a total: the word ends where the cell does, or at a space or the like.
     local name = pandoc.utils.stringify(rows[#rows].cells[1].contents):lower():match("^%a+%-?")
     if FOOT_NAMES[name] then
       tbl.foot.rows:insert(rows:remove())
@@ -75,7 +74,6 @@ function Pandoc(doc)
       table.insert(titles, pandoc.utils.stringify(block.content))
     end
   end
-  -- The tab's name: the lone title, else the file's name.
   doc.meta.pagetitle = #titles == 1 and titles[1] or pandoc.path.filename(PANDOC_STATE.input_files[1])
   local sections = pandoc.utils.make_sections(false, nil, doc.blocks)
   doc.blocks = fold(sections, 1, #titles == 1 and 1 or 0)

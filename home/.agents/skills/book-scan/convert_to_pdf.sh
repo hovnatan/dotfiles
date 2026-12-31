@@ -54,7 +54,6 @@ for f in "${tiffs[@]}"; do
   if ((i++ % at_a_time == 0)); then wait; fi
   name=$(basename "$f" .tif)
   size=$(($(wc -c <"$f")))
-  # Colour pages (cover, plates) as JPEG; bitonal and small ones as they are.
   if [ "$size" -ge 200000 ] && [[ $(mediainfo "$f") == *RGB* ]]; then
     magick "$f" -quality 85 -compress JPEG "$work/$name.pdf" &
     echo "$name $size yes_convert_JPEG"
@@ -65,7 +64,6 @@ for f in "${tiffs[@]}"; do
 done
 wait
 
-# A magick that failed in the background stops nothing; its page is missing.
 pages=("$work"/*.pdf)
 [ ${#pages[@]} -eq ${#tiffs[@]} ] || {
   echo "error: ${#tiffs[@]} TIFFs but ${#pages[@]} page PDFs; magick's errors are above" >&2

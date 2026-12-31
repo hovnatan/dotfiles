@@ -1,7 +1,7 @@
 """Extract words, paths, URLs, and lines from terminal plaintext."""
 
 # MIT LICENSE sits beside this file; os.path is kept over pathlib (~15 ms import).
-# ruff: noqa: INP001, CPY001, PTH111, PTH118, PTH120
+# ruff: noqa: INP001, PTH111, PTH118, PTH120
 
 import os
 import re

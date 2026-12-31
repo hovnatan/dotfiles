@@ -32,8 +32,6 @@ WORK=$(mktemp -d)
 
 trap drop_work EXIT
 
-# --- selection ----------------------------------------------------------------
-
 # picks <expected, space-separated> <check.sh args...>
 picks() {
   local want=$1 got
@@ -58,8 +56,6 @@ picks "lua $all_tests" lua tests
 picks "$lint" lint
 picks "$lint nix $all_tests"
 
-# --- files --------------------------------------------------------------------
-
 FILES="$WORK/files"
 mkdir -p "$FILES"
 git -C "$FILES" init -q
@@ -78,8 +74,6 @@ if [ "$got" = "kept.lua new.lua " ]; then
 else
   fail "files: want 'kept.lua new.lua ', got '$got'"
 fi
-
-# --- hook ---------------------------------------------------------------------
 
 H="$WORK/home"
 CLONE="$WORK/clone"
@@ -111,7 +105,6 @@ g commit -qm base
 g remote add origin "$REMOTE"
 g push -q --no-verify origin main 2>/dev/null
 
-# pass: one new commit with one new file
 echo a >"$CLONE/a.txt"
 g add a.txt
 g commit -qm a
@@ -127,7 +120,6 @@ else
   fail "hook pass: push failed: $(cat "$WORK/out")"
 fi
 
-# fail: a commit holding FAIL
 before=$(git -C "$REMOTE" rev-parse main)
 touch "$CLONE/FAIL"
 g add FAIL
@@ -142,7 +134,6 @@ else
   fail "hook fail: no 'push stopped' line: $(cat "$WORK/out")"
 fi
 
-# committed: drop the FAIL commit, keep FAIL as an untracked file
 g reset -q --hard HEAD~1
 touch "$CLONE/FAIL"
 echo b >"$CLONE/b.txt"

@@ -20,7 +20,6 @@ const VIDEO = { type: 'NoDisplaySleepAssertion', name: 'Video Wake Lock', pid: 2
 
 const rested = (ago) => ({ lastRestAt: START - ago, lastLongRestAt: START - ago, lastTickAt: START, edgeTab: true });
 
-// Loaded with the last rest `ago` seconds back.
 const load = (ago = 0, setup = {}) =>
   ui.load('eye_breaks.js', {
     now: START,

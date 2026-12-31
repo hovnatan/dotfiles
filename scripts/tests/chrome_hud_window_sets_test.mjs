@@ -11,8 +11,6 @@ let nextId;
 const page = (url) => ({ id: String(nextId++), title: `Title of ${url}`, url });
 const folder = (title, ...children) => ({ id: String(nextId++), title, children });
 
-// `bars`: what is on each bookmarks bar, the last of which syncs. `open`: the
-// profile's windows, { id, name, urls }.
 function setUp({ bars = () => [[]], open = [], nameWindow = async () => {} } = {}) {
   nextId = 1;
   const tree = folder('');
@@ -28,7 +26,6 @@ function setUp({ bars = () => [[]], open = [], nameWindow = async () => {} } = {
   const tabsOf = (windowId) => open.find((win) => win.id === windowId).tabs;
   const calls = [];
   const names = new Map(open.filter((win) => win.name).map((win) => [win.id, win.name]));
-  // Another profile's window, of a name in use here too.
   names.set(900, 'gsuite');
   const chromeApi = {
     bookmarks: {
@@ -119,21 +116,18 @@ await test('a set that cannot be loaded leaves the window its tabs', async () =>
   await assert.rejects(world.sets.load(await world.idOf('gsuite'), 1), /did not answer/);
   assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
 
-  // Failing on the first bookmark must not call tabs.remove([]) or mask the error.
   const firstBad = () => [[folder('Windows', folder('api', page('bad:'), page('https://a/')))]];
   world = setUp({ bars: firstBad, open: open() });
   await assert.rejects(world.sets.load(await world.idOf('api'), 1), /Invalid url/);
   assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
   assert.deepEqual(world.calls, []);
 
-  // Failing on a later bookmark rolls back the earlier added tab.
   const secondBad = () => [[folder('Windows', folder('api', page('https://a/'), page('bad:')))]];
   world = setUp({ bars: secondBad, open: open() });
   await assert.rejects(world.sets.load(await world.idOf('api'), 1), /Invalid url/);
   assert.deepEqual(world.shown(1), ['https://x/', 'https://y/']);
   assert.deepEqual(world.calls, []);
 
-  // If one added tab closed before rollback, the rest still roll back and the original error propagates.
   const closeFirstAddedAndFail = async ({ tabsOf }) => {
     const winTabs = tabsOf(1);
     winTabs.splice(2, 1);

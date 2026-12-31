@@ -17,7 +17,7 @@ protocol is version 3 (draft-ietf-secsh-filexfer-02), what OpenSSH and
 Synology's DSM speak.
 """
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import os
 import select
@@ -198,7 +198,6 @@ class Sftp:
         self.buffer = bytearray()
         self.last_id = 0
         self.handles: dict[str, bytes] = {}
-        # The pieces that wait for each file to be opened.
         self.opening: dict[int, list[_Piece]] = {}
         self.reading: dict[int, _Piece] = {}
         self.closing: set[int] = set()

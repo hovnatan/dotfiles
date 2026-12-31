@@ -73,7 +73,6 @@ test('Switch hands off to Search while preserving selection', () => {
   hud.render(samplePayload({ switchMode: '⌘⇥' }));
   assert.equal(ids.shell.classList.contains('switching'), true);
 
-  // Row index 1 (id 201) is initially selected; step to row index 2 (id 102).
   hud.moveSelection(1);
   hud.startSearch();
 
@@ -83,7 +82,6 @@ test('Switch hands off to Search while preserving selection', () => {
   assert.equal(ids['pane-search'].placeholder, 'Search All Windows…');
   assert.equal(ids['pane-count'].textContent, '4 / 4');
 
-  // Enter immediately (empty query) picks the preserved selection (id 102).
   assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
   assert.deepEqual(messages, [{ action: 'pick', pane: 'all_windows', id: '102' }]);
 });
@@ -104,18 +102,15 @@ test('typing filters rows live, selects first match, handles navigation/Enter/Es
   hud.render(samplePayload());
   hud.startSearch();
 
-  // Typing "gh" matches Ghostty windows 101 and 102 in MRU order and selects index 0 (101).
   ids['pane-search'].value = 'gh';
   ids['pane-search'].dispatch('input');
   assert.equal(ids['pane-count'].textContent, '2 / 4');
   assert.equal(ids['pane-body'].querySelectorAll('.row').length, 2);
 
-  // Regular letters, digits, and left/right arrows are not swallowed by document keydown.
   for (const key of ['j', 'k', 'h', 'l', 'q', '1', 'a', 'w', ' ', 'ArrowLeft', 'ArrowRight']) {
     assert.equal(doc.dispatch('keydown', { key }), false, `${key} should go to input`);
   }
 
-  // ArrowDown / Ctrl+N / Tab move selection among filtered rows.
   assert.equal(doc.dispatch('keydown', { key: 'ArrowDown' }), true);
   assert.equal(doc.dispatch('keydown', { key: 'Enter' }), true);
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '102' });
@@ -181,7 +176,6 @@ test('Ctrl+M picks as Return does, in a list and in Search', () => {
   assert.equal(doc.dispatch('keydown', { key: 'm', ctrlKey: true }), true);
   assert.deepEqual(messages.pop(), { action: 'pick', pane: 'all_windows', id: '201' });
 
-  // Bare m is the mic tile's key, not a pick.
   hud.render(samplePayload());
   doc.dispatch('keydown', { key: 'm' });
   assert.deepEqual(messages.pop(), { action: 'run', id: 'mic_mute' });
@@ -196,11 +190,9 @@ test('bare s starts Search in normal HUD mode, and re-render resets Search', () 
   assert.equal(ids.shell.classList.contains('searching'), true);
   assert.equal(ids['pane-search'].placeholder, 'Search Eye Break…');
 
-  // Navigation skips disabled rows during Search.
   assert.equal(doc.dispatch('keydown', { key: 'ArrowDown' }), true);
   assert.equal(ids['pane-body'].querySelectorAll('.row')[2].classList.contains('selected'), true);
 
-  // Re-rendering resets Search cleanly.
   hud.render(samplePayload({ activePane: 'all_windows' }));
   assert.equal(ids.shell.classList.contains('searching'), false);
   assert.equal(ids['pane-search'].value, '');
@@ -213,21 +205,17 @@ test('mouse behavior in Search: rail hover ignored, rail click exits Search, row
   hud.render(samplePayload());
   hud.startSearch();
 
-  // Arm hover by moving > 4px.
   doc.dispatch('mousemove', { clientX: 0, clientY: 0 });
   doc.dispatch('mousemove', { clientX: 10, clientY: 0 });
 
-  // Hovering a rail tile does NOT switch panes while searching.
   const tiles = ids.rail.querySelectorAll('.tile');
   tiles[0].dispatch('mousemove');
   assert.deepEqual(lit(ids), [1]);
   assert.equal(ids.shell.classList.contains('searching'), true);
 
-  // Mousedown outside input prevents focus steal; inside input does not.
   assert.equal(ids.shell.dispatch('mousedown', { target: ids['pane-body'] }), true);
   assert.equal(ids.shell.dispatch('mousedown', { target: ids['pane-search'] }), false);
 
-  // Hovering and clicking a row selects/picks it.
   const rows = ids['pane-body'].querySelectorAll('.row');
   rows[3].dispatch('mousemove');
   assert.equal(rows[3].classList.contains('selected'), true);
@@ -269,7 +257,6 @@ test('only the Tile that starts a group is marked for the divider above it', () 
 
 test('one rail tile is highlighted at most, whatever the pointer rests on', () => {
   const { hud, ids, doc } = makeEnv();
-  // CSS :hover would light the tile under the pointer behind the page's back.
   const css = fs.readFileSync(path.join(repo, 'home/.config/Hammerspoon2/hud.css'), 'utf8');
   assert.doesNotMatch(css, /\.tile:hover/);
 

@@ -19,7 +19,6 @@
   --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
   --sans: "Avenir Next", "Segoe UI", system-ui, sans-serif;
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
-  /* How far a fold's text stands in from its heading. */
   --indent: 1.1rem;
 }
 @media (prefers-color-scheme: dark) {
@@ -63,8 +62,6 @@ table {
   position: relative; left: calc(50% - var(--inset) / 2); transform: translateX(-50%);
   font-family: var(--sans); font-size: .76rem; line-height: 1.35; font-variant-numeric: tabular-nums lining-nums;
 }
-/* Only a cell fold.lua found long may wrap, and only when the table is short of room. The longest kind
-   keeps a width of its own, or the others would squeeze it into a strip. */
 th, td {
   border: 0; border-bottom: 1px solid var(--line); padding: .42em 1.1em .42em 0;
   vertical-align: top; text-align: left; white-space: nowrap;
@@ -74,14 +71,12 @@ th, td {
 th { font-weight: 600; border-bottom: 1.5px solid var(--fg); vertical-align: bottom; }
 tbody:last-child tr:last-child td, tfoot tr:last-child td { border-bottom: 0; }
 table code { font-size: .92em; }
-/* A column heading sorts by its column. The mark's room is always kept, so a sort moves no column. */
 thead th { cursor: pointer; user-select: none; }
 thead th::after { content: "\2002▲"; font-size: .75em; color: var(--muted); opacity: 0; }
 thead th:hover::after { opacity: .45; }
 thead th[aria-sort]::after { opacity: 1; }
 thead th[aria-sort="descending"]::after { content: "\2002▼"; }
 
-/* A fold: closed it is its heading, shaded, with a mark after it, as nvim draws one. */
 details.fold { margin: .3em 0; }
 details.fold[open] { margin: .9em 0 1.4em; }
 details.fold > summary { list-style: none; cursor: pointer; border-radius: 4px; padding: .22em .6em; margin-left: -.6em; }
@@ -93,7 +88,7 @@ details.fold:not([open]) > summary > *::after { content: "\2002▸"; }
 details.fold:not([open]) > summary, details.fold > summary:hover { background: var(--fold); }
 .fold-body { padding-left: var(--indent); }
 
-/* The help. Its id has a dot, which no heading's id has, so a section named "Help" cannot take it. */
+/* Its id has a dot, which no heading's id has, so a section named "Help" cannot take it. */
 .help-button {
   position: fixed; right: 1rem; bottom: 1rem; width: 1.9rem; height: 1.9rem; border-radius: 50%;
   border: 1px solid var(--line); background: var(--fold); color: var(--muted); font: 600 .85rem var(--sans); cursor: pointer;

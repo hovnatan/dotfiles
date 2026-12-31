@@ -61,7 +61,6 @@ function setUp() {
     session,
   );
   session.onChange(button.update);
-  // The tabs painted since last asked.
   const painted = () => [...new Set(world.painted.splice(0))].sort();
   const texts = () => [1, 2, 3].map((id) => (shown[id] ? `${shown[id].badge}|${shown[id].title}` : '-'));
   return { button, session, texts, painted, world };

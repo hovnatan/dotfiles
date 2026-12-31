@@ -1,6 +1,6 @@
 """What a tmux server arrangement is, and how it is saved."""
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import re
 import subprocess

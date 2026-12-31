@@ -47,9 +47,7 @@ sleep 0.5
 grep -aq '48;2;215;153;33' "$WORK/screen" && pass "a bell paints its window's label yellow in the bar" \
   || fail "no yellow background drawn; flags: $(tw list-windows -t =w -F '#{window_index}:#{window_bell_flag}' | tr '\n' ' ')"
 
-# A bell in solo, which no client is attached to (bell-elsewhere.sh): the
-# bar of the client on w gets a yellow marker and the log a line. The
-# window's name holds "#S" (-n expands formats, hence ##S), which the log
+# The window's name holds "#S" (-n expands formats, hence ##S), which the log
 # has as typed: the hook's run-shell line expands formats once, not twice.
 ring=$(tw new-window -d -P -F '#{window_index}' -t =solo: -n 'ring ##S' "printf '\\a'; exec sleep 100")
 [ "$(tw display -p -t "=solo:$ring" '#{window_name}')" = 'ring #S' ] \
@@ -57,18 +55,14 @@ ring=$(tw new-window -d -P -F '#{window_index}' -t =solo: -n 'ring ##S' "printf 
 wait_for " bell session=solo window=$ring \(ring #S\): unwatched \(no client attached\), marked$" \
   && pass "a bell in a session with no client is logged as unwatched and marked" \
   || fail "no bell line for solo:$ring: $(hooks_log | tail -3)"
-# The marker is the whole notice: no message is put over w's bar (one "bell:
-# solo:N <name>" for 5 s, until 2026-11-19). The log line above is the
+# The log line above is the
 # script's last act, so a message would have been sent by now; the wait is
 # for the client to draw the marker, after which a message would be drawn too.
 until_ok 5 grep -aqF " solo:$ring! " "$WORK/screen" && ! grep -aqF "bell: solo:" "$WORK/screen" \
   && pass "w's client draws the marker ' solo:$ring! ' and no 'bell: solo:...' message" \
   || fail "w's client drew: marker $(grep -acF " solo:$ring! " "$WORK/screen") time(s), message '$(grep -aoF "bell: solo:$ring ring #S" "$WORK/screen" | head -1)'"
-# @bell_marker as tmux expands it for that client: the marker in the bell
-# yellow, and it first in status-right, before the session's name.
 # list-clients, not display -p -c: display uses -c's client for formats only
-# when it is on the target session, by default the latest active client's,
-# so with a second client in bg it expanded bg's bar (#{client_session} bg).
+# when it is on the target session, by default the latest active client's.
 left() { tw list-clients -f "#{==:#{client_name},$wname}" -F '#{E:@bell_marker}'; }
 no_marker() { [ -z "$(left)" ]; }
 right() { tw list-clients -f "#{==:#{client_name},$wname}" -F '#{E:status-right}'; }
@@ -79,7 +73,6 @@ row=$(picker_rows | sed -n 2p)
 [[ $row == "$(sid solo):$ring"$'\t'"solo "*$'\033[38;2;40;40;40;48;2;215;153;33m'" $ring! "$'\033[0m'" "* ]] \
   && pass "the session picker's second row is solo, at the window that rang, labelled in the bar's bell colours" \
   || fail "the session picker's second row is '$(cat -v <<<"$row")'"
-# w's own row holds the bell of its window out of view, from the step above.
 w_rang=$(tw list-windows -t =w -f '#{window_bell_flag}' -F '#{window_index}')
 [[ "$(picker_rows | head -1)" == "$(sid w):$w_rang"$'\t'"w "*" $w_rang! "*" ago  (current)" ]] \
   && pass "the client's own row is at its window out of view that rang, labelled" \
@@ -95,9 +88,6 @@ w_bell=$(hooks_log | grep ' bell session=w ')
 grep -qE ": watched \(${wname#/dev/} focused, input [0-9]+s ago\)$" <<<"$w_bell" \
   && pass "a bell in a session whose client has focus and fresh input is logged as watched: '${w_bell#* }'" \
   || fail "the bell in w, its client focused, logged '$w_bell'"
-# On solo itself solo's marker is left out (its window label shows the
-# bell), while w's, from the bell in w above, now shows; shown, the window's
-# alert clears, and w's marker is empty again.
 tw switch-client -c "$wname" -t =solo
 case $(left) in *" solo:"*) false ;; *" w:"*) true ;; *) false ;; esac \
   && [ -n "$(tw display -p -t =solo: '#{session_alerts}')" ] \
@@ -116,7 +106,7 @@ tw kill-window -t "=solo:$ring"
 
 # A bell in a window with an empty name (a pane title Claude Code cleared,
 # under automatic-rename): #{q:} of an empty value expands to nothing, not
-# '', and the hook once passed the script 4 arguments: "returned 2". Then
+# ''. Then
 # @bell is unset by hand, as no client looks at solo to clear it.
 ring=$(tw new-window -d -P -F '#{window_index}' -t =solo: -n '' "printf '\\a'; exec sleep 100")
 wait_for " bell session=solo window=$ring \(\): unwatched \(no client attached\), marked$" \
@@ -210,8 +200,6 @@ sleep 1.1
 ring_in q1 next-q1 "$unwatched"
 r1=$rang
 [ "$(held)" = "q1=$r1! q2=$r2! solo= w=$rw!" ] || fail "before prefix C-s the sessions hold '$(held)', wanted 'q1=$r1! q2=$r2! solo= w=$rw!'"
-# The picker lists the same order below its own session, w: the bells by
-# when they rang, then the rest.
 want="$(sid w):$rw $(sid q2):$r2 $(sid q1):$r1 $(sid solo):"
 got=$(picker_rows | cut -f1 | paste -sd ' ' -)
 [ "$got" = "$want" ] && pass "the session picker's rows: w, q2 and q1 by their bells' times, then solo" \
@@ -230,8 +218,6 @@ sleep 1.1
 next_bell "q1:$r1" "-> q1:$r1 \(rang [0-9]+s ago, 1 held\)"
 next_bell "q2:$r2" "no bell held, -> q2 \(used [0-9]+s ago\)"
 next_bell "q1:$r1" "no bell held, -> q1 \(used [0-9]+s ago\)"
-# A session that holds a bell with no time (its hook not yet done) goes
-# first, though solo rings after q2 here.
 ring_in q2 next-q2b "$unwatched"
 r2=$rang
 ring_in solo next-solo "$unwatched"
@@ -244,8 +230,6 @@ tw kill-window -t "=w:$rw"
 tw select-window -t "=w:$wcur"
 tw kill-session -t =q1
 tw kill-session -t =q2
-# A session never attached to is one to go to as well: a new solo, the one
-# other session. With it gone there is nowhere to go.
 tw kill-session -t =solo
 tw new-session -d -s solo 'sleep 300'
 next_bell "solo:0" "no bell held, -> solo \(used [0-9]+s ago\)"

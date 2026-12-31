@@ -12,7 +12,7 @@ UTC day also prunes the old ones (scripts/prune_logs.sh). Each line goes to
 the file and, unless the caller passes echo=None, to stdout, flushed as written.
 """
 
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import subprocess
 import sys

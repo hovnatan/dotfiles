@@ -17,9 +17,7 @@ set -euo pipefail
 session=manager
 dir="$HOME/.dotfiles/claude_tmux_session"
 # A per-machine file (GLOSSARY.md), one line, an absolute path: the folder this
-# machine's Remote Control server runs from. No file, no window; a file naming
-# no folder stops the start below, before anything opens, so fixing it and
-# starting again works.
+# machine's Remote Control server runs from. No file, no window.
 rc_file="$HOME/.config/claude-tmux/remote-control-dir"
 
 # shellcheck source=scripts/lib/event_log.sh
@@ -42,9 +40,6 @@ if [ -e "$rc_file" ]; then
   }
 fi
 
-# The first half of each claude's name here ("mbp/manager"). Asked before
-# anything opens, like the folder above: a file that names the machine badly
-# stops the start, and machine_name.sh has said why on stderr.
 machine=$("${0%/*}/machine_name.sh") || {
   log "FAILED: scripts/machine_name.sh could not name this machine; see its message, then start again"
   exit 1
@@ -66,7 +61,6 @@ tmux send-keys -t "=$session:0" -l -- "claude -n $machine/$session --dangerously
 tmux send-keys -t "=$session:0" Enter
 log "session $session opened in $dir, claude typed"
 
-# Typed like window 0, so the server stopping leaves a shell to start it from.
 # Its window id, not its name: a target that cannot go stale. --spawn: in a git
 # repo the server otherwise asks for a mode, in a window nobody is watching.
 [ -n "$rc_dir" ] || exit 0

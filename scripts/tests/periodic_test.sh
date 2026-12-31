@@ -40,7 +40,6 @@ mkdir -p "$PUB" "$PRIV" "$WORK/bin"
 
 trap drop_work EXIT
 
-# Notification stubs: one line per notification, whichever OS this is.
 for stub in osascript notify-send; do
   cat >"$WORK/bin/$stub" <<EOF
 #!/usr/bin/env bash
@@ -66,7 +65,6 @@ ran() {
 }
 notes() { grep -c "$1" "$NOTES"; }
 
-# --- due
 task "$PUB" weekly '# period: 7d' "echo weekly >>'$WORK/ran'"
 task "$PRIV" private '# period: 1d' "echo private >>'$WORK/ran'"
 run
@@ -89,7 +87,6 @@ else
   fail "due: after 8 days: weekly $(ran weekly), private $(ran private)"
 fi
 
-# --- repos: one name in two repos
 task "$PRIV" weekly '# period: 7d' "echo dup >>'$WORK/ran'"
 run
 if [ $? -ne 0 ] && grep -q "task 'weekly' is in two places" "$WORK/out" && [ "$(ran dup)" = 0 ]; then
@@ -100,7 +97,6 @@ fi
 rm "$PRIV/weekly.sh"
 : >"$NOTES"
 
-# --- failure, retry, recovery
 task "$PUB" flaky '# period: 1d' "echo flaky >>'$WORK/ran'; [ -e '$WORK/fixed' ] || { echo 'disk on fire'; exit 3; }"
 run
 kept=("$H"/.dotfiles/.logs/*_periodic/*_flaky.log)
@@ -125,7 +121,6 @@ else
   fail "failure: recovery: notes $(cat "$NOTES"); failing $(ls "$STATE")"
 fi
 
-# --- timeout: killed at its limit, not after the task's own 600 s
 task "$PUB" slow '# period: 1d\n# timeout: 1s' "sleep 600"
 start=$(date +%s)
 run
@@ -136,7 +131,6 @@ else
 fi
 rm "$PUB/slow.sh"
 
-# --- malformed: each refused, the rest still run
 task "$PUB" noperiod '' "echo noperiod >>'$WORK/ran'"
 task "$PUB" badtimeout '# period: 1d\n# timeout: soon' "echo badtimeout >>'$WORK/ran'"
 task "$PUB" notexec '# period: 1d' "echo notexec >>'$WORK/ran'"
@@ -154,7 +148,6 @@ else
 fi
 rm "$PUB"/noperiod.sh "$PUB"/badtimeout.sh "$PUB"/notexec.sh
 
-# --- lock: a live owner makes the run leave
 rm -f "$STATE/fine.last_ok"
 mkdir "$STATE/.lock" && echo $$ >"$STATE/.lock/pid"
 run

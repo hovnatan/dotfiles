@@ -64,8 +64,6 @@ done
 . "$(dirname "$0")/lib/event_log.sh"
 event_log_start atuin_import_remote
 
-# The columns copied, by name: every one atuin 18.24 has. A missing one on
-# either side stops the run (see the header).
 COPY_COLUMNS="id, timestamp, duration, exit, command, cwd, session, hostname, deleted_at, author, intent, shell, author_kind"
 
 for tool in atuin sqlite3 ssh; do
@@ -82,8 +80,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 snap="$work/history.db"
 
-# Snapshot on <host>. A plain copy of a database atuin may be writing can
-# catch it mid-transaction; sqlite's .backup cannot. The remote side prints
+# A plain copy of a database atuin may be writing can catch it
+# mid-transaction; sqlite's .backup cannot. The remote side prints
 # only the file on stdout, so anything else there (a chatty login profile)
 # fails the integrity check below rather than slipping in.
 log "snapshot: $host"
@@ -109,15 +107,13 @@ for db in "$snap" "$local_db"; do
   done
 done
 
-# The row filter, shared by the counts and the insert. "Running": a native
-# row (a real cwd) with no duration yet, started less than 7 days ago.
 recent_ns="(strftime('%s', 'now') - 7 * 86400) * 1000000000"
 running="duration < 0 and cwd != 'unknown' and timestamp > $recent_ns"
 read -r total deleted skipped < <(sqlite3 -separator ' ' "$snap" \
   "select count(*), count(deleted_at), coalesce(sum(deleted_at is null and $running), 0) from history")
 log "snapshot: $total rows (deleted $deleted, running $skipped)"
 
-# The insert. `or ignore` skips a row already here: same id from an earlier
+# `or ignore` skips a row already here: same id from an earlier
 # run, or the same (timestamp, cwd, command), atuin's own unique key.
 inserted=$(
   sqlite3 "$local_db" <<EOF

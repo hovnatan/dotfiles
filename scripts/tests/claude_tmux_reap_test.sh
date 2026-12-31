@@ -14,18 +14,11 @@
 # shellcheck source=scripts/tests/claude_tmux_lib.sh
 . "$(dirname "$0")/claude_tmux_lib.sh"
 
-# The manager, started as at boot: a server on the real config whose last
-# session going (below) leaves the sweep to the next start.
 if start_unit && claude_of manager >/dev/null; then pass "the unit brings up the manager"; else
   fail "no claude in session manager after the start"
   exit 1
 fi
 
-# --- what a closed pane left ------------------------------------------------
-
-# A process a session detached (setsid, nohup, a tool's background job)
-# outlives its pane in that scope; the hooks stop that scope, here for each way
-# a pane closes.
 t new-session -d -s cl1 sleep 100000
 t new-session -d -s cl2 sleep 100000
 read -r o1 _ < <(orphan_in cl1)
@@ -55,7 +48,6 @@ t kill-window -t "$w"
 gone "${o_a:-0}" && pass "kill-window: the orphan of the pane it closed (pid $o_a) stopped" \
   || fail "kill-window left its orphan (pid ${o_a:-none}) running"
 
-# Several at once: a reap per window and one for the session, side by side.
 t new-session -d -s cl5 sleep 100000
 read -r a _ < <(orphan_in cl5)
 read -r b _ < <(orphan_in cl5)
@@ -95,8 +87,6 @@ sleep 1.5
   || fail "the nested server ${nested:-none} went with the pane that started it"
 nest kill-server
 
-# A server that runs but cannot be reached is not a server gone: its scopes are
-# still its own, and the reap stops none of them.
 shell_pid=$(t display -p -t =manager:0 '#{pane_pid}')
 mv "$SOCKPATH" "$SOCKPATH.away"
 reap "$SOCKPATH"
@@ -106,8 +96,6 @@ mv "$SOCKPATH.away" "$SOCKPATH"
   && pass "a reap with the server unreachable stops nothing" \
   || fail "a reap with the server unreachable: exit $rc, shell $shell_pid, orphan $o2"
 
-# Another socket's leftovers are not this one's, with their server up or gone.
-# That server has no hooks, so its orphan stays until the reap of its own socket.
 tmux_other() { tmux -L other -f /dev/null "$@"; }
 tmux_other new-session -d -s keep sleep 100000
 read -r o_other pane < <(orphan_in keep "" tmux_other)
@@ -127,8 +115,7 @@ reap "${SOCKPATH%/*}/other"
 gone "${o_other:-0}" && pass "the reap of its own socket stops it" \
   || fail "the reap of its own socket left job ${o_other:-none}"
 
-# A hand-started server, without the variable a login gives: the hook finds
-# systemd all the same. A login's bus address stays: tmux reaches systemd through
+# A login's bus address stays: tmux reaches systemd through
 # it to give panes scopes, and a CI runner, which has none of its own, would leave
 # this server's panes with no scope for the hook to stop.
 hand() {
@@ -158,7 +145,6 @@ claude_of manager >/dev/null && pass "and comes up" || fail "no claude after the
 reaped=$(cat "$H"/.dotfiles/.logs/*_tmux_hooks/events.log 2>/dev/null | grep -c 'reaped tmux-spawn-')
 [ "$reaped" -ge 2 ] && pass "each reap is logged with what it stopped ($reaped lines)" \
   || fail "reaps logged: $reaped, expected at least 2 (tmux hooks log)"
-# A FAILED line is a reap that picked a live pane's scope, or one another took.
 failed_reaps=$(grep -h 'FAILED to stop' "$H"/.dotfiles/.logs/*_tmux_hooks/events.log 2>/dev/null)
 [ -z "$failed_reaps" ] && pass "no reap failed during the run" || fail "reaps failed: $failed_reaps"
 

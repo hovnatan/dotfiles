@@ -37,8 +37,7 @@ the run pays for nothing and still goes through every call.
   refusals    --out the project itself; a two-page spread
 """
 
-# A test run by its .sh, no license header, as in scripts/tests.
-# ruff: noqa: S101, CPY001, D103, S603
+# ruff: noqa: S101, D103, S603
 
 import json
 import math
@@ -63,6 +62,8 @@ NUMBER = [630, 120, 650, 134]
 TEXT = [150, 200, 650, 790]
 SHADOW = [0, 1000, 120, 1100]
 CUT = (140.0, 700.0)
+CUT_PAGE = 3
+TURNED_PAGE = 4
 ANGLE = 1.0
 SLACK_PX = 4
 MARGIN_SIDES = ("top", "right", "bottom", "left")
@@ -124,7 +125,6 @@ def turned(polygon: list[tuple[float, float]]) -> list[tuple[float, float]]:
 
 
 def turned_box(box: list[int]) -> list[float]:
-    """Return what bounds a box of the image once page 4's turn has moved it."""
     x0, y0, x1, y1 = box
     corners = turned([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
     xs, ys = [p[0] for p in corners], [p[1] for p in corners]
@@ -132,7 +132,6 @@ def turned_box(box: list[int]) -> list[float]:
 
 
 def page_4_box() -> list[float]:
-    """Return the box page 4 is saved with: its number and text, turned."""
     number, text = turned_box(NUMBER), turned_box(TEXT)
     return [
         min(number[0], text[0]),
@@ -148,7 +147,6 @@ def outline(polygon: list[tuple[float, float]], indent: str) -> str:
 
 
 def project(sub_page: str = "single") -> str:
-    """Return the project: page n is id n0, its image n1, its file n2."""
     whole = [(0.0, 0.0), (float(W), 0.0), (float(W), float(H)), (0.0, float(H))]
     cut_width = CUT[1] - CUT[0]
     cut = [(0.0, 0.0), (cut_width, 0.0), (cut_width, float(H)), (0.0, float(H))]
@@ -158,7 +156,6 @@ def project(sub_page: str = "single") -> str:
         f'            <cutter2>\n              <p1 x="{CUT[1]}" y="{H - 1}"/>\n'
         f'              <p2 x="{CUT[1]}" y="0"/>\n            </cutter2>\n'
     )
-    # x0, y0, x1, y1 of the box each page was saved with, in its own coordinates
     boxes = {
         1: [0, NUMBER[1], TEXT[2], SHADOW[3]],
         2: [TEXT[0], NUMBER[1], TEXT[2], TEXT[3]],
@@ -167,8 +164,8 @@ def project(sub_page: str = "single") -> str:
     }
     files = images = pages = split = deskew = select = layout = output = ""
     for n in (1, 2, 3, 4):
-        angle = ANGLE if n == 4 else 0.0  # noqa: PLR2004 - page 4 is the turned one
-        is_cut = n == 3  # noqa: PLR2004 - page 3 is the cut one
+        angle = ANGLE if n == TURNED_PAGE else 0.0
+        is_cut = n == CUT_PAGE
         stored = cut if is_cut else turned(whole) if angle else whole
         x0, y0, x1, y1 = boxes[n]
         files += f'    <file id="{n}2" dirId="1" name="page-{n:03d}.png"/>\n'
@@ -261,7 +258,6 @@ def regions(run: Path, page: int, suffix: str = "") -> list[list[int]]:
 
 
 def last_steps(revised: Path) -> set[tuple[str, ...]]:
-    """Return the Margins and Output settings found, one tuple a distinct page."""
     root = ET.parse(revised).getroot()  # noqa: S314 - written by the script under test
     found = set()
     for n in (1, 2, 3, 4):
@@ -294,7 +290,7 @@ def content_rect(revised: Path, page: int) -> list[float]:
     return [float(rect.get(k, "nan")) for k in ("x", "y", "width", "height")]
 
 
-def run_end_to_end() -> None:  # noqa: PLR0915 - one story, step by step
+def run_end_to_end() -> None:  # noqa: PLR0915
     BOOK.mkdir()
     for n in (1, 2, 3, 4):
         draw_page(BOOK / f"page-{n:03d}.png")

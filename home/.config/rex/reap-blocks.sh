@@ -8,7 +8,7 @@
 # Rex ends a closed terminal's program and its process group itself, so a
 # plain `nohup job &` goes with it. What stays is what moved to a session of
 # its own: setsid, a tool that makes itself a daemon, node's detached spawn
-# (seen 2026-12-14, Rex 1.0.1: `setsid sleep` outlived `rex kill`).
+# (Rex 1.0.1).
 #
 # Run by its systemd unit, the server gives each terminal a cgroup named for
 # its block (/usr/lib/systemd/user/rex.service), and such a job stays in it:
@@ -68,7 +68,6 @@ blocks=$("${rex[@]}" block ls -A -q --short=false 2>&1) \
   || stop "server $server answers but does not list its blocks, so nothing is stopped: $blocks"
 blocks=" $(tr '\n' ' ' <<<"$blocks")"
 
-# holds_tmux <pids>: one of them is a tmux server
 holds_tmux() {
   local pid
   for pid in $1; do

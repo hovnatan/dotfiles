@@ -1,23 +1,11 @@
 #!/bin/sh
 # Claude Code statusLine: model + effort (blended with PS1-derived cwd/git branch)
-# Regenerate/modify this file only via the statusline-setup agent.
 #
 # Hue budget -- one meaning per color, so nothing on the line reads two ways.
-# Adding an element? Take a free treatment, or share one whose meaning already
-# matches; never re-use a hue for an unrelated idea.
 #
-#   blue           path                    the PS1 in ~/.zshrc.shared's hue;
-#                                          not bold (dropped 2026-11-13): bold
-#                                          and a hue at once is two emphases
-#                                          for one item, and bold belongs to
-#                                          the effort ramp. Not fish's brcyan
-#                                          either: cyan is the model's
+#   blue           path                    the PS1 in ~/.zshrc.shared's hue
 #   blue           cache "cold"            the entry is gone; the next request
-#                                          pays a full write. The one shared
-#                                          hue: blue is what "cold" looks like,
-#                                          and the word and its place, last on
-#                                          the line, keep it apart from the
-#                                          path, which is always first
+#                                          pays a full write
 #   green          branch                  matches that PS1; "*" marks dirty,
 #                                          "?" a dirty check that timed out
 #   yellow         compaction 60-85%       warm, but not now (Ctx)
@@ -25,46 +13,22 @@
 #   red            compaction >=85%        act now -- nothing else, ever
 #                  cache <=2m              (Ctx)
 #   cyan           model
-#   bold magenta   @agent                  rare, so it gets the loud hue
-#   weight only    effort ramp             plain / plain / 1m / 1;4m / 1;7m;
-#                                          the only bold but @agent's
-#                                          (lo and md share a weight, told
-#                                          apart by the label)
-#   plain          compaction under 60%    dim was too faint to read at a
-#                  cache >10m, "Cch--"     glance for either of these: gauges
-#                  "Ctx--"                 below their threshold, or an unset
-#                                          cache countdown or context gauge
+#   bold magenta   @agent
+#   weight only    effort ramp             plain / plain / 1m / 1;4m / 1;7m
+#   plain          compaction under 60%
+#                  cache >10m, "Cch--"
+#                  "Ctx--"
 #
-# Clean/dirty is a binary, so it is a glyph rather than a hue. Yellow was the
-# obvious candidate and it does not work: GitLab Light has to darken yellow to
-# be legible on #fafaff, landing on #af551d -- dE 23.6 from its own red -- so a
-# dirty tree read as an error at a glance. No other hue separates either (the
-# best, cyan at dE 50.5, is the model's and points the wrong way semantically).
-# A trailing "*" costs one column and is exact in any theme, at any size, and
-# colorblind. It is also what git's own __git_ps1 uses.
-#
-# Groups are separated by three spaces, not a dim "|" (dropped 2026-11-13: a
-# rule between every group was clutter that space does as well), e.g.
-#
-#   ~/.dotfiles (main*)   Op5.5 hi   Ctx5%   59m
-#
-# The session name is not drawn: Claude Code already prints it on the prompt
-# box's border, and tmux's bar names the session too, so a bold copy here was
-# the loudest thing on the line while saying nothing new.
+#   ~/.dotfiles (main*)   Op5.5 hi   Ctx5%   Cch59m
 
-# Payload fields, in ONE jq pass that prints shell assignments. @sh quotes every
-# value, so the eval is safe against anything the payload can carry (quotes,
-# backslashes, `$(...)` in a session name). One pass rather than one jq per
-# field for two reasons: ten spawns were ~30ms of a ~40ms run, now paid every
-# 60s in every session; and the per-field form was `echo "$input" | jq`, which
-# under dash rewrites JSON escapes before jq ever sees them (\t and \n become
-# raw control characters jq rejects, \\ collapses), so one such escape anywhere
-# in the payload blanked every field. A missing key becomes "", a value of the
-# wrong shape becomes "" or "na" rather than an error, since any jq error here
-# would blank the whole line. The current time comes from the same pass (`now`,
-# for the cache countdown), so nothing below calls `date` -- which also keeps
-# the transcript fallback off GNU-only `date -d`, the one thing that made it
-# silently dead on macOS.
+# @sh quotes every value, so the eval is safe against anything the payload can
+# carry (quotes, backslashes, `$(...)` in a session name). Not `echo "$input"
+# | jq`, which under dash rewrites JSON escapes before jq ever sees them (\t
+# and \n become raw control characters jq rejects, \\ collapses). A missing
+# key becomes "", a value of the wrong shape becomes "" or "na" rather than an
+# error, since any jq error here would blank the whole line. The current time
+# comes from the same pass (`now`), which keeps the transcript fallback off
+# GNU-only `date -d`.
 # shellcheck disable=SC2154  # the variables below are assigned by this eval
 eval "$(jq -r '
   def s(f): (f // "" | tostring);
@@ -92,12 +56,7 @@ eval "$(jq -r '
 case $now in '' | *[!0-9]*) cache_expires=na ;; esac
 case $cache_expires in '' | na) ;; *[!0-9]*) cache_expires=na ;; esac
 
-# The model name is contracted to its first two letters plus the version, and
-# the 1M-context marker is glued straight on: "Opus 5 (1M context)" -> "Op5[1m]",
-# "Haiku 4.5" -> "Ha4.5". Two letters is the shortest prefix that still separates
-# the families in play (Opus / Sonnet / Haiku / Fable), and the version is what
-# actually changes under me, so it stays whole. A display name that does not fit
-# the "<word> <version>" shape is left alone rather than mangled. The marker is
+# "Opus 5 (1M context)" -> "Op5[1m]", "Haiku 4.5" -> "Ha4.5". The marker is
 # rebuilt from the id, not the display name: Sonnet 5 and Fable 5.1 carry [1m]
 # in the id while their display names say nothing about it.
 model=$(printf '%s\n' "$model_name" \
@@ -106,22 +65,9 @@ case "$model_id" in
   *"[1m]"*) model="${model}[1m]" ;;
 esac
 
-# Effort is a magnitude, so it climbs in weight rather than hue: normal ->
-# normal -> bold -> bold underlined -> inverted chip (low/medium/high/xhigh/max;
-# ultracode reports xhigh). low and medium share the plain weight and are told
-# apart only by the label ("lo" vs "md"). Every hue on this line is already
-# spoken for, and the previous ramp proved why that matters -- it drew `medium`
-# in the model's own cyan, so "Opus 5 [1m] medium" rendered as one unbroken
-# run, and `xhigh` in the agent's magenta. Weight also stays ordinal under any
-# palette, where a hue ramp only reads as a climb if the theme's luminances
-# happen to line up: under GitLab Light the old `xhigh` and `max` were the
-# same #583cac, since ghostty leaves `bold-color` unset and bold changes
-# weight, not color.
-# Omitted entirely when the payload does not report it.
-# Two-letter labels: the weight ramp already carries the magnitude, so the word
-# only has to be recognisable, not readable. An unknown level keeps its full
-# name -- a new level should look unfamiliar rather than be silently truncated
-# into one of the five below.
+# ultracode reports xhigh. An unknown level keeps its full name -- a new level
+# should look unfamiliar rather than be silently truncated into one of the
+# five below.
 eff=""
 if [ -n "$effort" ]; then
   case "$effort" in
@@ -153,11 +99,8 @@ if [ -n "$effort" ]; then
   eff=" ${ecolor}${elabel}\033[0m"
 fi
 
-# Abbreviate cwd to match PS1's path_abbrev: $HOME -> ~, then shorten every
-# parent path component to its first two characters (a hidden one keeps its dot
-# as well), keeping the last component full, as fish's
-# prompt_pwd --dir-length 2 does: ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish.
-# A component no longer than the cut stays whole ("a" -> "a", "." -> ".").
+# Matches PS1's path_abbrev and fish's prompt_pwd --dir-length 2:
+# ~/.dotfiles/home/.config/fish -> ~/.do/ho/.co/fish.
 case "$cwd" in
   "$HOME"*) full_path="~${cwd#"$HOME"}" ;;
   *) full_path="$cwd" ;;
@@ -198,20 +141,14 @@ else
   path="${path}${1}"
 fi
 
-# Git branch, always green, with a trailing "*" when the tree is dirty -- the
-# same shape as git_prompt in ~/.zshrc.shared, so one repo never reads two ways
-# on one screen. See the glyph note in the hue budget above for why the dirty
-# state is not a second color.
+# The same shape as git_prompt in ~/.zshrc.shared.
 #
 # The dirty check is bounded to one second. --no-optional-locks keeps this
 # script from ever writing the index, which also means git cannot persist the
 # stat data it refreshes: after a pull, a branch flip or an mtime sweep every
 # run re-stats the whole tree (8-10s per run on a 40k-file checkout, measured)
-# and, with the line now re-run every 60s, nothing ends the regime until some
-# other command writes the index. One second is generous for the normal case
-# (~10ms); past it the dirty state is shown as "?" rather than guessed, and the
-# git child is killed rather than left to run on after the shell is aborted.
-# `timeout` is coreutils; where it is missing the call runs unbounded, as before.
+# until some other command writes the index. `timeout` is coreutils; where it
+# is missing the call runs unbounded.
 bounded=""
 if command -v timeout >/dev/null 2>&1; then
   bounded="timeout 1"
@@ -234,19 +171,13 @@ if git -C "$cwd" --no-optional-locks rev-parse --is-inside-work-tree >/dev/null 
   fi
 fi
 
-# Main-thread agent name (absent unless the session is running as a custom
-# agent type via --agent / a .claude/agents/*.md slug). Rare and worth
-# noticing, and magenta is reserved for it alone, so it gets the hue in bold
-# rather than a dim aside.
+# Absent unless the session is running as a custom agent type via --agent / a
+# .claude/agents/*.md slug.
 agent=""
 if [ -n "$agent_name" ]; then
   agent=" \033[1;35m@${agent_name}\033[0m"
 fi
 
-# Ctx colouring: plain until 60% of the way to auto-compaction, then yellow,
-# then red at 85%, so a healthy line stays quiet (quiet meaning no hue at all,
-# not a dim one) and only a filling context draws the eye.
-# Takes a whole-number percentage, prints the SGR sequence.
 gauge_color() {
   if [ "$1" -ge 85 ]; then
     printf '\033[31m'
@@ -257,24 +188,19 @@ gauge_color() {
   fi
 }
 
-# Context window usage. The payload carries no percentage until the session's
-# first API response (it is measured from that response's usage; /context's
-# number is a local estimate that never reaches the payload), so until then
-# the slot draws a plain "Ctx--": the gauge is there, it has no reading yet.
-# The number is the share of the model's own limit (context_window_size, 1M
-# for Opus 5.5); the hue follows used_percentage, which Claude Code measures
-# against the smaller auto-compact window, i.e. how near compaction is.
+# The payload carries no percentage until the session's first API response (it
+# is measured from that response's usage; /context's number is a local
+# estimate that never reaches the payload). The number is the share of the
+# model's own limit (context_window_size, 1M for Opus 5.5); the hue follows
+# used_percentage, which Claude Code measures against the smaller auto-compact
+# window, i.e. how near compaction is.
 if [ -n "$ctx_used" ] && [ -n "$ctx_of_limit" ]; then
   ctx="   $(gauge_color "$(printf '%.0f' "$ctx_used")")Ctx${ctx_of_limit}%\033[0m"
 else
   ctx="   Ctx--"
 fi
 
-# Prompt-cache countdown: how long the conversation's cached prefix stays
-# readable, so a pause can be taken knowing whether the next request costs a
-# cache read or a cache write of the whole context.
-#
-# Two sources, in order of authority:
+# Prompt-cache countdown. Two sources, in order of authority:
 #
 #   payload.prompt_cache   measured. expires_at is the last request's dispatch
 #                          (or the last cache touch, which never surfaces as a
@@ -284,32 +210,24 @@ fi
 #                          that reports none): that is "na", not "cold" --
 #                          nothing expired. The tracker behind it is PER
 #                          PROCESS and starts empty, so the key is absent until
-#                          this process completes its first request --
-#                          precisely the just-resumed session where the answer
-#                          matters most.
+#                          this process completes its first request.
 #
 #   the transcript         inferred, to fill that gap. The last main-thread
 #                          reply, dated from the user/tool_result line that
 #                          dispatched it -- the cache lifetime runs from request
 #                          START and generation time counts against it, while a
 #                          reply's own timestamp is written as its blocks
-#                          finish (p99 a minute later, maxima of four) -- plus
+#                          finish -- plus
 #                          the TTL that reply's usage recorded (ephemeral_1h vs
 #                          ephemeral_5m: this account drops to 5m under
 #                          overage), carried forward across pure-hit replies the
 #                          way the tracker does. Synthetic replies ("No response
 #                          requested." at resume, API errors) are skipped: they
 #                          never touched the cache. Sidechain (subagent) replies
-#                          are skipped: they cache a different prefix. Parsed
-#                          with jq, not a regex, so a timestamp quoted inside a
-#                          tool result cannot win, and a line the tail cut in
-#                          half is dropped rather than misread.
+#                          are skipped: they cache a different prefix.
 #
 #   neither                "na". A brand-new session, a transcript with no
-#                          reply in it, or one this process cannot read. Shown
-#                          rather than hidden: an empty slot is
-#                          indistinguishable from a field that has not drawn
-#                          yet, and "no answer" is itself the answer.
+#                          reply in it, or one this process cannot read.
 #
 # A leading "~" means unconfirmed: the number is real but the next request may
 # not hit the entry it describes. Every inferred value carries it, "cold"
@@ -320,25 +238,11 @@ fi
 # microcompact): the entry is warm, but the next request rewrites from the
 # first replaced position.
 #
-# The 2MB tail covers every transcript on this machine (the last reply is at
-# most 182KB from EOF); the whole-file pass behind it exists for a single
-# multi-megabyte line (an image tool result) splitting the tail, so it is
-# skipped when the file is no bigger than the tail was, and costs ~0.5s on a
-# 44MB transcript when it does run. This path only runs until the session's
-# first response; the measured source then takes over.
+# The whole-file pass behind the 2MB tail exists for a single multi-megabyte
+# line (an image tool result) splitting the tail.
 #
-# Whole minutes down to 1m, then seconds; colour bands follow the LABEL (red
-# through "2m", yellow through "10m", blue for "cold", plain otherwise -- past
-# 10m and for "Cch--") so one number never wears two colours.
-# A duration carries the label "Cch", glued on as Ctx's is, its "~" after the
-# label: "Cch59m", "Cch~4m", "Cch45s". Without one (until 2026-11-13) a bare
-# "59m" did not say what it counted. "na" became "Cch--", as an unread Ctx is
-# "Ctx--". "cold" stays the bare word, in blue: it names its own state, and
-# "Cchcold" would run two words together. The number
-# can lag the refresh interval (statusLine.refreshInterval in settings.json,
-# armed only when the status line mounts: a running session needs a reload to
-# pick it up), but a MEASURED flip to "cold" is exact: Claude Code schedules a
-# status line refresh at expiry.
+# Colour bands follow the LABEL (red through "2m", yellow through "10m") so
+# one number never wears two colours.
 if [ -z "$cache_expires" ]; then
   if [ -r "$transcript" ]; then
     # shellcheck disable=SC2016  # a jq program: $m is jq's variable, not the shell's

@@ -57,8 +57,7 @@ got=$(ctrl_d_reaches other-program)
 # Shift+Enter. tmux asks the terminal for modifyOtherKeys at attach (CSI > 4 ; 2 m
 # with the extkeys feature on xterm*), and Ghostty then sends Shift+Enter as
 # CSI 27;2;13~. A pane that asked for the same (Claude Code does, Ext 2) gets it so,
-# and takes it as a newline; with extended-keys off it got a plain CR, which
-# submits. A pane that did not ask still gets the CR.
+# and takes it as a newline. A pane that did not ask still gets the CR.
 shift_enter_reaches() { # <ask>: the bytes a pane gets, having sent <ask> first
   tw new-window -t =w: "printf '$1'; stty raw -echo; cat >\"$WORK/shift_enter_got\""
   sleep 0.5
@@ -76,8 +75,6 @@ got=$(shift_enter_reaches '\033[>4;2m')
 got=$(shift_enter_reaches '')
 [ "$got" = 0d ] && pass "Shift+Enter reaches any other pane as Enter" || fail "Shift+Enter in a plain pane sent: $got"
 
-# Ctrl-u in a plain pane: copy mode, half a page up, the step Ctrl-u and Ctrl-d take
-# inside copy mode. Ctrl-d then lands back on the bottom line, which leaves copy mode.
 tw new-window -t =w: "seq 500; exec sleep 100"
 sleep 0.5
 half=$(($(tw display -p -t =w: '#{pane_height}') / 2))
@@ -129,7 +126,7 @@ tw kill-window -t "$last_id"
 # prefix K: the history and the screen both empty afterwards. The pane's
 # program clears its screen at Ctrl-l, as a shell does, and tmux scrolls a
 # cleared screen into history (scroll-on-clear): history cleared before the
-# Ctrl-l kept one screen of it (10 lines of `seq 50` in an 80x10 pane).
+# Ctrl-l kept one screen of it.
 cat >"$WORK/clears_at_ctrl_l" <<'EOF'
 #!/usr/bin/env bash
 seq 500
@@ -148,9 +145,6 @@ got="$(tw display -p -t =w: '#{history_size}') '$(tw capture-pane -p -t =w: | tr
   || fail "prefix K: history before $before; after it, history and screen: $got"
 tw kill-window
 
-# prefix /: incremental search up. Each key typed moves to the nearest match,
-# before any Enter: "123" typed -> the cursor on line 123 already; Enter keeps
-# it there. Later, after q, prefix [ then n runs that search again.
 tw new-window -t =w: "seq 500; exec sleep 100"
 sleep 0.5
 send_keys '\x01/'
@@ -166,9 +160,6 @@ c=$(tw display -p -t =w: '#{pane_in_mode} #{copy_cursor_line}')
   && pass "prefix /: on line 123 as '123' is typed, kept at Enter, and found again by prefix [, n" \
   || fail "prefix /: mode and cursor line typing '123' '$a', at Enter '$b', prefix [ n '$c'; wanted '1 123' each"
 
-# The same inside copy mode, where ? searches down and / up (vi's swapped):
-# from the top (g), ? then "123" is on line 123 before any Enter; from the
-# bottom (G), / then "45" is on 459, the nearest match above 500.
 send_keys 'g'
 send_keys '?'
 send_keys '123'
@@ -182,8 +173,6 @@ send_keys '\r'
 [ "$a|$b" = "123|459" ] && pass "copy mode ? and /: on the match while typing, down and up" \
   || fail "copy mode: ? then 123 on '$a', wanted 123; / then 45 on '$b', wanted 459"
 
-# A selection begun with v and not yet moved is kept by a search, which
-# extends it to the match: the search's clear-selection is skipped.
 send_keys 'G'
 send_keys 'k'
 send_keys 'v'
@@ -195,10 +184,8 @@ send_keys '\r'
   || fail "v then / 123: cursor line and selection '$got', wanted '123 1'"
 tw kill-window
 
-# Panes: in a window split left | right, from the right one, prefix j goes to
-# the left pane and k back; prefix z zooms the current pane and back; a drag on the border between them (SGR press, motion with button 1
-# held, release; the bar takes row 1) resizes them; prefix x asks, and y
-# closes the current pane.
+# A drag on the border between them (SGR press, motion with button 1
+# held, release; the bar takes row 1) resizes them.
 tw new-window -t =w: 'sleep 100'
 tw split-window -h -t =w: 'sleep 100'
 sleep 0.3
@@ -227,11 +214,7 @@ got=$(tw display -p -t =w: '#{window_panes}')
 [ "$got" = 1 ] && pass "prefix x, y: the pane closed" || fail "prefix x, y: $got panes, wanted 1"
 tw kill-window
 
-# Prompt jumping (OSC 133): User2 (Cmd-Up) from a two-line prompt skips the
-# live prompt's own header line and lands on the previous command's prompt in
-# one press; [ and ] step inside copy mode without leaving it; User3 (Cmd-Down)
-# back to the live prompt exits copy mode, and at the live prompt sends nothing
-# to the pane.
+# Prompt jumping (OSC 133).
 tw new-window -t =w: "printf '\033]133;A\aprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\aprompt2\n> cmd2\n'; seq 101 130; printf '\033]133;A\aprompt3\n> '; exec sleep 100"
 sleep 0.5
 send_keys '\x1b[5;30003~'
@@ -261,8 +244,6 @@ got="$(tw display -p -t =w: '#{pane_in_mode}') $(tw capture-pane -p -t =w: | gre
   || fail "User3 outside copy mode: '$got', wanted '0 >'"
 tw kill-window
 
-# Same from a tall prompt with a multi-line command being typed: the jump does
-# not depend on how far the cursor is below the live prompt's mark.
 tw new-window -t =w: "printf '\033]133;A\atop1\n\nprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\atop2\n\nprompt2\n> cmd2\n'; seq 101 130; printf '\033]133;A\atop3\n\nprompt3\n> begin\n  a\n  b\nend'; exec sleep 100"
 sleep 0.5
 send_keys '\x1b[5;30003~'
@@ -275,8 +256,7 @@ got=$(tw display -p -t =w: '#{pane_in_mode}')
   || fail "User3 at the prompt of a multi-line command: pane_in_mode '$got', wanted 0"
 tw kill-window
 
-# While a command runs (133;C) the last prompt is that command's own: User2
-# lands on it, and User3 there stays in copy mode.
+# While a command runs (133;C) the last prompt is that command's own.
 tw new-window -t =w: "printf '\033]133;A\aprompt1\n> cmd1\n'; seq 1 30; printf '\033]133;A\aprompt2\n> cmd2\n\033]133;C\a'; seq 101 103; exec sleep 100"
 sleep 0.5
 send_keys '\x1b[5;30003~'

@@ -37,10 +37,9 @@ machine_name() {
   fi
 }
 
-# link_dir <source> <link> <advice>: link a whole directory. -n, as without it
-# a re-run would follow the link and drop a second one inside the repo. Even so
-# ln would drop the link inside a real directory of that name: an empty one goes,
-# one with files stays and is reported with the advice, and link_dir fails.
+# -n, as without it a re-run would follow the link and drop a second one
+# inside the repo. Even so ln would drop the link inside a real directory of
+# that name.
 link_dir() {
   local source=$1 link=$2 advice=$3
   if [ -d "$link" ] && [ ! -L "$link" ] && ! rmdir "$link" 2>/dev/null; then
@@ -53,9 +52,6 @@ link_dir() {
   fi
 }
 
-# link_file <source> <link> <advice>: link one file. A real one in the way may
-# hold something of the user's: it stays and is reported with the advice, and
-# link_file fails.
 link_file() {
   local source=$1 link=$2 advice=$3
   if [ -e "$link" ] && [ ! -L "$link" ]; then
@@ -70,10 +66,9 @@ link_file() {
 
 cd ~ || exit 1
 
-# tmux reads ~/.config/tmux/tmux.conf; ~/.tmux.conf, its home until 2026-11-05, goes
-# so a machine is not left with a dead link. The file is linked rather than the
-# directory, as ~/.config/tmux can be a real one. Where it is already a link into
-# this repo the config is reached through it, and a link here would point at itself.
+# The file is linked rather than the directory, as ~/.config/tmux can be a
+# real one. Where it is already a link into this repo the config is reached
+# through it, and a link here would point at itself.
 if [ -L ~/.tmux.conf ]; then
   rm ~/.tmux.conf
 elif [ -e ~/.tmux.conf ]; then
@@ -132,14 +127,8 @@ if ! grep -qs 'config\.shared' ~/.gitconfig; then
 EOT
 fi
 
-# This repo's own git hooks (scripts/git-hooks/): pre-push lints what is
-# being pushed (scripts/check.sh lint). Set in the repo's config, so it
-# holds for every push from this clone, whatever directory started it.
 git -C ~/.dotfiles config core.hooksPath scripts/git-hooks
 
-# `git blame` here skips the bulk reformatting commits listed in
-# .git-blame-ignore-revs (shfmt, fish_indent), so a line shows its last real
-# change.
 git -C ~/.dotfiles config blame.ignoreRevsFile .git-blame-ignore-revs
 
 link_dir ~/.dotfiles/home/.config/htop ~/.config/htop "move it aside and re-run"
@@ -164,7 +153,6 @@ part private
 part configs
 part macos
 
-# The theme, and light or dark where a program cannot follow that by itself.
 ~/.dotfiles/scripts/appearance.sh >/dev/null || warn "scripts/appearance.sh failed (message above)"
 
 if [ "$failed" -ne 0 ]; then

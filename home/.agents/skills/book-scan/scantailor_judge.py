@@ -4,8 +4,7 @@ Each names the page's junk regions; the verdicts are kept, and those in force
 are the passes' with overrides.jsonl over them.
 """
 
-# A module beside the script that imports it, no license header.
-# ruff: noqa: INP001, CPY001
+# ruff: noqa: INP001
 
 import json
 import subprocess
@@ -22,7 +21,6 @@ EFFORT = "medium"
 ATTEMPTS = 3
 COST_PER_PAGE_USD = 0.033
 
-# The two judging passes, and what the name of each one's files ends in.
 PASSES = {"first": "", "fine": "-fine"}
 
 SCHEMA = {

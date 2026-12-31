@@ -25,32 +25,20 @@ import { script, seconds } from './log';
 // default.
 const ANSWER_MS = 3000;
 
-// Where this claude runs: its tmux pane (tmux_watched.sh finds the server by
-// $TMUX, which it inherits) or its Rex pane, which Rex calls a block.
 export type Place = { in: 'tmux' | 'Rex'; pane: string };
 
-// tmux_watched.sh's answer, by its exit status 0 to 3, and what it printed;
-// Rex's is put in the same words:
-//   isWatched     yes | no (said: the evidence)      | gone | failed (said: why)
-//   sessionName   yes (said: the pane's session)     | gone | failed
 const ANSWERS = ['yes', 'no', 'gone', 'failed'] as const;
 export type Answer = { is: (typeof ANSWERS)[number]; said: string };
 
-// When the person last did something at this terminal (ms); null for not yet.
 let inputAt: number | null = null;
 
 export async function heardInput($: EngineInterface): Promise<void> {
   inputAt = await $.clock.now();
 }
 
-// place($) -> where this claude runs, or the words for a place nothing is
-// pushed from by design.
 export async function place($: EngineInterface): Promise<Place | string> {
   const tmux = await $.env.get('TMUX');
   if (tmux !== undefined && tmux !== '') {
-    // tmux sets $TMUX_PANE beside $TMUX in every pane; without it there is no
-    // telling whether claude's window is the one in view, and a guess either
-    // way pushes wrongly or never.
     const pane = await $.env.get('TMUX_PANE');
     if (pane === undefined || pane === '') {
       throw new Error(
@@ -67,8 +55,6 @@ export async function place($: EngineInterface): Promise<Place | string> {
   return { in: 'Rex', pane: block };
 }
 
-// No socket is passed: the script's tmux reads $TMUX, as any tmux command
-// typed in claude's pane does, and $TMUX's layout stays tmux's own.
 async function askTmux($: EngineInterface, what: 'pane' | 'session-name', pane: string): Promise<Answer> {
   const ran = await $.process.run([script($, 'tmux_watched.sh'), what, pane], { timeoutMs: ANSWER_MS });
   const is = ANSWERS[ran.exitCode];
@@ -77,7 +63,6 @@ async function askTmux($: EngineInterface, what: 'pane' | 'session-name', pane: 
   return { is, said: ran.stdout.trim() };
 }
 
-// isWatched($, here) -> { is: 'no', said: 'pts/1 not focused, input 41s ago' }
 export async function isWatched($: EngineInterface, here: Place): Promise<Answer> {
   if (here.in === 'tmux') return askTmux($, 'pane', here.pane);
 
@@ -89,8 +74,6 @@ export async function isWatched($: EngineInterface, here: Place): Promise<Answer
   return { is: isThere ? 'yes' : 'no', said: `${focus}, ${age === null ? 'no input yet' : `input ${age}s ago`}` };
 }
 
-// The name is the session's now: a rename may have labelled it since claude
-// started, or the pane moved.
 export async function sessionName($: EngineInterface, here: Place): Promise<Answer> {
   if (here.in === 'tmux') return askTmux($, 'session-name', here.pane);
 

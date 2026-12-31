@@ -25,16 +25,11 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
   end,
 })
 
--- Autosave every modified file buffer when leaving a buffer or the window.
 -- Not `:wa`: that stops at the first buffer it cannot write, and BufLeave
 -- also fires inside plugins' window changes, so its error breaks them.
--- Skipped by design:
---   - unnamed and special (nofile, terminal, ...) buffers: nothing to save to
---   - E13, a buffer named after a file it was not loaded from, which only an
---     explicit :w! should overwrite. Seen with neogit's commit editor: it
---     names a fresh buffer .git/COMMIT_EDITMSG without reading the file, so
---     `c c` then the >2s console window made :wa fail (2026-09-24).
--- Any other write failure (permissions, full disk) still raises.
+-- Skipped by design: E13, a buffer named after a file it was not loaded from,
+-- which only an explicit :w! should overwrite. Seen with neogit's commit
+-- editor: it names a fresh buffer .git/COMMIT_EDITMSG without reading the file.
 vim.api.nvim_create_autocmd({ "FocusLost", "BufLeave" }, {
   pattern = "*",
   callback = function()
@@ -109,15 +104,12 @@ vim.api.nvim_create_autocmd({ "BufReadPost" }, {
   pattern = { "*" },
   callback = function()
     local ft = vim.opt_local.filetype:get()
-    -- don't apply to git messages
     if ft:match("commit") or ft:match("rebase") then
       return
     end
-    -- get position of last saved edit
     local markpos = vim.api.nvim_buf_get_mark(0, '"')
     local line = markpos[1]
     local col = markpos[2]
-    -- if in range, go there
     if (line > 1) and (line <= vim.api.nvim_buf_line_count(0)) then
       vim.api.nvim_win_set_cursor(0, { line, col })
     end

@@ -9,8 +9,6 @@ session, with the ID of the pane the key was pressed in:
     extrakto_rex.py block:01a2...   REX_BLOCK is the picker's own pane
 """
 
-# ruff: noqa: CPY001
-
 import base64
 import json
 import os
@@ -41,9 +39,7 @@ GRAB_KEY = "ctrl-g"
 HELP_KEY = "ctrl-l"
 FILTER_ORDER = ["word", "all", "line"]
 GRAB_ORDER = ["tab", "session", "server"]
-# Lines above a pane's screen that are taken with it, as tmux's "recent".
 RECENT_HISTORY = 10
-# rex processes started at once, two a pane.
 BATCH = 32
 COPY_TIMEOUT_S = 10
 

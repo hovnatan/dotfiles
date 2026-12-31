@@ -10,11 +10,6 @@
 //
 // The timing is eye_breaks_core.js (the state machine is drawn there), what it shows
 // eye_breaks_view.js, the canvases eye_breaks_draw.js, the menu's lines eye_breaks_menu.js.
-// Here are its senses and its actions:
-//
-//   a timer, each lock and unlock  \                        / log, sound, phone
-//   idle time, display_wake         +--> core.tick --events--> menu bar, edge tab, screen
-//   clicks, Option-9, Esc, menu    /                        \ hs.userdefaults
 const TICK = 30; // seconds; nothing shown is finer than a minute
 const FAST_TICK = 1; // a break's countdown, and the edge tab's glimpse over a video
 const SAVED = 'eye_breaks.state';
@@ -58,7 +53,7 @@ const draw = drawing.create(cfg, act);
 const { menu, show } = pill.create('eye_breaks');
 const showTitle = (title, due) => show(title, due && drawing.dueColor(due));
 
-let stopped = false; // gave up after an error; only a reload starts it again
+let stopped = false;
 let timer = null;
 let period = null;
 let locked = hs.power.isScreenLocked;
@@ -71,8 +66,8 @@ function schedule(seconds) {
   timer = hs.timer.doEvery(seconds, tick);
 }
 
-// Saved for the next load. A tick that moved nothing but the time is written only once the
-// last write is half a regular tick old: a write is the whole preferences file.
+// A tick that moved nothing but the time is written only once the last write is half a
+// regular tick old: a write is the whole preferences file.
 let written = null;
 function save() {
   const now = saving.of(state);
@@ -98,8 +93,7 @@ function returnSound() {
   sound.play();
 }
 
-// A break that ended under the lock screen, where nothing shows it. A push that failed has
-// nobody at the screen to alert, so it is only logged.
+// A push that failed has nobody at the screen to alert, so it is only logged.
 async function tellPhone(long) {
   const length = span(long ? cfg.longBreakLength : cfg.breakLength);
   const { sent, detail } = await push('Eye break over', `The ${length} break has ended.`);
@@ -137,8 +131,6 @@ function step() {
   render();
 }
 
-// An error would come again at every tick: stop, take down a break screen that nothing
-// would now end, and say so where a frozen clock would look alive.
 function tick() {
   if (stopped || guarded(step)) return;
   stopped = true;
@@ -163,8 +155,6 @@ hs.power.on('screensDidUnlock', () => {
   tick();
 });
 
-// An action: change(now), then a step, for whether the edge tab shows hangs on what a tick
-// sees; then the log, with the detail `change` returns.
 function action(what, change) {
   return () => {
     if (stopped) {

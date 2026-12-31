@@ -27,7 +27,6 @@ function create() {
       used = promote(id, used);
       return used;
     },
-    // Puts a saved order behind what has been used since.
     restore(saved) {
       used = [...used, ...saved.filter((id) => !used.includes(id))].slice(0, MAX);
     },

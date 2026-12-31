@@ -55,7 +55,6 @@ fzf_loaded() { [ "$(tm list-panes -t t | wc -l)" -eq 2 ] && tm capture-pane -p -
 shell_shows() { [[ "$(screen | grep -v '^$' | tail -1)" == *"$1" ]]; }
 fd_gone() { ! kill -0 "$(cat "$WORK/fd_pid")" 2>/dev/null; }
 
-# <what> <keys typed first> <line wanted> <directory fd should get>
 pick() {
   rm -f "$WORK/fd_pid" "$WORK/fd_dir"
   tm send-keys -t "$shell_pane" C-u

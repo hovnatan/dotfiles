@@ -61,7 +61,6 @@ usage() {
   exit 2
 }
 
-# need <tool>...: fail the running check, naming what is missing.
 need() {
   local tool
   for tool; do
@@ -73,22 +72,23 @@ need() {
   done
 }
 
-# --- the checks ---------------------------------------------------------------
+fix_with() {
+  echo "to fix: $1"
+  return 1
+}
 
-# shell_files: every shell script, NUL-separated. The git hooks
-# have no .sh, as git runs them by their bare names.
 shell_files() {
   lint_files '*.sh' 'scripts/git-hooks/*'
 }
 
-# Fix a shfmt failure with:  scripts/check.sh's shell_files | xargs -0 shfmt -w
 check_shell() {
   need shellcheck shfmt || return 1
   shell_files | xargs -0 shellcheck -S warning || return 1
 
   # No style flags: shfmt then reads .editorconfig, and any flag would make
   # it ignore that file. -d prints the diff a fix would apply.
-  shell_files | xargs -0 shfmt -d || return 1
+  shell_files | xargs -0 shfmt -d \
+    || fix_with "git ls-files -z '*.sh' 'scripts/git-hooks/*' | xargs -0 shfmt -w" || return 1
 
   # GNU-only commands shellcheck cannot see (AGENTS.md: scripts run on macOS
   # too). `timeout` is coreutils; macOS has none, so a bare call exits 127
@@ -103,35 +103,33 @@ check_shell() {
   fi
 }
 
-# Fix a failure with:  scripts/check.sh's lint_files '*.lua' | xargs -0 stylua
 check_lua() {
   need stylua || return 1
-  lint_files '*.lua' | xargs -0 stylua --check
+  lint_files '*.lua' | xargs -0 stylua --check \
+    || fix_with "git ls-files -z '*.lua' | xargs -0 stylua"
 }
 
-# python_files: every .py, NUL-separated.
 python_files() {
   lint_files '*.py'
 }
 
 # The config is named, not found: ruff would otherwise read ~/.config/ruff,
 # which CI has none of. It is the same file once installed.
-# Fix a format failure with:  scripts/check.sh's python_files | xargs -0 ruff format
 check_python() {
   need ruff || return 1
   local config=home/.config/ruff/pyproject.toml
   python_files | xargs -0 ruff check --config "$config" || return 1
-  python_files | xargs -0 ruff format --check --config "$config"
+  python_files | xargs -0 ruff format --check --config "$config" \
+    || fix_with "git ls-files -z '*.py' | xargs -0 ruff format --config $config"
 }
 
-# Lint, import order and format in one pass, a warning failing as an error
-# does. No file list: biome.jsonc names the files, as markdownlint's config
-# does, and git's ignore rules apply. The types are not checked here: tsc needs what Claude Code writes
-# into a mod it has loaded, so that is scripts/tests/claude_mods_test.sh's.
-# Fix a failure with:  biome check --write
+# No file list: biome.jsonc names the files, as markdownlint's config
+# does, and git's ignore rules apply. The types are not checked here: tsc
+# needs what Claude Code writes into a mod it has loaded, so that is
+# scripts/tests/claude_mods_test.sh's.
 check_typescript() {
   need biome || return 1
-  biome check --error-on-warnings
+  biome check --error-on-warnings || fix_with 'biome check --write'
 }
 
 check_configs() { scripts/check_configs.sh; }
@@ -143,17 +141,16 @@ check_markdown() {
   markdownlint-cli2
 }
 
-# yaml_files: every YAML file, NUL-separated.
 yaml_files() { lint_files '*.yml' '*.yaml'; }
 
-# Fix a yamlfmt failure with:  scripts/check.sh's yaml_files | xargs -0 yamlfmt
 # yamlfmt owns the layout (.yamlfmt.yaml), yamllint the rest (.yamllint.yaml):
 # duplicate keys, line length. actionlint reads .github/workflows/ itself and
 # runs shellcheck on each `run:` block, skipping them silently when shellcheck
 # is missing, hence the need on it.
 check_yaml() {
   need yamlfmt yamllint actionlint shellcheck || return 1
-  yaml_files | xargs -0 yamlfmt -lint || return 1
+  yaml_files | xargs -0 yamlfmt -lint \
+    || fix_with "git ls-files -z '*.yml' '*.yaml' | xargs -0 yamlfmt" || return 1
   yaml_files | xargs -0 yamllint --strict || return 1
   actionlint
 }
@@ -162,18 +159,14 @@ check_size() { scripts/check_file_size.sh; }
 
 check_nix() { scripts/check_nix_flake.sh; }
 
-# test_os <test>: the OS of the test's `# check.sh runs-on:` line, if any.
 test_os() { sed -n 's/^# check\.sh runs-on: //p' "$1" | head -n 1; }
 
-# test_name <test>: scripts/tests/tmux_hooks_test.sh -> tmux_hooks
 test_name() {
   local n=${1##*/}
   echo "${n%_test.sh}"
 }
 
-# --- what to run --------------------------------------------------------------
-
-checks=() # shell lua python typescript configs markdown yaml size nix test:<name> ...
+checks=()
 lint=(shell lua python typescript configs markdown yaml size)
 add_all_tests() {
   local t
@@ -205,14 +198,11 @@ if [ "$list" -eq 1 ]; then
   exit 0
 fi
 
-# --- run ----------------------------------------------------------------------
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=()
 passed=0
 
-# run <label> <command...>: one check, its output kept and shown on failure.
 run() {
   local label=$1 start=$SECONDS
   shift

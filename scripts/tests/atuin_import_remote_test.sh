@@ -41,7 +41,6 @@ mkdir -p "$LOCAL" "$REMOTE" "$WORK/bin"
 
 trap drop_work EXIT
 
-# ssh stub: drop the options and the host, run the rest in the remote HOME.
 # `bash -l` loses its -l: a login profile is the real machine's concern.
 cat >"$WORK/bin/ssh" <<EOF
 #!/usr/bin/env bash
@@ -53,8 +52,6 @@ exec env HOME="$REMOTE" "\${args[@]}"
 EOF
 chmod +x "$WORK/bin/ssh"
 
-# record <home> <host> <exit> <command>: one native row, as a shell hook
-# writes it (start, then end with the exit code).
 record() {
   local id
   id=$(HOME=$1 ATUIN_HOST_NAME=$2 ATUIN_HOST_USER=azure atuin history start -- "$4")
@@ -63,19 +60,16 @@ record() {
 export ATUIN_SESSION
 ATUIN_SESSION=$(atuin uuid)
 
-# run [args...]: the script as this machine, the stub ssh first on PATH.
 run() {
   HOME=$LOCAL PATH="$WORK/bin:$PATH" "$SCRIPT" "$@" >"$WORK/out" 2>&1
 }
 
-# The remote's rows: one native and finished, the rest written as atuin
-# would leave them (columns by name; ids are 32 hex digits, as atuin parses
-# them; author and shell set, as on every real row: a rebuild fills an empty
-# author in from the user).
 record "$LOCAL" localbox 0 "echo local"
 record "$REMOTE" remotebox 2 "make test"
 now_ns=$(($(date +%s) * 1000000000))
 old_ns=$((now_ns - 30 * 86400 * 1000000000))
+# ids are 32 hex digits, as atuin parses them; author and shell set, as on
+# every real row: a rebuild fills an empty author in from the user.
 sqlite3 "$REMOTE/.atuin/data/history.db" <<EOF
 insert into history (id, timestamp, duration, exit, command, cwd, session, hostname, deleted_at, author, shell)
 values
@@ -85,13 +79,11 @@ values
   ('01a1e4f40000000000000000000000d4', $old_ns + 1, 5, 0, 'echo secret', '/proj', 's4', 'remotebox:azure', $now_ns, 'azure', 'fish');
 EOF
 
-# rows <home> [where]: the copied columns of matching rows, sorted.
 COLS="id, timestamp, duration, exit, command, cwd, session, hostname, deleted_at, author, intent, shell, author_kind"
 rows() {
   sqlite3 "$1/.atuin/data/history.db" "select $COLS from history where ${2:-1} order by id"
 }
 
-# --- first run: the three eligible rows, every field equal
 if run remotebox --no-sync && grep -q 'inserted 3 new rows' "$WORK/out"; then
   pass "first run inserted 3"
 else
@@ -115,7 +107,6 @@ else
   fail "native row lost its duration or exit code"
 fi
 
-# --- records: history.db rebuilt from the store alone keeps them
 before=$(rows "$LOCAL")
 rm -f "$LOCAL/.atuin/data/history.db"*
 HOME=$LOCAL atuin store rebuild history >/dev/null 2>&1
@@ -125,7 +116,6 @@ else
   fail "rebuild from the store lost rows:"$'\n'"before: $before"$'\n'"after:  $(rows "$LOCAL")"
 fi
 
-# --- re-run: nothing new; then the running row finishes and comes over
 if run remotebox --no-sync && grep -q 'inserted 0 new rows' "$WORK/out"; then
   pass "re-run inserted nothing"
 else
@@ -140,14 +130,12 @@ else
   fail "finished row: $(cat "$WORK/out")"
 fi
 
-# --- log: each run wrote its events.log
 if grep -qs 'inserted 3 new rows' "$LOCAL"/.dotfiles/.logs/*_atuin_import_remote/events.log; then
   pass "events.log written"
 else
   fail "no events.log with the first run's line under $LOCAL/.dotfiles/.logs"
 fi
 
-# --- schema: a column gone on the remote stops the run, naming it
 sqlite3 "$REMOTE/.atuin/data/history.db" 'alter table history drop column author_kind'
 if ! run remotebox --no-sync && grep -q "column 'author_kind' missing" "$WORK/out"; then
   pass "missing column fails the run"
@@ -155,7 +143,6 @@ else
   fail "missing column: $(cat "$WORK/out")"
 fi
 
-# --- arguments
 for args in "" "a b"; do
   # shellcheck disable=SC2086 # split on purpose: "" is no argument at all
   HOME=$LOCAL "$SCRIPT" $args >/dev/null 2>&1

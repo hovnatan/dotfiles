@@ -10,7 +10,6 @@ agent() {
   load_agent "$1" || warn "launch agent $1 is not loaded (launchctl, above); re-run scripts/setup_user_symlinks.sh"
 }
 
-# macOS only
 if [ "$(uname)" = "Darwin" ]; then
   # mpv (nix/flake.nix). ~/.config/mpv is a real directory, not a link into
   # the repo: mpv writes its watch-later files there.
@@ -19,18 +18,6 @@ if [ "$(uname)" = "Darwin" ]; then
   link_dir ~/.dotfiles/home/.config/mpv/scripts ~/.config/mpv/scripts "move it aside and re-run"
   link_dir ~/.dotfiles/home/.config/mpv/shaders ~/.config/mpv/shaders "move it aside and re-run"
 
-  # IINA's config used to live in this repo (removed 2026-11-23, mpv took its
-  # place); drop the link left dangling.
-  if [ -L ~/.config/iina ] && [ ! -e ~/.config/iina ]; then
-    rm ~/.config/iina
-  fi
-
-  # colima's config used to live in this repo (removed 2026-10-07, colima
-  # unused); drop the link left dangling rather than let colima trip on it.
-  if [ -L ~/.colima/default/colima.yaml ] && [ ! -e ~/.colima/default/colima.yaml ]; then
-    rm ~/.colima/default/colima.yaml
-  fi
-
   # Hammerspoon 2. Its Chrome profiles and machine colors stay out of this repo:
   # ~/.dotfiles-private/machines/<name>/ links them in (private.sh).
   link_dir ~/.dotfiles/home/.config/Hammerspoon2 ~/.config/Hammerspoon2 "move it aside and re-run"
@@ -38,7 +25,8 @@ if [ "$(uname)" = "Darwin" ]; then
     || warn "the glass behind Hammerspoon 2's panels did not build (scripts/macos/build_glass_backdrop.sh)"
 
   # Hammerspoon 1's config used to live in this repo, and windowd listed the
-  # windows for it (both removed 2026-12-25, Hammerspoon 2 took their place).
+  # windows for it (both removed 2026-12-25, Hammerspoon 2 took their place). Delete this
+  # after 2027-01-31, every Mac has run it by then.
   if [ -L ~/.hammerspoon ] && [ ! -e ~/.hammerspoon ]; then
     rm ~/.hammerspoon
   fi
@@ -55,15 +43,13 @@ if [ "$(uname)" = "Darwin" ]; then
   agent "$keyremap_label"
 
   # Recurring tasks (scripts/periodic.sh): hourly, and at load, so this
-  # install runs whatever is overdue. Reloaded every install, which picks
-  # up an edited plist.
+  # install runs whatever is overdue.
   periodic_label=com.hovnatan.periodic
   agent "$periodic_label"
 
   # What a closed Rex block left running ends with it
   # (home/.config/rex/reap-listen.sh, which waits while no Rex server runs).
-  # Reloaded every install, which picks up an edited script. Not without
-  # rex: launchd would start a listener that fails, over and over.
+  # Not without rex: launchd would start a listener that fails, over and over.
   rex_reap_label=com.hovnatan.rex-reap
   if [ -x /opt/homebrew/bin/rex ]; then
     agent "$rex_reap_label"
@@ -98,14 +84,12 @@ if [ "$(uname)" = "Darwin" ]; then
 
   # Preview markup colors (magenta annotations for LLM screenshot review) are
   # not applied here: the script has to quit Preview, which declines with
-  # open documents, and a warning on every run whenever Preview was open cost
-  # more than the colors are worth. Run it by hand when wanted:
+  # open documents. Run it by hand when wanted:
   #   ~/.dotfiles/scripts/macos/setup_preview_markup.sh
 
   # Keyboard navigation (System Settings > Keyboard): Tab moves focus to
   # every button in a dialog and Space presses it, not only Return (default
-  # button) and Esc (Cancel). E.g. a three-button dialog: Tab, Tab, Space
-  # reaches the third button without the mouse. Apps launched afterwards
+  # button) and Esc (Cancel). Apps launched afterwards
   # pick it up; restart the ones already running.
   defaults write -g AppleKeyboardUIMode -int 2
 
@@ -139,17 +123,8 @@ if [ "$(uname)" = "Darwin" ]; then
   defaults write com.superultra.Homerow disabled-bundle-paths -array \
     /Applications/iTerm.app /Applications/Rex.app /Applications/AltTab.app /Applications/Ghostty.app
 
-  # iTerm2's profile used to live in this repo (removed 2026-11-10, Ghostty
-  # only); drop the link left dangling. The com.googlecode.iterm2 defaults it
-  # wrote stay until iTerm2 itself is uninstalled.
-  iterm_profile="$HOME/Library/Application Support/iTerm2/DynamicProfiles/dotfiles.json"
-  if [ -L "$iterm_profile" ] && [ ! -e "$iterm_profile" ]; then
-    rm "$iterm_profile"
-  fi
-
   # ~/Applications/Zathura.app: Finder/"Open With" front end for the Nix
-  # zathura (the script says why not homebrew-zathura's). Rebuilt each run,
-  # about a second, so the app follows the script.
+  # zathura.
   ~/.dotfiles/scripts/macos/build_zathura_app.sh >/dev/null \
     || warn "Zathura.app build failed (scripts/macos/build_zathura_app.sh)"
 

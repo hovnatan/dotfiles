@@ -41,7 +41,7 @@ function press(banner) {
 }
 
 // A pass presses every banner; the next, once the tree has settled, catches those that were
-// queued behind them. Banners left after the last mean the actions no longer work.
+// queued behind them.
 function pass(n) {
   timer = null;
   const banners = bannersIfRunning();

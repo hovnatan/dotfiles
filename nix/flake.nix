@@ -37,7 +37,7 @@
 # - The profile entry is named after this directory (`nix`), not after the
 #   buildEnv. `nix profile upgrade <wrong name>` only warns "does not match
 #   any packages" and exits 0, so a typo there silently upgrades nothing.
-# - Apple Silicon only on macOS (Homebrew there lived in /opt/homebrew); add
+# - Apple Silicon only on macOS; add
 #   x86_64-darwin to `systems` for an Intel Mac.
 {
   description = "dotfiles: curated CLI packages for Linux and macOS, pinned by flake.lock";

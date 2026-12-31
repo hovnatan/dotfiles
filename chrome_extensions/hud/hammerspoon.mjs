@@ -11,8 +11,6 @@ export class HammerspoonUnreachableError extends Error {
   }
 }
 
-// Sends `body` and gives the answer; no answer, or a refusal, is an error whose
-// message is fit to show.
 export async function post(path, body, fetchFn = fetch) {
   let response;
   try {

@@ -29,10 +29,8 @@
 # (#{session_activity}: a client's keys, mouse and focus reports, not pane
 # output; tested 2026-11-10, tmux 3.8).
 #
-# Watched is scripts/tmux_watched.sh's rule (its header has it), asked for
-# the session whole. The session-done mod's push asks it about claude's pane
-# alone, so the two may differ on one bell: a client on another window of
-# the session is on the session, and has not seen the turn.
+# Watched is scripts/tmux_watched.sh's rule (its header has it), asked for the
+# session whole.
 #
 # Runs under bash 3.2 too: run-shell finds bash on the server's PATH.
 set -euo pipefail
@@ -46,12 +44,8 @@ SCRIPTS="${0%/*}/../../../scripts"
 # shellcheck source=scripts/lib/event_log.sh
 . "$SCRIPTS/lib/event_log.sh"
 what="bell session=$session window=$window ($name)"
-# A builtin from bash 5 on; 3.2 forks date.
 now=${EPOCHSECONDS:-$(date +%s)}
 
-# The verdict by the exit status, the evidence on stdout either way:
-# "ttys002 focused, input 3s ago; ...". An assignment, so the status is the
-# script's.
 rc=0
 evidence=$("$SCRIPTS/tmux_watched.sh" -S "$socket" session "$id") || rc=$?
 case $rc in
@@ -65,12 +59,11 @@ case $rc in
     ;;
   1)
     # "1!", as tmux writes #{session_alerts}: a bare "0" reads as false in a
-    # format's conditional, and window 0's marker never showed.
+    # format's conditional.
     tmux -S "$socket" set-option -t "$id" @bell "$window!" \; \
       set-option -t "$id" @bell_at "$now"
     event_log_note tmux_hooks "$what: unwatched ($evidence), marked"
     ;;
-  # Killed between its bell and this hook: nothing left to mark.
   2) event_log_note tmux_hooks "$what: session gone, not marked" ;;
   *)
     # tmux shows a run-shell that fails as "... returned 1" on the client.

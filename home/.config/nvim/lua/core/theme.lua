@@ -3,10 +3,8 @@
 -- the terminal. Read once, at start.
 
 -- Italics for comments and markdown *emphasis* only: gruvbox also slants every string by
--- default, so italic meant two unrelated things, and strings are common enough that much
--- of the code leaned (until 2026-11-13).
--- Its default contrast is the palette of Ghostty's Gruvbox Light/Dark. Gruvbox Material
--- was tried first on 2026-09-24 and looked off.
+-- default.
+-- Its default contrast is the palette of Ghostty's Gruvbox Light/Dark.
 local function gruvbox()
   require("gruvbox").setup({ italic = { strings = false, folds = false } })
 end

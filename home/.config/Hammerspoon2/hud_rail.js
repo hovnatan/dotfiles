@@ -13,7 +13,6 @@ const SYMBOL = Object.fromEntries(
   NAMES.map((name) => [name, symbols.draw('symbol:', name, symbolPt, sizes['tile-icon'])]),
 );
 
-// The symbol stands in where the app has no icon, or there is no app.
 const windowTile = ({ pane, key, name, bundle }, appearance) => ({
   id: pane,
   pane,
@@ -24,7 +23,6 @@ const windowTile = ({ pane, key, name, bundle }, appearance) => ({
 });
 
 function eyeBreakTile(eye) {
-  // The page draws a divider above a groupStart.
   const tile = { id: 'eye_breaks', pane: 'eye_breaks', key: 'b', symbol: SYMBOL.eye, groupStart: true };
   if (eye.stopped) {
     return { ...tile, title: 'Eye Break Stopped', sub: 'Reload Hammerspoon', badge: 'OFF', badgeTone: 'red' };
@@ -34,7 +32,6 @@ function eyeBreakTile(eye) {
   return { ...tile, title: 'Eye Break', badge: eye.title };
 }
 
-// `count` is null where the banners could not be read.
 function notificationsBadge(count) {
   if (count === null) return { badge: '?' };
   return count > 0 ? { badge: count, badgeTone: 'red' } : {};

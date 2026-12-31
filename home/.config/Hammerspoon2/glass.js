@@ -20,7 +20,6 @@ function start() {
     [],
     (code) => {
       helper = null;
-      // Started again by the next place().
       guarded(() => fail(`the glass helper ended (${code}): ${errors.trim()}`));
     },
     null,

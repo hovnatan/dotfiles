@@ -55,8 +55,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- the lines under test -----------------------------------------------------
-
 {
   grep -E '^set-option -g (@claude_pane|@agent_pane|@agent_fullscreen) ' "$CONF"
   sed -n '/^bind-key -n C-d /,/^}$/p' "$CONF"
@@ -68,8 +66,6 @@ if [ "$(wc -l <"$WORK/keys.conf")" -eq 14 ]; then
 else
   fail "keys.conf: expected 14 lines, got: $(cat "$WORK/keys.conf")"
 fi
-
-# --- the stand-ins ------------------------------------------------------------
 
 # standin.sh <alternate|normal> <bytes file>: the program in a window.
 # discard undef: a BSD terminal takes Ctrl-o for itself otherwise (it stops
@@ -86,8 +82,6 @@ EOF
 mkdir "$WORK/bin"
 find_copy_bash "$WORK"
 for name in claude 2.1.330 agy codex vim; do cp "$COPY_BASH" "$WORK/bin/$name"; done
-
-# --- the two servers ----------------------------------------------------------
 
 inner -f /dev/null new-session -d -s t -n holder -x 100 -y 12
 if inner source-file "$WORK/keys.conf" 2>"$WORK/out"; then
@@ -140,7 +134,6 @@ passed_on() {
   fi
 }
 
-# The search prompt is in the inner's bar, as the terminal shows it.
 prompted() { outer capture-pane -p | grep -qF '(search up)'; }
 
 # searched <window> <what>: tmux's own search opened, and the stand-in was
@@ -166,8 +159,6 @@ stand_in agy_classic agy normal
 stand_in codex_classic codex normal
 stand_in other vim alternate
 
-# --- prefix / -----------------------------------------------------------------
-
 press full C-b /
 searched full "a full-screen claude: prefix / is tmux's search, and claude is sent nothing"
 
@@ -179,8 +170,6 @@ searched classic "a claude on the normal screen: prefix / is tmux's search, its 
 
 press other C-b /
 searched other "another full-screen program: prefix / is tmux's search"
-
-# --- Ctrl-u and Ctrl-d --------------------------------------------------------
 
 press full C-u
 passed_on full "27 91 53 126" "a full-screen claude: Ctrl-u reaches it as PgUp"

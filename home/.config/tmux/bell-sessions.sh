@@ -39,14 +39,10 @@ bell_sessions() {
   list=$(tmux -S "$1" list-sessions \
     -F '#{session_id}|#{session_attached}|#{session_activity}|#{@bell_at}|#{E:@bell_held}|#{session_alerts}|#{session_windows}|#{session_name}') \
     || stop "tmux could not list the sessions of $1"
-  # Two sort keys ahead of each line, cut off again: 0 and when it rang, or
-  # 1 (2 with a client on it) and when it was used, negated for the latest
-  # first. -s: equal ones stay in tmux's order.
   while IFS='|' read -r id attached used at held alerts windows name; do
     [ "$id" != "$2" ] || held=$alerts
     window=''
     if [ -n "$held" ]; then
-      # "1!,3!" -> 1
       window=${held%%[!0-9]*}
       [ -n "$window" ] || stop "session $name holds '$held', which names no window"
       at=${at:-0}

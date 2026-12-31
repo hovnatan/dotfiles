@@ -1,9 +1,5 @@
 [Unit]
 Description=Ends what a closed Rex terminal left running (home/.config/rex/reap-listen.sh)
-# Beside the personal Rex server, and only then: started with it, through
-# the link `systemctl --user enable` makes in rex.service.wants, and stopped
-# with it. scripts/setup_user_symlinks.d/configs.sh enables it where the rex
-# package is installed.
 BindsTo=rex.service
 After=rex.service
 

@@ -126,8 +126,6 @@ type Kind = 'composer' | 'bridge' | 'sdk' | 'task-notification';
 const submit = ($: Parameters<TestBody>[0], text: string, kind: Kind = 'composer') =>
   $.prompt.submit({ text, wait: false, origin: { kind } });
 
-// typed($, clock, "..."): the prompt entered, then the moment after it, when
-// the check the mod left on a timer has run.
 const typed = async (
   $: Parameters<TestBody>[0],
   clock: ReturnType<typeof mock.clock>,

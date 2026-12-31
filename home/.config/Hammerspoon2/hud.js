@@ -2,15 +2,6 @@
 // pointer (so a middle click and a left click with no movement flip windows), or by key
 // centered on the focused screen (cmd_tab.js: Left Command and the switch keys):
 //
-//   [ Rex              ]   [   current window                 ]
-//   [ Chrome           ]   [ > * previous window (click here) ]
-//   [ All Windows      ]   [   older window                   ]
-//   [ Eye Break    12m ]   [                                  ]
-//   [ Microphone  live ]   [                                  ]
-//   [ Clear notif    2 ]   [                                  ]
-//   [ Shortcuts        ]   [                                  ]
-//     Thu 10 Dec  14:32    [                                  ]
-//
 //   plain middle click     opens it on the button's up, or closes it
 //   Option + middle click  a native middle click for the app (a link in a new tab, a paste)
 //   any other modifiers    unchanged
@@ -59,8 +50,6 @@ const view = panel.create({
     cancel: () => view.close('cancelled'),
     run: ({ id }) => runAction(id),
     pick: ({ pane, id }) => pickRow(pane, id),
-    // The answer to commitSwitch(): a window comes forward; a row of any other pane is not
-    // run by letting go of a key.
     commit({ pane, id }) {
       if (WINDOW_PANES.has(pane) && id) pickWindow(id);
       else view.close(`switch over nothing (pane ${pane}, id ${id})`);
@@ -95,7 +84,6 @@ function runAction(id) {
   guarded(ACTIONS[id]);
 }
 
-// Closes for the window `id`, which comes forward; returns whether it did.
 const pickWindow = (id) => view.pick(`picked window ${id}`, windows.focus, Number(id));
 
 function pickRow(pane, id) {
@@ -110,7 +98,6 @@ function pickRow(pane, id) {
 
 const identity = (app) => (app ? { bundle: app.bundleID, name: app.name } : null);
 
-// With its pre-selected row under `point`, or with none centered on the focused screen.
 function frameAt(point, payload) {
   // The HUD floats above the Dock, whose strip a screen's `frame` leaves out.
   if (!point) return panel.centered(panel.focusedScreen().fullFrame, WIDTH, HEIGHT);
@@ -138,8 +125,7 @@ function openAt(point, target) {
   showPayload(content.build({ app, windows: windows.all() }).payload, app, point);
 }
 
-// The app under `point`; null where nothing is. Asked for 0.2 s at most, for a hung app
-// not to hold the button up.
+// Asked for 0.2 s at most, for a hung app not to hold the button up.
 function appAt(point) {
   const usual = hs.accessibilityTimeout;
   hs.accessibilityTimeout = 0.2;
@@ -151,12 +137,9 @@ function appAt(point) {
   }
 }
 
-// The middle button's gesture under way: null, 'open' or 'close' on its up, or 'native'
-// for one passed on without its Option.
 let gesture = null;
 let target = null;
 
-// Each returns whether to swallow the event.
 const onButton = {
   [TYPES.otherMouseDown](event) {
     gesture = null;
@@ -234,15 +217,12 @@ module.exports = {
   isOpen: view.isOpen,
   close: view.close,
 
-  // The rest is for cmd_tab.js.
   toggle(why) {
     if (view.isOpen()) view.close(why);
     else openAt(null);
   },
   pickWindow,
-  // The app a switch starts from, { bundle, name }: the one the HUD is over, when it is up.
   appInFront: () => identity(panel.appInFront()),
-  // `fn` is called whenever the HUD closes, whatever closed it.
   onClose(fn) {
     onClosed = fn;
   },
@@ -259,6 +239,5 @@ module.exports = {
   },
   stepSwitch: (delta) => view.call('moveSelection', delta),
   commitSwitch: () => view.call('commit'),
-  // The switch is over on the page, which turns to Search on its pane.
   startSearch: () => view.call('startSearch'),
 };

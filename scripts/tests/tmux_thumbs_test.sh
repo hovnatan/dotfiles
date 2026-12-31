@@ -86,7 +86,6 @@ until_ok 5 attached || fail "the client never attached"
 pane_ready() { t capture-pane -p -t %0 | grep -qF "$SHA"; }
 until_ok 5 pane_ready || fail "pane never printed its test lines"
 
-# Lowercase 'a': pastes the nearest match (the SHA) at the cursor.
 press '\001f'
 if until_ok 5 thumbs_up; then
   sleep 0.2

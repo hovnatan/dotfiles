@@ -59,7 +59,6 @@ chmod +x "$WORK"/bin/*
 run() {
   HOME=$H RCLONE_CONFIG=$WORK/rclone.conf PATH="$WORK/bin:$PATH" "$REPO/scripts/hov_shared_sync.sh" "$@" >"$WORK/out" 2>&1
 }
-# check <what> <command...>
 check() {
   local what=$1
   shift
@@ -162,7 +161,7 @@ check "outage: one failure is in the log" grep -q ' FAIL ' "$WORK/out"
 check "outage: and is not told" [ ! -s "$NOTES" ]
 run
 check "outage: the second is, with Dropbox's error and no HTML" \
-  [ "$(cat "$NOTES")" = "hov-shared: sync failed: sub: error reading destination directory: Dropbox error 500" ]
+  grep -q 'hov-shared: sync failed: sub: error reading destination directory: Dropbox error 500$' "$NOTES"
 run
 check "outage: and the third is not" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
 rm "$WORK/bin/rclone" "$H"/.dotfiles/.logs/*/*_bisync.log

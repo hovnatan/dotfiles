@@ -13,7 +13,7 @@ const dueColor = (due) => theme.pillFill(dueTone(due));
 
 // On every Space, over full-screen apps. A canvas that comes down is destroyed, never kept
 // hidden: macOS leaves a hidden window on Desktop 1 alone once a full-screen Space is
-// removed, and shown again it is drawn over no full-screen app (seen 2026-11-20).
+// removed, and shown again it is drawn over no full-screen app.
 const ON_TOP = ['canJoinAllSpaces', 'stationary', 'fullScreenAuxiliary'];
 
 const fill = (fillColor, extra = {}) => ({ type: 'rectangle', action: 'fill', fillColor, ...extra });
@@ -33,10 +33,6 @@ const centered = (text, textSize, textColor, frame, extra = {}) => ({
 //       (    +29m    |   29 minutes overdue,
 //       (     3m     |   and no key or mouse for 3 of them, once that is a minute
 //        +-----------|
-//
-// It grows with each minute the break is overdue, about its middle, from what its lines
-// need to MAX_SHARE of the screen: h more every DOUBLES_IN minutes.
-//   +0m  30 (45 with the idle line)    +5m  60    +20m  150    +1h  390, or the share
 const TAB = theme.edgeTab;
 const DOUBLES_IN = 5;
 const MAX_SHARE = 1 / 3;
@@ -112,8 +108,8 @@ const COUNT = 2;
 
 function create(cfg, act) {
   let tab = null;
-  let tabShown = null; // what is drawn on it, to draw only what changed
-  let screens = null; // { long, canvases, esc } while a break is up
+  let tabShown = null;
+  let screens = null; // { long, canvases, esc }
 
   const newCanvas = (frame, level) => hs.canvas.create(frame).level(level).behaviorList(ON_TOP).clickActivating(false);
 
@@ -148,11 +144,6 @@ function create(cfg, act) {
     tabShown = drawn;
   }
 
-  // One canvas per screen, taking its clicks; the keyboard stays with the app in front, but
-  // for Esc. Whatever part of it is up, an error included, this takes down.
-  //
-  // The display is not kept awake under it: a long break outlasts its sleep timer, and the
-  // Mac should lock with nobody at it.
   function closeBreakScreen() {
     const { canvases, esc } = screens ?? { canvases: [] };
     screens = null;
@@ -160,6 +151,8 @@ function create(cfg, act) {
     esc?.destroy();
   }
 
+  // The display is not kept awake under it: a long break outlasts its sleep timer, and the
+  // Mac should lock with nobody at it.
   function openBreakScreen(long) {
     screens = { long, canvases: [], esc: hs.hotkey.bind([], 'escape', act.closeBreak, null, null) };
     for (const screen of hs.screen.all()) {
@@ -175,7 +168,6 @@ function create(cfg, act) {
     }
   }
 
-  // "17" for the short break, "9:32" for the long one.
   const count = ({ remaining, long }) =>
     long ? `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}` : String(remaining);
 

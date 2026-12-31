@@ -16,7 +16,6 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 . "$REPO/scripts/lib/event_log.sh"
 
-# Keep the log in the checkout; an installed ~/.dotfiles is not required.
 EVENT_LOG_ROOT="$REPO/.logs"
 event_log_start scantailor_boxes_test --no-prune
 log "regression log: $EVENT_LOG_FILE"

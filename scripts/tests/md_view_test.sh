@@ -93,7 +93,6 @@ MD
 one=$WORK/md_view$WORK/notes/one.html
 two=$WORK/md_view$WORK/notes/two.html
 
-# run <arguments>: md_view.sh with them, its output and its calls kept for shown.
 run() {
   rm -f "$CALLS"
   "$SKILL/md_view.sh" "$@" >"$WORK/printed" 2>"$WORK/err"
@@ -102,11 +101,9 @@ run() {
 }
 calls() { cat "$CALLS" 2>/dev/null; }
 shown() { echo "exit $status, printed: $(cat "$WORK/printed"), calls: $(calls), stderr: $(cat "$WORK/err")"; }
-# has <file> <what> <fixed string>: the file holds the string.
 has() {
   if grep -qF -- "$3" "$1"; then pass "$2"; else fail "$2: no '$3' in $1"; fi
 }
-# lacks <file> <what> <fixed string>
 lacks() {
   if grep -qF -- "$3" "$1"; then fail "$2: '$3' in $1"; else pass "$2"; fi
 }

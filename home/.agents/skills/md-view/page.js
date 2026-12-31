@@ -1,14 +1,12 @@
 // page.js -- the script of md_view.sh's page, which pandoc embeds into it: the folds' keys, the help, and the
 // sorting of a table by a column. What a section or a table is was decided by fold.lua; this only shows it.
 
-// A cell counts as the number it starts with ("73 s / 821 s", "3/3", "$1,200.50"), else as its text.
 function cellValue(text) {
   const trimmed = text.trim();
   const m = trimmed.replace(/(\d),(?=\d{3})/g, '$1').match(/^[$€£]?\s*(-?\d+(\.\d+)?)/);
   return { text: trimmed, number: m ? Number.parseFloat(m[1]) : null };
 }
 
-// Cells with no number go last whichever way the numbers run (sign 1 up, -1 down).
 function compare(a, b, sign) {
   if ((a.number === null) !== (b.number === null)) return a.number === null ? 1 : -1;
   if (a.number !== null && a.number !== b.number) return sign * (a.number - b.number);
@@ -17,9 +15,6 @@ function compare(a, b, sign) {
 
 const SIGN = { ascending: 1, descending: -1 };
 
-// The column a table's written order follows, when one does: { column, direction }. A column counts when its
-// cells never step back and step forward at least three times, which a short table's columns do too often by
-// chance to be believed. The one with the most steps is it, the leftmost of equals.
 function orderedColumn(columns) {
   let best = null;
   columns.forEach((values, column) => {
@@ -36,8 +31,6 @@ function orderedColumn(columns) {
   return best && { column: best.column, direction: best.direction };
 }
 
-// A click on a heading: up, down, then as written (null). The written order's own column has the first two
-// only, since one of them is the written order.
 function nextSort(now, isHome) {
   if (now === 'ascending') return 'descending';
   return now === 'descending' && !isHome ? null : 'ascending';
@@ -47,7 +40,6 @@ function initPage(document, window) {
   const folds = [...document.querySelectorAll('details.fold')];
   const max = Math.max(0, ...folds.map((d) => +d.dataset.level));
   const help = document.querySelector('.help-popup');
-  // level is nvim's 'foldlevel': folds deeper than it are closed. hover is the fold za and its kin act on.
   let level = 0;
   let hover = null;
   let pending = false;
@@ -70,15 +62,12 @@ function initPage(document, window) {
       for (const d of hover.querySelectorAll('details.fold')) d.open = true;
     }
   };
-  // A link to "#section" opens the folds its target is in.
   const reveal = () => {
     const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
     for (let e = target; e; e = e.parentElement) if (e.matches('details.fold')) e.open = true;
     target?.scrollIntoView();
   };
 
-  // Each table's rows as written, and the column that order follows, which carries the mark until another
-  // column is sorted by.
   const tables = new WeakMap();
   const mark = (table, column, direction) => {
     for (const th of table.tHead.rows[0].cells) th.removeAttribute('aria-sort');

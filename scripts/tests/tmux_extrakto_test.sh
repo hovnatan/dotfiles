@@ -65,7 +65,6 @@ trap cleanup EXIT
 mkdir -p "$H/.dotfiles"
 ln -s "$REPO/home" "$H/.dotfiles/home"
 t() { env -i HOME="$H" PATH="$SERVER_PATH" TERM=xterm-256color "$TMUX_BIN" -S "$SOCK" "$@"; }
-# cursor_line: pane %1's line under its cursor, trailing blanks cut
 cursor_line() {
   local y
   y=$(t display-message -p -t %1 '#{cursor_y}')
@@ -73,7 +72,7 @@ cursor_line() {
 }
 line_is() { [ "$(cursor_line)" = "$1" ]; }
 # The test's picker runs fzf by this path, to tell it from a picker open in
-# a live session: beside one, every pick here waited for that one to close.
+# a live session.
 FZF="$WORK/fzf"
 ln -s "$(command -v fzf)" "$FZF"
 fzf_gone() { ! pgrep -f "$FZF --multi --print-query" >/dev/null; }
@@ -115,17 +114,11 @@ else
   fail "extrakto not loaded: $(cat "$WORK/extrakto.conf" "$WORK/out")"
 fi
 
-# --- the client -------------------------------------------------------------------
-
-# A 120x40 terminal on a, sent each line written to the fifo as the keys it
-# spells.
 mkfifo "$WORK/keys"
 python3 "$PTY_CLIENT" "$TMUX_BIN" "$SOCK" "$H" a --keys "$WORK/keys" --path "$SERVER_PATH" --size 40x120 &
 client=$!
 attached() { [ -n "$(t list-clients -F x)" ]; }
 until_ok 5 attached || fail "the client never attached"
-
-# --- insert and copy --------------------------------------------------------------
 
 if pick reconc '\r'; then
   until_ok 5 line_is reconcile_ledger.py \
@@ -144,8 +137,6 @@ if pick alpha '\t'; then
 else
   fail "no extrakto fzf for the copy"
 fi
-
-# --- the areas ----------------------------------------------------------------------
 
 held=reconcile_ledger.py
 # offered <what> <query> <word> [area...]: the word is inserted after cycling

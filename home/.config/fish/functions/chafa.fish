@@ -10,8 +10,7 @@
 #
 # Slow to appear over ssh: chafa sends raw pixels, ~25 MB for a full-pane
 # screenshot, and the prompt returns long before they reach the terminal
-# (compression requested upstream: hpjansson/chafa#356). Probing is not the
-# cost - tmux answers chafa's queries itself, 57 ms per run with or without.
+# (compression requested upstream: hpjansson/chafa#356).
 function chafa --wraps chafa --description 'chafa, with Kitty graphics through tmux'
     if set -q TMUX; and string match -qr 'ghostty|kitty' -- (tmux display-message -p '#{client_termname}')
         command chafa -f kitty --passthrough tmux $argv

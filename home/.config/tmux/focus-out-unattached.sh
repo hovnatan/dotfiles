@@ -24,13 +24,7 @@ fi
 
 # Which panes run Claude Code is keys.conf's @claude_pane, true for a pane
 # with claude in the foreground. A suspended claude is not one: send-keys
-# writes into the tty, so the escape would land on the shell's prompt. Without
-# the option the sweep would match nothing and say nothing.
-#
-# What was sent is logged with the other tmux hooks, one line per sweep that
-# sent anything: this is the other half of "why was I not notified", the
-# focus Claude Code itself believes in.
-#   2026-09-30T14:07:07Z synthetic focus-out to %0 (claude) %2 (backend): no client attached
+# writes into the tty, so the escape would land on the shell's prompt.
 [ -n "$(tmux -S "$socket" show-options -gqv @claude_pane)" ] || {
   echo "focus-out-unattached.sh: @claude_pane is not set on the tmux server at $socket: load home/.config/tmux/tmux.conf there" >&2
   exit 1

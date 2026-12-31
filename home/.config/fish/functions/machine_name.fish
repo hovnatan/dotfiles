@@ -1,10 +1,7 @@
 function machine_name --description 'Short name of this machine, as the prompt shows it'
-    # The rule of scripts/machine_name.sh, which says what the file is for:
-    # the one line of ~/.config/dotfiles/machine-name ("mbp"), else the host
-    # name up to its first dot ("vm.internal" -> "vm"). Read here with
-    # builtins, not by running that script: the prompt asks at every line.
-    # Until 2026-11-18 the name was a universal variable, fish_prompt_host,
-    # which no other program could read.
+    # The rule of scripts/machine_name.sh, which says what the file is for.
+    # Read here with builtins, not by running that script: the prompt asks at
+    # every line.
     #
     # Not the builtin prompt_hostname: its `string replace` exits 1 when there
     # is no dot to strip ("vm"), which reads as a failure to any caller that

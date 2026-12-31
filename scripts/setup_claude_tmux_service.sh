@@ -23,8 +23,6 @@ fi
 
 mkdir -p ~/.config/systemd/user
 ln -sfn ~/.dotfiles/home/.config/systemd/user/claude-tmux.service ~/.config/systemd/user/claude-tmux.service
-# Config files from earlier versions of this service; everything is
-# hardcoded now.
 rm -f ~/.config/claude-tmux.env ~/.config/claude-tmux.conf
 
 # Without lingering, the user manager only runs while you are logged in, so the

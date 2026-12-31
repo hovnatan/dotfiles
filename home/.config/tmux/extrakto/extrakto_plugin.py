@@ -2,7 +2,7 @@
 """Tmux popup picker for words, paths, URLs, and lines via fzf."""
 
 # MIT LICENSE sits beside this file; os.path/open kept over pathlib (~15 ms import).
-# ruff: noqa: CPY001, PTH118, PTH120, PTH123
+# ruff: noqa: PTH118, PTH120, PTH123
 
 import os
 import re
