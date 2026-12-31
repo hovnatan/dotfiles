@@ -35,6 +35,8 @@ const TWO_SLIPS = JSON.stringify([
   },
 ]);
 const PROMPT = 'would it better to push the branch with fix?';
+const SLIPS_SHOWN =
+  '"would it better" -> "would it be better" (missing "be"); "with fix" -> "with the fix" (missing article)';
 
 const FILE = '/data/4f1c9a2e-0000.md';
 const SHARED = '/home/me/hov-shared';
@@ -49,8 +51,9 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
   const blocks: string[] = [];
   const copies: string[][] = [];
   const clock = mock.clock(on, { now: 1_000_000 });
+  const session = { id: '4f1c9a2e-0000' };
 
-  on('session.id', () => ({ value: '4f1c9a2e-0000' }));
+  on('session.id', () => ({ value: session.id }));
   on('session.cwd', () => ({ value: '/work/backend' }));
   on('session.start', (_, e) => ({ cwd: e.cwd }));
   on('command.register', (_, e) => {
@@ -80,10 +83,10 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
 
       return { value: { ...RAN, stdout: JSON.stringify({ block_ids: [block] }) } };
     }
-    if (script === 'rex' && e.argv[1] === 'block' && e.argv[2] === 'close') {
+    if (script === 'rex' && e.argv[1] === 'block' && (e.argv[2] === 'close' || e.argv[2] === 'inspect')) {
       const at = blocks.indexOf(e.argv[3] ?? '');
       if (at === -1) return { value: { ...RAN, exitCode: 3, stderr: 'not found' } };
-      blocks.splice(at, 1);
+      if (e.argv[2] === 'close') blocks.splice(at, 1);
 
       return { value: RAN };
     }
@@ -115,10 +118,13 @@ const engine = (on: Parameters<TestBody>[1], how: Engine = {}) => {
 
     return { value: undefined };
   });
-  return { asked, toasts, logged, files, registered, splits, blocks, copies, clock };
+  return { asked, toasts, logged, files, registered, splits, blocks, copies, clock, session };
 };
 
 type Kind = 'composer' | 'bridge' | 'sdk' | 'task-notification';
+
+const submit = ($: Parameters<TestBody>[0], text: string, kind: Kind = 'composer') =>
+  $.prompt.submit({ text, wait: false, origin: { kind } });
 
 // typed($, clock, "..."): the prompt entered, then the moment after it, when
 // the check the mod left on a timer has run.
@@ -128,7 +134,7 @@ const typed = async (
   text: string,
   kind: Kind = 'composer',
 ) => {
-  const entered = await $.prompt.submit({ text, wait: false, origin: { kind } });
+  const entered = await submit($, text, kind);
   await clock.advance(1);
 
   return entered;
@@ -142,8 +148,8 @@ const grammar = ($: Parameters<TestBody>[0]) =>
     presentation: { isFullscreen: false, columns: 80 },
   });
 
-test('slips are a toast, logged, and explained in the file of the session', async ($, on) => {
-  const { asked, logged, files, splits, toasts, clock } = engine(on, { answer: TWO_SLIPS });
+test('slips are logged, and explained in the file of the session', async ($, on) => {
+  const { asked, logged, files, clock } = engine(on, { answer: TWO_SLIPS });
 
   expect(await typed($, clock, PROMPT)).toEqual({ text: PROMPT });
 
@@ -151,13 +157,7 @@ test('slips are a toast, logged, and explained in the file of the session', asyn
   expect(asked[0]?.model).toBe('opus');
   expect(asked[0]?.prompt).toBe(`<message>\n${PROMPT}\n</message>`);
   expect(asked[0]?.system).toContain('JSON array');
-  expect(splits).toEqual([]);
-  expect(toasts).toEqual([
-    '"would it better" -> "would it be better" (missing "be"); "with fix" -> "with the fix" (missing article)',
-  ]);
-  expect(logged).toEqual([
-    'backend 4f1c9a2e 2 slips: "would it better" -> "would it be better" (missing "be"); "with fix" -> "with the fix" (missing article)',
-  ]);
+  expect(logged).toEqual([`backend 4f1c9a2e 2 slips: ${SLIPS_SHOWN}`]);
 
   expect(Object.keys(files)).toEqual([FILE]);
   expect(files[FILE]).toMatch(/^# \d{4}-\d\d-\d\d \d\d:\d\d would it better to push the branch with fix\?\n\n/);
@@ -175,7 +175,7 @@ An adjective such as "better" needs the verb "be" in front of it.
 test('the prompt enters before its check is asked for', async ($, on) => {
   const { asked, clock } = engine(on, { answer: TWO_SLIPS });
 
-  await $.prompt.submit({ text: PROMPT, wait: false, origin: { kind: 'composer' } });
+  await submit($, PROMPT);
   expect(asked).toHaveLength(0);
 
   await clock.advance(1);
@@ -183,12 +183,13 @@ test('the prompt enters before its check is asked for', async ($, on) => {
 });
 
 test('a clean prompt is logged and left out of the file', async ($, on) => {
-  const { logged, files, clock } = engine(on);
+  const { logged, files, splits, clock } = engine(on);
 
   await typed($, clock, 'can you run the tests again?');
 
   expect(logged).toEqual(['backend 4f1c9a2e clean']);
   expect(files).toEqual({});
+  expect(splits).toEqual([]);
 });
 
 test('a later prompt goes after the ones before it', async ($, on) => {
@@ -220,7 +221,7 @@ test('nothing is copied on a machine without the shared folder, and nothing said
   await typed($, clock, PROMPT);
 
   expect(copies).toEqual([]);
-  expect(toasts).toHaveLength(1);
+  expect(toasts).toEqual([]);
 });
 
 test('a clean prompt copies nothing', async ($, on) => {
@@ -335,11 +336,89 @@ test('/grammar opens the file in a Rex pane, and closes the pane when it is open
   expect(files).toEqual({ [FILE]: '' });
   expect(splits).toHaveLength(1);
   expect(splits[0]?.join(' ')).toContain('rex split -b block:claude --split=right');
-  expect(splits[0]).toContain('--focus');
+  expect(splits[0]).toContain('--focus=true');
   expect(splits[0]?.at(-1)).toBe(FILE);
 
   expect(await grammar($)).toEqual({ text: 'Grammar pane closed.', isTextDisplayOnly: true });
   expect(blocks).toEqual([]);
+});
+
+test('slips open the pane on their file, the focus left where I type', async ($, on) => {
+  const { splits, clock } = engine(on, { answer: TWO_SLIPS });
+
+  await typed($, clock, PROMPT);
+
+  expect(splits).toHaveLength(1);
+  expect(splits[0]?.join(' ')).toContain('rex split -b block:claude --split=right');
+  expect(splits[0]).toContain('--focus=false');
+  expect(splits[0]?.at(-1)).toBe(FILE);
+  expect((await grammar($)).text).toBe('Grammar pane closed.');
+});
+
+test('slips leave an open pane as it is, whichever opened it', async ($, on) => {
+  const { splits, toasts, clock } = engine(on, { answer: TWO_SLIPS });
+
+  await grammar($);
+  await typed($, clock, PROMPT);
+  await typed($, clock, PROMPT);
+
+  expect(splits).toHaveLength(1);
+  expect(toasts).toEqual([]);
+});
+
+test('two checks that end together open one pane', async ($, on) => {
+  const { splits, clock } = engine(on, { answer: TWO_SLIPS });
+
+  await submit($, PROMPT);
+  await submit($, PROMPT);
+  await clock.advance(1);
+
+  expect(splits).toHaveLength(1);
+});
+
+test('slips open the pane again after I closed it', async ($, on) => {
+  const { blocks, clock } = engine(on, { answer: TWO_SLIPS });
+
+  await typed($, clock, PROMPT);
+  await grammar($);
+  await typed($, clock, PROMPT);
+  expect(blocks).toEqual(['block:2']);
+
+  blocks.length = 0;
+  await typed($, clock, PROMPT);
+  expect(blocks).toEqual(['block:3']);
+});
+
+test('slips of a session I have cleared are a toast, and open no pane', async ($, on) => {
+  const { files, splits, toasts, session, clock } = engine(on, { answer: TWO_SLIPS });
+
+  await submit($, PROMPT);
+  session.id = '9b2d7c10-0000';
+  await clock.advance(1);
+
+  expect(Object.keys(files)).toEqual([FILE]);
+  expect(splits).toEqual([]);
+  expect(toasts).toEqual([SLIPS_SHOWN]);
+});
+
+test('outside Rex slips are a toast', async ($, on) => {
+  const { splits, toasts, clock } = engine(on, { answer: TWO_SLIPS, outsideRex: true });
+
+  await typed($, clock, PROMPT);
+
+  expect(splits).toEqual([]);
+  expect(toasts).toEqual([SLIPS_SHOWN]);
+});
+
+test('a Rex that fails is said on screen and logged, and the slips are still shared', async ($, on) => {
+  const { files, toasts, logged, copies, clock } = engine(on, { answer: TWO_SLIPS, rexFails: true, shared: true });
+
+  await typed($, clock, PROMPT);
+
+  expect(toasts).toEqual(['grammar pane not opened: rex exited with 1: no server', SLIPS_SHOWN]);
+  expect(logged.at(-1)).toBe('backend 4f1c9a2e PANE NOT OPENED, rex exited with 1: no server');
+  expect(files[FILE]).toContain('## with fix -> with the fix');
+  expect(copies).toHaveLength(1);
 });
 
 test('/grammar runs at once while Claude works, not from the queue', async ($, on) => {

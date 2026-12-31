@@ -1,23 +1,25 @@
 // prompt-grammar -- checks the grammar, punctuation and phrasing of each prompt
-// I type, shows the slips in a toast and keeps them in a file per session.
+// I type, shows the slips in a Rex pane and keeps them in a file per session.
 //
 //   prompt typed --> prompt.submit: the prompt goes on as typed, at once
 //                        |
 //                        v  (a timer: the check never holds the prompt)
 //                    Opus: [{ wrong, fixed, why, explain, examples }]
 //                        |
-//                        +--> a toast
 //                        +--> <plugin data>/<session id>.md, each slip
 //                        |    explained, with two examples
 //                        |        |
 //                        |        v  (where this machine has ~/hov-shared)
 //                        |    ~/hov-shared/grammar/<machine>/
+//                        +--> a Rex pane on that file, unless one is open;
+//                        |    a toast where there is no pane (outside Rex)
 //                        +--> event_log_note.sh: "<folder> <id> 2 slips: ..."
 //
-// /grammar opens that file in nvim (pane.lua) in a Rex pane on the right, and
-// closes the pane when it is open; nothing opens it unasked. It closes with
-// the session, /clear included. The command runs at once, mid-turn too. The
-// files stay, to study later.
+// The pane is nvim (pane.lua), on the right. Slips open it without the focus:
+// they come seconds after the prompt, when I may be typing the next one.
+// /grammar opens it with the focus, and closes it when it is open; the next
+// slips open it again. It closes with the session, /clear included. The
+// command runs at once, mid-turn too. The files stay, to study later.
 //
 // Loaded by CLAUDE_CODE_PLUGIN_DIRS in home/.claude/settings.json. Each check
 // is a line in ~/.dotfiles/.logs/*_claude_prompt_grammar/events.log.
@@ -218,17 +220,34 @@ const logLine = (outcome: Outcome): string => {
   return `${slips.length} ${slips.length === 1 ? 'slip' : 'slips'}: ${slips.map(shown).join('; ')}`;
 };
 
+// Two checks can end together, or one beside /grammar: each finds the pane as
+// the one before left it, so none opens a second.
+let lastPaneWork: Promise<unknown> = Promise.resolve();
+
+const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+  const mine = lastPaneWork.then(work, work);
+  lastPaneWork = mine;
+
+  return mine;
+};
+
 const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   // A call the engine refuses to send (a model not allowed here) rejects.
   const outcome = await judged($, prompt).catch((err): Outcome => ({ status: 'failed', why: words(err) }));
 
   if (outcome.status === 'failed') toast($, `prompt not checked: ${outcome.why}`);
-  if (outcome.status === 'slips') toast($, outcome.slips.map(shown).join('; '));
 
   await note($, prompt.session, logLine(outcome));
 
   if (outcome.status === 'slips') {
     await append($, await fileOf($, prompt.session), entry(prompt, outcome.slips));
+    const isInPane = await inTurn(() => showSlips($, prompt.session)).catch(async (err) => {
+      toast($, `grammar pane not opened: ${words(err)}`);
+      await note($, prompt.session, `PANE NOT OPENED, ${words(err)}`);
+
+      return false;
+    });
+    if (!isInPane) toast($, outcome.slips.map(shown).join('; '));
     await share($).catch(async (err) => {
       toast($, `slips not shared: ${words(err)}`);
       await note($, prompt.session, `NOT SHARED, ${words(err)}`);
@@ -236,25 +255,28 @@ const check = async ($: EngineInterface, prompt: Prompt): Promise<void> => {
   }
 };
 
-// Whether one was there to close: I may have quit nvim myself.
-const closePane = async ($: EngineInterface): Promise<boolean> => {
+// Whether the pane was there: I may have quit nvim myself.
+const onPane = async ($: EngineInterface, action: 'inspect' | 'close'): Promise<boolean> => {
   const block = await read($, pane);
   if (block === null) return false;
 
-  const ran = await $.process.run(['rex', 'block', 'close', block]);
+  const ran = await $.process.run(['rex', 'block', action, block]);
   if (ran.exitCode !== 0 && ran.exitCode !== REX_NOT_FOUND) {
-    throw new Error(`rex block close exited with ${ran.exitCode}: ${ran.stderr.trim()}`);
+    throw new Error(`rex block ${action} exited with ${ran.exitCode}: ${ran.stderr.trim()}`);
   }
-  await update($, pane, () => null);
 
   return ran.exitCode === 0;
 };
 
-const openPane = async ($: EngineInterface, beside: string, file: string): Promise<void> => {
-  // nvim watches only a file that was there when it opened it.
-  await append($, file, '');
+const closePane = async ($: EngineInterface): Promise<boolean> => {
+  const wasOpen = await onPane($, 'close');
+  await update($, pane, () => null);
 
-  const where = ['-b', beside, '--split=right', `--ratio=${PANE_WIDTH}`, '--focus', '--label=Grammar'];
+  return wasOpen;
+};
+
+const openPane = async ($: EngineInterface, beside: string, file: string, isFocused: boolean): Promise<void> => {
+  const where = ['-b', beside, '--split=right', `--ratio=${PANE_WIDTH}`, `--focus=${isFocused}`, '--label=Grammar'];
   const nvim = ['nvim', '-n', '-R', '-S', `${$.plugin.root}/pane.lua`, file];
   const made = JSON.parse(await run($, ['rex', 'split', ...where, '--json', '--', ...nvim])) as { block_ids: string[] };
   const block = made.block_ids[0];
@@ -263,13 +285,25 @@ const openPane = async ($: EngineInterface, beside: string, file: string): Promi
   await update($, pane, () => block);
 };
 
+// Whether a pane shows them.
+const showSlips = async ($: EngineInterface, session: string): Promise<boolean> => {
+  const beside = await $.env.get('REX_BLOCK');
+  // A /clear since the prompt closed that session's pane: it stays closed.
+  if (!beside || session !== (await $.session.id())) return false;
+  if (!(await onPane($, 'inspect'))) await openPane($, beside, await fileOf($, session), false);
+
+  return true;
+};
+
 const toggle = async ($: EngineInterface): Promise<string> => {
   if (await closePane($)) return 'Grammar pane closed.';
 
   const file = await fileOf($, await $.session.id());
   const beside = await $.env.get('REX_BLOCK');
   if (!beside) return `Not in a Rex pane, so none was opened. The slips of this session go to ${file}`;
-  await openPane($, beside, file);
+  // nvim watches only a file that was there when it opened it.
+  await append($, file, '');
+  await openPane($, beside, file, true);
 
   return 'Grammar pane opened.';
 };
@@ -286,12 +320,12 @@ export const register: Register = (on) => {
   });
 
   on('command.run', { command: 'grammar' }, async ($) => ({
-    text: await toggle($).catch((err) => `Grammar pane: ${words(err)}`),
+    text: await inTurn(() => toggle($)).catch((err) => `Grammar pane: ${words(err)}`),
     isTextDisplayOnly: true as const,
   }));
 
   on('session.end', async ($, e, next) => {
-    await closePane($);
+    await inTurn(() => closePane($));
 
     return next(e);
   });

@@ -1,4 +1,4 @@
--- The Rex pane of /grammar: nvim on the session's slips, following the file's end the way
+-- The Rex pane on the slips: nvim on the session's file, following the file's end the way
 -- tail -f does until the cursor is moved up. 'autoread' brings the new text in.
 vim.opt_local.spell = false
 vim.opt_local.foldenable = false
