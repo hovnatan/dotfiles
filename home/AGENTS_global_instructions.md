@@ -37,18 +37,21 @@ it predates your change and is unrelated to it, and tell me what you fixed.
 If a fix is too large to fold in, say so and leave a note - do not step
 around it silently.
 
-# Cruft: tell me when you see it
+# Cruft: clear it where you work, tell me of the rest
 
 When the work takes you past something that costs more than it gives, say
 so: machinery bigger than the job it does, a mechanism whose benefit is
 doubtful, two things doing one job, a design that fights the tool it sits
 on, a leftover from an approach since dropped, a rule or script nothing
-uses. One line each at the end of your reply: what it is, what it costs, and
-whether it can simply go or what simpler thing would replace it. Only what
-you would cut or simplify if it were yours, not matters of taste. This holds
-for what you built earlier in the session as much as for what you found.
-Report what you came across; do not go hunting for it, and do not remove it
-unless I ask.
+uses. Only what you would cut or simplify if it were yours, not matters of
+taste, and only what you came across: do not go hunting for it. This holds for
+what you built earlier in the session as much as for what you found.
+
+In a file the task already changes, clear it as part of the task when behaviour
+stays the same, and tell me what went. Leave the rest in place and list it at
+the end of your reply, one line each: what it is, what it costs, what would
+replace it, and your verdict, "worth doing" or "leave". Give what a review
+skipped the same verdict.
 
 # Design decisions: list the ones I did not make
 
@@ -63,11 +66,10 @@ instructions already decide. When there were none, leave the list out.
 # Code comments: few, and only the why
 
 Leave code uncommented unless a reader would get it wrong without one: a
-constraint the code cannot show, a workaround and what it works around. No
-restating the code and no history of how it got there - that is the commit
-message, and a decision worth keeping is an ADR. Do not match a file's
-heavier commenting when you edit it; fix or delete a comment your change
-makes untrue.
+constraint the code cannot show, or a workaround and what it works around.
+Before you commit a diff that adds comments, have the `pstack:comment-sicko`
+agent review that diff, keeping usage headers; without that agent, reread the
+added comments against this rule.
 
 # Layer boundaries: no new punched holes
 
