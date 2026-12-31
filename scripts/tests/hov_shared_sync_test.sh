@@ -9,6 +9,8 @@
 #   sync       a new, a changed and a deleted file, each way
 #   conflict   a file changed on both sides is kept twice
 #   overlap    a sync that finds another running leaves, which is no failure
+#   outage     Dropbox answers with its error page: one failed sync is not told,
+#              the second is, by the page's title, not its HTML
 #   deletions  most files gone on one side: stopped, the other side keeps
 #              them, one notification; "syncing again" once it is mended;
 #              `force` lets the deletions through
@@ -112,8 +114,7 @@ check "setup: tries again where a file changed under it" run setup
 check "setup: it had failed once" grep -q ' FAIL ' "$WORK/out"
 rm "$WORK/bin/rclone"
 rm "$H"/.dotfiles/.logs/*/*_bisync.log
-check "setup: the failure and the recovery are told" [ "$(grep -cE 'sync failed|syncing again' "$NOTES")" = 2 ]
-: >"$NOTES"
+check "setup: one failure is not told" [ ! -s "$NOTES" ]
 
 echo new >"$MINE/new.md"
 echo changed and longer >"$THEIRS/1.md"
@@ -140,6 +141,35 @@ check "overlap: no notification" [ ! -s "$NOTES" ]
 run setup && fail "overlap: setup passed without its sync" || pass "overlap: setup says it did not sync"
 rm "$lock"
 
+cat >"$WORK/bin/rclone" <<STUB
+#!/bin/sh
+[ "\$1" = bisync ] || exec "$(command -v rclone)" "\$@"
+cat <<PAGE
+2026/12/30 19:40:34 INFO  : Building Path1 and Path2 listings
+2026/12/30 19:40:34 ERROR : sub: error reading destination directory: <!DOCTYPE html>
+<html>
+<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Dropbox - 500</title>
+</head>
+</html>
+2026/12/30 19:40:35 ERROR : Bisync aborted. Error is retryable without --resync due to --resilient mode.
+PAGE
+exit 1
+STUB
+chmod +x "$WORK/bin/rclone"
+run && fail "outage: the sync passed" || pass "outage: the sync fails"
+check "outage: one failure is in the log" grep -q ' FAIL ' "$WORK/out"
+check "outage: and is not told" [ ! -s "$NOTES" ]
+run
+check "outage: the second is, with Dropbox's error and no HTML" \
+  [ "$(cat "$NOTES")" = "hov-shared: sync failed: sub: error reading destination directory: Dropbox error 500" ]
+run
+check "outage: and the third is not" [ "$(grep -c 'sync failed' "$NOTES")" = 1 ]
+rm "$WORK/bin/rclone" "$H"/.dotfiles/.logs/*/*_bisync.log
+check "outage: the sync passes once it is over" run
+check "outage: and says so" grep -q 'syncing again' "$NOTES"
+: >"$NOTES"
+
 mkdir "$WORK/aside"
 mv "$MINE"/*.md "$MINE"/*.conflict* "$WORK/aside/"
 before=$(find "$THEIRS" -type f | wc -l)
@@ -157,6 +187,7 @@ check "deletions: and says so" grep -q 'syncing again' "$NOTES"
 mv "$MINE"/*.md "$MINE"/*.conflict* "$WORK/aside/"
 : >"$WORK/offline"
 run
+run
 check "offline: the log says it was not delivered" grep -q 'ERROR .*sync failed' "$WORK/out"
 rm "$WORK/offline"
 run
@@ -172,6 +203,7 @@ check "offline: so is the recovery" [ "$(grep -c 'syncing again' "$NOTES")" = 1 
 : >"$NOTES"
 mv "$MINE"/*.md "$MINE"/*.conflict* "$WORK/aside/"
 : >"$WORK/offline"
+run
 run
 rm "$WORK/offline"
 mv "$WORK"/aside/* "$MINE/"

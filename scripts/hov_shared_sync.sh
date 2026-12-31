@@ -25,8 +25,9 @@
 # of a failure to the one of the recovery.
 # Log: ~/.dotfiles/.logs/<UTC day>_hov_shared_sync/events.log, a line per file
 # moved and per failure, with rclone's output beside it once per reason. The
-# first failure and the recovery are notifications too: on a Mac's screen, from
-# Linux on my phone. One that is not delivered is tried again by the next sync.
+# second failure in a row and the recovery from it are notifications too: on a
+# Mac's screen, from Linux on my phone. A single one is mostly Dropbox's, over by
+# the next sync. One that is not delivered is tried again by the next sync.
 set -uo pipefail
 
 REMOTE=dropbox:
@@ -57,7 +58,7 @@ bisync() {
 }
 
 sync() {
-  local out kept why was
+  local out kept why was page
   out=$(mktemp) || return 1
   if bisync "$@" >"$out" 2>&1; then
     sed -nE 's/^[^ ]+ [^ ]+ INFO +: (.*: (Copied|Deleted|Moved|Renamed|Updated).*)$/\1/p' "$out" | while IFS= read -r line; do log "$line"; done
@@ -80,7 +81,12 @@ sync() {
     return 0
   fi
 
-  why=$(sed -nE 's/^[^ ]+ [^ ]+ (ERROR|CRITICAL|NOTICE) *: //p' "$out" | head -n 1 | cut -c1-200)
+  why=$(sed -nE 's/^[^ ]+ [^ ]+ (ERROR|CRITICAL|NOTICE) *: //p' "$out" | head -n 1)
+  if [[ $why = *'<!DOCTYPE html>'* ]]; then
+    page=$(sed -nE 's/.*<title>([^<]+).*/\1/p' "$out" | head -n 1 | sed 's/^Dropbox - /Dropbox error /')
+    why=${why%%'<!DOCTYPE html>'*}${page:-a web page with no title}
+  fi
+  why=${why:0:200}
   why=${why:-rclone gave no reason}
   if grep -q 'too many deletes' "$out"; then
     why="more than half the files are gone on one side. Put them back, or if you meant it: $0 force"
@@ -92,7 +98,9 @@ sync() {
   was=
   [ ! -e "$STATE/failing" ] || was=$(cat "$STATE/failing")
   printf '%s\n' "$why" >"$STATE/failing"
-  [ -e "$STATE/announced" ] || { announce "hov-shared: sync failed" "$why" && : >"$STATE/announced"; }
+  if [ -n "$was" ] && [ ! -e "$STATE/announced" ]; then
+    announce "hov-shared: sync failed" "$why" && : >"$STATE/announced"
+  fi
   if [ "$why" = "$was" ]; then
     rm "$out"
   else
