@@ -158,7 +158,7 @@ test('slips are logged, and explained in the file of the session', async ($, on)
   expect(logged).toEqual([`backend 4f1c9a2e 2 slips: ${SLIPS_SHOWN}`]);
 
   expect(Object.keys(files)).toEqual([FILE]);
-  expect(files[FILE]).toMatch(/^# \d{4}-\d\d-\d\d \d\d:\d\d would it better to push the branch with fix\?\n\n/);
+  expect(files[FILE]).toMatch(/^# \d{4}-\d\d-\d\d \d\d:\d\d --- would it better to push the branch with fix\?\n\n/);
   expect(files[FILE]).toContain(`## would it better -> would it be better
 
 An adjective such as "better" needs the verb "be" in front of it.

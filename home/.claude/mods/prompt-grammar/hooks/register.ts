@@ -150,7 +150,7 @@ const section = (slip: Slip): string =>
   ].join('\n\n');
 
 const entry = (prompt: Prompt, slips: Slip[]): string =>
-  [`# ${minute(prompt.at)} ${oneLine(prompt.text).slice(0, 200)}`, ...slips.map(section), ''].join('\n\n');
+  [`# ${minute(prompt.at)} --- ${oneLine(prompt.text).slice(0, 200)}`, ...slips.map(section), ''].join('\n\n');
 
 const script = ($: EngineInterface, name: string): string => `${$.plugin.root}/../../../../scripts/${name}`;
 
