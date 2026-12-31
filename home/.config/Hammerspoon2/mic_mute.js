@@ -66,8 +66,20 @@ function endPress() {
   press = null;
 }
 
+// An input that refuses a mute is live, so the state is too: the next press mutes again.
+function setMuted(wanted) {
+  try {
+    return inputs.setMuted(wanted);
+  } catch (err) {
+    if (wanted) mutedAtRest = false;
+    render();
+    sayState();
+    throw err;
+  }
+}
+
 function apply(wanted, source) {
-  const why = inputs.setMuted(wanted);
+  const why = setMuted(wanted);
   if (why) {
     log(`${source}: ${why}`);
     render();
@@ -112,7 +124,7 @@ function onRelease() {
   endPress();
   if (talking) {
     // Muted again first: the rest only says so.
-    const why = inputs.setMuted(true);
+    const why = setMuted(true);
     render();
     cue();
     sayState();
@@ -128,7 +140,7 @@ function onRelease() {
 function onInputChange() {
   if (inputs.isApplying() || press || !watched) return;
   const actual = inputs.isMuted(watched);
-  if (actual === mutedAtRest) return;
+  if (actual === mutedAtRest || (actual && inputs.isOneLeftLive())) return;
   mutedAtRest = actual;
   render();
   sayState(' (external)');
@@ -149,9 +161,9 @@ function watchDefault() {
 function onDevices(event) {
   watchDefault();
   if (!isLive()) {
-    const why = inputs.setMuted(true);
+    const why = setMuted(true);
     log(`audio ${event}: muted what is there now (${why ?? deviceName()})`);
-  } else if (!press && watched && inputs.isMuted(watched)) {
+  } else if (!press && watched && inputs.isMuted(watched) && !inputs.isOneLeftLive()) {
     mutedAtRest = true;
     log(`audio ${event}: the new default ${watched.name} is muted`);
   } else {
@@ -165,8 +177,8 @@ for (const event of ['dIn', 'dev+', 'dev-']) hs.audiodevice.on(event, () => guar
 function onAway() {
   if (!press) return;
   endPress();
-  inputs.setMuted(true);
   shownToast?.close();
+  setMuted(true);
   render();
   log('screen lock or sleep while talking: muted again');
 }

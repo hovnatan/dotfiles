@@ -21,6 +21,9 @@ function input(name, { mute = true, muted = false, volume = 0.6, stuck = false, 
     uid: name,
     transportType,
     heard,
+    stick: (to = true) => {
+      stuck = to;
+    },
     get inputMuted() {
       return mute && isMuted;
     },
@@ -175,6 +178,71 @@ test('a release that was missed: the next press mutes', () => {
   d.runTimers(HOLD);
   press();
   assert.deepEqual([inputs[0].inputMuted, face()], [true, 'MUTE']);
+});
+
+// Holds Option-M from muted until it is push-to-talk, then has these inputs refuse the mute.
+function talkThenStick(inputs, sticking) {
+  const mic = load(inputs);
+  press();
+  d.runTimers(HOLD);
+  for (const one of sticking) one.stick();
+  return mic;
+}
+
+test('a release that cannot mute shows live, and the next press mutes', () => {
+  const a = input('a', { muted: true });
+  const mic = talkThenStick([a], [a]);
+  release();
+  assert.match(world.alerts[0], /could not mute: a/);
+  assert.deepEqual([face(), toasts(), mic.status().muted], ['Mic', ['Mic live'], false]);
+  press();
+  assert.deepEqual([world.alerts.length, face()], [2, 'Mic']);
+  release();
+  a.stick(false);
+  press();
+  assert.deepEqual([a.inputMuted, face(), mic.status().muted], [true, 'MUTE', true]);
+});
+
+test('a release that one input of two refuses shows live too, whatever the default one says', () => {
+  const [a, b] = [input('a', { muted: true }), input('b', { muted: true })];
+  talkThenStick([a, b], [b]);
+  release();
+  a.heard.min();
+  assert.deepEqual([a.inputMuted, b.inputMuted, face()], [true, false, 'Mic']);
+  b.stick(false);
+  press();
+  assert.deepEqual([b.inputMuted, face()], [true, 'MUTE']);
+});
+
+test('a lock that cannot mute shows live, and a click mutes', () => {
+  const a = input('a', { muted: true });
+  const mic = talkThenStick([a], [a]);
+  d.tell('screensDidLock');
+  assert.equal(face(), 'Mic');
+  a.stick(false);
+  mic.toggle();
+  assert.deepEqual([a.inputMuted, face()], [true, 'MUTE']);
+});
+
+test('after a release that cannot mute, a mute set elsewhere shows', () => {
+  const a = input('a', { muted: true });
+  talkThenStick([a], [a]);
+  release();
+  a.stick(false);
+  a.inputMuted = true;
+  a.heard.min();
+  assert.equal(face(), 'MUTE');
+});
+
+test('one plugged in while muted that refuses shows live, also at the next device change', () => {
+  load([input('a', { muted: true })]);
+  const added = input('b', { stuck: true });
+  world.inputs.push(added);
+  d.tell('dev+');
+  assert.match(world.alerts[0], /could not mute: b/);
+  assert.equal(face(), 'Mic');
+  d.tell('dIn');
+  assert.equal(face(), 'Mic');
 });
 
 finish();

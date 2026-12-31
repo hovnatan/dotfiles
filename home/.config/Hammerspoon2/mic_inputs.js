@@ -7,6 +7,7 @@
 //   const inputs = require('./mic_inputs.js').create(fail, log);
 //   inputs.setMuted(true)        -> null, or why there was nothing to mute
 //   inputs.isMuted(device)
+//   inputs.isOneLeftLive()       -> whether one that refused the last mute is live still
 const APPLIED = 'applied';
 const REFUSED = 'refused';
 const SKIPPED = 'skipped';
@@ -17,6 +18,7 @@ function create(fail, log) {
   const muteControl = new Set(); // uids of inputs seen to take a mute
   const volumes = new Map(); // uid -> the volume before it went to 0
   const skipped = new Set();
+  let refusedMute = [];
   let applying = false;
 
   const isMuted = (device) =>
@@ -62,18 +64,21 @@ function create(fail, log) {
     applying = true;
     let results;
     try {
-      results = devices.map((device) => [device.name, apply(device, muted)]);
+      results = devices.map((device) => [device, apply(device, muted)]);
     } finally {
       applying = false;
     }
-    const refused = results.filter(([, outcome]) => outcome === REFUSED).map(([name]) => name);
-    if (refused.length > 0) fail(`could not ${muted ? 'mute' : 'unmute'}: ${refused.join(', ')}`);
+    const refused = results.filter(([, outcome]) => outcome === REFUSED).map(([device]) => device);
+    refusedMute = muted ? refused : [];
+    if (refused.length > 0)
+      fail(`could not ${muted ? 'mute' : 'unmute'}: ${refused.map(({ name }) => name).join(', ')}`);
     return results.some(([, outcome]) => outcome === APPLIED) ? null : 'no controllable input devices';
   }
 
   return {
     setMuted,
     isMuted,
+    isOneLeftLive: () => refusedMute.some((device) => !isMuted(device)),
     isApplying: () => applying,
   };
 }
